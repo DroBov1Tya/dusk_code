@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 40,
+  "x-protocol": 41,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -4471,6 +4471,14 @@
     "NodeText": {
       "description": "A skill's or an agent's file as a client edits it.",
       "properties": {
+        "files": {
+          "default": [],
+          "description": "The other files of its folder, relative to it, such as `references/api.md`; a\nnested skill's or agent's folder is not among them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "metadata": {
           "description": "The front matter fields with plain values, by name, such as `description` and\n`license`.",
           "items": {
