@@ -20,6 +20,7 @@ use sqlx::Row;
 use crate::state::{State, timestamp_ms};
 
 pub use ask::{EdgeView, FileView, Found, NodeView};
+pub use branch::branch_key;
 pub use facts::{Author, EdgeKind, FixTarget, NewEdge, NewNode, NodeKind, Record};
 
 /// Rows written in one transaction while a walk is stored.

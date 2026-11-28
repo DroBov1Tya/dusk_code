@@ -5,7 +5,10 @@
 //! is kept from the code graph this grew out of, so saved configs that switch it apply.
 //!
 //! `map` works in any folder, by names alone when the folder is not a saved project;
-//! every other action needs a saved project, where the graph is stored.
+//! every other action needs a saved project, where the graph is stored. A thread in a
+//! worktree of its own works on its branch's copy of the project's graph
+//! (`project::graph::owner`): measured against the worktree's files, written there, and
+//! folded into the project's when the branch merges.
 
 mod answer;
 mod map;
@@ -23,7 +26,7 @@ use serde_json::Value;
 
 use crate::{
     BoxFuture,
-    project::{episodes::saved_dir, graph::refresh_within},
+    project::graph::{owner, refresh_within},
     state::State,
     tools::{
         console::skipped_folders,
@@ -196,19 +199,26 @@ fn reads_only(arguments: &Value) -> bool {
 /// The stored graph of the thread's folder, refreshed when it is not fresh.
 struct Graph<'a> {
     state: &'a State,
+    /// The key of the graph's rows: the project's folder, or the branch's.
     project: String,
+    /// The worktree's folder, when the thread works on a branch's copy.
+    worktree: Option<String>,
     /// New or changed files the refresh left unread.
     pending: usize,
 }
 
 impl<'a> Graph<'a> {
-    /// `None` when the folder is not a saved project or no store runs the tools.
+    /// `None` when the folder is not a saved project or a worktree of one, or no store
+    /// runs the tools.
     async fn of(context: &'a ToolContext) -> Result<Option<Self>> {
         let Some(state) = context.state.as_deref() else {
             return Ok(None);
         };
         let dir = context.scope.cwd();
-        let Some(project) = saved_dir(state, dir).await? else {
+        let Some(owner) = owner(state, dir, true)
+            .await
+            .context("find the project graph")?
+        else {
             return Ok(None);
         };
         let skip: Vec<PathBuf> = skipped_folders(&context.scope);
@@ -217,7 +227,8 @@ impl<'a> Graph<'a> {
             .context("refresh the project graph")?;
         Ok(Some(Self {
             state,
-            project,
+            project: owner.key,
+            worktree: owner.worktree,
             pending: refreshed.map_or(0, |refreshed| refreshed.pending),
         }))
     }

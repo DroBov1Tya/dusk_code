@@ -372,6 +372,7 @@ pub async fn merge(
     ready_for_merge(origin, &worktree.base).await?;
     let (ahead, behind) = git::apart(dir, &worktree.base, &worktree.branch).await?;
     if ahead == 0 {
+        fold_graph(state, worktree).await;
         let note = finish(state, worktree).await?;
         return Ok(Done::Finished(format!(
             "{} has no commits that {} lacks: nothing to merge. {note}",
@@ -434,6 +435,7 @@ pub async fn merge(
         worktree.base,
         origin.display()
     );
+    fold_graph(state, worktree).await;
     // The merge commit is there; a worktree that cannot go is a note, not a failure.
     Ok(match finish(state, worktree).await {
         Ok(note) => Done::Finished(printable(&format!("{merged} {note}"))),
@@ -443,6 +445,18 @@ pub async fn merge(
             worktree.dir
         ))),
     })
+}
+
+/// What threads wrote about files on the branch goes into the graph merged into, before
+/// the record and the branch's copy go. The merge is done, so a failure is only logged.
+async fn fold_graph(state: &State, worktree: &ThreadWorktree) {
+    if let Err(error) = crate::project::graph::fold(state, worktree).await {
+        tracing::warn!(
+            "cannot fold the project graph of {} into {}: {error:#}",
+            worktree.branch,
+            worktree.base
+        );
+    }
 }
 
 /// Removes the worktree. Uncommitted work is committed to the branch first, and a branch

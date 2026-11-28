@@ -19,7 +19,7 @@ use crate::{
     tools::{Approvals, Progress, ToolContext, ToolScope},
 };
 
-fn run(dir: &Path, args: &[&str]) {
+pub(super) fn run(dir: &Path, args: &[&str]) {
     let out = std::process::Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -29,7 +29,7 @@ fn run(dir: &Path, args: &[&str]) {
 }
 
 /// A repository on `main` with one commit, its workspace, and a chat.
-async fn repository(name: &str) -> (Arc<State>, ToolScope, PathBuf) {
+pub(super) async fn repository(name: &str) -> (Arc<State>, ToolScope, PathBuf) {
     let root = temp_dir(name);
     let repo = root.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
@@ -49,7 +49,7 @@ async fn repository(name: &str) -> (Arc<State>, ToolScope, PathBuf) {
 }
 
 /// A context whose approval requests are answered with `answer` and kept.
-fn answering(
+pub(super) fn answering(
     state: &Arc<State>,
     scope: &ToolScope,
     answer: Decision,
@@ -91,7 +91,7 @@ fn answering_after(
     (context, asked)
 }
 
-fn commit_in(dir: &Path, file: &str, text: &str) {
+pub(super) fn commit_in(dir: &Path, file: &str, text: &str) {
     std::fs::write(dir.join(file), text).unwrap();
     run(dir, &["add", "--all"]);
     run(dir, &["commit", "-qm", "change"]);

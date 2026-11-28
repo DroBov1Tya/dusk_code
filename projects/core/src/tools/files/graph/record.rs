@@ -10,7 +10,8 @@ use std::{path::Path, time::Duration};
 use anyhow::{Context, Result, bail, ensure};
 
 use super::{
-    Arguments, EdgeArgument, EdgeKindArgument, Graph, NodeKindArgument, READ_BUDGET, map::inside,
+    Arguments, EdgeArgument, EdgeKindArgument, Graph, NodeKindArgument, READ_BUDGET,
+    map::inside_worktree,
 };
 use crate::{
     project::{
@@ -47,7 +48,8 @@ pub(super) async fn record(
     );
     ensure!(nodes.len() <= MAX_NODES, "at most {MAX_NODES} nodes a call");
     ensure!(edges.len() <= MAX_EDGES, "at most {MAX_EDGES} edges a call");
-    let dir = context.scope.cwd();
+    // The project's variables are its secrets, wherever the thread works.
+    let dir = context.scope.project_dir();
     let mut record = Record {
         summary: match arguments.summary.as_deref() {
             Some(summary) => Some(cleaned(graph, dir, summary).await?),
@@ -79,6 +81,7 @@ pub(super) async fn record(
             author(context, false),
         )
         .await?;
+    touch(graph, &path).await?;
     let mut parts = Vec::new();
     if record.summary.is_some() {
         parts.push("summary".to_owned());
@@ -129,7 +132,7 @@ pub(super) async fn fix(
     let text = match (delete, arguments.summary.as_deref()) {
         (true, None) => None,
         (true, Some(_)) => bail!("give `summary` or `delete`, not both"),
-        (false, Some(summary)) => Some(cleaned(graph, context.scope.cwd(), summary).await?),
+        (false, Some(summary)) => Some(cleaned(graph, context.scope.project_dir(), summary).await?),
         (false, None) => bail!("give the right `summary`, or `delete`"),
     };
     let hash = measured(context, graph, &path).await?;
@@ -145,6 +148,7 @@ pub(super) async fn fix(
         )
         .await?;
     ensure!(fixed, "no such entry of `{path}`; see `about`");
+    touch(graph, &path).await?;
     let what = match &target {
         FixTarget::Summary => "the summary".to_owned(),
         FixTarget::Node { name, .. } => format!("node `{name}`"),
@@ -158,7 +162,7 @@ pub(super) async fn fix(
 /// about.
 async fn file_of(context: &ToolContext, path: Option<&str>) -> Result<String> {
     let path = path.context("give `path` of a file")?;
-    let path = inside(&context.scope, path)
+    let path = inside_worktree(&context.scope, path)
         .await?
         .context("give a file as `path`, not the project")?;
     ensure!(
@@ -174,6 +178,14 @@ async fn file_of(context: &ToolContext, path: Option<&str>) -> Result<String> {
         "`{path}` is too large for the graph to keep facts about"
     );
     Ok(path)
+}
+
+/// On a branch, the file's facts are folded into the project's when it merges.
+async fn touch(graph: &Graph<'_>, path: &str) -> Result<()> {
+    match &graph.worktree {
+        Some(worktree) => graph.state.graph_branch_touch(worktree, path).await,
+        None => Ok(()),
+    }
 }
 
 /// A team member writes only about the files of the task it holds.
