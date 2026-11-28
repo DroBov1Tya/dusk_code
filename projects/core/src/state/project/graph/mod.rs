@@ -3,9 +3,11 @@
 //! or the user wrote about a file: a summary, the nodes it holds, the edges from them.
 //! A fact is stale when the file's hash is no longer the one it was written against;
 //! stale facts are kept and marked, and only a file that is gone takes its facts along.
-//! `facts` writes facts, `ask` answers questions; the wording is the tool's.
+//! `facts` writes facts, `ask` answers questions, `branch` keeps a worktree's copy; the
+//! wording is the tool's.
 
 mod ask;
+mod branch;
 mod facts;
 #[cfg(test)]
 mod tests;

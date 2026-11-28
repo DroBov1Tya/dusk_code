@@ -487,7 +487,11 @@ async fn node_named(
     .context("find the node")
 }
 
-async fn check_counts(connection: &mut SqliteConnection, project: &str, file: i64) -> Result<()> {
+pub(super) async fn check_counts(
+    connection: &mut SqliteConnection,
+    project: &str,
+    file: i64,
+) -> Result<()> {
     let (nodes, edges): (i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM graph_nodes WHERE file_id = ?1),
                 (SELECT COUNT(*) FROM graph_edges WHERE from_file = ?1)",
