@@ -282,16 +282,27 @@ fn agent_item(
             .text_color(muted)
             .child(card.title.clone().unwrap_or_else(|| "A sound".to_owned()))
             .into_any_element(),
-        Item::Image { card: picture, .. } => div()
-            .meta()
-            .text_color(muted)
-            .child(
-                picture
-                    .title
-                    .clone()
-                    .unwrap_or_else(|| "A picture".to_owned()),
-            )
-            .into_any_element(),
+        // A picture reads as its title, selectable; its copy button takes the caption too.
+        Item::Image { card: picture, .. } => {
+            let words = picture.text();
+            let title = picture.title.as_deref().unwrap_or("A picture");
+            div()
+                .group(group.clone())
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .meta()
+                .text_color(muted)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(selectable(key("picture").to_string(), title)),
+                )
+                .when(!words.is_empty(), |row| row.child(copy(&words, cx)))
+                .into_any_element()
+        }
         Item::Notice(text) | Item::Summary(text) => {
             notice(&key("notice"), div().meta().text_color(muted), text, cx).into_any_element()
         }

@@ -1137,6 +1137,20 @@ fn act(
                 },
                 0,
             );
+            // A picture it showed, whose title and caption select and copy.
+            inner.push(
+                Item::Image {
+                    card: dusk_protocol::tools::Card {
+                        id: "0000-face".into(),
+                        title: Some("Entry lifetime".into()),
+                        description: Some("Stored at t0, readable until t0 + ttl.".into()),
+                        ..Default::default()
+                    },
+                    call_id: None,
+                    aside: false,
+                },
+                0,
+            );
             if let Some(chat) = ws.shown.clone().and_then(|id| ws.chats.get_mut(&id)) {
                 chat.agent_chats.insert("fake-agent".into(), inner);
             }
