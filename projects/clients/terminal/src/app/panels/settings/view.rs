@@ -8,7 +8,7 @@ use super::types::{
 use crate::app::{Action, Input};
 use dusk_protocol::{
     catalog::{AgentTree, Problem, SkillInfo},
-    client::Command,
+    client::{Command, Status},
     config::{
         ApprovalPolicy, ContextPolicy, ContextPreset, McpInfo, McpState, Memory, Settings,
         ToolInfo, WorkHistory,
@@ -46,7 +46,7 @@ pub struct SettingsView {
     pub auto_compact: bool,
     /// The share of the context, in percent, at which a chat compacts.
     pub auto_compact_percent: u64,
-    /// 0 never starts the idle screen.
+    /// 0 never starts the idle screen. From the status, as `approvals`.
     pub idle_screen_minutes: u32,
     pub memory: Memory,
     pub work_history: WorkHistory,
@@ -93,7 +93,7 @@ pub(super) const PAGE: usize = 20;
 pub(super) const WHEEL: usize = 3;
 
 impl SettingsView {
-    pub fn new(settings: Settings) -> Self {
+    pub fn new(settings: Settings, status: &Status) -> Self {
         let mut agents = Vec::new();
         flatten(&settings.agents.root, 0, &[], true, true, &mut agents);
         let AgentTree {
@@ -114,12 +114,12 @@ impl SettingsView {
             max_attempts: settings.max_attempts,
             auto_compact: settings.auto_compact,
             auto_compact_percent: settings.auto_compact_percent,
-            idle_screen_minutes: settings.idle_screen_minutes,
+            idle_screen_minutes: status.idle_screen_minutes,
             mode: settings.mode,
             memory: settings.memory,
             work_history: settings.work_history,
             update_channel: settings.update_channel,
-            approvals: settings.approvals,
+            approvals: status.approvals,
             sandbox: settings.sandbox,
             logging: settings.logging,
             tools: settings.tools,
@@ -138,8 +138,8 @@ impl SettingsView {
     }
 
     /// Fresh settings in place of these, keeping where the user is.
-    pub fn refresh(&mut self, settings: Settings) {
-        let mut next = Self::new(settings);
+    pub fn refresh(&mut self, settings: Settings, status: &Status) {
+        let mut next = Self::new(settings, status);
         next.selected_model = self.selected_model.clone();
         next.context_policy = self.context_policy;
         next.effective_limit = self.effective_limit;

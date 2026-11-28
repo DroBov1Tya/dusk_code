@@ -21,10 +21,13 @@ pub struct Settings {
     /// compacted, within `MIN_AUTO_COMPACT_PERCENT..=MAX_AUTO_COMPACT_PERCENT`.
     #[serde(default = "auto_compact_percent")]
     pub auto_compact_percent: u64,
+    /// A copy of `Status.idle_screen_minutes` for clients of protocol 40 and older; read
+    /// the status, which is sent again whenever it changes.
     pub idle_screen_minutes: u32,
     pub memory: Memory,
     pub work_history: WorkHistory,
     pub update_channel: Channel,
+    /// A copy of `Status.approvals` for clients of protocol 40 and older; read the status.
     pub approvals: ApprovalPolicy,
     /// Version control settings, shown as their own section.
     pub version_control: VersionControl,
@@ -32,15 +35,18 @@ pub struct Settings {
     pub arbiter: Arbiter,
     /// The built-in review prompt, for an editor to show and reset to.
     pub arbiter_default_prompt: String,
-    /// Whether clients notify at all; the bell is the TUI's notification.
+    /// Whether clients notify at all; the bell is the TUI's notification. A copy of
+    /// `Status.notifications` for clients of protocol 40 and older; read the status.
     pub notifications: bool,
-    /// Whether notifications ring the terminal bell; off stays silent.
+    /// Whether notifications ring the terminal bell; off stays silent. A copy of
+    /// `Status.sound_notifications` for clients of protocol 40 and older; read the status.
     pub sound_notifications: bool,
     /// Commands can run confined on this machine.
     pub sandbox: bool,
     /// Log files and traces; off writes and sends nothing.
     pub logging: bool,
-    /// The chat's mode, whose switches `tools` shows.
+    /// The mode whose switches `tools` shows, as it was when these settings were read. The
+    /// chosen mode itself is `Status.mode`.
     pub mode: String,
     /// Every mode, in the order Tab walks them.
     pub modes: Vec<ModeInfo>,

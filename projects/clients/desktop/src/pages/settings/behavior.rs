@@ -76,28 +76,29 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                 None => body,
             }
         }
-        SettingsPage::Notifications => match ws.settings.clone() {
-            Some(settings) => body.child(list(
+        // The switches are part of the status, which the core sends again when they change.
+        SettingsPage::Notifications => {
+            let (notifications, sound) = (ws.status.notifications, ws.status.sound_notifications);
+            body.child(list(
                 [
                     switch_line(
                         "Notifications",
                         "Tell when a turn ends or a question waits, while the window is away",
-                        settings.notifications,
+                        notifications,
                         CoreSwitch::Notifications,
                         cx,
                     ),
                     switch_line(
                         "Sound",
                         "A short sound with each notification",
-                        settings.sound_notifications,
+                        sound,
                         CoreSwitch::SoundNotifications,
                         cx,
                     ),
                 ],
                 cx,
-            )),
-            None => body,
-        },
+            ))
+        }
         SettingsPage::VersionControl => match ws.settings.clone() {
             Some(settings) => {
                 let prefix = settings.version_control.branch_prefix.clone();

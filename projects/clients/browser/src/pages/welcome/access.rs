@@ -2,7 +2,7 @@
 //! asking and what it still asks for. A pick is saved at once as the default for new
 //! chats, the setting Safety shows; nothing is picked for the user, so Next keeps it.
 
-use crate::{api, ui::run};
+use crate::{api, state::state, ui::run};
 use dusk_protocol::{
     client::Switch as Flag,
     config::{ApprovalPolicy, Settings},
@@ -46,13 +46,16 @@ pub fn Access() -> impl IntoView {
         <div class="welcome-page">
             <h2>"How much may the agent do on its own?"</h2>
             <p class="muted">"This is the default for new chats."</p>
-            {move || panel.get().map(|p| choices(p.approvals, p.sandbox))}
+            {move || panel.get().map(|p| choices(p.sandbox))}
             <p class="muted small">"Change it any time in Settings, under Safety, or for one chat with the access menu by the message box."</p>
         </div>
     }
 }
 
-fn choices(current: ApprovalPolicy, sandbox: bool) -> impl IntoView {
+fn choices(sandbox: bool) -> impl IntoView {
+    let current = state()
+        .status
+        .with_untracked(|s| s.as_ref().map_or(ApprovalPolicy::Ask, |s| s.approvals));
     let chosen = RwSignal::new(current);
     let rows = MODES.map(|(policy, name, about)| {
         let usable = policy != ApprovalPolicy::Sandbox || sandbox;

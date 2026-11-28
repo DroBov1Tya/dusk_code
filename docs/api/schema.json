@@ -8390,7 +8390,8 @@
           "$ref": "#/$defs/AgentTree"
         },
         "approvals": {
-          "$ref": "#/$defs/ApprovalPolicy"
+          "$ref": "#/$defs/ApprovalPolicy",
+          "description": "A copy of `Status.approvals` for clients of protocol 40 and older; read the status."
         },
         "arbiter": {
           "$ref": "#/$defs/Arbiter",
@@ -8413,6 +8414,7 @@
           "type": "integer"
         },
         "idle_screen_minutes": {
+          "description": "A copy of `Status.idle_screen_minutes` for clients of protocol 40 and older; read\nthe status, which is sent again whenever it changes.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -8442,7 +8444,7 @@
           "$ref": "#/$defs/Memory"
         },
         "mode": {
-          "description": "The chat's mode, whose switches `tools` shows.",
+          "description": "The mode whose switches `tools` shows, as it was when these settings were read. The\nchosen mode itself is `Status.mode`.",
           "type": "string"
         },
         "model_timeout_seconds": {
@@ -8459,7 +8461,7 @@
           "type": "array"
         },
         "notifications": {
-          "description": "Whether clients notify at all; the bell is the TUI's notification.",
+          "description": "Whether clients notify at all; the bell is the TUI's notification. A copy of\n`Status.notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
         },
         "sandbox": {
@@ -8473,7 +8475,7 @@
           "type": "array"
         },
         "sound_notifications": {
-          "description": "Whether notifications ring the terminal bell; off stays silent.",
+          "description": "Whether notifications ring the terminal bell; off stays silent. A copy of\n`Status.sound_notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
         },
         "tools": {

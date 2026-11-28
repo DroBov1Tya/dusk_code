@@ -68,8 +68,11 @@ pub async fn answer(
             app.provider_available = true;
         }
         Ok(Answer::Settings(settings)) => match &mut app.panel {
-            Some(Panel::Settings(view)) => view.refresh(*settings),
-            _ => app.panel = Some(Panel::Settings(Box::new(SettingsView::new(*settings)))),
+            Some(Panel::Settings(view)) => view.refresh(*settings, &client.status.borrow()),
+            _ => {
+                let view = SettingsView::new(*settings, &client.status.borrow());
+                app.panel = Some(Panel::Settings(Box::new(view)));
+            }
         },
         Ok(Answer::Effort { current, changed }) => {
             app.effort = current;
