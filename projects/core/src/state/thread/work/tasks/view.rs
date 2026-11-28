@@ -198,6 +198,7 @@ fn task_from(task: PlanTask, items: Vec<TaskItem>, owner: Option<TaskOwner>, use
         duty: task.duty,
         review_of: task.review_of,
         skipped: task.skipped,
+        branch: None,
     }
 }
 

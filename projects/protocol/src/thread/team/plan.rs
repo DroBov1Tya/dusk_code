@@ -1,6 +1,6 @@
 //! A plan's tasks in the words, glyphs and tones every client shows.
 
-use crate::thread::{Task, TaskDuty, TaskStatus, Tone, plural};
+use crate::thread::{Task, TaskBranch, TaskDuty, TaskMerge, TaskStatus, Tone, plural};
 
 impl TaskStatus {
     /// Given out or running: a member works on it.
@@ -29,6 +29,28 @@ impl TaskStatus {
             Self::Blocked => Tone::Warning,
             Self::Done => Tone::Success,
             Self::Failed => Tone::Danger,
+        }
+    }
+}
+
+impl TaskBranch {
+    /// Where its merge stands, as a chip beside the branch: "on branch", "merging",
+    /// "merge conflict", "merge held", "merged".
+    pub fn word(&self) -> &'static str {
+        match self.merge {
+            None => "on branch",
+            Some(TaskMerge::Waiting) => "merging",
+            Some(TaskMerge::Conflict) => "merge conflict",
+            Some(TaskMerge::Held) => "merge held",
+            Some(TaskMerge::Merged) => "merged",
+        }
+    }
+
+    pub fn tone(&self) -> Tone {
+        match self.merge {
+            None | Some(TaskMerge::Waiting) => Tone::Info,
+            Some(TaskMerge::Conflict | TaskMerge::Held) => Tone::Warning,
+            Some(TaskMerge::Merged) => Tone::Success,
         }
     }
 }

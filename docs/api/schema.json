@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 40,
+  "x-protocol": 41,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -10164,6 +10164,17 @@
           "minimum": 0,
           "type": "integer"
         },
+        "branch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskBranch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "brief": {
           "default": "",
           "type": "string"
@@ -10331,6 +10342,35 @@
       ],
       "type": "object"
     },
+    "TaskBranch": {
+      "description": "The branch of an isolated task: its member works in a worktree of its own, and the\ncore merges the branch back once the task passes.",
+      "properties": {
+        "merge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskMerge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` while the work goes on."
+        },
+        "name": {
+          "description": "Such as `agent/team-77aa01bc`.",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "description": "Why a merge waits for the lead: the conflicting files, or what stopped it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
     "TaskDuty": {
       "description": "What a task of a plan is for.",
       "oneOf": [
@@ -10395,6 +10435,31 @@
         "updated_at"
       ],
       "type": "object"
+    },
+    "TaskMerge": {
+      "description": "Where the merge of an isolated task's branch stands.",
+      "oneOf": [
+        {
+          "const": "waiting",
+          "description": "The task passed; the core merges it, after the user's yes unless in full access.",
+          "type": "string"
+        },
+        {
+          "const": "conflict",
+          "description": "The branch conflicts with the one it merges into; the lead decides.",
+          "type": "string"
+        },
+        {
+          "const": "held",
+          "description": "The merge could not run, such as when the user said no; the lead decides.",
+          "type": "string"
+        },
+        {
+          "const": "merged",
+          "description": "Merged into the branch it was made from.",
+          "type": "string"
+        }
+      ]
     },
     "TaskOwner": {
       "description": "The member thread that holds a task.",
