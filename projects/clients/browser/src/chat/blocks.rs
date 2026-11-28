@@ -525,15 +525,6 @@ fn assistant_view(
     source: Source,
     thread: Option<String>,
 ) -> impl IntoView {
-    let copied = RwSignal::new(false);
-    let copy_answer = move |_| {
-        copy(&text.get_untracked());
-        copied.set(true);
-        leptos::task::spawn_local(async move {
-            crate::ui::sleep(1500).await;
-            copied.set(false);
-        });
-    };
     let thread = StoredValue::new(thread);
     // The answer's ID comes as its turn ends; the fork button with it.
     let fork = move || {
@@ -557,19 +548,37 @@ fn assistant_view(
             </Show>
             <Markdown text=text marks=true />
             <div class="msg-actions">
-                <button class="icon" class:copied=move || copied.get() title="Copy the answer" aria-label="Copy the answer" on:click=copy_answer>
-                    {move || if copied.get() {
-                        view! { <Icon name=IconName::Check /> }.into_any()
-                    } else {
-                        view! { <Icon name=IconName::Copy /> }.into_any()
-                    }}
-                </button>
+                <CopyButton text label="Copy the answer" />
                 <button class="icon" title="Read aloud" on:click=move |_| voice::speak(text.get_untracked())>
                     <Icon name=IconName::Play />"Listen"
                 </button>
                 {fork}
             </div>
         </div>
+    }
+}
+
+/// A button that copies `text` and shows a check mark for a moment; it comes up with
+/// the other actions of what it sits in.
+#[component]
+fn CopyButton(#[prop(into)] text: Signal<String>, label: &'static str) -> impl IntoView {
+    let copied = RwSignal::new(false);
+    let on_click = move |_| {
+        copy(&text.get_untracked());
+        copied.set(true);
+        leptos::task::spawn_local(async move {
+            crate::ui::sleep(1500).await;
+            copied.set(false);
+        });
+    };
+    view! {
+        <button class="icon" class:copied=move || copied.get() title=label aria-label=label on:click=on_click>
+            {move || if copied.get() {
+                view! { <Icon name=IconName::Check /> }.into_any()
+            } else {
+                view! { <Icon name=IconName::Copy /> }.into_any()
+            }}
+        </button>
     }
 }
 
@@ -854,10 +863,26 @@ fn ImageCard(card: Card) -> impl IntoView {
         .clone()
         .or(card.description.clone())
         .unwrap_or_else(|| "picture".to_owned());
+    // Its words can be selected, or copied whole from a button that comes up on hover.
+    let words = card.text();
+    let actions = (!words.is_empty()).then(|| {
+        view! {
+            <div class="msg-actions"><CopyButton text=words label="Copy the caption" /></div>
+        }
+    });
+    let caption = (card.title.is_some() || card.description.is_some()).then(|| {
+        view! {
+            <figcaption>
+                {card.title.map(|t| view! { <div class="card-title">{t}</div> })}
+                {card.description.map(|d| view! { <div class="muted">{d}</div> })}
+            </figcaption>
+        }
+    });
     view! {
         <figure class="card">
             <img src=format!("/api/card/{}/image", card.id) alt=alt.clone() loading="lazy" />
-            {card.description.map(|d| view! { <figcaption class="muted">{d}</figcaption> })}
+            {caption}
+            {actions}
         </figure>
     }
 }
