@@ -16,7 +16,7 @@ const LINE_CHARS: usize = 300;
 pub struct Card {
     pub id: SharedString,
     pub name: String,
-    /// Such as `MCP · local`.
+    /// Such as `MCP · local`; empty when its group already says it.
     pub kind: String,
     pub description: String,
     pub state: Option<(String, Hsla)>,
@@ -29,6 +29,7 @@ pub fn render(card: Card, action: impl IntoElement, cx: &App) -> Stateful<Div> {
     let (muted, hover) = (theme.muted_foreground, theme.list_hover);
     let facts = match one_line(&card.description) {
         about if about.is_empty() => card.kind,
+        about if card.kind.is_empty() => about,
         about => format!("{} \u{b7} {about}", card.kind),
     };
     div()

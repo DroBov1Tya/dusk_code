@@ -100,6 +100,9 @@ pub struct Workshop {
     pub scrolled: HashMap<Shelf, usize>,
     /// The skill packs here, with their switches.
     pub packs: Option<Vec<SkillPack>>,
+    /// The Skills shelf asked for the packs once, so a failed read is not asked again
+    /// on every frame.
+    pub packs_asked: bool,
     /// The pack whose page is open, by name.
     pub pack: Option<String>,
     pub covers: covers::Covers,
