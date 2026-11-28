@@ -36,6 +36,20 @@ pub enum CardKind {
     Audio,
 }
 
+impl Card {
+    /// The words shown with the card, title over description, as a copy button copies
+    /// them; empty when it has none.
+    pub fn text(&self) -> String {
+        [&self.title, &self.description]
+            .into_iter()
+            .flatten()
+            .map(|part| part.trim())
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+}
+
 impl CardKind {
     fn is_image(&self) -> bool {
         *self == Self::Image
