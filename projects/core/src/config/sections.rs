@@ -180,8 +180,7 @@ pub struct Limits {
     #[serde(default = "default_auto_compact_percent")]
     pub auto_compact_percent: u64,
     /// Whether the context is also compacted between turns once it passes 60% of the input
-    /// limit, so the summary is written in the pause and not in the middle of a turn. Off
-    /// until the evals show the cached share and the wall time do not get worse.
+    /// limit, so the summary is written in the pause and not in the middle of a turn.
     #[serde(default = "yes")]
     pub compact_early: bool,
     /// Whether the output of a command whose program is known (cargo, pytest, npm, git
@@ -199,8 +198,7 @@ pub struct Limits {
     #[serde(default = "yes")]
     pub project_graph: bool,
     /// Whether the core writes down what ended a problem in a saved project (a repeated
-    /// error that then passed, a verification that passed) for the `recall` tool. Off
-    /// until the evals show recalled notes help.
+    /// error that then passed, a verification that passed) for the `recall` tool.
     #[serde(default = "yes")]
     pub episodes: bool,
     /// Whether a call that ends a repeated failure asks the model for a one-line lesson
@@ -212,22 +210,15 @@ pub struct Limits {
     /// Off, TEAM mode has the board like any other mode and no team runs.
     #[serde(default = "yes")]
     pub plan_graph: bool,
-    /// Whether a team member gets its own prompt, tool set, task card and a one-line
-    /// hand-in, instead of today's subagent prompt. Off until the evals show it helps.
-    #[serde(default)]
-    pub task_packets: bool,
-    /// Whether each writing member works in its own git worktree and branch. Off until
-    /// the evals show the pass rate does not fall.
-    #[serde(default)]
-    pub member_worktrees: bool,
-    /// Whether members of a team may message each other (`message`, and `task` for
-    /// them). Off until the evals show it helps.
-    #[serde(default)]
-    pub peer_messages: bool,
-    /// Whether a task may name a procedure that hands its steps out one at a time. Off
-    /// until the evals show it helps.
-    #[serde(default)]
-    pub procedures: bool,
+    /// Older configs had switches for team parts that were never built; read and dropped.
+    #[serde(default, skip_serializing)]
+    task_packets: Option<bool>,
+    #[serde(default, skip_serializing)]
+    member_worktrees: Option<bool>,
+    #[serde(default, skip_serializing)]
+    peer_messages: Option<bool>,
+    #[serde(default, skip_serializing)]
+    procedures: Option<bool>,
     /// Members of one team that work at once; never above `max_agents_at_work`.
     #[serde(default = "default_team_at_once")]
     pub team_at_once: usize,
@@ -306,10 +297,10 @@ impl Default for Limits {
             episodes: true,
             episode_lesson: true,
             plan_graph: true,
-            task_packets: false,
-            member_worktrees: false,
-            peer_messages: false,
-            procedures: false,
+            task_packets: None,
+            member_worktrees: None,
+            peer_messages: None,
+            procedures: None,
             team_at_once: default_team_at_once(),
             team_max_steps: None,
             team_max_tokens: None,

@@ -63,7 +63,7 @@ pub struct Config {
     #[serde(default)]
     limits: Limits,
     /// Ring the terminal bell when the visible thread completes or fails. A terminal
-    /// profile may silence the bell; set this to false to disable notifications here.
+    /// profile may silence the bell; off, notifications stay silent here.
     #[serde(default = "yes")]
     sound_notifications: bool,
     /// Whether clients notify at all; off keeps them silent whatever sound says.

@@ -457,26 +457,39 @@ fn the_judge_and_text_guards_are_on_and_bounded() {
 }
 
 #[test]
-fn the_team_parts_are_off_and_its_settings_have_defaults() {
+fn the_team_switch_is_on_and_its_settings_have_defaults() {
     let plain = parse(PROVIDERS).unwrap().limits();
     // The team itself is chosen by the mode; `plan_graph` only switches it off.
-    assert!(plain.plan_graph && !plain.task_packets && !plain.member_worktrees);
-    assert!(!plain.peer_messages && !plain.procedures);
+    assert!(plain.plan_graph);
     assert_eq!(plain.team_at_once, 3);
-    let set = parse(
-        "limits:\n  plan_graph: true\n  task_packets: true\n  member_worktrees: true\n  \
-         peer_messages: true\n  procedures: true\n",
-    )
-    .unwrap()
-    .limits();
-    assert!(set.plan_graph && set.task_packets && set.member_worktrees);
-    assert!(set.peer_messages && set.procedures);
-    for bad in [
-        "limits:\n  plan_graph: 1\n",
-        "limits:\n  procedures: maybe\n",
-        "limits:\n  team_unknown: 1\n",
-    ] {
+    assert!(
+        !parse("limits:\n  plan_graph: false\n")
+            .unwrap()
+            .limits()
+            .plan_graph
+    );
+    for bad in ["limits:\n  plan_graph: 1\n", "limits:\n  team_unknown: 1\n"] {
         assert!(parse(bad).is_err(), "{bad:?}");
+    }
+}
+
+/// A config written when the never-built team parts had switches still loads; the
+/// switches are dropped on the next save.
+#[test]
+fn old_switches_of_unbuilt_team_parts_are_read_and_dropped() {
+    let old = parse(
+        "limits:\n  task_packets: true\n  member_worktrees: true\n  \
+         peer_messages: false\n  procedures: true\n",
+    )
+    .unwrap();
+    let written = old.to_yaml().unwrap();
+    for key in [
+        "task_packets",
+        "member_worktrees",
+        "peer_messages",
+        "procedures",
+    ] {
+        assert!(!written.contains(key), "{key}: {written}");
     }
 }
 

@@ -250,6 +250,6 @@ board too and no team runs.
   a lost one goes back to open without counting the attempt, and a gate that was cut off
   runs again.
 
-Not built: a worktree per member, messages between members, procedures (their switches
-`limits.member_worktrees`, `peer_messages`, `procedures` do nothing yet; `task_packets`
-is no longer read).
+Not built: a worktree per member, messages between members, procedures. Their old
+switches (`limits.task_packets`, `member_worktrees`, `peer_messages`, `procedures`) are
+read and dropped.
