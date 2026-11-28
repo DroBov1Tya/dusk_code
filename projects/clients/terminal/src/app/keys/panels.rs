@@ -9,6 +9,7 @@ use crate::app::{
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use dusk_protocol::{
     client::Command,
+    config::bounds::MIN_TEAM_AT_ONCE,
     release::InstallStage,
     thread::{MAX_TEAM_AT_ONCE, PlanFile},
 };
@@ -566,7 +567,7 @@ impl App {
                     edit.at_once = edit
                         .at_once
                         .saturating_add_signed(by)
-                        .clamp(1, MAX_TEAM_AT_ONCE);
+                        .clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE);
                     edit.error = None;
                     return Action::None;
                 }

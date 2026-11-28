@@ -112,15 +112,18 @@ pub fn number_row(
     name: &'static str,
     hint: &'static str,
     value: usize,
+    (min, max): (usize, usize),
     save: impl Fn(usize) -> SettingsRequest + Clone + Send + Sync + 'static,
     reload: impl Fn() + Clone + Send + Sync + 'static,
 ) -> impl IntoView {
     let text = RwSignal::new(value.to_string());
     view! {
         <Row name hint>
-            <input type="number" min="0" prop:value=move || text.get() on:input=move |ev| text.set(event_target_value(&ev)) />
+            <input type="number" min=min.to_string() max=max.to_string() prop:value=move || text.get() on:input=move |ev| text.set(event_target_value(&ev)) />
             <button class="ghost" on:click=move |_| {
                 let Ok(number) = text.get_untracked().trim().parse::<usize>() else { return };
+                let number = number.clamp(min, max);
+                text.set(number.to_string());
                 let (request, reload) = (save(number), reload.clone());
                 run(api::set(request), move |()| reload());
             }>"Save"</button>

@@ -3,7 +3,13 @@
 
 use dusk_protocol::{
     client::Switch as CoreSwitch,
-    config::{ApprovalPolicy, ContextPolicy, ContextPreset},
+    config::{
+        ApprovalPolicy, ContextPolicy, ContextPreset,
+        bounds::{
+            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MODEL_TIMEOUT_SECONDS, MIN_AGENTS_AT_WORK,
+            MIN_ATTEMPTS, MIN_MODEL_TIMEOUT_SECONDS,
+        },
+    },
 };
 use gpui_kit::{
     component::{
@@ -183,15 +189,14 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
             None => body,
         },
         SettingsPage::Advanced => {
-            let body =
-                match ws.settings.clone() {
-                    Some(settings) => {
-                        let agents = settings.max_agents_at_work as u64;
-                        let timeout = u64::from(settings.model_timeout_seconds);
-                        let attempts = u64::from(settings.max_attempts);
-                        let mut web = vec![web_line(ws, cx), web_global_line(ws, cx)];
-                        web.extend(web_address(ws, cx));
-                        body.child(list(
+            let body = match ws.settings.clone() {
+                Some(settings) => {
+                    let agents = settings.max_agents_at_work as u64;
+                    let timeout = u64::from(settings.model_timeout_seconds);
+                    let attempts = u64::from(settings.max_attempts);
+                    let mut web = vec![web_line(ws, cx), web_global_line(ws, cx)];
+                    web.extend(web_address(ws, cx));
+                    body.child(list(
                         [switch_line(
                             "Log files",
                             "Written on this machine only",
@@ -213,7 +218,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                                 ws,
                                 "agents",
                                 agents,
-                                (1, 32),
+                                (MIN_AGENTS_AT_WORK as u64, MAX_AGENTS_AT_WORK as u64),
                                 Limit::Agents,
                                 cx,
                             )),
@@ -222,19 +227,36 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                                 "How long a silent model call waits before it is given up on",
                                 cx,
                             )
-                            .child(stepper(ws, "timeout", timeout, (5, 3600), Limit::Timeout, cx)),
+                            .child(stepper(
+                                ws,
+                                "timeout",
+                                timeout,
+                                (
+                                    u64::from(MIN_MODEL_TIMEOUT_SECONDS),
+                                    u64::from(MAX_MODEL_TIMEOUT_SECONDS),
+                                ),
+                                Limit::Timeout,
+                                cx,
+                            )),
                             line(
                                 "Tries per call",
                                 "Tries of one model call that wrote nothing, the first included",
                                 cx,
                             )
-                            .child(stepper(ws, "attempts", attempts, (1, 20), Limit::Attempts, cx)),
+                            .child(stepper(
+                                ws,
+                                "attempts",
+                                attempts,
+                                (u64::from(MIN_ATTEMPTS), u64::from(MAX_ATTEMPTS)),
+                                Limit::Attempts,
+                                cx,
+                            )),
                         ],
                         cx,
                     ))
-                    }
-                    None => body,
-                };
+                }
+                None => body,
+            };
             body.child(super::uninstall::section(cx))
         }
         SettingsPage::Ai

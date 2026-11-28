@@ -8537,6 +8537,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Brought within `config::bounds`, as every number below.",
           "properties": {
             "MaxAgentsAtWork": {
               "format": "uint",
@@ -8551,7 +8552,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the minutes saved, after the config's bounds.",
+          "description": "Answers with the minutes saved, after the bounds.",
           "properties": {
             "IdleScreenMinutes": {
               "format": "uint32",
@@ -8566,7 +8567,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the seconds saved, after the config's bounds.",
+          "description": "Answers with the seconds saved, after the bounds.",
           "properties": {
             "ModelTimeout": {
               "format": "uint32",
@@ -8581,7 +8582,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the tries saved, after the config's bounds.",
+          "description": "Answers with the tries saved, after the bounds.",
           "properties": {
             "MaxAttempts": {
               "format": "uint32",
@@ -8625,7 +8626,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the characters saved, after the config's bounds.",
+          "description": "Answers with the characters saved, after the bounds.",
           "properties": {
             "WorkHistoryChars": {
               "format": "uint",

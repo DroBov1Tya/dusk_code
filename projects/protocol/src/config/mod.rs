@@ -2,6 +2,7 @@
 //! and the profile.
 
 mod arbiter;
+pub mod bounds;
 mod mcp;
 mod memory;
 mod mention;

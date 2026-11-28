@@ -12,18 +12,19 @@ use crate::config::{
 pub enum SettingsRequest {
     /// Answers with the input limit it gives.
     ContextPolicy(ContextPolicy),
+    /// Brought within `config::bounds`, as every number below.
     MaxAgentsAtWork(usize),
-    /// Answers with the minutes saved, after the config's bounds.
+    /// Answers with the minutes saved, after the bounds.
     IdleScreenMinutes(u32),
-    /// Answers with the seconds saved, after the config's bounds.
+    /// Answers with the seconds saved, after the bounds.
     ModelTimeout(u32),
-    /// Answers with the tries saved, after the config's bounds.
+    /// Answers with the tries saved, after the bounds.
     MaxAttempts(u32),
     /// The share of the input limit, in percent, at which a chat's context is compacted.
     /// Answers with the percent saved, after the bounds of 60 to 80.
     AutoCompactPercent(u64),
     MemoryChars(usize),
-    /// Answers with the characters saved, after the config's bounds.
+    /// Answers with the characters saved, after the bounds.
     WorkHistoryChars(usize),
     Switch {
         switch: Switch,

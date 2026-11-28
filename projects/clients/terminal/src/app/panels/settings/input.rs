@@ -5,7 +5,10 @@ use super::view::{LIMIT_ROWS, PAGE, WHEEL};
 use crate::app::panels::{Panel, step};
 use crate::app::{Action, App, Input};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use dusk_protocol::{client::Command, config::ContextPolicy};
+use dusk_protocol::{
+    client::Command,
+    config::{ContextPolicy, bounds::MAX_IDLE_SCREEN_MINUTES},
+};
 
 impl App {
     pub fn settings_key(&mut self, key: KeyEvent) -> Action {
@@ -161,7 +164,7 @@ impl App {
                 KeyCode::Left | KeyCode::Right | KeyCode::Char('-' | '+'),
             ) => {
                 let minutes = if matches!(key.code, KeyCode::Right | KeyCode::Char('+')) {
-                    view.idle_screen_minutes.saturating_add(1)
+                    (view.idle_screen_minutes + 1).min(MAX_IDLE_SCREEN_MINUTES)
                 } else {
                     view.idle_screen_minutes.saturating_sub(1)
                 };

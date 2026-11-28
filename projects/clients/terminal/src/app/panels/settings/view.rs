@@ -12,6 +12,10 @@ use dusk_protocol::{
     config::{
         ApprovalPolicy, ContextPolicy, ContextPreset, McpInfo, McpState, Memory, Settings,
         ToolInfo, WorkHistory,
+        bounds::{
+            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS,
+            MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_MEMORY_CHARS, MIN_MODEL_TIMEOUT_SECONDS,
+        },
     },
     model::Effort,
     release::Channel,
@@ -81,7 +85,8 @@ pub(super) const LIMIT_ROWS: usize = 1;
 /// The memory's size moves in steps this large, within these bounds.
 pub(super) const MEMORY_STEP: usize = 500;
 
-pub(super) const MEMORY_CHARS: std::ops::RangeInclusive<usize> = 500..=20_000;
+pub(super) const MEMORY_CHARS: std::ops::RangeInclusive<usize> =
+    MIN_MEMORY_CHARS..=MAX_MEMORY_CHARS;
 
 pub(super) const PAGE: usize = 20;
 
@@ -267,9 +272,17 @@ impl SettingsView {
             false => value.saturating_sub(1).max(floor),
         };
         match self.selected {
-            0 => Action::SetAgentLimit(step(self.max_agents_at_work as u32, 1, u32::MAX) as usize),
-            1 => Action::SetModelTimeout(step(self.model_timeout_seconds, 5, 3600)),
-            2 => Action::SetMaxAttempts(step(self.max_attempts, 1, 20)),
+            0 => Action::SetAgentLimit(step(
+                self.max_agents_at_work as u32,
+                MIN_AGENTS_AT_WORK as u32,
+                MAX_AGENTS_AT_WORK as u32,
+            ) as usize),
+            1 => Action::SetModelTimeout(step(
+                self.model_timeout_seconds,
+                MIN_MODEL_TIMEOUT_SECONDS,
+                MAX_MODEL_TIMEOUT_SECONDS,
+            )),
+            2 => Action::SetMaxAttempts(step(self.max_attempts, MIN_ATTEMPTS, MAX_ATTEMPTS)),
             // Right turns it on, left off.
             3 if more != self.auto_compact => Action::Switch {
                 kind: SwitchKind::AutoCompact,

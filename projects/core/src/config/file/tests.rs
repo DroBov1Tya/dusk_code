@@ -636,3 +636,27 @@ fn auto_compaction_is_on_at_eighty_and_kept_within_sixty_to_eighty() {
         assert!(parse(bad).is_err(), "{bad:?}");
     }
 }
+
+/// Sizes an older file could set to anything above zero are brought within the bounds
+/// clients show, so the file still loads.
+#[test]
+fn sizes_outside_their_bounds_load_at_the_nearest_bound() {
+    use dusk_protocol::config::bounds::{
+        MAX_AGENTS_AT_WORK, MAX_MEMORY_CHARS, MIN_AGENTS_AT_WORK, MIN_MEMORY_CHARS,
+    };
+    let high = parse(
+        "limits:\n  max_agents_at_work: 500\nmemory:\n  max_chars: 900000\n\
+         work_history:\n  max_chars: 900000\n",
+    )
+    .unwrap();
+    assert_eq!(high.limits().max_agents_at_work, MAX_AGENTS_AT_WORK);
+    assert_eq!(high.memory().max_chars, MAX_MEMORY_CHARS);
+    assert_eq!(high.work_history().max_chars, MAX_MEMORY_CHARS);
+    let low = parse(
+        "limits:\n  max_agents_at_work: 0\nmemory:\n  max_chars: 0\nwork_history:\n  max_chars: 1\n",
+    )
+    .unwrap();
+    assert_eq!(low.limits().max_agents_at_work, MIN_AGENTS_AT_WORK);
+    assert_eq!(low.memory().max_chars, MIN_MEMORY_CHARS);
+    assert_eq!(low.work_history().max_chars, MIN_MEMORY_CHARS);
+}

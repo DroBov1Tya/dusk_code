@@ -3,7 +3,13 @@
 use crate::ui::{Row, Switch};
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
-    config::Settings,
+    config::{
+        Settings,
+        bounds::{
+            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_IDLE_SCREEN_MINUTES, MAX_MODEL_TIMEOUT_SECONDS,
+            MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_MODEL_TIMEOUT_SECONDS,
+        },
+    },
 };
 use leptos::prelude::*;
 
@@ -20,10 +26,10 @@ pub fn Advanced(
         {move || panel.get().map(|p| {
             let (a, c, d, e, f, g) = (reload.clone(), reload.clone(), reload.clone(), reload.clone(), reload.clone(), reload.clone());
             view! {
-                {number_row("Agents at work", "How many subagents run at once", p.max_agents_at_work, SettingsRequest::MaxAgentsAtWork, a)}
-                {number_row("Model timeout (seconds)", "How long a silent model call waits before it is given up on", p.model_timeout_seconds as usize, |n| SettingsRequest::ModelTimeout(n as u32), c)}
-                {number_row("Tries per call", "Tries of one model call that wrote nothing, the first included", p.max_attempts as usize, |n| SettingsRequest::MaxAttempts(n as u32), d)}
-                {number_row("Idle screen (minutes)", "Before the idle screen of the desktop app", p.idle_screen_minutes as usize, |n| SettingsRequest::IdleScreenMinutes(n as u32), e)}
+                {number_row("Agents at work", "How many subagents run at once", p.max_agents_at_work, (MIN_AGENTS_AT_WORK, MAX_AGENTS_AT_WORK), SettingsRequest::MaxAgentsAtWork, a)}
+                {number_row("Model timeout (seconds)", "How long a silent model call waits before it is given up on", p.model_timeout_seconds as usize, (MIN_MODEL_TIMEOUT_SECONDS as usize, MAX_MODEL_TIMEOUT_SECONDS as usize), |n| SettingsRequest::ModelTimeout(n as u32), c)}
+                {number_row("Tries per call", "Tries of one model call that wrote nothing, the first included", p.max_attempts as usize, (MIN_ATTEMPTS as usize, MAX_ATTEMPTS as usize), |n| SettingsRequest::MaxAttempts(n as u32), d)}
+                {number_row("Idle screen (minutes)", "Before the idle screen of the desktop app", p.idle_screen_minutes as usize, (0, MAX_IDLE_SCREEN_MINUTES as usize), |n| SettingsRequest::IdleScreenMinutes(n as u32), e)}
                 <Row name="Logging" hint="Write logs to the logs folder">
                     <Switch on=p.logging change=move |on| flip(Flag::Logging, on, f.clone()) />
                 </Row>

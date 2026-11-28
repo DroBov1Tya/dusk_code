@@ -327,16 +327,8 @@ fn default_max_agents_at_work() -> usize {
 
 /// Long enough for a reasoning model's pauses, short enough not to hang a turn.
 pub const DEFAULT_MODEL_TIMEOUT_SECONDS: u32 = 120;
-/// The floor and the ceiling a model call's quiet can be set to.
-pub const MIN_MODEL_TIMEOUT_SECONDS: u32 = 5;
-pub const MAX_MODEL_TIMEOUT_SECONDS: u32 = 3600;
-/// One try is a valid choice: the user asked for no retries.
-pub const MIN_ATTEMPTS: u32 = 1;
-pub const MAX_ATTEMPTS: u32 = 20;
-/// Long enough for a router or Wi-Fi to come back; one hour at most, so a turn ends.
+/// Long enough for a router or Wi-Fi to come back.
 pub const DEFAULT_RETRY_UNREACHABLE_SECONDS: u32 = 300;
-pub const MIN_RETRY_UNREACHABLE_SECONDS: u32 = 10;
-pub const MAX_RETRY_UNREACHABLE_SECONDS: u32 = 3600;
 
 fn default_model_timeout_seconds() -> u32 {
     DEFAULT_MODEL_TIMEOUT_SECONDS
@@ -352,18 +344,10 @@ fn default_retry_unreachable_seconds() -> u32 {
 
 /// An hour: a restart in the middle of work resumes it, a chat left for the day asks.
 pub const DEFAULT_RESUME_WITHIN_SECONDS: u32 = 3600;
-/// A minute at least, so a quick restart never asks; a week at most.
-pub const MIN_RESUME_WITHIN_SECONDS: u32 = 60;
-pub const MAX_RESUME_WITHIN_SECONDS: u32 = 7 * 24 * 3600;
 
 fn default_resume_within_seconds() -> u32 {
     DEFAULT_RESUME_WITHIN_SECONDS
 }
-
-/// Two of the same error is normal; the ladder starts later, and stops before a turn
-/// burns itself out.
-pub const MIN_FAILURE_RUNG: u32 = 2;
-pub const MAX_FAILURE_RUNG: u32 = 50;
 
 fn default_failure_note_at() -> u32 {
     3
@@ -405,19 +389,11 @@ fn default_no_progress_replan_at() -> u32 {
     30
 }
 
-/// Steps in a row with nothing new have to span a few at least, and stay well short of a
-/// turn that burns itself out.
-pub const MIN_NO_PROGRESS_STEPS: u32 = 3;
-pub const MAX_NO_PROGRESS_STEPS: u32 = 500;
-
 /// A judge per stall candidate, the look after a redirect waiting longer each time:
 /// three reach far into a turn.
 fn default_loop_judge_calls() -> u32 {
     3
 }
-
-pub const MIN_LOOP_JUDGE_CALLS: u32 = 1;
-pub const MAX_LOOP_JUDGE_CALLS: u32 = 10;
 
 /// Gemini CLI's count: ten times one piece of text within a few hundred characters is
 /// no longer prose.
@@ -425,21 +401,10 @@ fn default_text_loop_repeats() -> u32 {
     10
 }
 
-/// Fewer and a refrain or a list in prose would be cut.
-pub const MIN_TEXT_LOOP_REPEATS: u32 = 5;
-pub const MAX_TEXT_LOOP_REPEATS: u32 = 100;
-
 /// One round that changed nothing can be a look around; three is a goal going nowhere.
 fn default_goal_stall_rounds() -> u32 {
     3
 }
-
-/// Two steps at least, so the result the model is reading is never put away under it.
-pub const MIN_STUB_KEEP_STEPS: u32 = 2;
-pub const MAX_STUB_KEEP_STEPS: u32 = 50;
-/// Below 50 tokens a stub is about as long as the result.
-pub const MIN_STUB_MIN_TOKENS: u64 = 50;
-pub const MAX_STUB_MIN_TOKENS: u64 = 4000;
 
 fn default_stub_keep_steps() -> u32 {
     8
@@ -449,7 +414,6 @@ fn default_stub_min_tokens() -> u64 {
     200
 }
 
-/// Below 2,000 tokens a tail holds about one step; above 64,000 it is most of a window.
 fn default_auto_compact_percent() -> u64 {
     AUTO_COMPACT_PERCENT
 }
@@ -466,23 +430,9 @@ pub fn clamp_auto_compact_percent(percent: u64) -> u64 {
     percent.clamp(MIN_AUTO_COMPACT_PERCENT, MAX_AUTO_COMPACT_PERCENT)
 }
 
-pub const MIN_COMPACT_TAIL_TOKENS: u64 = 2_000;
-pub const MAX_COMPACT_TAIL_TOKENS: u64 = 64_000;
-
 fn default_compact_tail_tokens() -> u64 {
     16_000
 }
-
-/// Members of a team at work at once. The floor keeps a plan able to finish one task.
-pub const MIN_TEAM_AT_ONCE: usize = 1;
-pub const MAX_TEAM_AT_ONCE: usize = 8;
-/// A gate is a check such as a build and its tests; the top is a command's own longest.
-pub const MIN_TEAM_GATE_SECONDS: u64 = 10;
-pub const MAX_TEAM_GATE_SECONDS: u64 = 600;
-pub const MIN_TEAM_MAX_GATE_RUNS: u32 = 1;
-pub const MAX_TEAM_MAX_GATE_RUNS: u32 = 1_000;
-pub const MIN_TEAM_WRAP_SECONDS: u64 = 10;
-pub const MAX_TEAM_WRAP_SECONDS: u64 = 1_800;
 
 fn default_team_at_once() -> usize {
     3
@@ -650,9 +600,6 @@ impl Default for Appearance {
 }
 
 impl Appearance {
-    /// A day is past any idle a user would wait for.
-    pub const MAX_IDLE_SCREEN_MINUTES: u32 = 24 * 60;
-
     pub(super) fn is_default(&self) -> bool {
         *self == Self::default()
     }

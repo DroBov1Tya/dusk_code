@@ -7,7 +7,10 @@ use crate::{
 };
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
-    config::{ContextPolicy, ContextPreset, Settings},
+    config::{
+        ContextPolicy, ContextPreset, Settings,
+        bounds::{MAX_MEMORY_CHARS, MIN_MEMORY_CHARS},
+    },
 };
 use leptos::prelude::*;
 
@@ -29,11 +32,11 @@ pub fn Memory(
                 <Row name="Memory" hint="Notes the agents keep about you and your work">
                     <Switch on=p.memory.enabled change=move |on| flip(Flag::Memory, on, a.clone()) />
                 </Row>
-                {number_row("Memory size", "Characters of memory in each request", p.memory.max_chars, SettingsRequest::MemoryChars, b)}
+                {number_row("Memory size", "Characters of memory in each request", p.memory.max_chars, (MIN_MEMORY_CHARS, MAX_MEMORY_CHARS), SettingsRequest::MemoryChars, b)}
                 <Row name="Work history" hint="A short record of recent work in new chats">
                     <Switch on=p.work_history.enabled change=move |on| flip(Flag::WorkHistory, on, c.clone()) />
                 </Row>
-                {number_row("Work history size", "Characters of history", p.work_history.max_chars, SettingsRequest::WorkHistoryChars, d)}
+                {number_row("Work history size", "Characters of history", p.work_history.max_chars, (MIN_MEMORY_CHARS, MAX_MEMORY_CHARS), SettingsRequest::WorkHistoryChars, d)}
                 <ContextPicker />
             }
         })}
