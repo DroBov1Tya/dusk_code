@@ -38,11 +38,11 @@ pub fn SourcesTab(id: String) -> impl IntoView {
                 fallback=|| view! { <p class="muted">"Nothing is attached to this chat."</p> }>
                 {move || sources.get().into_iter().map(|source| {
                     let state = if source.pinned {
-                        "sent with every request"
+                        "Sent with every message"
                     } else if source.delivered {
-                        "sent once"
+                        "Sent once"
                     } else {
-                        "goes with the next request"
+                        "Goes with your next message"
                     };
                     let about = format!("{} \u{00B7} {state}", size(source.bytes));
                     let (name, opened) = (source.name.clone(), source.clone());

@@ -213,15 +213,15 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             selected,
             removing,
         } => {
-            let room = screen.width.saturating_sub(34).min(44) as usize;
+            let room = screen.width.saturating_sub(48).min(44) as usize;
             let lines = sources
                 .iter()
                 .enumerate()
                 .map(|(index, source)| {
                     let (mark, when) = match (source.pinned, source.delivered) {
-                        (true, _) => (ON, "every message"),
-                        (false, false) => (DOT, "next message"),
-                        (false, true) => (DOT, "kept"),
+                        (true, _) => (ON, "sent with every message"),
+                        (false, false) => (DOT, "goes with your next message"),
+                        (false, true) => (DOT, "sent once"),
                     };
                     selectable(
                         vec![
