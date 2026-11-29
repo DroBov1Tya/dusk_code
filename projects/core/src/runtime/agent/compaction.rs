@@ -291,8 +291,18 @@ impl Agent {
         inbox: &mut Inbox,
     ) -> Result<Result<(String, u64), Stop>> {
         let stub_results = self.config.current().limits().stub_results;
-        // The view the steps send, stubs included, so the provider's cache of them serves.
-        let conversation = Conversation::load(&self.state, &self.thread_id, stub_results).await?;
+        // The view the steps send, stubs and sources included, so the provider's cache of
+        // them serves.
+        let mut conversation =
+            Conversation::load(&self.state, &self.thread_id, stub_results).await?;
+        let scope = self.working_scope();
+        conversation.attached = crate::message::sources::ThreadSources {
+            state: &self.state,
+            workspace: scope.workspace(),
+            thread_id: &self.thread_id,
+        }
+        .attach(&conversation.sources, self.takes_pictures())
+        .await;
         let all = conversation.compactable_through();
         let (through, tail) = match span {
             Span::All => (all, ""),

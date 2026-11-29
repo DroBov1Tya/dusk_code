@@ -65,6 +65,13 @@ impl State {
                 OR response_message_id IN
                     (SELECT message_id FROM messages WHERE thread_id = ?1 AND sequence >= ?2))",
             "DELETE FROM compactions WHERE thread_id = ?1 AND through_sequence >= ?2",
+            // A source only the messages taken back sent goes with the next one again.
+            "UPDATE sources SET delivered = 0 WHERE thread_id = ?1
+                AND file IN (SELECT sent.value FROM messages, json_each(messages.sources_json) sent
+                    WHERE thread_id = ?1 AND sequence >= ?2)
+                AND file NOT IN (SELECT sent.value FROM messages,
+                        json_each(messages.sources_json) sent
+                    WHERE thread_id = ?1 AND sequence < ?2)",
             "DELETE FROM messages WHERE thread_id = ?1 AND sequence >= ?2",
             // The numbers of the messages gone are given again: their successors are
             // looked through for links to pull requests.

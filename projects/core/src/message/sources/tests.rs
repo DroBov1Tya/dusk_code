@@ -4,8 +4,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use dusk_protocol::thread::wrap;
 use image::ImageFormat;
 
+use std::collections::HashMap;
+
 use super::{
-    FOLDER, ThreadSources,
+    FOLDER, Sent, SourceBlock, ThreadSources,
     paths::file_paths,
     picture,
     picture::{Kept, MAX_PICTURE_EDGE, PictureKey},
@@ -48,10 +50,43 @@ async fn an_uploaded_picture_must_be_a_small_png_or_jpeg_with_a_plain_name() {
     assert!(!kept.file.contains('/'));
 }
 
+/// What a message that took every source of the chat in full adds; none without one.
+async fn block(sources: &ThreadSources<'_>, with_pictures: bool) -> Option<SourceBlock> {
+    let all = sources.state.sources(sources.thread_id).await.unwrap();
+    if all.is_empty() {
+        return None;
+    }
+    let all = all
+        .into_iter()
+        .map(|source| Sent {
+            source,
+            again: false,
+        })
+        .collect();
+    let sent = HashMap::from([("message".to_owned(), all)]);
+    sources.attach(&sent, with_pictures).await.remove("message")
+}
+
+/// The files of the sources each of the thread's user messages took, in order.
+async fn taken(state: &crate::state::State) -> Vec<Vec<String>> {
+    let (messages, sent) = state.context_messages_sent("thread", 0).await.unwrap();
+    let sent = state.sent_sources("thread", sent).await.unwrap();
+    messages
+        .iter()
+        .map(|message| {
+            sent.get(&message.message_id)
+                .map(|sources| sources.iter().map(|source| source.name.clone()).collect())
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
 #[tokio::test]
 async fn a_source_goes_once_unless_pinned_and_a_paste_leaves_the_message() {
     let state = temp_state("sources").await;
     state.create_thread("thread", "test").await.unwrap();
+    let agent = state.create_agent_thread("agent", "thread", "general", "Ember-0c");
+    agent.await.unwrap();
     let workspace = temp_dir("sources-workspace");
     let sources = ThreadSources {
         state: &state,
@@ -64,31 +99,63 @@ async fn a_source_goes_once_unless_pinned_and_a_paste_leaves_the_message() {
         .await
         .unwrap();
     assert!(!kept.contains("SECRET BODY") && kept.contains("pasted-1.txt"));
+    let send = async |text: &str, user: bool| {
+        let pending = match user {
+            true => state.add_user_pending("thread", text).await.unwrap(),
+            false => state.add_pending("thread", text).await.unwrap(),
+        };
+        state.admit_pending("thread", &pending).await.unwrap();
+    };
 
-    let first = sources.block(true).await.unwrap().unwrap();
-    assert!(first.text.contains("SECRET BODY"));
-    assert_eq!(first.first_time.len(), 1);
-    state
-        .mark_sources_delivered(&first.first_time)
-        .await
-        .unwrap();
-
-    let second = sources.block(true).await.unwrap().unwrap();
-    assert!(!second.text.contains("SECRET BODY") && second.text.contains("pasted-1.txt"));
-    assert!(second.first_time.is_empty());
-
+    send(&kept, true).await;
+    assert!(state.sources("thread").await.unwrap()[0].delivered);
+    send("again", true).await;
     let id = state.sources("thread").await.unwrap().remove(0).source_id;
     state.pin_source("thread", &id, true).await.unwrap();
-    let pinned = sources.block(true).await.unwrap().unwrap();
-    assert!(pinned.text.contains("SECRET BODY"));
+    // The goal's next round and another agent's message take nothing.
+    send("goal round", false).await;
+    let agent = state
+        .add_pending_from("thread", "from an agent", Some("agent"))
+        .await
+        .unwrap();
+    state.admit_pending("thread", &agent).await.unwrap();
+    send("pinned", true).await;
+    let pasted = || vec!["pasted-1.txt".to_owned()];
+    assert_eq!(
+        taken(&state).await,
+        [pasted(), vec![], vec![], vec![], pasted()]
+    );
+    let full = block(&sources, true).await.unwrap();
+    assert!(full.text.contains("SECRET BODY"));
 
     sources.remove(&id).await.unwrap();
-    let empty = sources.block(true).await.unwrap();
-    assert!(empty.is_none());
+    assert!(block(&sources, true).await.is_none());
+    assert!(taken(&state).await.iter().all(Vec::is_empty));
     assert_eq!(
         std::fs::read_dir(workspace.join(FOLDER)).unwrap().count(),
         0
     );
+}
+
+/// A message taken back hands its sources to the one sent in its place.
+#[tokio::test]
+async fn an_undone_message_gives_back_its_sources() {
+    let state = temp_state("sources-undo").await;
+    state.create_thread("thread", "test").await.unwrap();
+    let workspace = temp_dir("sources-undo-workspace");
+    let sources = ThreadSources {
+        state: &state,
+        workspace: &workspace,
+        thread_id: "thread",
+    };
+    let kept = sources.keep_pasted_blocks(&wrap("BODY")).await.unwrap();
+    let pending = state.add_user_pending("thread", &kept).await.unwrap();
+    let message = state.admit_pending("thread", &pending).await.unwrap();
+    state.undo_from("thread", message.sequence).await.unwrap();
+    assert!(!state.sources("thread").await.unwrap()[0].delivered);
+    let pending = state.add_user_pending("thread", &kept).await.unwrap();
+    state.admit_pending("thread", &pending).await.unwrap();
+    assert_eq!(taken(&state).await, [vec!["pasted-1.txt".to_owned()]]);
 }
 
 #[tokio::test]
@@ -133,7 +200,7 @@ async fn a_mention_brings_its_text_once_and_unsent_files_stay_home() {
         .map(|source| source.name)
         .collect();
     assert_eq!(names, ["me.md", "cv.txt", "video_1.md"]);
-    let block = sources.block(true).await.unwrap().unwrap();
+    let block = block(&sources, true).await.unwrap();
     assert!(block.text.contains("SCRIPT") && !block.text.contains("PRIVATE"));
 }
 
@@ -240,15 +307,15 @@ async fn a_picture_goes_to_a_model_that_takes_it_and_is_named_otherwise() {
         thread_id: "thread",
     };
     sources.store("shot.png", &png(16)).await.unwrap();
-    let seen = sources.block(true).await.unwrap().unwrap();
+    let seen = block(&sources, true).await.unwrap();
     assert_eq!(seen.pictures.len(), 1);
     assert!(matches!(
-        seen.message(),
+        seen.message(String::new()),
         ChatMessage::UserWithPictures { .. }
     ));
-    let named = sources.block(false).await.unwrap().unwrap();
+    let named = block(&sources, false).await.unwrap();
     assert!(named.pictures.is_empty() && named.text.contains("cannot see"));
-    assert!(matches!(named.message(), ChatMessage::User(_)));
+    assert!(matches!(named.message(String::new()), ChatMessage::User(_)));
 }
 
 fn gray_png(edge: u32, shade: u8) -> Vec<u8> {
@@ -275,10 +342,10 @@ async fn a_picture_made_smaller_is_kept_and_sent_the_same_until_its_file_changes
     let path = workspace.join(FOLDER).join(&source.file);
     let key = PictureKey::of(&path).await.unwrap();
 
-    let once = sources.block(true).await.unwrap().unwrap();
+    let once = block(&sources, true).await.unwrap();
     assert_eq!(once.pictures, vec![made.clone()]);
     assert_eq!(super::picture::KEPT.get(&key), Some(made.clone()));
-    let again = sources.block(true).await.unwrap().unwrap();
+    let again = block(&sources, true).await.unwrap();
     assert_eq!(again.pictures, vec![made.clone()]);
     assert_eq!(again.text, once.text);
 
@@ -289,14 +356,14 @@ async fn a_picture_made_smaller_is_kept_and_sent_the_same_until_its_file_changes
         base64: "marker".into(),
     };
     super::picture::KEPT.put(key.clone(), marker.clone());
-    let kept = sources.block(true).await.unwrap().unwrap();
+    let kept = block(&sources, true).await.unwrap();
     assert_eq!(kept.pictures, vec![marker]);
     assert_eq!(kept.text, once.text);
 
     // Another picture in the same file is made anew.
     let second = gray_png(1900, 200);
     std::fs::write(&path, &second).unwrap();
-    let changed = sources.block(true).await.unwrap().unwrap();
+    let changed = block(&sources, true).await.unwrap();
     assert_eq!(changed.pictures, vec![picture(&second).unwrap()]);
     assert_ne!(changed.pictures[0], made);
 }
@@ -324,7 +391,7 @@ async fn a_picture_replaced_with_the_same_length_and_time_is_made_again() {
     let source = sources.store("shot.png", &first).await.unwrap();
     let path = workspace.join(FOLDER).join(&source.file);
     let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
-    let once = sources.block(true).await.unwrap().unwrap();
+    let once = block(&sources, true).await.unwrap();
     assert_eq!(once.pictures, vec![picture(&first).unwrap()]);
 
     // Rewritten in place, and by a rename over it, each time with the old time back.
@@ -339,7 +406,7 @@ async fn a_picture_replaced_with_the_same_length_and_time_is_made_again() {
         std::fs::metadata(&path).unwrap().modified().unwrap(),
         modified
     );
-    let rewritten = sources.block(true).await.unwrap().unwrap();
+    let rewritten = block(&sources, true).await.unwrap();
     assert_eq!(rewritten.pictures, vec![picture(&second).unwrap()]);
 
     let beside = path.with_extension("new");
@@ -351,7 +418,7 @@ async fn a_picture_replaced_with_the_same_length_and_time_is_made_again() {
         .set_modified(modified)
         .unwrap();
     std::fs::rename(&beside, &path).unwrap();
-    let renamed = sources.block(true).await.unwrap().unwrap();
+    let renamed = block(&sources, true).await.unwrap();
     assert_eq!(renamed.pictures, vec![picture(&first).unwrap()]);
 }
 

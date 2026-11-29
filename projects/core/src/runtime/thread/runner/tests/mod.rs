@@ -479,6 +479,7 @@ mod shaped;
 mod shrink;
 mod simulator;
 mod skills;
+mod sources;
 mod stubs;
 mod tail;
 mod together;

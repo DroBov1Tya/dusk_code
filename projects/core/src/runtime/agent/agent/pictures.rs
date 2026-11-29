@@ -81,7 +81,7 @@ impl Agent {
         }
     }
 
-    pub(super) fn takes_pictures(&self) -> bool {
+    pub(crate) fn takes_pictures(&self) -> bool {
         let refused = self.pictures_refused.lock();
         let current = self.model.current();
         current.is_none_or(|choice| refused.as_ref() != Some(&choice.model.id))

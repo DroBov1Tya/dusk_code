@@ -1,9 +1,11 @@
 //! The record of what is attached to a chat; the files are in its workspace.
 
-use anyhow::{Context, Result};
-use sqlx::{Row, sqlite::SqliteRow};
+use std::collections::HashMap;
 
-use super::{State, timestamp_ms};
+use anyhow::{Context, Result};
+use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
+
+use super::{Message, State, timestamp_ms};
 
 pub use dusk_protocol::thread::Source;
 
@@ -118,14 +120,60 @@ impl State {
         .context("list the plans")
     }
 
-    pub async fn mark_sources_delivered(&self, ids: &[String]) -> Result<()> {
-        for id in ids {
-            sqlx::query("UPDATE sources SET delivered = 1 WHERE source_id = ?")
-                .bind(id)
-                .execute(&self.pool)
-                .await
-                .context("mark the source delivered")?;
+    /// The sources each message took to the model, by message ID, from the files
+    /// `context_messages_sent` read. A source removed since is left out.
+    pub async fn sent_sources(
+        &self,
+        thread_id: &str,
+        sent: HashMap<String, Vec<String>>,
+    ) -> Result<HashMap<String, Vec<Source>>> {
+        if sent.is_empty() {
+            return Ok(HashMap::new());
         }
-        Ok(())
+        let kept = self.sources(thread_id).await?;
+        let mut carried = HashMap::new();
+        for (message_id, files) in sent {
+            let sources: Vec<Source> = kept
+                .iter()
+                .filter(|source| files.contains(&source.file))
+                .cloned()
+                .collect();
+            if !sources.is_empty() {
+                carried.insert(message_id, sources);
+            }
+        }
+        Ok(carried)
     }
+}
+
+/// Gives the user's `message` the chat's sources it takes to the model: each pinned one,
+/// and each not sent yet that was attached by `sent_at`, when the user sent it. They are
+/// marked sent, so no later message takes an unpinned one again.
+pub(super) async fn send_with(
+    transaction: &mut Transaction<'_, Sqlite>,
+    thread_id: &str,
+    message: &Message,
+    sent_at: i64,
+) -> Result<()> {
+    let files: Vec<String> = sqlx::query_scalar(
+        "UPDATE sources SET delivered = 1
+         WHERE thread_id = ? AND (pinned = 1 OR (delivered = 0 AND created_at <= ?))
+         RETURNING file",
+    )
+    .bind(thread_id)
+    .bind(sent_at)
+    .fetch_all(&mut **transaction)
+    .await
+    .context("mark the sources sent")?;
+    if files.is_empty() {
+        return Ok(());
+    }
+    let json = serde_json::to_string(&files).context("encode the sources sent")?;
+    sqlx::query("UPDATE messages SET sources_json = ? WHERE message_id = ?")
+        .bind(json)
+        .bind(&message.message_id)
+        .execute(&mut **transaction)
+        .await
+        .context("store the sources sent")?;
+    Ok(())
 }
