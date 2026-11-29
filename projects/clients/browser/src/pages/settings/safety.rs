@@ -21,16 +21,29 @@ pub fn Safety(
 ) -> impl IntoView {
     let status = state().status;
     // Auto's arbiter means nothing under another mode, so it shows only under Auto.
-    let auto =
-        move || status.with(|s| s.as_ref().map(|s| s.approvals)) == Some(ApprovalPolicy::Arbiter);
+    // Memos, so a status or settings push that changes something else does not remount
+    // the form and drop what the user typed and has not saved yet.
+    let auto = Memo::new(move |_| {
+        status.with(|s| s.as_ref().map(|s| s.approvals)) == Some(ApprovalPolicy::Arbiter)
+    });
+    let form = Memo::new(move |_| {
+        auto.get()
+            .then(|| {
+                panel.with(|p| {
+                    p.as_ref()
+                        .map(|p| (p.arbiter.clone(), p.arbiter_default_prompt.clone()))
+                })
+            })
+            .flatten()
+    });
     view! {
         <h2>"Safety"</h2>
         <p class="muted">"What the agents may do without asking."</p>
         {move || panel.get().map(|p| view! {
             <Section title="Approvals">{choices(p.sandbox, true)}</Section>
         })}
-        {move || auto().then(|| panel.get()).flatten().map(|p| {
-            view! { <ArbiterForm saved=p.arbiter default=p.arbiter_default_prompt reload=reload.clone() /> }
+        {move || form.get().map(|(saved, default)| {
+            view! { <ArbiterForm saved default reload=reload.clone() /> }
         })}
     }
 }
