@@ -3,7 +3,7 @@
 use crate::{
     api,
     state::state,
-    ui::{Row, Section, Switch, run},
+    ui::{Section, Switch, run},
 };
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
@@ -11,7 +11,9 @@ use dusk_protocol::{
     thread::{MAX_AUTO_COMPACT_PERCENT, MIN_AUTO_COMPACT_PERCENT},
 };
 
+use super::Setting;
 use super::flip;
+use dusk_protocol::config::SettingRow;
 use leptos::prelude::*;
 
 #[component]
@@ -54,10 +56,10 @@ fn AutoCompaction(
     let flipped = reload.clone();
     view! {
         <div class="compaction">
-            <Row name="Auto-compaction" hint="Summarize older messages when the context fills up">
+            <Setting row=SettingRow::AutoCompact>
                 <Switch on change=move |on| flip(Flag::AutoCompact, on, flipped.clone()) />
-            </Row>
-            <Row name="Compact at" hint="How full the context gets before it is summarized">
+            </Setting>
+            <Setting row=SettingRow::CompactAt>
                 <input type="range" min=MIN_AUTO_COMPACT_PERCENT.to_string()
                     max=MAX_AUTO_COMPACT_PERCENT.to_string() step="1" disabled=!on
                     aria-label="Compact at"
@@ -69,7 +71,7 @@ fn AutoCompaction(
                         run(api::number(request), move |_| reload());
                     } />
                 <span class="range-value" class:muted=!on>{move || format!("{}%", shown.get())}</span>
-            </Row>
+            </Setting>
             {(!on).then(|| view! { <p class="row-warning">"Chats will stop when the context fills up."</p> })}
         </div>
     }

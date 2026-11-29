@@ -1,10 +1,12 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
+use super::Setting;
 use crate::{
     api,
     state::state,
     ui::{Row, Switch, run, size},
 };
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::{Answer, Command, SettingsRequest, Switch as Flag},
     config::Settings,
@@ -76,10 +78,10 @@ pub fn Updates(
         {move || panel.get().map(|p| {
             let reload = reload.clone();
             view! {
-                <Row name="Dev channel" hint="Updates from the development channel">
+                <Setting row=SettingRow::DevBuilds>
                     <Switch on=p.update_channel == Channel::Dev
                         change=move |on| flip(Flag::DevChannel, on, reload.clone()) />
-                </Row>
+                </Setting>
             }
         })}
     }

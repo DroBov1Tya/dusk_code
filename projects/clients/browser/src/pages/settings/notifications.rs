@@ -1,9 +1,8 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
-use crate::{
-    state::state,
-    ui::{Row, Switch},
-};
+use super::Setting;
+use crate::{state::state, ui::Switch};
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{client::Switch as Flag, config::Settings};
 use leptos::prelude::*;
 
@@ -22,12 +21,12 @@ pub fn Notifications(
         {move || status.get().map(|s| {
             let (a, b) = (reload.clone(), reload.clone());
             view! {
-                <Row name="Notifications" hint="A system notice when a chat needs you">
+                <Setting row=SettingRow::Notifications>
                     <Switch on=s.notifications change=move |on| flip(Flag::Notifications, on, a.clone()) />
-                </Row>
-                <Row name="Sounds" hint="A short sound with it">
+                </Setting>
+                <Setting row=SettingRow::Sound>
                     <Switch on=s.sound_notifications change=move |on| flip(Flag::SoundNotifications, on, b.clone()) />
-                </Row>
+                </Setting>
             }
         })}
     }

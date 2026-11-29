@@ -3,11 +3,11 @@
 use crate::{
     api,
     state::{View, state},
-    ui::{Icon, IconName, Row, run},
+    ui::{Icon, IconName, run},
 };
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
-    config::Settings,
+    config::{SettingRow, Settings},
 };
 use leptos::prelude::*;
 
@@ -50,22 +50,36 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
     let panel = RwSignal::new(None::<Settings>);
     let reload = move || run(api::settings_panel(), move |p| panel.set(Some(p)));
     reload();
+    provide_context(marks::Marks {
+        panel,
+        reload: Callback::new(move |()| reload()),
+    });
+    let searching = move || !marks::query().with(|q| q.trim().is_empty());
     view! {
         <div class="settings">
             <nav class="settings-nav" aria-label="Settings">
+                <Search has=|page| icon(page).is_some() />
+                <Show when=move || !searching()>
                 {SettingsGroup::ALL.map(|group| view! {
                     <div class="nav-group">{group.label()}</div>
                     {Page::ALL.into_iter().filter(|p| p.group() == group).filter_map(|p| Some((p, icon(p)?))).map(|(p, icon)| view! {
                         <button class="nav-item" class:active=move || p == page
                             aria-current=move || (p == page).then_some("page")
-                            on:click=move |_| app.show(View::Settings(p))>
+                            on:click=move |_| {
+                                marks::focus().set(None);
+                                app.show(View::Settings(p));
+                            }>
                             <Icon name=icon />{p.label()}
                         </button>
                     }).collect_view()}
                 })}
+                </Show>
             </nav>
             <div class="page">
-                <h2>{page.label()}</h2>
+                <div class="page-head">
+                    <h2>{page.label()}</h2>
+                    <PageReset page />
+                </div>
                 <p class="muted">{page.about()}</p>
                 <Show when=move || reads_panel(page) && panel.with(Option::is_none)>
                     <p class="muted">"Loading settings..."</p>
@@ -115,6 +129,7 @@ mod advanced;
 mod appearance;
 mod chat;
 mod limits;
+mod marks;
 mod memory;
 mod model;
 mod model_tiers;
@@ -129,6 +144,8 @@ use advanced::Advanced;
 use appearance::Appearance;
 use chat::ChatPage;
 use limits::Limits;
+pub use marks::Setting;
+use marks::{PageReset, Search};
 use memory::Memory;
 use model::ModelPage;
 use notifications::Notifications;
@@ -140,8 +157,7 @@ use version_control::VersionControl;
 /// A row with a number to save: the limits, the memory sizes and the idle screen. A
 /// number outside its bounds is refused with the reason, not brought in silently.
 pub fn number_row(
-    name: &'static str,
-    hint: &'static str,
+    row: SettingRow,
     value: usize,
     (min, max): (usize, usize),
     save: impl Fn(usize) -> SettingsRequest + Clone + Send + Sync + 'static,
@@ -149,8 +165,9 @@ pub fn number_row(
 ) -> impl IntoView {
     let app = state();
     let text = RwSignal::new(value.to_string());
+    let name = row.label();
     view! {
-        <Row name hint>
+        <Setting row>
             <input type="number" min=min.to_string() max=max.to_string() prop:value=move || text.get() on:input=move |ev| text.set(event_target_value(&ev)) />
             <button class="ghost" on:click=move |_| {
                 let typed = text.get_untracked();
@@ -167,6 +184,6 @@ pub fn number_row(
                     reload();
                 });
             }>"Save"</button>
-        </Row>
+        </Setting>
     }
 }

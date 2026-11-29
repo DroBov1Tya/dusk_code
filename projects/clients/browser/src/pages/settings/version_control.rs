@@ -1,9 +1,8 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
-use crate::{
-    api,
-    ui::{Row, run},
-};
+use super::Setting;
+use crate::{api, ui::run};
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{client::SettingsRequest, config::Settings};
 use leptos::prelude::*;
 
@@ -17,13 +16,13 @@ pub fn VersionControl(
             let reload = reload.clone();
             let prefix = RwSignal::new(p.version_control.branch_prefix.clone());
             view! {
-                <Row name="Branch prefix" hint="Such as dusk/ ; empty adds none">
+                <Setting row=SettingRow::BranchPrefix>
                     <input prop:value=move || prefix.get() on:input=move |ev| prefix.set(event_target_value(&ev)) />
                     <button class="ghost" on:click=move |_| {
                         let (value, reload) = (prefix.get_untracked(), reload.clone());
                         run(api::set(SettingsRequest::BranchPrefix(value)), move |()| reload());
                     }>"Save"</button>
-                </Row>
+                </Setting>
             }
         })}
     }

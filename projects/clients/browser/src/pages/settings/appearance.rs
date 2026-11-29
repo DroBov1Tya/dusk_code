@@ -4,6 +4,7 @@ use crate::{
     state::state,
     ui::{Icon, IconName, Section, theme::THEMES},
 };
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{client::SettingsRequest, config::bounds::MAX_IDLE_SCREEN_MINUTES};
 use leptos::prelude::*;
 
@@ -33,7 +34,7 @@ pub fn Appearance() -> impl IntoView {
             </div>
         </Section>
         {move || idle.get().map(|idle| {
-            number_row("Idle screen (minutes)", "Before the mist of the desktop app and the idle screen of the terminal; 0 is off", idle as usize, (0, MAX_IDLE_SCREEN_MINUTES as usize), |n| SettingsRequest::IdleScreenMinutes(n as u32), || ())
+            number_row(SettingRow::IdleMinutes, idle as usize, (0, MAX_IDLE_SCREEN_MINUTES as usize), |n| SettingsRequest::IdleScreenMinutes(n as u32), || ())
         })}
     }
 }

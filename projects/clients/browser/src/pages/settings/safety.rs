@@ -1,11 +1,13 @@
 //! Settings > Approvals: the approval mode as one choice, and under Auto its arbiter: the
 //! model it judges on and its review prompt.
 
+use super::Setting;
 use crate::{
     api,
     state::state,
-    ui::{Row, Section, run},
+    ui::{Section, run},
 };
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::SettingsRequest,
     config::{ApprovalPolicy, Arbiter, MAX_ARBITER_PROMPT_CHARS, Settings},
@@ -71,10 +73,10 @@ fn ArbiterForm(
     let reset_reload = reload.clone();
     view! {
         <Section title="Auto mode">
-            <Row name="Model" hint="Judges the approvals; empty uses the chat's">
+            <Setting row=SettingRow::ArbiterModel>
                 <input class="wide" placeholder="the chat's model" aria-label="Arbiter model"
                     prop:value=move || model.get() on:input=move |ev| model.set(event_target_value(&ev)) />
-            </Row>
+            </Setting>
             <label class="arbiter-field">
                 <span>"Review prompt"</span>
                 <span class="muted small">{format!(

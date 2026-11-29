@@ -1,11 +1,13 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
+use super::Setting;
 use crate::{
     api,
     chat::data::now_ms,
     state::state,
-    ui::{Row, Section, Switch, confirm, run},
+    ui::{Section, Switch, confirm, run},
 };
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::{Answer, Command, SettingsRequest},
     config::{ContextPolicy, ContextPreset, ProviderKind, is_model_name},
@@ -84,12 +86,12 @@ pub fn ModelPage() -> impl IntoView {
         <Section title="Model">
             <input type="search" placeholder="Find a model" aria-label="Find a model"
                 prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
-            <Row name="Model" hint="The models the chat's menu offers; hidden ones are left out">
+            <Setting row=SettingRow::Model>
                 <select aria-label="Model" on:change=move |ev| choose(event_target_value(&ev))>
                     {move || model_options(providers.get(), current.get(), query.get())}
                 </select>
-            </Row>
-            <Row name="Effort" hint="How hard the model thinks">
+            </Setting>
+            <Setting row=SettingRow::Effort>
                 <select aria-label="Effort" prop:value=move || effort().map(|e| e.name()).unwrap_or("default") on:change=move |ev| {
                     let level = Some(event_target_value(&ev));
                     let thread_id = chat_id.get_value();
@@ -98,14 +100,14 @@ pub fn ModelPage() -> impl IntoView {
                     <option value="default">"default"</option>
                     {Effort::ALL.map(|e| view! { <option value=e.name()>{e.name()}</option> })}
                 </select>
-            </Row>
+            </Setting>
             <ContextPicker />
-            <Row name="Use a model by name" hint="For providers that don't list their models">
+            <Setting row=SettingRow::ModelByName>
                 <input class="wide" placeholder="provider/model" aria-label="Model by name"
                     prop:value=move || typed.get() on:input=move |ev| typed.set(event_target_value(&ev))
                     on:keydown=move |ev| if ev.key() == "Enter" { use_typed() } />
                 <button class="ghost" on:click=move |_| use_typed()>"Use"</button>
-            </Row>
+            </Setting>
         </Section>
         <Section title="Providers">
             <Show when=move || busy.get()><p class="muted">"Checking the providers…"</p></Show>
@@ -351,7 +353,7 @@ pub fn ContextPicker() -> impl IntoView {
         _ => "Manual".to_owned(),
     };
     view! {
-        <Row name="Context size" hint="The largest request to the model">
+        <Setting row=SettingRow::ContextWindow>
             {move || typed.get().map(|text| view! {
                 <input type="number" min="1" step="1000" aria-label="Context tokens" prop:value=text
                     on:input=move |ev| typed.set(Some(event_target_value(&ev)))
@@ -374,6 +376,6 @@ pub fn ContextPicker() -> impl IntoView {
                     }
                 }>"Edit"</button>
             })}
-        </Row>
+        </Setting>
     }
 }

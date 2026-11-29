@@ -1,10 +1,12 @@
 //! Settings > Advanced: logs, traces and what a chat records, in titled groups.
 
+use super::Setting;
 use crate::{
     api,
     state::state,
-    ui::{Row, Section, Switch, run},
+    ui::{Section, Switch, run},
 };
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
     config::Settings,
@@ -29,12 +31,12 @@ pub fn Advanced(
             };
             view! {
                 <Section title="Logging">
-                    <Row name="Log files" hint="Written on the machine the core runs on. Off, no traces are sent either">
+                    <Setting row=SettingRow::LogFiles>
                         <Switch on=p.logging change=move |on| flip(Flag::Logging, on, logs.clone()) />
-                    </Row>
+                    </Setting>
                 </Section>
                 <Section title="Telemetry">
-                    <Row name="Traces" hint=hint>
+                    <Setting row=SettingRow::Traces hint=hint>
                         <input type="url" placeholder="https://collector.example.com"
                             prop:value=move || endpoint.get() on:input=move |ev| endpoint.set(event_target_value(&ev)) />
                         <button class="ghost" on:click=move |_| {
@@ -46,15 +48,15 @@ pub fn Advanced(
                                 saved();
                             });
                         }>"Save"</button>
-                    </Row>
+                    </Setting>
                 </Section>
                 <Section title="Thread record">
-                    <Row name="Keep reasoning" hint="Chats keep the model's reasoning and tool calls. Off, only its answers">
+                    <Setting row=SettingRow::KeepReasoning>
                         <Switch on=p.record_reasoning change=move |on| flip(Flag::RecordReasoning, on, reasoning.clone()) />
-                    </Row>
-                    <Row name="Record file changes" hint="Files a command changes are noted with their diffs, for the changes list">
+                    </Setting>
+                    <Setting row=SettingRow::RecordChanges>
                         <Switch on=p.record_changes change=move |on| flip(Flag::RecordChanges, on, changes.clone()) />
-                    </Row>
+                    </Setting>
                 </Section>
             }
         })}

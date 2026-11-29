@@ -458,6 +458,16 @@ a { text-underline-offset: 3px; }
 .settings-nav .glyph { color: var(--muted); }
 .settings-nav .nav-group { font-size: 11px; color: var(--muted); padding: var(--s3) 10px var(--s1); }
 .settings-nav .nav-group:first-child { padding-top: 0; }
+/* The settings search, its hits, and the marks a row gets: a dot when changed, a reset on
+   hover, and a light while a hit points at it. */
+.settings-search { margin: 0 2px 8px; }
+.settings-nav .nav-hit { flex-direction: column; align-items: flex-start; gap: 0; padding-top: 6px; padding-bottom: 6px; }
+.settings-nav .nav-hit .muted { font-size: 12px; }
+.nav-empty { padding: 4px 10px; font-size: 13px; }
+.changed-dot { display: inline-block; width: 6px; height: 6px; margin-left: 8px; vertical-align: middle; border-radius: 50%; background: var(--accent); }
+.row.setting .reset { opacity: 0; }
+.row.setting:hover .reset, .row.setting .reset:focus-visible { opacity: 1; }
+.row.setting.lit { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .settings-nav .nav-item:hover { background: var(--surface); }
 .settings-nav .nav-item.active {
   background: var(--raised); box-shadow: inset 2px 0 var(--accent); color: var(--fg);

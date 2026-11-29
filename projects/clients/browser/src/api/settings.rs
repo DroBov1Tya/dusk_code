@@ -39,3 +39,8 @@ pub async fn set_secret(name: String, value: String) -> Res<()> {
     let value = Secret(value);
     set(SettingsRequest::SetSecret { name, value }).await
 }
+
+/// Removes these keys of `config.yml`, so each takes its default.
+pub async fn reset_settings(keys: Vec<String>) -> Res<()> {
+    set(SettingsRequest::Reset(keys)).await
+}
