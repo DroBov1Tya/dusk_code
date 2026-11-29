@@ -8,9 +8,10 @@ use std::{
 
 use gpui_kit::{component::ActiveTheme, *};
 
+use super::selectable;
 use crate::{
     pages::chat::{links, transcript::Picture},
-    ui::Type,
+    ui::{Type, widgets},
     workspace::Workspace,
 };
 
@@ -70,7 +71,7 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
             div()
                 .text_lg()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(title.clone()),
+                .child(selectable(format!("picture-title-{id}"), title)),
         );
     }
     if let Some(description) = &image.description {
@@ -83,7 +84,18 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
     if image.title.is_none() && image.description.is_none() {
         text = text.child(div().meta().text_color(muted).child("Picture"));
     }
+    // Its words copy whole, from a button that comes up under the pointer.
+    let group = SharedString::from(format!("picture-row-{id}"));
+    if !image.text.is_empty() {
+        text = text.child(widgets::copy(
+            SharedString::from(format!("picture-copy-{id}")),
+            &group,
+            &image.text,
+            cx,
+        ));
+    }
     div()
+        .group(group)
         .flex()
         .flex_row()
         .gap_5()

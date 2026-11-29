@@ -651,10 +651,18 @@ impl Transcript {
             Entry::Suggestion(card) => card_text(card),
             Entry::Proposal { proposal, .. } => format!("{}\n{}", proposal.title, proposal.brief),
             Entry::Run { card, .. } => format!("{} \u{00B7} {}", card.title, card.line()),
-            Entry::Tool { tool, .. } => match tool.state {
-                ToolState::Running => tool.arguments.clone(),
-                _ => tool.output.clone(),
-            },
+            // The pictures a step showed copy with it: their titles and captions.
+            Entry::Tool { tool, pictures, .. } => {
+                let said = match tool.state {
+                    ToolState::Running => tool.arguments.clone(),
+                    _ => tool.output.clone(),
+                };
+                std::iter::once(said)
+                    .chain(pictures.iter().map(Card::text))
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n\n")
+            }
         })
     }
 

@@ -81,6 +81,8 @@ pub struct Picture {
     pub id: String,
     pub title: Option<String>,
     pub description: Option<String>,
+    /// What its copy button copies: the title over the description.
+    pub text: String,
 }
 
 impl From<&Card> for Picture {
@@ -89,6 +91,7 @@ impl From<&Card> for Picture {
             id: artifact.id.clone(),
             title: artifact.title.clone(),
             description: artifact.description.clone(),
+            text: artifact.text(),
         }
     }
 }
