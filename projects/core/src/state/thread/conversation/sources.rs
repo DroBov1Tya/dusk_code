@@ -129,3 +129,114 @@ impl State {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::{state::State, testing::temp_dir};
+
+    /// A database from 0.78.0, where every source named plan.md was taken for a plan.
+    async fn marked_by_0058(path: &std::path::Path) {
+        let older: Vec<_> = sqlx::migrate!("src/state/db/migrations")
+            .iter()
+            .filter(|migration| migration.version <= 58)
+            .cloned()
+            .collect();
+        let migrator = sqlx::migrate::Migrator {
+            migrations: std::borrow::Cow::Owned(older),
+            ..sqlx::migrate::Migrator::DEFAULT
+        };
+        tokio::fs::create_dir_all(path.parent().unwrap())
+            .await
+            .unwrap();
+        let options = sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(path)
+            .create_if_missing(true)
+            .foreign_keys(true);
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await
+            .unwrap();
+        migrator.run(&pool).await.unwrap();
+        let mut sequence = 0;
+        for (thread, called, attached) in [
+            ("tool", true, false),
+            ("attached", true, true),
+            ("editor", false, false),
+        ] {
+            sqlx::query("INSERT INTO threads (id, source, created_at) VALUES (?, 'test', 1)")
+                .bind(thread)
+                .execute(&pool)
+                .await
+                .unwrap();
+            if attached {
+                sequence += 1;
+                insert_message(
+                    &pool,
+                    thread,
+                    sequence,
+                    "user",
+                    "see <source>plan.md</source>",
+                    None,
+                )
+                .await;
+            }
+            if called {
+                sequence += 1;
+                let calls = r#"[{"id":"c1","name":"plan_edit","arguments":{}}]"#;
+                insert_message(&pool, thread, sequence, "assistant", "", Some(calls)).await;
+            }
+            sqlx::query(
+                "INSERT INTO sources (source_id, thread_id, name, file, bytes, created_at)
+                 VALUES (?1, ?1, 'plan.md', 'f-plan.md', 1, 5)",
+            )
+            .bind(thread)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        sqlx::raw_sql("UPDATE sources SET plan_written_at = created_at WHERE name = 'plan.md'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        pool.close().await;
+    }
+
+    async fn insert_message(
+        pool: &sqlx::SqlitePool,
+        thread: &str,
+        sequence: i64,
+        role: &str,
+        content: &str,
+        calls: Option<&str>,
+    ) {
+        sqlx::query(
+            "INSERT INTO messages (message_id, thread_id, sequence, role, content,
+                 tool_calls_json, content_tokens, tool_calls_tokens, reasoning_tokens, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 2)",
+        )
+        .bind(format!("m{sequence}"))
+        .bind(thread)
+        .bind(sequence)
+        .bind(role)
+        .bind(content)
+        .bind(calls)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    /// Only a plan.md that plan_edit wrote and the user never attached stays a plan.
+    #[tokio::test]
+    async fn an_attached_plan_md_is_no_plan_after_the_upgrade() {
+        let path = temp_dir("source_plans_by_writer").join("state.db");
+        marked_by_0058(&path).await;
+        let state = State::open(&path).await.unwrap();
+        assert_eq!(state.plans("tool").await.unwrap().len(), 1);
+        for thread in ["attached", "editor"] {
+            assert!(state.plans(thread).await.unwrap().is_empty(), "{thread}");
+            assert_eq!(state.sources(thread).await.unwrap().len(), 1, "{thread}");
+        }
+        state.close().await;
+    }
+}
