@@ -108,6 +108,25 @@ impl Runtime {
         Ok(())
     }
 
+    /// Removes these keys of the file, each one of a row, so they take their defaults.
+    pub fn reset_settings(&self, keys: &[String]) -> Result<()> {
+        let config = self.config().try_update(|config| config.reset_keys(keys))?;
+        crate::init::logs::set_enabled(config.logging().enabled);
+        Ok(())
+    }
+
+    /// Sets one key of the file as typed; returns the value saved.
+    pub fn set_config_key(&self, key: &str, value: &str) -> Result<String> {
+        let mut shown = String::new();
+        let config = self.config().try_update(|config| {
+            let (config, saved) = config.set_key(key, value)?;
+            shown = saved;
+            Ok(config)
+        })?;
+        crate::init::logs::set_enabled(config.logging().enabled);
+        Ok(shown)
+    }
+
     pub fn set_idle_screen_minutes(&self, minutes: u32) -> Result<()> {
         self.config()
             .update(|config| config.set_idle_screen_minutes(minutes))?;

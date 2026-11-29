@@ -57,6 +57,10 @@ impl Server {
                 runtime.set_traces_endpoint(endpoint.as_deref())?
             }
             SettingsRequest::ClearLogs => return Ok(Response::Number(runtime.clear_logs()?)),
+            SettingsRequest::Reset(keys) => runtime.reset_settings(&keys)?,
+            SettingsRequest::Config { key, value } => {
+                return Ok(Response::Text(runtime.set_config_key(&key, &value)?));
+            }
             SettingsRequest::Switch { switch, on } => self.switch(switch, on)?,
             SettingsRequest::BranchPrefix(prefix) => runtime.set_branch_prefix(&prefix)?,
             SettingsRequest::Arbiter(arbiter) => runtime.set_arbiter(arbiter)?,

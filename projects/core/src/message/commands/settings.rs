@@ -52,6 +52,7 @@ pub async fn run(runtime: &Runtime) -> Result<Settings> {
         teams: config.limits().plan_graph,
         resume_within_seconds: config.limits().resume_within_seconds,
         wait_for_provider: config.limits().wait_for_provider,
+        changed: config.changed_keys(),
         tools,
         skills: runtime.skills(),
         agents: runtime.agent_tree(),

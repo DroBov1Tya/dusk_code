@@ -73,6 +73,23 @@ impl Settings<'_> {
         self.number(SettingsRequest::ClearLogs).await
     }
 
+    /// Removes these keys of `config.yml`, so each takes its default.
+    pub async fn reset(&self, keys: Vec<String>) -> Result<()> {
+        self.done(SettingsRequest::Reset(keys)).await
+    }
+
+    /// Sets one key of `config.yml` as typed; returns the value saved.
+    pub async fn config(&self, key: &str, value: &str) -> Result<String> {
+        let request = SettingsRequest::Config {
+            key: key.to_owned(),
+            value: value.to_owned(),
+        };
+        match self.0.call(Request::Settings(request)).await? {
+            Response::Text(saved) => Ok(saved),
+            other => Err(unexpected(other)),
+        }
+    }
+
     pub async fn switch(&self, switch: Switch, on: bool) -> Result<()> {
         self.done(SettingsRequest::Switch { switch, on }).await
     }

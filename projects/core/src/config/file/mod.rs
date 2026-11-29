@@ -1,6 +1,7 @@
 //! The config file itself: what it holds, how it is read privately, checked and
 //! written back.
 
+mod keys;
 mod model;
 mod preferences;
 mod providers;

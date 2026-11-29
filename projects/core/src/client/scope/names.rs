@@ -90,6 +90,8 @@ named! {
     R::Settings(S::ResumeWithinSeconds(_)) => "settings.resume_within_seconds",
     R::Settings(S::TracesEndpoint(_)) => "settings.traces_endpoint",
     R::Settings(S::ClearLogs) => "settings.clear_logs",
+    R::Settings(S::Reset(_)) => "settings.reset",
+    R::Settings(S::Config { .. }) => "settings.config",
     R::Settings(S::Switch { .. }) => "settings.switch",
     R::Settings(S::BranchPrefix(_)) => "settings.branch_prefix",
     R::Settings(S::Arbiter(_)) => "settings.arbiter",

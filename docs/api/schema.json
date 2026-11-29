@@ -8413,6 +8413,14 @@
           "minimum": 0,
           "type": "integer"
         },
+        "changed": {
+          "default": [],
+          "description": "The keys of `SettingRow`s whose value differs from the default, for a client to\nmark them and offer a reset.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "idle_screen_minutes": {
           "description": "A copy of `Status.idle_screen_minutes` for clients of protocol 40 and older; read\nthe status, which is sent again whenever it changes.",
           "format": "uint32",
@@ -8733,6 +8741,47 @@
           "const": "ClearLogs",
           "description": "Deletes the log files. Answers with the bytes freed.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes these keys of `config.yml`, each a `SettingRow` key, so each takes its\ndefault again. Providers, secrets and memory are kept.",
+          "properties": {
+            "Reset": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "Reset"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sets one key of `config.yml`, as a dotted path, to a value written as in the file.\nRefused unless the file still loads with it. Answers with the value saved.",
+          "properties": {
+            "Config": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Config"
+          ],
+          "type": "object"
         },
         {
           "additionalProperties": false,

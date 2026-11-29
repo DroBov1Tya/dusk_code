@@ -71,6 +71,10 @@ pub struct Settings {
     /// Whether a turn whose provider cannot serve it now waits and goes on by itself.
     #[serde(default = "crate::config::yes")]
     pub wait_for_provider: bool,
+    /// The keys of `SettingRow`s whose value differs from the default, for a client to
+    /// mark them and offer a reset.
+    #[serde(default)]
+    pub changed: Vec<String>,
     /// The mode whose switches `tools` shows, as it was when these settings were read. The
     /// chosen mode itself is `Status.mode`.
     pub mode: String,

@@ -227,6 +227,11 @@ fn settings() -> Vec<S> {
         S::ResumeWithinSeconds(60),
         S::TracesEndpoint(Some(word())),
         S::ClearLogs,
+        S::Reset(vec![word()]),
+        S::Config {
+            key: word(),
+            value: word(),
+        },
         S::Switch {
             switch: Switch::Memory,
             on: true,

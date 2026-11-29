@@ -36,6 +36,15 @@ pub enum SettingsRequest {
     TracesEndpoint(Option<String>),
     /// Deletes the log files. Answers with the bytes freed.
     ClearLogs,
+    /// Removes these keys of `config.yml`, each a `SettingRow` key, so each takes its
+    /// default again. Providers, secrets and memory are kept.
+    Reset(Vec<String>),
+    /// Sets one key of `config.yml`, as a dotted path, to a value written as in the file.
+    /// Refused unless the file still loads with it. Answers with the value saved.
+    Config {
+        key: String,
+        value: String,
+    },
     Switch {
         switch: Switch,
         on: bool,
