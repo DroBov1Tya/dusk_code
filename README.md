@@ -201,7 +201,8 @@ that, `cargo sweep` when it is installed), or everything with `--all`.
 ## Documentation
 
 [docs/structure.md](docs/structure.md), [docs/features.md](docs/features.md),
-[docs/web.md](docs/web.md) and [docs/plugins.md](docs/plugins.md) describe the program.
+[docs/web.md](docs/web.md) and [docs/plugins.md](docs/plugins.md) describe the program;
+[docs/advanced-config.md](docs/advanced-config.md) lists the tuning keys kept in `config.yml`.
 
 ## Limitations
 
