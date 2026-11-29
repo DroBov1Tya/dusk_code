@@ -68,9 +68,17 @@ pub async fn answer(
             app.provider_available = true;
         }
         Ok(Answer::Settings(settings)) => match &mut app.panel {
-            Some(Panel::Settings(view)) => view.refresh(*settings, &client.status.borrow()),
+            Some(Panel::Settings(view)) => {
+                view.refresh(*settings, &client.status.borrow());
+                if let Some(query) = app.settings_query.take() {
+                    view.find(&query);
+                }
+            }
             _ => {
-                let view = SettingsView::new(*settings, &client.status.borrow());
+                let mut view = SettingsView::new(*settings, &client.status.borrow());
+                if let Some(query) = app.settings_query.take() {
+                    view.find(&query);
+                }
                 app.panel = Some(Panel::Settings(Box::new(view)));
             }
         },

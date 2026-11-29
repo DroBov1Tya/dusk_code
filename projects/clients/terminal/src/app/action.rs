@@ -69,6 +69,13 @@ pub enum Action {
     SetResumeMinutes(u32),
     /// The collector traces go to from the next start; empty sends none.
     SetTraces(String),
+    /// Removes these keys of `config.yml`, so they take their defaults.
+    ResetSettings(Vec<String>),
+    /// `/config key=value`: sets one key of `config.yml` as typed.
+    SetConfig {
+        key: String,
+        value: String,
+    },
     /// `/plan`: open the chat's pinned plan in the editor.
     OpenPlan,
     /// `/plans`: list the chat's plans to delete old ones.
@@ -238,6 +245,10 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/tier",
             "subagent models: /tier strong provider/model, /tier weak unset",
+        ),
+        (
+            "/config",
+            "set a key of config.yml: /config limits.max_attempts=3",
         ),
     ];
     COMMANDS.iter().chain(LOCAL.iter())

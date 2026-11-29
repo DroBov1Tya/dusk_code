@@ -393,3 +393,41 @@ pub async fn next_mode(client: &Client, app: &mut App) {
         Err(error) => app.error(format!("cannot switch the mode: {error:#}")),
     }
 }
+
+pub async fn reset(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    keys: Vec<String>,
+) {
+    let count = keys.len();
+    match client.settings().reset(keys).await {
+        Ok(()) => {
+            app.flash = Some(match count {
+                1 => "Back to the default".to_owned(),
+                count => format!("{count} settings back to the default"),
+            });
+            answer(client, app, open, Command::Settings).await;
+        }
+        Err(error) => app.error(format!("cannot reset the settings: {error:#}")),
+    }
+}
+
+/// `/config key=value`; the settings are read again when they are open.
+pub async fn set_config(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    key: String,
+    value: String,
+) {
+    match client.settings().config(&key, &value).await {
+        Ok(saved) => {
+            app.flash = Some(format!("{key} = {saved}"));
+            if matches!(app.panel, Some(Panel::Settings(_))) {
+                answer(client, app, open, Command::Settings).await;
+            }
+        }
+        Err(error) => app.error(format!("cannot set {key}: {error:#}")),
+    }
+}

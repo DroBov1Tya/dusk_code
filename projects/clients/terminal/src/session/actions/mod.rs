@@ -115,6 +115,10 @@ pub async fn apply(
             settings::set_resume_minutes(client, app, minutes).await
         }
         Action::SetTraces(endpoint) => settings::set_traces(client, app, endpoint).await,
+        Action::ResetSettings(keys) => settings::reset(client, app, open, keys).await,
+        Action::SetConfig { key, value } => {
+            settings::set_config(client, app, open, key, value).await
+        }
         Action::SetModelTimeout(seconds) => settings::set_model_timeout(client, app, seconds).await,
         Action::SetMaxAttempts(attempts) => settings::set_max_attempts(client, app, attempts).await,
         Action::SetAutoCompactPercent(percent) => {

@@ -91,6 +91,12 @@ pub struct SettingsView {
     pub hits: Vec<SettingsHit>,
     /// The first list row shown.
     pub top: usize,
+    /// What is typed after `/`; while open, the list is its hits.
+    pub search: Option<Input>,
+    /// The keys of the rows that differ from the default.
+    pub changed: Vec<String>,
+    /// The category's reset waits for a second `D`.
+    pub confirm_reset: bool,
 }
 
 /// The agent limit takes the first row of the agents list.
@@ -158,6 +164,9 @@ impl SettingsView {
             editor: None,
             hits: Vec::new(),
             top: 0,
+            search: None,
+            changed: settings.changed,
+            confirm_reset: false,
         }
     }
 
@@ -178,10 +187,14 @@ impl SettingsView {
         next.system = self.system.take();
         next.mcp_open = std::mem::take(&mut self.mcp_open);
         next.top = self.top;
+        next.search = self.search.take();
         *self = next;
     }
 
     pub fn len(&self) -> usize {
+        if self.search.is_some() {
+            return self.hits().len();
+        }
         match self.category {
             None => SettingCategory::ALL.len(),
             Some(SettingCategory::Models) => 8,
@@ -492,6 +505,12 @@ impl SettingsView {
     /// A click opens a category or a file, or selects a row; a second click on a selected
     /// row switches it.
     pub fn click_row(&mut self, row: usize) -> Action {
+        if self.search.is_some() {
+            if let Some(hit) = self.hits().get(row).copied() {
+                self.open_hit(hit);
+            }
+            return Action::None;
+        }
         match self.category {
             None => {
                 self.category = SettingCategory::ALL.get(row).copied();

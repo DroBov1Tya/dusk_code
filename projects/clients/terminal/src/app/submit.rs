@@ -99,6 +99,24 @@ impl App {
                 }
             };
         }
+        if let Some(query) = trimmed.strip_prefix("/settings ") {
+            // Opened at the first hit once the settings arrive.
+            self.settings_query = Some(query.trim().to_owned());
+            return Action::Command(dusk_protocol::client::Command::Settings);
+        }
+        if trimmed == "/config" || trimmed.starts_with("/config ") {
+            return match trimmed["/config".len()..].split_once('=') {
+                Some((key, value)) if !key.trim().is_empty() => Action::SetConfig {
+                    key: key.trim().to_owned(),
+                    value: value.trim().to_owned(),
+                },
+                _ => {
+                    self.flash =
+                        Some("Use /config key=value, such as limits.max_attempts=3".into());
+                    Action::None
+                }
+            };
+        }
         if let Some(name) = trimmed.strip_prefix("/disconnect ") {
             return Action::Disconnect(name.trim().to_owned());
         }

@@ -145,6 +145,8 @@ pub struct App {
     pub entry_lines: Vec<(usize, usize)>,
     /// A short word for the status rule, such as "copied", until the next input.
     pub flash: Option<String>,
+    /// What `/settings <text>` looks for, until the settings arrive.
+    pub settings_query: Option<String>,
     /// Whether the terminal is in front, when it says; none until it does.
     pub focused: Option<bool>,
     /// The repository the client runs in, for the line under the box: the worktree's
@@ -308,6 +310,7 @@ impl App {
             drawn_top: 0,
             entry_lines: Vec::new(),
             flash: None,
+            settings_query: None,
             focused: None,
             git: None,
             branch: None,

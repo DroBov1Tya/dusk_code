@@ -13,7 +13,7 @@ use crate::ui::windows::{
     wrap,
 };
 use dusk_protocol::{
-    config::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX},
+    config::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, SearchHit},
     release::Channel,
     thread::short_size,
 };
@@ -23,7 +23,52 @@ use ratatui::{
 };
 
 impl SettingsWindow<'_> {
+    /// The rows of the list: the search's hits while it is open, else the category's,
+    /// a changed one with a dot before its name.
     pub(super) fn rows(&self, width: usize) -> Vec<Row> {
+        if self.view.search.is_some() {
+            return self
+                .view
+                .hits()
+                .into_iter()
+                .map(|hit| {
+                    let place = match hit {
+                        SearchHit::Page(page) => page.group().label(),
+                        SearchHit::Row(row) => row.page().label(),
+                    };
+                    Row {
+                        lines: vec![right(
+                            vec![Span::raw(format!("  {}", hit.label().to_lowercase()))],
+                            Span::styled(format!("{}  ", place.to_lowercase()), dim()),
+                            width,
+                        )],
+                        switch: None,
+                        lead: 0,
+                    }
+                })
+                .collect();
+        }
+        let mut rows = self.category_rows(width);
+        for (index, row) in rows.iter_mut().enumerate() {
+            if !self.view.marked(index) {
+                continue;
+            }
+            let Some(line) = row.lines.get_mut(row.lead) else {
+                continue;
+            };
+            // The name starts after two spaces; the dot takes the first.
+            if let Some(first) = line.spans.first_mut()
+                && let Some(rest) = first.content.strip_prefix("  ")
+            {
+                let rest = Span::styled(format!(" {rest}"), first.style);
+                *first = Span::styled("\u{2022}", fg(ACCENT));
+                line.spans.insert(1, rest);
+            }
+        }
+        rows
+    }
+
+    fn category_rows(&self, width: usize) -> Vec<Row> {
         match self.view.category {
             // The group's name stands beside its first category, as the other apps head
             // each group of their menus.

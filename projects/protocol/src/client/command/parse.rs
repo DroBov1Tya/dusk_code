@@ -25,7 +25,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("/resume", "open an earlier thread"),
     ("/sessions", "the same as /resume"),
     ("/model", "choose the model; every provider is checked live"),
-    ("/settings", "switch agents, tools and skills; edit skills"),
+    (
+        "/settings",
+        "every setting; /settings <text> opens the first match",
+    ),
     (
         "/context",
         "what the context holds: prompt, tools, messages",

@@ -112,7 +112,48 @@ impl App {
         }
         let up = matches!(key.code, KeyCode::Up) || (ctrl && key.code == KeyCode::Char('p'));
         let down = matches!(key.code, KeyCode::Down) || (ctrl && key.code == KeyCode::Char('n'));
+        // The search: typing narrows the hits, Enter opens the chosen one.
+        if let Some(input) = &mut view.search {
+            match key.code {
+                _ if up || down => {
+                    let count = view.len();
+                    step(&mut view.selected, count, down);
+                }
+                KeyCode::Esc => {
+                    view.search = None;
+                    view.selected = 0;
+                }
+                KeyCode::Enter => {
+                    if let Some(hit) = view.hits().get(view.selected).copied() {
+                        view.open_hit(hit);
+                    }
+                }
+                code => {
+                    let before = input.text.clone();
+                    match code {
+                        KeyCode::Char(c) if !ctrl => input.insert(c.encode_utf8(&mut [0; 4])),
+                        code => edit_line(input, code, ctrl),
+                    }
+                    if input.text != before {
+                        view.selected = 0;
+                        view.top = 0;
+                    }
+                }
+            }
+            return Action::None;
+        }
+        // A second D resets the category; any other key forgets the first.
+        let confirmed = std::mem::take(&mut view.confirm_reset);
         match (view.category, key.code) {
+            (_, KeyCode::Char('/')) => view.open_search(""),
+            (Some(_), KeyCode::Char('d')) => return view.reset_row(),
+            (Some(_), KeyCode::Char('D')) => {
+                let keys = view.changed_here();
+                if confirmed && !keys.is_empty() {
+                    return Action::ResetSettings(keys);
+                }
+                view.confirm_reset = !keys.is_empty();
+            }
             _ if up || down => {
                 let count = view.len();
                 step(&mut view.selected, count, down);

@@ -54,8 +54,17 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
 
 impl SettingsWindow<'_> {
     pub(super) fn hints(&self) -> &'static str {
+        if self.view.search.is_some() {
+            return " type to search  up/down choose  enter open  esc close ";
+        }
+        if self.view.confirm_reset {
+            return " D again: changed settings here back to the default  any other key: keep ";
+        }
+        if self.view.editor.is_none() && self.view.marked(self.view.selected) {
+            return " d this back to the default  D every changed one here  esc back ";
+        }
         match (self.view.category, &self.view.editor) {
-            (None, _) => " up/down choose  enter open  esc close ",
+            (None, _) => " up/down choose  enter open  / search  esc close ",
             (Some(SettingCategory::Models), _) if self.view.manual_context.is_some() => {
                 " digits enter token count  Ctrl+A select all  enter save  esc cancel "
             }
@@ -192,12 +201,13 @@ impl SettingsWindow<'_> {
     pub fn draw(&mut self, frame: &mut Frame, screen: Rect) {
         self.view.hits.clear();
         let area = window(screen, 150);
-        let title = match self.view.category {
-            None => " settings ".to_owned(),
-            Some(SettingCategory::Tools) => {
+        let title = match (&self.view.search, self.view.category) {
+            (Some(input), _) => format!(" settings / search: {}_ ", input.text),
+            (None, None) => " settings ".to_owned(),
+            (None, Some(SettingCategory::Tools)) => {
                 format!(" settings / tools in {} mode ", self.view.mode)
             }
-            Some(category) => format!(" settings / {} ", category.name()),
+            (None, Some(category)) => format!(" settings / {} ", category.name()),
         };
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
