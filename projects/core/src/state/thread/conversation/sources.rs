@@ -62,6 +62,17 @@ impl State {
         Ok(())
     }
 
+    /// The source goes with the user's next message, though it was sent before.
+    pub async fn send_source_again(&self, thread_id: &str, id: &str) -> Result<()> {
+        sqlx::query("UPDATE sources SET delivered = 0 WHERE thread_id = ? AND source_id = ?")
+            .bind(thread_id)
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .context("send the source again")?;
+        Ok(())
+    }
+
     pub async fn pin_source(&self, thread_id: &str, id: &str, pinned: bool) -> Result<()> {
         sqlx::query("UPDATE sources SET pinned = ? WHERE thread_id = ? AND source_id = ?")
             .bind(pinned)

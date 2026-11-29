@@ -542,3 +542,83 @@ async fn a_reader_gets_only_this_chats_sources_by_id() {
     assert!(theirs.chunk(&source.source_id, 0).await.is_err());
     assert!(mine.chunk("../notes.md", 0).await.is_err());
 }
+
+/// The text of the user's newest message in the request built from the thread.
+async fn newest_request_text(sources: &ThreadSources<'_>) -> String {
+    let state = sources.state;
+    let mut conversation = crate::runtime::thread::Conversation::load(state, "thread", false)
+        .await
+        .unwrap();
+    conversation.attached = sources.attach(&conversation.sources, true).await;
+    conversation
+        .chat_messages()
+        .into_iter()
+        .rev()
+        .find_map(|message| match message {
+            ChatMessage::User(text) | ChatMessage::UserWithPictures { text, .. } => Some(text),
+            _ => None,
+        })
+        .expect("a user message")
+}
+
+/// A profile named again after its first message was summed up goes again in full.
+#[tokio::test]
+async fn a_mention_sent_before_goes_again_with_the_message_that_names_it() {
+    let state = temp_state("sources-mention-again").await;
+    state.create_thread("thread", "test").await.unwrap();
+    let workspace = temp_dir("sources-mention-again-workspace");
+    let sources = ThreadSources {
+        state: &state,
+        workspace: &workspace,
+        thread_id: "thread",
+    };
+    let rules = temp_dir("sources-mention-again-rules");
+    let mentions = Mentions::new(&rules);
+    let profile = crate::catalog::mentions::Profile {
+        about: "ABOUT ME".into(),
+        files: Vec::new(),
+    };
+    mentions.save_profile(&profile).unwrap();
+    let send = async |text: &str| {
+        let kept = sources.keep_mentions(text, &mentions).await.unwrap();
+        let pending = state.add_user_pending("thread", &kept).await.unwrap();
+        state.admit_pending("thread", &pending).await.unwrap()
+    };
+
+    let first = send("who am I? @me").await;
+    assert!(newest_request_text(&sources).await.contains("ABOUT ME"));
+    send("thanks").await;
+    assert!(!newest_request_text(&sources).await.contains("ABOUT ME"));
+    state
+        .add_compaction("thread", first.sequence + 1, "summary")
+        .await
+        .unwrap();
+    send("and now? @me").await;
+    assert!(newest_request_text(&sources).await.contains("ABOUT ME"));
+    assert_eq!(state.sources("thread").await.unwrap().len(), 1, "one copy");
+    assert!(state.sources("thread").await.unwrap()[0].delivered);
+}
+
+/// A message written while no model was set takes its sources when it is sent.
+#[tokio::test]
+async fn a_message_sent_later_takes_its_sources() {
+    let state = temp_state("sources-local-unsent").await;
+    state.create_thread("thread", "test").await.unwrap();
+    let workspace = temp_dir("sources-local-unsent-workspace");
+    let sources = ThreadSources {
+        state: &state,
+        workspace: &workspace,
+        thread_id: "thread",
+    };
+    let kept = sources.keep_pasted_blocks(&wrap("BODY")).await.unwrap();
+    let unsent = state.add_local_unsent("thread", &kept).await.unwrap();
+    state
+        .promote_local_unsent("thread", &unsent.id)
+        .await
+        .unwrap();
+    let pending = state.pending_messages("thread").await.unwrap().remove(0);
+    assert!(pending.from_user);
+    state.admit_pending("thread", &pending).await.unwrap();
+    assert_eq!(taken(&state).await, [vec!["pasted-1.txt".to_owned()]]);
+    assert!(state.sources("thread").await.unwrap()[0].delivered);
+}

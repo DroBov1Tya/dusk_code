@@ -236,16 +236,22 @@ impl ThreadSources<'_> {
     }
 
     /// A source of `bytes` named `name`; the chat's own copy when it already has one, so
-    /// a profile named twice is read once.
+    /// a profile named twice is read once. A copy sent before goes again with the
+    /// message that names it now: an earlier message may be summed up by now.
     async fn keep_once(&self, name: &str, bytes: &[u8]) -> Result<Source> {
         let folder = self.folder();
-        for source in self.state.sources(self.thread_id).await? {
+        for mut source in self.state.sources(self.thread_id).await? {
             if source.name == name
                 && source.bytes == bytes.len() as u64
                 && tokio::fs::read(folder.join(&source.file))
                     .await
                     .is_ok_and(|kept| kept == bytes)
             {
+                if source.delivered && !source.pinned {
+                    let id = &source.source_id;
+                    self.state.send_source_again(self.thread_id, id).await?;
+                    source.delivered = false;
+                }
                 return Ok(source);
             }
         }
