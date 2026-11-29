@@ -237,9 +237,15 @@ impl Workspace {
                 },
             ),
             SettingsPage::AboutMe => self.load_about_me(cx),
-            SettingsPage::Ai => self.load_ai_tab(cx),
+            SettingsPage::Models => self.load_models(cx),
+            SettingsPage::Voice => {
+                if self.voice.is_none() {
+                    self.load_voice(cx);
+                }
+                self.load_voice_models(cx);
+            }
             SettingsPage::Secrets => self.load_secrets(cx),
-            SettingsPage::Workshop => self.load_repositories(cx),
+            SettingsPage::StoreSources => self.load_repositories(cx),
             _ => {}
         }
     }

@@ -363,22 +363,18 @@ fn act(
             }
         }
         "settings" => {
-            use crate::pages::settings::ai::Tab;
-
-            let ai_tab = match value {
-                "ai" | "llm" | "model" => Some(Tab::Llm),
-                "voice" => Some(Tab::Voice),
-                "image" => Some(Tab::Image),
-                "video" => Some(Tab::Video),
-                _ => None,
-            };
             ws.settings_page = match value {
-                _ if ai_tab.is_some() => SettingsPage::Ai,
+                "ai" | "llm" | "model" | "models" => SettingsPage::Models,
+                "voice" => SettingsPage::Voice,
                 "chat" => SettingsPage::Chat,
-                "safety" => SettingsPage::Safety,
+                "safety" | "approvals" => SettingsPage::Approvals,
+                "web" => SettingsPage::WebAccess,
+                "secrets" => SettingsPage::Secrets,
+                "limits" => SettingsPage::Limits,
                 "me" => SettingsPage::AboutMe,
                 "notifications" => SettingsPage::Notifications,
                 "vcs" => SettingsPage::VersionControl,
+                "sources" => SettingsPage::StoreSources,
                 "memory" => SettingsPage::Memory,
                 "advanced" => SettingsPage::Advanced,
                 "keyboard" => SettingsPage::Keyboard,
@@ -389,11 +385,7 @@ fn act(
             };
             ws.center = Center::Settings;
             ws.load_settings(cx);
-            if let Some(tab) = ai_tab {
-                ws.select_ai_tab(tab, cx);
-            } else {
-                ws.load_page(ws.settings_page, cx);
-            }
+            ws.load_page(ws.settings_page, cx);
         }
         "shelf" => {
             ws.shelf = match value {

@@ -19,6 +19,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `project=N`, `thread=N` | chooses the Nth project or chat of the lists |
 | `center=chat\|review\|settings\|customize\|artifacts\|overview\|team` | switches the middle column (`connectors` still names Customize) (it does not load that page's data; use the click paths for that) |
 | `review` | opens the review page |
+| `settings=models\|voice\|chat\|approvals\|web\|secrets\|limits\|memory\|me\|vcs\|sources\|appearance\|notifications\|keyboard\|updates\|usage\|advanced\|plugins` | opens that settings page and loads what it shows (`llm` still names Models) |
 | `file=PATH[:LINE]` | opens a file in the viewer |
 | `fake=welcome`, `welcome=page:N`, `welcome=form`, `welcome=address:URL`, `welcome=connected:NAME` | the first run's welcome, its Nth page (1 Hello, 2 Model, 3 Access, 4 Tools, 5 Ready), the Model page, an address typed in it (`key=enter` connects), the Model page as after a connection to NAME |
 | `fake=providers` | two saved providers, to look at a row's switch and buttons |

@@ -1,4 +1,4 @@
-//! Settings, Workshop: the repositories the user added beside the official store. The
+//! Settings, Store sources: the repositories the user added beside the official store. The
 //! core reads each list with the key typed here, or unsigned when none is, and decides
 //! everything; this page only shows the rows and the result of a probe.
 

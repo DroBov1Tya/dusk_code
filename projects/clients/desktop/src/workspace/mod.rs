@@ -189,7 +189,6 @@ pub struct Workspace {
     pub todo_done_open: bool,
     pub modal: Option<Modal>,
     pub settings_page: SettingsPage,
-    pub ai_tab: crate::pages::settings::ai::Tab,
     pub font_search: Entity<InputState>,
     /// The machine's font families, read once.
     pub fonts: Vec<String>,
@@ -278,7 +277,7 @@ pub struct Workspace {
     /// The plugin store on the plugins shelf.
     pub workshop: crate::pages::customize::plugins::Workshop,
     pub token_box: crate::pages::settings::TokenBox,
-    /// Settings, Workshop: the repositories added and the Add form.
+    /// Settings, Store sources: the repositories added and the Add form.
     pub repositories: crate::pages::settings::Repositories,
     /// The Advanced page's number being typed in place of its minus and plus.
     pub limit_edit: crate::pages::settings::LimitEdit,

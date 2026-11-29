@@ -1,5 +1,5 @@
-//! What the core lets the user change, page by page: the model, the chat, safety,
-//! memory and the advanced switches.
+//! What the core lets the user change, page by page: the model, the chat, approvals,
+//! web access, limits, memory and the advanced switches.
 
 use dusk_protocol::{
     client::Switch as CoreSwitch,
@@ -21,7 +21,7 @@ use gpui_kit::{
     *,
 };
 
-use super::{SettingsPage, line, list};
+use super::{SettingsPage, group, line, list};
 use crate::{
     ui::{Type, controls, widgets},
     workspace::Workspace,
@@ -122,7 +122,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
             None => body,
         },
         // One mode at a time, so a radio list; Auto's own settings follow under it.
-        SettingsPage::Safety => body.child(list(
+        SettingsPage::Approvals => body.child(list(
             crate::pages::welcome::access::choices(
                 ws,
                 crate::pages::welcome::access::Place::Settings,
@@ -166,85 +166,117 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
             )),
             None => body,
         },
+        SettingsPage::WebAccess => {
+            let mut web = vec![web_line(ws, cx), web_global_line(ws, cx)];
+            web.extend(web_address(ws, cx));
+            body.child(list(web, cx))
+        }
+        SettingsPage::Limits => match ws.settings.clone() {
+            Some(settings) => {
+                let agents = settings.max_agents_at_work as u64;
+                let timeout = u64::from(settings.model_timeout_seconds);
+                let attempts = u64::from(settings.max_attempts);
+                body.child(list(
+                    [
+                        line(
+                            "Agents at work at once",
+                            "Subagents that may run at the same time",
+                            cx,
+                        )
+                        .child(stepper(
+                            ws,
+                            "agents",
+                            agents,
+                            (MIN_AGENTS_AT_WORK as u64, MAX_AGENTS_AT_WORK as u64),
+                            Limit::Agents,
+                            cx,
+                        )),
+                        line(
+                            "Model timeout, seconds",
+                            "How long a silent model call waits before it is given up on",
+                            cx,
+                        )
+                        .child(stepper(
+                            ws,
+                            "timeout",
+                            timeout,
+                            (
+                                u64::from(MIN_MODEL_TIMEOUT_SECONDS),
+                                u64::from(MAX_MODEL_TIMEOUT_SECONDS),
+                            ),
+                            Limit::Timeout,
+                            cx,
+                        )),
+                        line(
+                            "Tries per call",
+                            "Tries of one model call that wrote nothing, the first included",
+                            cx,
+                        )
+                        .child(stepper(
+                            ws,
+                            "attempts",
+                            attempts,
+                            (u64::from(MIN_ATTEMPTS), u64::from(MAX_ATTEMPTS)),
+                            Limit::Attempts,
+                            cx,
+                        )),
+                    ],
+                    cx,
+                ))
+            }
+            None => body,
+        },
+        // Traces and the thread record are set in config.yml for now; the rows say where.
         SettingsPage::Advanced => {
             let body = match ws.settings.clone() {
-                Some(settings) => {
-                    let agents = settings.max_agents_at_work as u64;
-                    let timeout = u64::from(settings.model_timeout_seconds);
-                    let attempts = u64::from(settings.max_attempts);
-                    let mut web = vec![web_line(ws, cx), web_global_line(ws, cx)];
-                    web.extend(web_address(ws, cx));
-                    body.child(list(
-                        [switch_line(
-                            "Log files",
-                            "Written on this machine only",
-                            settings.logging,
-                            CoreSwitch::Logging,
-                            cx,
-                        )],
+                Some(settings) => body.child(group(
+                    "Logging",
+                    [switch_line(
+                        "Log files",
+                        "Written on this machine only. Off, no traces are sent either",
+                        settings.logging,
+                        CoreSwitch::Logging,
                         cx,
-                    ))
-                    .child(list(web, cx))
-                    .child(list(
-                        [
-                            line(
-                                "Agents at work at once",
-                                "Subagents that may run at the same time",
-                                cx,
-                            )
-                            .child(stepper(
-                                ws,
-                                "agents",
-                                agents,
-                                (MIN_AGENTS_AT_WORK as u64, MAX_AGENTS_AT_WORK as u64),
-                                Limit::Agents,
-                                cx,
-                            )),
-                            line(
-                                "Model timeout, seconds",
-                                "How long a silent model call waits before it is given up on",
-                                cx,
-                            )
-                            .child(stepper(
-                                ws,
-                                "timeout",
-                                timeout,
-                                (
-                                    u64::from(MIN_MODEL_TIMEOUT_SECONDS),
-                                    u64::from(MAX_MODEL_TIMEOUT_SECONDS),
-                                ),
-                                Limit::Timeout,
-                                cx,
-                            )),
-                            line(
-                                "Tries per call",
-                                "Tries of one model call that wrote nothing, the first included",
-                                cx,
-                            )
-                            .child(stepper(
-                                ws,
-                                "attempts",
-                                attempts,
-                                (u64::from(MIN_ATTEMPTS), u64::from(MAX_ATTEMPTS)),
-                                Limit::Attempts,
-                                cx,
-                            )),
-                        ],
-                        cx,
-                    ))
-                }
+                    )],
+                    cx,
+                )),
                 None => body,
             };
-            body.child(super::uninstall::section(cx))
+            body.child(group(
+                "Telemetry",
+                [line(
+                    "Traces",
+                    "Sent to an OpenTelemetry collector only when logging.traces in \
+                     config.yml names one",
+                    cx,
+                )],
+                cx,
+            ))
+            .child(group(
+                "Thread record",
+                [line(
+                    "What a chat keeps",
+                    "thread.record in config.yml: full keeps reasoning and tool calls, \
+                     answer keeps the answer only",
+                    cx,
+                )],
+                cx,
+            ))
+            .child(super::uninstall::danger_zone(cx))
         }
-        SettingsPage::Ai
+        SettingsPage::Models
+        | SettingsPage::Voice
+        | SettingsPage::Agents
+        | SettingsPage::Skills
+        | SettingsPage::Tools
+        | SettingsPage::Mcp
         | SettingsPage::Appearance
         | SettingsPage::AboutMe
         | SettingsPage::Keyboard
         | SettingsPage::Updates
         | SettingsPage::Usage
         | SettingsPage::Secrets
-        | SettingsPage::Workshop
+        | SettingsPage::StoreSources
         | SettingsPage::Plugins => body,
     }
 }
