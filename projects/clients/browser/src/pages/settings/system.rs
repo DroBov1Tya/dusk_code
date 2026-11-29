@@ -3,13 +3,22 @@
 use crate::{
     api,
     state::state,
-    ui::{Row, run, size},
+    ui::{Row, Switch, run, size},
 };
-use dusk_protocol::client::{Answer, Command};
+use dusk_protocol::{
+    client::{Answer, Command, Switch as Flag},
+    config::Settings,
+    release::Channel,
+};
 use leptos::prelude::*;
 
+use super::flip;
+
 #[component]
-pub fn Updates() -> impl IntoView {
+pub fn Updates(
+    panel: RwSignal<Option<Settings>>,
+    reload: impl Fn() + Clone + Send + Sync + 'static,
+) -> impl IntoView {
     let app = state();
     let info = RwSignal::new(None::<dusk_protocol::release::UpdateInfo>);
     let check = move || {
@@ -22,8 +31,6 @@ pub fn Updates() -> impl IntoView {
     check();
     let progress = move || app.status.with(|s| s.as_ref().and_then(|s| s.install));
     view! {
-        <h2>"Updates"</h2>
-        <p class="muted">"The version you run and the newest one."</p>
         {move || info.get().map(|u| {
             let tag = u.latest.clone();
             view! {
@@ -42,6 +49,15 @@ pub fn Updates() -> impl IntoView {
             <p>{format!("{:?}: {} of {}", p.stage, size(p.downloaded), p.total.map(size).unwrap_or_else(|| "?".into()))}</p>
         })}
         <button class="ghost" on:click=move |_| check()>"Check again"</button>
+        {move || panel.get().map(|p| {
+            let reload = reload.clone();
+            view! {
+                <Row name="Dev channel" hint="Updates from the development channel">
+                    <Switch on=p.update_channel == Channel::Dev
+                        change=move |on| flip(Flag::DevChannel, on, reload.clone()) />
+                </Row>
+            }
+        })}
     }
 }
 
@@ -50,8 +66,6 @@ pub fn Usage() -> impl IntoView {
     let report = RwSignal::new(None);
     run(api::system_report(), move |r| report.set(Some(r)));
     view! {
-        <h2>"System usage"</h2>
-        <p class="muted">"What duskcode takes from the machine it runs on."</p>
         {move || report.get().map(|r: dusk_protocol::system::SystemReport| view! {
             {r.total().map(|p| view! {
                 <Row name="Memory" hint=""><span>{size(p.resident_bytes)}</span></Row>

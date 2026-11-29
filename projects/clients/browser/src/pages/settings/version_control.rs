@@ -13,8 +13,6 @@ pub fn VersionControl(
     reload: impl Fn() + Clone + Send + Sync + 'static,
 ) -> impl IntoView {
     view! {
-        <h2>"Version control"</h2>
-        <p class="muted">"Branches the agents create, and how they are named."</p>
         {move || panel.get().map(|p| {
             let reload = reload.clone();
             let prefix = RwSignal::new(p.version_control.branch_prefix.clone());

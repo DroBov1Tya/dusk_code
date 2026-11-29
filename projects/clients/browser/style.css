@@ -456,6 +456,8 @@ a { text-underline-offset: 3px; }
 .nav-item { font-size: 13px; min-height: 32px; }
 .settings-nav .nav-item { display: flex; align-items: center; gap: 8px; }
 .settings-nav .glyph { color: var(--muted); }
+.settings-nav .nav-group { font-size: 11px; color: var(--muted); padding: var(--s3) 10px var(--s1); }
+.settings-nav .nav-group:first-child { padding-top: 0; }
 .settings-nav .nav-item:hover { background: var(--surface); }
 .settings-nav .nav-item.active {
   background: var(--raised); box-shadow: inset 2px 0 var(--accent); color: var(--fg);
@@ -749,6 +751,7 @@ a { text-underline-offset: 3px; }
     scroll-padding-inline: var(--s4); border-right: 0; border-bottom: 1px solid var(--line);
   }
   .settings-nav .nav-item { flex: none; white-space: nowrap; }
+  .settings-nav .nav-group { display: none; }
 }
 @media (max-width: 520px) {
   .workspace-title { font-size: 14px; }

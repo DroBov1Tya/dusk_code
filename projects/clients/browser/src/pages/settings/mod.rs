@@ -11,36 +11,38 @@ use dusk_protocol::{
 };
 use leptos::prelude::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Page {
-    Appearance,
-    Model,
-    Chat,
-    Safety,
-    Secrets,
-    AboutMe,
-    Notifications,
-    VersionControl,
-    Memory,
-    Advanced,
-    Updates,
-    Usage,
-}
+use dusk_protocol::config::SettingsGroup;
+pub use dusk_protocol::config::SettingsPage as Page;
 
-const PAGES: [(Page, &str, IconName); 12] = [
-    (Page::Appearance, "Appearance", IconName::Palette),
-    (Page::Model, "Model", IconName::Cpu),
-    (Page::Chat, "Chat", IconName::Inbox),
-    (Page::Safety, "Safety", IconName::CircleCheck),
-    (Page::Secrets, "Secrets", IconName::Eye),
-    (Page::AboutMe, "About me", IconName::User),
-    (Page::Notifications, "Notifications", IconName::Bell),
-    (Page::VersionControl, "Version control", IconName::GitBranch),
-    (Page::Memory, "Memory and context", IconName::MemoryStick),
-    (Page::Advanced, "Advanced", IconName::Settings2),
-    (Page::Updates, "Updates", IconName::RefreshCw),
-    (Page::Usage, "System usage", IconName::ChartPie),
-];
+/// The pages this page has, with their icons; their order, groups and names are the
+/// protocol's, so every client lists them alike.
+fn icon(page: Page) -> Option<IconName> {
+    Some(match page {
+        Page::Models => IconName::Cpu,
+        Page::Chat => IconName::Inbox,
+        Page::Approvals => IconName::CircleCheck,
+        Page::Secrets => IconName::Eye,
+        Page::Limits => IconName::Settings,
+        Page::Memory => IconName::MemoryStick,
+        Page::AboutMe => IconName::User,
+        Page::VersionControl => IconName::GitBranch,
+        Page::Appearance => IconName::Palette,
+        Page::Notifications => IconName::Bell,
+        Page::Updates => IconName::RefreshCw,
+        Page::Usage => IconName::ChartPie,
+        Page::Advanced => IconName::Settings2,
+        // The desktop's or the terminal's own pages; Customize holds the rest here.
+        Page::Agents
+        | Page::Skills
+        | Page::Tools
+        | Page::Mcp
+        | Page::Plugins
+        | Page::Voice
+        | Page::WebAccess
+        | Page::StoreSources
+        | Page::Keyboard => return None,
+    })
+}
 
 #[component]
 pub fn SettingsPage(page: Page) -> impl IntoView {
@@ -51,28 +53,35 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
     view! {
         <div class="settings">
             <nav class="settings-nav" aria-label="Settings">
-                {PAGES.map(|(p, label, icon)| view! {
-                    <button class="nav-item" class:active=move || p == page
-                        aria-current=move || (p == page).then_some("page")
-                        on:click=move |_| app.show(View::Settings(p))>
-                        <Icon name=icon />{label}
-                    </button>
+                {SettingsGroup::ALL.map(|group| view! {
+                    <div class="nav-group">{group.label()}</div>
+                    {Page::ALL.into_iter().filter(|p| p.group() == group).filter_map(|p| Some((p, icon(p)?))).map(|(p, icon)| view! {
+                        <button class="nav-item" class:active=move || p == page
+                            aria-current=move || (p == page).then_some("page")
+                            on:click=move |_| app.show(View::Settings(p))>
+                            <Icon name=icon />{p.label()}
+                        </button>
+                    }).collect_view()}
                 })}
             </nav>
             <div class="page">
+                <h2>{page.label()}</h2>
+                <p class="muted">{page.about()}</p>
                 {match page {
                     Page::Appearance => view! { <Appearance /> }.into_any(),
-                    Page::Model => view! { <ModelPage /> }.into_any(),
+                    Page::Models => view! { <ModelPage /> }.into_any(),
                     Page::Chat => view! { <ChatPage panel reload /> }.into_any(),
-                    Page::Safety => view! { <Safety panel reload /> }.into_any(),
+                    Page::Approvals => view! { <Safety panel reload /> }.into_any(),
                     Page::Secrets => view! { <Secrets /> }.into_any(),
+                    Page::Limits => view! { <Limits panel reload /> }.into_any(),
                     Page::AboutMe => view! { <AboutMe /> }.into_any(),
                     Page::Notifications => view! { <Notifications panel reload /> }.into_any(),
                     Page::VersionControl => view! { <VersionControl panel reload /> }.into_any(),
                     Page::Memory => view! { <Memory panel reload /> }.into_any(),
                     Page::Advanced => view! { <Advanced panel reload /> }.into_any(),
-                    Page::Updates => view! { <Updates /> }.into_any(),
+                    Page::Updates => view! { <Updates panel reload /> }.into_any(),
                     Page::Usage => view! { <Usage /> }.into_any(),
+                    _ => ().into_any(),
                 }}
             </div>
         </div>
@@ -88,6 +97,7 @@ mod about_me;
 mod advanced;
 mod appearance;
 mod chat;
+mod limits;
 mod memory;
 mod model;
 mod model_tiers;
@@ -101,6 +111,7 @@ use about_me::AboutMe;
 use advanced::Advanced;
 use appearance::Appearance;
 use chat::ChatPage;
+use limits::Limits;
 use memory::Memory;
 use model::ModelPage;
 use notifications::Notifications;
@@ -109,7 +120,7 @@ use secrets::Secrets;
 use system::{Updates, Usage};
 use version_control::VersionControl;
 
-/// A row with a number to save: the limits and sizes of the memory and advanced pages.
+/// A row with a number to save: the limits, the memory sizes and the idle screen.
 pub fn number_row(
     name: &'static str,
     hint: &'static str,

@@ -1,4 +1,4 @@
-//! Settings > Safety: the approval mode as one choice, and under Auto its arbiter: the
+//! Settings > Approvals: the approval mode as one choice, and under Auto its arbiter: the
 //! model it judges on and its review prompt.
 
 use crate::{
@@ -37,8 +37,6 @@ pub fn Safety(
             .flatten()
     });
     view! {
-        <h2>"Safety"</h2>
-        <p class="muted">"What the agents may do without asking."</p>
         {move || panel.get().map(|p| view! {
             <Section title="Approvals">{choices(p.sandbox, true)}</Section>
         })}

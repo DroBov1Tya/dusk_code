@@ -23,8 +23,6 @@ pub fn ChatPage(
     let status = state().status;
     let mode = move || status.with(|s| s.as_ref().map(|s| s.mode.clone()).unwrap_or_default());
     view! {
-        <h2>"Chat"</h2>
-        <p class="muted">"How a new chat starts: its mode and what it may do."</p>
         {move || panel.get().map(|p| {
             let (reload, compacted) = (reload.clone(), reload.clone());
             view! {

@@ -18,8 +18,7 @@ pub fn Notifications(
     let status = state().status;
     let _ = panel;
     view! {
-        <h2>"Notifications"</h2>
-        <p class="muted">"How you hear that a chat needs you. These apply to the desktop app and the terminal."</p>
+        <p class="muted">"These apply to the desktop app and the terminal too."</p>
         {move || status.get().map(|s| {
             let (a, b) = (reload.clone(), reload.clone());
             view! {
