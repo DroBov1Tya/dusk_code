@@ -239,6 +239,7 @@ fn settings(request: &Settings) -> Area {
         | Settings::ReconnectProvider { .. }
         | Settings::RemoveProvider { .. }
         | Settings::ProviderEnabled { .. }
+        | Settings::ProviderChats { .. }
         | Settings::ModelsHidden { .. }
         | Settings::RemoveAllProviders
         | Settings::SetSecret { .. }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 40,
+  "x-protocol": 41,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -8866,6 +8866,27 @@
           },
           "required": [
             "ProviderEnabled"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The titles of the chats whose own model runs on a provider, for a client to warn\nbefore it removes or switches the provider off: they move to the last chosen model.\nAnswers with `Response::Names`.",
+          "properties": {
+            "ProviderChats": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ProviderChats"
           ],
           "type": "object"
         },

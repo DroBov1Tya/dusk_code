@@ -204,6 +204,12 @@ impl Runtime {
         Ok(())
     }
 
+    /// The chats whose own model runs on provider `name`: removed or switched off, it
+    /// leaves them to the last chosen model when they open again.
+    pub async fn provider_chats(&self, name: &str) -> Result<Vec<String>> {
+        self.launcher.state.chats_on_provider(name).await
+    }
+
     /// Hides models of a provider of the config file from the model menus, or shows them
     /// again. A hidden model that is chosen stays chosen.
     pub fn set_models_hidden(&self, name: &str, models: &[String], hidden: bool) -> Result<()> {

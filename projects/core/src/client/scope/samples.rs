@@ -252,6 +252,7 @@ fn settings() -> Vec<S> {
             name: word(),
             enabled: true,
         },
+        S::ProviderChats { name: word() },
         S::ModelsHidden {
             provider: word(),
             models: vec![word()],

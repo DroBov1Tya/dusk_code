@@ -9,7 +9,7 @@ use crate::{
 use dusk_protocol::{
     client::{Answer, Command, SettingsRequest},
     config::ProviderKind,
-    model::Effort,
+    model::{Effort, chats_moved_note},
 };
 use leptos::prelude::*;
 
@@ -108,13 +108,29 @@ pub fn ModelPage() -> impl IntoView {
                             <span class="grow"></span>
                             <button class="ghost" on:click=move |_| {
                                 let name = switched.clone();
-                                run(api::set(SettingsRequest::ProviderEnabled { name, enabled: !enabled }), move |()| load());
+                                if !enabled {
+                                    return run(api::set(SettingsRequest::ProviderEnabled { name, enabled: true }), move |()| load());
+                                }
+                                // The chats on it move to the last chosen model: asked first.
+                                run(api::provider_chats(name.clone()), move |chats| {
+                                    let asked = chats_moved_note(&name, &chats)
+                                        .map(|note| format!("{note} Turn {name} off?"));
+                                    if asked.is_none_or(|text| confirm(&text)) {
+                                        run(api::set(SettingsRequest::ProviderEnabled { name, enabled: false }), move |()| load());
+                                    }
+                                });
                             }>{if enabled { "Turn off" } else { "Turn on" }}</button>
                             <button class="ghost danger" on:click=move |_| {
-                                if confirm("Remove this provider and its key?") {
-                                    let name = removing.clone();
-                                    run(api::set(SettingsRequest::RemoveProvider { name }), move |()| load());
-                                }
+                                let name = removing.clone();
+                                run(api::provider_chats(name.clone()), move |chats| {
+                                    let text = match chats_moved_note(&name, &chats) {
+                                        Some(note) => format!("Remove this provider and its key? {note}"),
+                                        None => "Remove this provider and its key?".to_owned(),
+                                    };
+                                    if confirm(&text) {
+                                        run(api::set(SettingsRequest::RemoveProvider { name }), move |()| load());
+                                    }
+                                });
                             }>"Remove"</button>
                         </div>
                         {provider.limits.as_ref().filter(|_| enabled).map(|limits| view! { <p class="muted">{format!("Limits: {}", limits.text())}</p> })}

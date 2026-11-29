@@ -129,6 +129,19 @@ impl Settings<'_> {
             .await
     }
 
+    /// The titles of the chats whose own model runs on provider `name`.
+    pub async fn provider_chats(&self, name: &str) -> Result<Vec<String>> {
+        let name = name.to_owned();
+        match self
+            .0
+            .call(Request::Settings(SettingsRequest::ProviderChats { name }))
+            .await?
+        {
+            Response::Names(names) => Ok(names),
+            other => Err(unexpected(other)),
+        }
+    }
+
     /// Hides models of a saved provider from the model menus, or shows them again.
     pub async fn models_hidden(
         &self,
