@@ -159,7 +159,9 @@ fn section(
                     on:keydown=move |ev| if ev.key() == "Enter" { keyed() }>
                     <div class="tile-head">
                         <b class="tile-name">{short}</b>
-                        <span on:click=|ev| ev.stop_propagation()>
+                        // Neither a click nor Enter on the switch opens the sheet.
+                        <span on:click=|ev| ev.stop_propagation()
+                            on:keydown=|ev| ev.stop_propagation()>
                             <Switch on=enabled label=format!("Skill {}", skill.name) change=move |on| {
                                 let (toggle, changed) = (toggle.clone(), changed.clone());
                                 run(api::switch(Flag::Skill(toggle), on), move |()| changed());
@@ -199,6 +201,11 @@ fn skill_sheet(
     text: RwSignal<String>,
 ) -> AnyView {
     let close = move || sheet.set(None);
+    // Focused when it opens, so Escape closes it before anything is clicked.
+    let dialog = NodeRef::<leptos::html::Div>::new();
+    dialog.on_load(|element| {
+        let _ = element.focus();
+    });
     let field = |key: &str| {
         node.metadata
             .iter()
@@ -251,7 +258,7 @@ fn skill_sheet(
     let (name, whole) = (node.name.clone(), node.text.clone());
     view! {
         <div class="overlay" on:click=move |_| close()>
-            <div class="window skill-sheet" role="dialog" aria-modal="true" aria-label=node.name.clone()
+            <div class="window skill-sheet" node_ref=dialog role="dialog" aria-modal="true" aria-label=node.name.clone()
                 tabindex="-1" on:click=|ev| ev.stop_propagation()
                 on:keydown=move |ev| if ev.key() == "Escape" { close() }>
                 <div class="window-head"><b>{node.name.clone()}</b><span class="grow"></span>
