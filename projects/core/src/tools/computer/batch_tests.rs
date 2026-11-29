@@ -220,7 +220,7 @@ async fn one_refused_step_refuses_the_batch() {
 struct NoKeys;
 
 impl Judge for NoKeys {
-    fn judge<'a>(&'a self, request: &'a Request) -> crate::BoxFuture<'a, Verdict> {
+    fn judge<'a>(&'a self, _: &'a str, request: &'a Request) -> crate::BoxFuture<'a, Verdict> {
         let allow = !request.what().contains("press");
         Box::pin(async move {
             Ok(Verdict {
