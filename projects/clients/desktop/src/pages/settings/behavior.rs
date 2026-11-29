@@ -495,7 +495,7 @@ fn typed_limit(text: &str, (min, max): (u64, u64)) -> Option<u64> {
 /// The switch that serves this core to browsers on this machine, with its port.
 fn web_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     line(
-        "Web access",
+        "Serve the chats",
         "Opens the chats in a browser on this machine, beside this window",
         cx,
     )
