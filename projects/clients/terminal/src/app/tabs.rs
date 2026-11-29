@@ -310,6 +310,7 @@ pub(crate) mod tests {
             mode: String::new(),
             approvals: ApprovalPolicy::Ask,
             idle_screen_minutes: 0,
+            auto_compact_at: None,
             notifications: false,
             sound_notifications: false,
             mcp: Vec::new(),

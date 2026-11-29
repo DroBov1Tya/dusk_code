@@ -9479,6 +9479,16 @@
           "description": "Where pictures of messages and tool results are kept.",
           "type": "string"
         },
+        "auto_compact_at": {
+          "default": 80,
+          "description": "The share of the input limit, in percent, at which the core compacts a chat's\ncontext on its own; none while auto-compaction is off.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "available_update": {
           "description": "The newer release found on the update channel.",
           "type": [
