@@ -59,7 +59,7 @@ async fn a_turn_compacts_at_the_threshold_set() {
 }
 
 /// Off, a context that outgrows the window is never compacted: the turn fails and says
-/// how to go on. On, the same turn compacts.
+/// how to go on, once. On, the same turn compacts.
 #[tokio::test]
 async fn off_a_full_context_fails_the_turn_with_a_hint() {
     let off = format!("{PLAIN}  auto_compact: false\n");
@@ -79,18 +79,20 @@ async fn off_a_full_context_fails_the_turn_with_a_hint() {
         })
         .expect("the turn failed");
     assert!(failure.contains(AUTO_COMPACT_OFF_HINT), "{failure}");
-    let full = events
+    // The hint is said once: the failure says it, so no other note repeats it.
+    let hinted = events
         .iter()
-        .find(|e| matches!(e, ThreadEvent::ContextTooLarge { .. }))
-        .expect("the client is told");
-    assert!(matches!(
-        full,
-        ThreadEvent::ContextTooLarge {
-            auto_compact_off: true,
-            ..
-        }
-    ));
-    match note(full) {
+        .filter_map(note)
+        .filter(|note| matches!(note, Note::Error(text) | Note::Notice(text) if text.contains(AUTO_COMPACT_OFF_HINT)))
+        .count();
+    assert_eq!(hinted, 1, "{events:?}");
+    // A queued turn that never starts has no failure: the client is told the hint there.
+    let full = ThreadEvent::ContextTooLarge {
+        tokens: 6_000,
+        limit: 5_000,
+        auto_compact_off: true,
+    };
+    match note(&full) {
         Some(Note::Error(text)) => assert!(text.contains(AUTO_COMPACT_OFF_HINT), "{text}"),
         other => panic!("not an error note: {other:?}"),
     }

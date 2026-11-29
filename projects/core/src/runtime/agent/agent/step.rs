@@ -84,7 +84,7 @@ impl Agent {
         };
         let attached = project + sources.as_ref().map_or(0, SourceBlock::tokens);
         // Tool results grow the context within a turn, so every step checks it.
-        if let Some(error) = self.context_too_large(&conversation, &tools, attached) {
+        if let Some(error) = self.context_too_large(&conversation, &tools, attached, true) {
             let provider = None;
             return Ok(StepEnd::TooLarge(TurnFailure { error, provider }));
         }

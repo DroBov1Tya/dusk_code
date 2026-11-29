@@ -37,7 +37,10 @@ impl Agent {
         self.take_up_mode(&conversation).await;
         let config = self.config_now().await;
         let specs = self.tools.specs(&self.working_scope(), &config);
-        if self.context_too_large(&conversation, &specs, 0).is_some() {
+        if self
+            .context_too_large(&conversation, &specs, 0, false)
+            .is_some()
+        {
             return Ok(None);
         }
         if self.depth == 0 {
