@@ -20,6 +20,8 @@ pub const MAX_RETRY_UNREACHABLE_SECONDS: u32 = 3600;
 /// A minute at least, so a quick restart never asks; a week at most.
 pub const MIN_RESUME_WITHIN_SECONDS: u32 = 60;
 pub const MAX_RESUME_WITHIN_SECONDS: u32 = 7 * 24 * 3600;
+/// An hour: a restart in the middle of work resumes it, a chat left for the day asks.
+pub const DEFAULT_RESUME_WITHIN_SECONDS: u32 = 3600;
 
 /// Characters of the user's memory and of a project's work history. Every request
 /// carries them, so the top stays small; below the floor they hold almost nothing.
@@ -69,6 +71,7 @@ pub const MAX_AUTO_COMPACT_PERCENT: u64 = 80;
 /// plan able to finish one task; the core holds a team to its own, lower ceiling.
 pub const MIN_TEAM_AT_ONCE: u32 = 1;
 pub const MAX_TEAM_AT_ONCE: u32 = 8;
+pub const DEFAULT_TEAM_AT_ONCE: u32 = 3;
 /// A gate is a check such as a build and its tests; the top is a command's own longest.
 pub const MIN_TEAM_GATE_SECONDS: u64 = 10;
 pub const MAX_TEAM_GATE_SECONDS: u64 = 600;

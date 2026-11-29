@@ -342,8 +342,7 @@ fn default_retry_unreachable_seconds() -> u32 {
     DEFAULT_RETRY_UNREACHABLE_SECONDS
 }
 
-/// An hour: a restart in the middle of work resumes it, a chat left for the day asks.
-pub const DEFAULT_RESUME_WITHIN_SECONDS: u32 = 3600;
+pub use dusk_protocol::config::bounds::DEFAULT_RESUME_WITHIN_SECONDS;
 
 fn default_resume_within_seconds() -> u32 {
     DEFAULT_RESUME_WITHIN_SECONDS
@@ -435,7 +434,7 @@ fn default_compact_tail_tokens() -> u64 {
 }
 
 fn default_team_at_once() -> usize {
-    3
+    dusk_protocol::config::bounds::DEFAULT_TEAM_AT_ONCE as usize
 }
 
 fn default_team_gate_seconds() -> u64 {

@@ -179,6 +179,27 @@ impl Runtime {
         Ok(())
     }
 
+    /// Members of one team at work at once, for the teams that start from now.
+    pub fn set_default_team_at_once(&self, at_once: u32) -> Result<()> {
+        self.config()
+            .update(|config| config.set_team_at_once(at_once))?;
+        Ok(())
+    }
+
+    pub fn set_resume_within_seconds(&self, seconds: u32) -> Result<()> {
+        self.config()
+            .update(|config| config.set_resume_within_seconds(seconds))?;
+        Ok(())
+    }
+
+    /// The collector traces go to; the exporter is built at start, so it applies then.
+    pub fn set_traces_endpoint(&self, endpoint: Option<&str>) -> Result<()> {
+        let endpoint = endpoint.unwrap_or_default();
+        self.config()
+            .update(|config| config.set_traces_endpoint(endpoint))?;
+        Ok(())
+    }
+
     /// The tools a chat gets, by name.
     /// Every tool with its kind, by kind and then by name.
     /// Every switchable tool with its kind and what it tells the model.

@@ -41,6 +41,17 @@ pub async fn run(runtime: &Runtime) -> Result<Settings> {
         sound_notifications: config.sound_notifications(),
         sandbox: runtime.platform().sandbox,
         logging: config.logging().enabled,
+        traces_endpoint: config
+            .logging()
+            .traces
+            .as_ref()
+            .map(|traces| traces.endpoint.clone()),
+        record_reasoning: config.thread().record.records_reasoning(),
+        record_changes: config.limits().record_changes,
+        team_at_once: config.limits().team_at_once as u32,
+        teams: config.limits().plan_graph,
+        resume_within_seconds: config.limits().resume_within_seconds,
+        wait_for_provider: config.limits().wait_for_provider,
         tools,
         skills: runtime.skills(),
         agents: runtime.agent_tree(),

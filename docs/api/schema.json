@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 40,
+  "x-protocol": 41,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -8464,6 +8464,23 @@
           "description": "Whether clients notify at all; the bell is the TUI's notification. A copy of\n`Status.notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
         },
+        "record_changes": {
+          "default": true,
+          "description": "Whether the files a command changes in the project are recorded, with their diffs.",
+          "type": "boolean"
+        },
+        "record_reasoning": {
+          "default": true,
+          "description": "Whether a chat keeps the model's reasoning and tool calls (`thread.record: full`);\noff keeps only its answers.",
+          "type": "boolean"
+        },
+        "resume_within_seconds": {
+          "default": 3600,
+          "description": "Seconds after its last activity within which a turn a restart cut off goes on by\nitself; an older one asks first.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "sandbox": {
           "description": "Commands can run confined on this machine.",
           "type": "boolean"
@@ -8478,6 +8495,18 @@
           "description": "Whether notifications ring the terminal bell; off stays silent. A copy of\n`Status.sound_notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
         },
+        "team_at_once": {
+          "default": 3,
+          "description": "Members of one team at work at once, within `bounds::MIN_TEAM_AT_ONCE` and\n`bounds::MAX_TEAM_AT_ONCE`, and never above `max_agents_at_work`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "teams": {
+          "default": true,
+          "description": "Whether teams run at all (`limits.plan_graph`); off, TEAM mode plans on a board\nlike any other mode.",
+          "type": "boolean"
+        },
         "tools": {
           "description": "Every tool by kind and then by name.",
           "items": {
@@ -8485,12 +8514,25 @@
           },
           "type": "array"
         },
+        "traces_endpoint": {
+          "default": null,
+          "description": "The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no\ntraces. Read when the core starts.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "update_channel": {
           "$ref": "#/$defs/Channel"
         },
         "version_control": {
           "$ref": "#/$defs/VersionControl",
           "description": "Version control settings, shown as their own section."
+        },
+        "wait_for_provider": {
+          "default": true,
+          "description": "Whether a turn whose provider cannot serve it now waits and goes on by itself.",
+          "type": "boolean"
         },
         "work_history": {
           "$ref": "#/$defs/WorkHistory"
@@ -8640,6 +8682,57 @@
             "WorkHistoryChars"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Members of one team at work at once. Answers with the number saved, after the bounds.",
+          "properties": {
+            "TeamAtOnce": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "TeamAtOnce"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Seconds within which a turn a restart cut off goes on by itself. Answers with the\nseconds saved, after the bounds.",
+          "properties": {
+            "ResumeWithinSeconds": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "ResumeWithinSeconds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers\nstay as `config.yml` has them. Used from the next start.",
+          "properties": {
+            "TracesEndpoint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "TracesEndpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "ClearLogs",
+          "description": "Deletes the log files. Answers with the bytes freed.",
+          "type": "string"
         },
         {
           "additionalProperties": false,
@@ -10081,6 +10174,26 @@
         {
           "const": "AutoCompact",
           "description": "Whether the core compacts a chat's context on its own as it fills up.",
+          "type": "string"
+        },
+        {
+          "const": "WaitForProvider",
+          "description": "Whether a turn whose provider cannot serve it now waits and goes on by itself.",
+          "type": "string"
+        },
+        {
+          "const": "RecordChanges",
+          "description": "Whether the files a command changes are recorded.",
+          "type": "string"
+        },
+        {
+          "const": "Teams",
+          "description": "Whether teams run at all.",
+          "type": "string"
+        },
+        {
+          "const": "RecordReasoning",
+          "description": "Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.",
           "type": "string"
         }
       ]

@@ -2,20 +2,25 @@
 
 use super::Config;
 use crate::config::{
-    Appearance, ApprovalPolicy, Arbiter, Limits, Logging, Memory, Team, ThreadConfig,
-    VersionControl, WorkHistory,
+    Appearance, ApprovalPolicy, Arbiter, Limits, Logging, Memory, RecordMode, Team, ThreadConfig,
+    Traces, VersionControl, WorkHistory,
 };
 use crate::release::update::Channel;
 use dusk_protocol::config::VoiceSettings;
 use dusk_protocol::config::bounds::{
     MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_IDLE_SCREEN_MINUTES, MAX_MEMORY_CHARS,
-    MAX_MODEL_TIMEOUT_SECONDS, MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_MEMORY_CHARS,
-    MIN_MODEL_TIMEOUT_SECONDS,
+    MAX_MODEL_TIMEOUT_SECONDS, MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK,
+    MIN_ATTEMPTS, MIN_MEMORY_CHARS, MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS,
+    MIN_TEAM_AT_ONCE,
 };
 
 impl Config {
     pub fn thread(&self) -> &ThreadConfig {
         &self.thread
+    }
+
+    pub fn set_record(&mut self, record: RecordMode) {
+        self.thread.record = record;
     }
 
     pub fn team(&self) -> &Team {
@@ -119,6 +124,25 @@ impl Config {
         self.logging.enabled = enabled;
     }
 
+    /// The collector traces go to; empty sends none. Headers set by hand stay with it.
+    pub fn set_traces_endpoint(&mut self, endpoint: &str) {
+        let endpoint = endpoint.trim();
+        if endpoint.is_empty() {
+            self.logging.traces = None;
+            return;
+        }
+        let headers = self
+            .logging
+            .traces
+            .take()
+            .map(|traces| traces.headers)
+            .unwrap_or_default();
+        self.logging.traces = Some(Traces {
+            endpoint: endpoint.to_owned(),
+            headers,
+        });
+    }
+
     pub fn set_approvals(&mut self, policy: ApprovalPolicy) {
         self.approvals = policy;
     }
@@ -138,6 +162,27 @@ impl Config {
 
     pub fn set_auto_compact(&mut self, on: bool) {
         self.limits.auto_compact = on;
+    }
+
+    pub fn set_team_at_once(&mut self, at_once: u32) {
+        self.limits.team_at_once = at_once.clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE) as usize;
+    }
+
+    pub fn set_resume_within_seconds(&mut self, seconds: u32) {
+        self.limits.resume_within_seconds =
+            seconds.clamp(MIN_RESUME_WITHIN_SECONDS, MAX_RESUME_WITHIN_SECONDS);
+    }
+
+    pub fn set_wait_for_provider(&mut self, on: bool) {
+        self.limits.wait_for_provider = on;
+    }
+
+    pub fn set_record_changes(&mut self, on: bool) {
+        self.limits.record_changes = on;
+    }
+
+    pub fn set_teams(&mut self, on: bool) {
+        self.limits.plan_graph = on;
     }
 
     /// Kept within 60 to 80, as on load.

@@ -227,6 +227,10 @@ fn settings(request: &Settings) -> Area {
         | Settings::AutoCompactPercent(_)
         | Settings::MemoryChars(_)
         | Settings::WorkHistoryChars(_)
+        | Settings::TeamAtOnce(_)
+        | Settings::ResumeWithinSeconds(_)
+        | Settings::TracesEndpoint(_)
+        | Settings::ClearLogs
         | Settings::Switch { .. }
         | Settings::BranchPrefix(_)
         | Settings::Arbiter(_)

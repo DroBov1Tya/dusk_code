@@ -51,6 +51,28 @@ impl Settings<'_> {
         self.number(SettingsRequest::WorkHistoryChars(chars)).await
     }
 
+    /// Returns the members saved, after the bounds.
+    pub async fn team_at_once(&self, at_once: u32) -> Result<u64> {
+        self.number(SettingsRequest::TeamAtOnce(at_once)).await
+    }
+
+    /// Returns the seconds saved, after the bounds.
+    pub async fn resume_within_seconds(&self, seconds: u32) -> Result<u64> {
+        self.number(SettingsRequest::ResumeWithinSeconds(seconds))
+            .await
+    }
+
+    /// The collector traces go to, from the next start; `None` sends none.
+    pub async fn traces_endpoint(&self, endpoint: Option<&str>) -> Result<()> {
+        self.done(SettingsRequest::TracesEndpoint(endpoint.map(str::to_owned)))
+            .await
+    }
+
+    /// Empties the log files; returns the bytes freed.
+    pub async fn clear_logs(&self) -> Result<u64> {
+        self.number(SettingsRequest::ClearLogs).await
+    }
+
     pub async fn switch(&self, switch: Switch, on: bool) -> Result<()> {
         self.done(SettingsRequest::Switch { switch, on }).await
     }

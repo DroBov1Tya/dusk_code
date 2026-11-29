@@ -22,6 +22,6 @@ pub use plugins::{Plugged, PluginConfig};
 pub use providers::{ApiKey, BalanceApi, Price, ProviderConfig, ProviderKind};
 pub use sections::{
     Appearance, ApprovalPolicy, CoreSection, DEFAULT_MODEL_TIMEOUT_SECONDS, Limits, Logging,
-    Memory, Team, ThreadConfig, Traces, WorkHistory, clamp_auto_compact_percent,
+    Memory, RecordMode, Team, ThreadConfig, Traces, WorkHistory, clamp_auto_compact_percent,
 };
 pub use workshop::{Mirror, Workshop, is_word};

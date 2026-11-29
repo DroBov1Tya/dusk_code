@@ -26,6 +26,16 @@ pub enum SettingsRequest {
     MemoryChars(usize),
     /// Answers with the characters saved, after the bounds.
     WorkHistoryChars(usize),
+    /// Members of one team at work at once. Answers with the number saved, after the bounds.
+    TeamAtOnce(u32),
+    /// Seconds within which a turn a restart cut off goes on by itself. Answers with the
+    /// seconds saved, after the bounds.
+    ResumeWithinSeconds(u32),
+    /// The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers
+    /// stay as `config.yml` has them. Used from the next start.
+    TracesEndpoint(Option<String>),
+    /// Deletes the log files. Answers with the bytes freed.
+    ClearLogs,
     Switch {
         switch: Switch,
         on: bool,
@@ -132,6 +142,14 @@ pub enum Switch {
     SoundNotifications,
     /// Whether the core compacts a chat's context on its own as it fills up.
     AutoCompact,
+    /// Whether a turn whose provider cannot serve it now waits and goes on by itself.
+    WaitForProvider,
+    /// Whether the files a command changes are recorded.
+    RecordChanges,
+    /// Whether teams run at all.
+    Teams,
+    /// Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.
+    RecordReasoning,
 }
 
 /// Which provider a check asks: one typed in a form and not saved yet, or a saved one.
