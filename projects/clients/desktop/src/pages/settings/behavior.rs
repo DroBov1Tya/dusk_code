@@ -3,13 +3,7 @@
 
 use dusk_protocol::{
     client::Switch as CoreSwitch,
-    config::{
-        ContextPolicy, ContextPreset,
-        bounds::{
-            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MODEL_TIMEOUT_SECONDS, MIN_AGENTS_AT_WORK,
-            MIN_ATTEMPTS, MIN_MODEL_TIMEOUT_SECONDS,
-        },
-    },
+    config::{ContextPolicy, ContextPreset},
 };
 use gpui_kit::{
     component::{
@@ -21,7 +15,7 @@ use gpui_kit::{
     *,
 };
 
-use super::{SettingsPage, group, line, list};
+use super::{SettingsPage, line, list, loading};
 use crate::{
     ui::{Type, controls, widgets},
     workspace::Workspace,
@@ -73,7 +67,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                         .child(list(rows, cx))
                         .children(warning),
                 ),
-                None => body,
+                None => body.child(loading(cx)),
             }
         }
         // The switches are part of the status, which the core sends again when they change.
@@ -119,7 +113,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                     cx,
                 ))
             }
-            None => body,
+            None => body.child(loading(cx)),
         },
         // One mode at a time, so a radio list; Auto's own settings follow under it.
         SettingsPage::Approvals => body.child(list(
@@ -144,7 +138,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                         "Memory size",
                         "Characters kept; every request carries them",
                         settings.memory.max_chars,
-                        true,
+                        (true, settings.memory.enabled),
                         cx,
                     ),
                     switch_line(
@@ -158,13 +152,13 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                         "Work history size",
                         "Characters kept for each project",
                         settings.work_history.max_chars,
-                        false,
+                        (false, settings.work_history.enabled),
                         cx,
                     ),
                 ],
                 cx,
             )),
-            None => body,
+            None => body.child(loading(cx)),
         },
         SettingsPage::WebAccess => {
             let mut web = vec![web_line(ws, cx), web_global_line(ws, cx)];
@@ -172,97 +166,15 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
             body.child(list(web, cx))
         }
         SettingsPage::Limits => match ws.settings.clone() {
-            Some(settings) => {
-                let agents = settings.max_agents_at_work as u64;
-                let timeout = u64::from(settings.model_timeout_seconds);
-                let attempts = u64::from(settings.max_attempts);
-                body.child(list(
-                    [
-                        line(
-                            "Agents at work at once",
-                            "Subagents that may run at the same time",
-                            cx,
-                        )
-                        .child(stepper(
-                            ws,
-                            "agents",
-                            agents,
-                            (MIN_AGENTS_AT_WORK as u64, MAX_AGENTS_AT_WORK as u64),
-                            Limit::Agents,
-                            cx,
-                        )),
-                        line(
-                            "Model timeout, seconds",
-                            "How long a silent model call waits before it is given up on",
-                            cx,
-                        )
-                        .child(stepper(
-                            ws,
-                            "timeout",
-                            timeout,
-                            (
-                                u64::from(MIN_MODEL_TIMEOUT_SECONDS),
-                                u64::from(MAX_MODEL_TIMEOUT_SECONDS),
-                            ),
-                            Limit::Timeout,
-                            cx,
-                        )),
-                        line(
-                            "Tries per call",
-                            "Tries of one model call that wrote nothing, the first included",
-                            cx,
-                        )
-                        .child(stepper(
-                            ws,
-                            "attempts",
-                            attempts,
-                            (u64::from(MIN_ATTEMPTS), u64::from(MAX_ATTEMPTS)),
-                            Limit::Attempts,
-                            cx,
-                        )),
-                    ],
-                    cx,
-                ))
-            }
-            None => body,
+            Some(settings) => body.children(super::limits::groups(ws, &settings, cx)),
+            None => body.child(loading(cx)),
         },
-        // Traces and the thread record are set in config.yml for now; the rows say where.
         SettingsPage::Advanced => {
             let body = match ws.settings.clone() {
-                Some(settings) => body.child(group(
-                    "Logging",
-                    [switch_line(
-                        "Log files",
-                        "Written on this machine only. Off, no traces are sent either",
-                        settings.logging,
-                        CoreSwitch::Logging,
-                        cx,
-                    )],
-                    cx,
-                )),
-                None => body,
+                Some(settings) => body.children(super::advanced::groups(ws, &settings, cx)),
+                None => body.child(loading(cx)),
             };
-            body.child(group(
-                "Telemetry",
-                [line(
-                    "Traces",
-                    "Sent to an OpenTelemetry collector only when logging.traces in \
-                     config.yml names one",
-                    cx,
-                )],
-                cx,
-            ))
-            .child(group(
-                "Thread record",
-                [line(
-                    "What a chat keeps",
-                    "thread.record in config.yml: full keeps reasoning and tool calls, \
-                     answer keeps the answer only",
-                    cx,
-                )],
-                cx,
-            ))
-            .child(super::uninstall::danger_zone(cx))
+            body.child(super::uninstall::danger_zone(cx))
         }
         SettingsPage::Models
         | SettingsPage::Voice
@@ -388,11 +300,12 @@ fn context_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 }
 
 /// A size in characters as a few steps; one the config holds beside them shows as it is.
+/// Off while its feature is off, since the size then means nothing.
 fn size_line(
     label: &'static str,
     hint: &str,
     current: usize,
-    memory: bool,
+    (memory, enabled): (bool, bool),
     cx: &mut Context<Workspace>,
 ) -> Div {
     let mut sizes = vec![1000, 2000, 4000, 8000];
@@ -410,9 +323,13 @@ fn size_line(
                 _ => widgets::short(size as u64),
             })
             .on_click(cx.listener(move |ws, _, _, cx| ws.set_chars(memory, size, cx)));
-        row = row.child(controls::choice(button, size == current, cx));
+        row = row.child(controls::choice(button, size == current, cx).disabled(!enabled));
     }
-    line(label, hint, cx).child(row)
+    let hint = match enabled {
+        true => hint.to_owned(),
+        false => format!("{hint}. Switch it on to change the size"),
+    };
+    line(label, &hint, cx).child(row)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -420,10 +337,28 @@ pub enum Limit {
     Agents,
     Timeout,
     Attempts,
+    TeamAtOnce,
+    /// Kept in seconds, shown and typed in minutes.
+    ResumeMinutes,
+    IdleMinutes,
+}
+
+impl Limit {
+    /// What the limit is called where a typed number is refused.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Agents => "Agents at work at once",
+            Self::Timeout => "The model timeout",
+            Self::Attempts => "Tries per call",
+            Self::TeamAtOnce => "Team members at once",
+            Self::ResumeMinutes => "Resume within",
+            Self::IdleMinutes => "The mist",
+        }
+    }
 }
 
 /// A limit's number with a minus and a plus, kept inside its bounds.
-fn stepper(
+pub(super) fn stepper(
     ws: &Workspace,
     id: &'static str,
     value: u64,
@@ -483,13 +418,17 @@ impl LimitEdit {
     }
 }
 
-/// The typed number held to the bounds the minus and plus keep; none for what is not a
-/// number.
-fn typed_limit(text: &str, (min, max): (u64, u64)) -> Option<u64> {
-    text.trim()
+/// The typed number, or why it is refused: it is no whole number, or it is outside the
+/// bounds the minus and plus keep.
+fn typed_limit(text: &str, (min, max): (u64, u64), name: &str) -> Result<u64, String> {
+    let text = text.trim();
+    let value = text
         .parse::<u64>()
-        .ok()
-        .map(|value| value.clamp(min, max))
+        .map_err(|_| format!("{text:?} is not a whole number; {name} takes {min} to {max}"))?;
+    match (min..=max).contains(&value) {
+        true => Ok(value),
+        false => Err(format!("{name} takes {min} to {max}, not {value}")),
+    }
 }
 
 /// The switch that serves this core to browsers on this machine, with its port.
@@ -590,7 +529,7 @@ fn web_address(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
     )
 }
 
-fn switch_line(
+pub(super) fn switch_line(
     label: &'static str,
     hint: &str,
     on: bool,
@@ -711,15 +650,17 @@ impl Workspace {
         );
     }
 
-    /// Enter or leaving the box sets the typed number; text that is no number changes
-    /// nothing.
+    /// Enter or leaving the box sets the typed number; one outside the bounds, or text
+    /// that is no number, changes nothing and says why.
     pub fn commit_limit(&mut self, cx: &mut Context<Self>) {
         let Some((limit, bounds)) = self.limit_edit.limit.take() else {
             return;
         };
         cx.notify();
-        if let Some(value) = typed_limit(self.limit_edit.input.read(cx).value().as_ref(), bounds) {
-            self.set_limit(limit, value, cx);
+        let typed = self.limit_edit.input.read(cx).value();
+        match typed_limit(typed.as_ref(), bounds, limit.name()) {
+            Ok(value) => self.set_limit(limit, value, cx),
+            Err(reason) => self.fail(anyhow::anyhow!(reason), cx),
         }
     }
 
@@ -727,10 +668,20 @@ impl Workspace {
         self.core.call(
             cx,
             move |client| async move {
+                let settings = client.settings();
                 match limit {
-                    Limit::Agents => client.settings().max_agents_at_work(value as usize).await,
-                    Limit::Timeout => client.settings().model_timeout(value as u32).await,
-                    Limit::Attempts => client.settings().max_attempts(value as u32).await,
+                    Limit::Agents => settings.max_agents_at_work(value as usize).await,
+                    Limit::Timeout => settings.model_timeout(value as u32).await,
+                    Limit::Attempts => settings.max_attempts(value as u32).await,
+                    Limit::TeamAtOnce => settings.team_at_once(value as u32).await.map(drop),
+                    Limit::ResumeMinutes => settings
+                        .resume_within_seconds(value as u32 * 60)
+                        .await
+                        .map(drop),
+                    // The status carries the minutes back.
+                    Limit::IdleMinutes => {
+                        settings.idle_screen_minutes(value as u32).await.map(drop)
+                    }
                 }
             },
             |ws, result, cx| match result {

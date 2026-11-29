@@ -1,6 +1,7 @@
 //! The settings page: a menu of categories on the left, the chosen one on the right.
 
 pub mod about_me;
+mod advanced;
 pub mod ai;
 mod appearance;
 pub mod arbiter;
@@ -8,6 +9,7 @@ mod behavior;
 pub mod compaction;
 mod default_model;
 pub use behavior::LimitEdit;
+mod limits;
 pub mod providers;
 mod secrets;
 pub use secrets::TokenBox;
@@ -234,6 +236,11 @@ pub fn group(title: &str, rows: impl IntoIterator<Item = Div>, cx: &App) -> Div 
         .gap_2()
         .child(widgets::caption(title.to_owned(), cx).px_0().pt_0())
         .child(list(rows, cx))
+}
+
+/// What a page shows until the core's settings arrive, so it is never blank.
+pub fn loading(cx: &App) -> Div {
+    widgets::muted("Loading settings...", cx).px_0()
 }
 
 fn section(title: &str, hint: &str, cx: &App) -> Div {

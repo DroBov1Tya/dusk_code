@@ -1,7 +1,7 @@
 //! Mist at the foot of the window when nobody has touched it for a while: it rises
 //! slowly while the window is left alone, drifts, and clears in a moment at the first
-//! click or key. It is drawn over everything and takes no clicks. Appearance can switch
-//! it off.
+//! click or key. It is drawn over everything and takes no clicks. It starts after the
+//! idle screen minutes every app shares, never at 0; Appearance can switch it off too.
 
 use std::time::{Duration, Instant};
 
@@ -10,8 +10,8 @@ use gpui_kit::{component::ActiveTheme, *};
 use crate::ui::looping::Loop;
 use crate::workspace::Workspace;
 
-/// How long the window is left alone before the mist starts.
-const AFTER: Duration = Duration::from_secs(4 * 60);
+/// How often a window left alone looks whether the mist is due.
+const LOOK: Duration = Duration::from_secs(30);
 /// How long it takes to rise fully from there.
 const RISE: Duration = Duration::from_secs(6 * 60);
 /// How long it takes to clear.
@@ -23,15 +23,24 @@ const DAWN: Duration = Duration::from_millis(2600);
 /// How much of the window's height the mist reaches when full.
 const REACH: f32 = 0.34;
 
+/// How long the window is left alone before the mist starts; none for never.
+fn after(ws: &Workspace) -> Option<Duration> {
+    let minutes = ws.status.idle_screen_minutes;
+    (minutes > 0).then(|| Duration::from_secs(60 * u64::from(minutes)))
+}
+
 /// How thick the mist stands now, 0 to 1, from how long the window was left alone.
-fn risen(idle: Duration) -> f32 {
-    (idle.saturating_sub(AFTER).as_secs_f32() / RISE.as_secs_f32()).min(1.)
+fn risen(idle: Duration, after: Option<Duration>) -> f32 {
+    let Some(after) = after else {
+        return 0.;
+    };
+    (idle.saturating_sub(after).as_secs_f32() / RISE.as_secs_f32()).min(1.)
 }
 
 impl Workspace {
     /// A click or a key: the window is attended again, and the mist that stood clears.
     pub fn attended(&mut self, cx: &mut Context<Self>) {
-        let level = risen(self.last_input.elapsed());
+        let level = risen(self.last_input.elapsed(), after(self));
         self.last_input = Instant::now();
         if level > 0. {
             self.fog_cleared = Some((Instant::now(), level));
@@ -42,7 +51,7 @@ impl Workspace {
     /// A turn ended while the mist stood: the work is done, and the day breaks. The mist
     /// lifts instead of clearing, with a warm light along the foot of the window.
     pub fn dawn(&mut self, cx: &mut Context<Self>) {
-        let level = risen(self.last_input.elapsed());
+        let level = risen(self.last_input.elapsed(), after(self));
         if level > 0. {
             self.last_input = Instant::now();
             self.fog_dawn = Some((Instant::now(), level));
@@ -55,9 +64,9 @@ impl Workspace {
     pub fn watch_idle(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(AFTER / 8).await;
+                cx.background_executor().timer(LOOK).await;
                 let alive = this.update(cx, |this, cx| {
-                    if this.last_input.elapsed() >= AFTER {
+                    if after(this).is_some_and(|after| this.last_input.elapsed() >= after) {
                         cx.notify();
                     }
                 });
@@ -128,7 +137,8 @@ pub fn render(ws: &Workspace, window: &Window, cx: &App) -> Option<AnyElement> {
                 .into_any_element(),
         );
     }
-    let level = risen(ws.last_input.elapsed());
+    let after = after(ws);
+    let level = risen(ws.last_input.elapsed(), after);
     if level <= 0. {
         return None;
     }
@@ -139,7 +149,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &App) -> Option<AnyElement> {
             .inset_0()
             .looping(DRIFT, move |holder, phase| {
                 // The level is read anew each frame, so the mist rises as it drifts.
-                holder.child(layer(height, risen(since.elapsed()), phase, color))
+                holder.child(layer(height, risen(since.elapsed(), after), phase, color))
             })
             // The mist is costly to draw and drifts slowly: every other tick is enough.
             .every(2)

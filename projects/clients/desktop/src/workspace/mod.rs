@@ -195,6 +195,8 @@ pub struct Workspace {
     pub model_input: Entity<InputState>,
     /// A new branch prefix, typed in the version control settings.
     pub branch_input: Entity<InputState>,
+    /// The collector for traces, typed in the advanced settings.
+    pub traces_input: Entity<InputState>,
     /// The port the web server listens on, typed beside its switch.
     pub web_port: Entity<InputState>,
     pub outputs: Vec<OutputFile>,
@@ -380,6 +382,8 @@ pub struct Workspace {
     pub path_menu: bool,
     pub system: Option<dusk_protocol::system::SystemReport>,
     pub update: Option<dusk_protocol::release::UpdateInfo>,
+    /// When `update` was asked for, for the line that says how long ago.
+    pub update_checked: Option<std::time::Instant>,
     /// Answers whose reasoning is unfolded, by chat and item index.
     pub unfolded: HashSet<(String, usize)>,
     /// The shown chat's transcript as a virtual list, and the rows it holds.

@@ -15,6 +15,7 @@ use crate::{
     },
     workspace::Workspace,
 };
+use dusk_protocol::config::bounds::MAX_IDLE_SCREEN_MINUTES;
 
 pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let prefs = theme::prefs(cx).clone();
@@ -193,6 +194,20 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                                 let on = *on;
                                 theme::change(cx, move |prefs| prefs.fog = on);
                             })),
+                    ),
+                    cx,
+                ))
+                .child(type_size(
+                    "Mist after, minutes",
+                    "The idle time before it rises, shared with the terminal's idle screen; 0 \
+                     never",
+                    super::behavior::stepper(
+                        ws,
+                        "idle-minutes",
+                        u64::from(ws.status.idle_screen_minutes),
+                        (0, u64::from(MAX_IDLE_SCREEN_MINUTES)),
+                        super::behavior::Limit::IdleMinutes,
+                        cx,
                     ),
                     cx,
                 ))

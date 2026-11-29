@@ -85,6 +85,14 @@ impl Workspace {
             }
         })
         .detach();
+        let traces_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("https://collector.example.com"));
+        cx.subscribe_in(&traces_input, window, |ws, _, event: &InputEvent, _, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                ws.save_traces(cx);
+            }
+        })
+        .detach();
         let composer = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx)
                 .auto_grow(2, 10)
@@ -144,6 +152,7 @@ impl Workspace {
             fonts: crate::ui::theme::font_families(cx),
             model_input,
             branch_input,
+            traces_input,
             web_port,
             outputs: Vec::new(),
             artifact_kind: None,
@@ -248,6 +257,7 @@ impl Workspace {
             path_menu: false,
             system: None,
             update: None,
+            update_checked: None,
             unfolded: HashSet::new(),
             list: ListState::new(0, ListAlignment::Top, px(800.)),
             rows: Vec::new(),
