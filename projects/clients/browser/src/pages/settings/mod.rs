@@ -67,6 +67,9 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
             <div class="page">
                 <h2>{page.label()}</h2>
                 <p class="muted">{page.about()}</p>
+                <Show when=move || reads_panel(page) && panel.with(Option::is_none)>
+                    <p class="muted">"Loading settings..."</p>
+                </Show>
                 {match page {
                     Page::Appearance => view! { <Appearance /> }.into_any(),
                     Page::Models => view! { <ModelPage /> }.into_any(),
@@ -88,12 +91,26 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
     }
 }
 
+/// Whether the page draws from the settings panel, and so waits for it.
+fn reads_panel(page: Page) -> bool {
+    matches!(
+        page,
+        Page::Chat
+            | Page::Approvals
+            | Page::Limits
+            | Page::VersionControl
+            | Page::Memory
+            | Page::Advanced
+    )
+}
+
 /// Sets a switch in the core, then loads the panel again.
 pub fn flip(flag: Flag, on: bool, reload: impl Fn() + 'static) {
     run(api::switch(flag, on), move |()| reload());
 }
 
 mod about_me;
+pub mod address;
 mod advanced;
 mod appearance;
 mod chat;
@@ -120,7 +137,8 @@ use secrets::Secrets;
 use system::{Updates, Usage};
 use version_control::VersionControl;
 
-/// A row with a number to save: the limits, the memory sizes and the idle screen.
+/// A row with a number to save: the limits, the memory sizes and the idle screen. A
+/// number outside its bounds is refused with the reason, not brought in silently.
 pub fn number_row(
     name: &'static str,
     hint: &'static str,
@@ -129,16 +147,25 @@ pub fn number_row(
     save: impl Fn(usize) -> SettingsRequest + Clone + Send + Sync + 'static,
     reload: impl Fn() + Clone + Send + Sync + 'static,
 ) -> impl IntoView {
+    let app = state();
     let text = RwSignal::new(value.to_string());
     view! {
         <Row name hint>
             <input type="number" min=min.to_string() max=max.to_string() prop:value=move || text.get() on:input=move |ev| text.set(event_target_value(&ev)) />
             <button class="ghost" on:click=move |_| {
-                let Ok(number) = text.get_untracked().trim().parse::<usize>() else { return };
-                let number = number.clamp(min, max);
-                text.set(number.to_string());
+                let typed = text.get_untracked();
+                let number = match typed.trim().parse::<usize>() {
+                    Ok(number) if (min..=max).contains(&number) => number,
+                    Ok(number) => return app.fail(format!("{name} takes {min} to {max}, not {number}.")),
+                    Err(_) => return app.fail(format!("{name} takes a whole number from {min} to {max}.")),
+                };
                 let (request, reload) = (save(number), reload.clone());
-                run(api::set(request), move |()| reload());
+                run(api::save(request), move |saved| {
+                    if let Some(saved) = saved {
+                        text.set(saved.to_string());
+                    }
+                    reload();
+                });
             }>"Save"</button>
         </Row>
     }

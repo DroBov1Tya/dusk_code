@@ -33,7 +33,7 @@ pub fn Appearance() -> impl IntoView {
             </div>
         </Section>
         {move || idle.get().map(|idle| {
-            number_row("Idle screen (minutes)", "Before the idle screen of the desktop app and the terminal; 0 is off", idle as usize, (0, MAX_IDLE_SCREEN_MINUTES as usize), |n| SettingsRequest::IdleScreenMinutes(n as u32), || ())
+            number_row("Idle screen (minutes)", "Before the mist of the desktop app and the idle screen of the terminal; 0 is off", idle as usize, (0, MAX_IDLE_SCREEN_MINUTES as usize), |n| SettingsRequest::IdleScreenMinutes(n as u32), || ())
         })}
     }
 }
