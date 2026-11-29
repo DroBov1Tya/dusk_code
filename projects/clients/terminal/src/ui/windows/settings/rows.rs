@@ -7,11 +7,13 @@ use super::lines::{
 use super::{Row, SettingsWindow};
 use crate::app::{McpRow, SettingCategory};
 use crate::ui::windows::{
-    theme::{ACCENT, DUSK, FAILED, HAIRLINE, NEGATIVE, OFF, ON, TEXT, TEXT_SOFT, bold, dim, fg},
+    theme::{
+        ACCENT, DUSK, FAILED, HAIRLINE, NEGATIVE, OFF, ON, TEXT, TEXT_SOFT, WARNING, bold, dim, fg,
+    },
     wrap,
 };
 use dusk_protocol::{
-    config::{ApprovalPolicy, ContextPolicy, ContextPreset},
+    config::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX},
     release::Channel,
     thread::short_size,
 };
@@ -111,37 +113,17 @@ impl SettingsWindow<'_> {
             }
             Some(SettingCategory::System) => self.system_rows(width),
             Some(SettingCategory::Access) => {
-                let full = "    on: no questions; off: asks before outside paths and commands";
-                let sandbox = match self.view.sandbox {
-                    true => {
-                        "    on: commands run without asking, writing only in the working \
-                         folders; outside paths are still asked"
-                    }
-                    false => "    this system has no sandbox for commands",
-                };
                 let logs = "    off: no log files and no traces are written or sent, from now on";
-                let policy = |policy: ApprovalPolicy, about: &'static str| {
-                    let label = format!("  {}", policy.name());
-                    described(
-                        switch_row(vec![Span::raw(label)], self.view.approvals == policy, width),
-                        about,
-                        width,
-                    )
-                };
-                vec![
-                    policy(ApprovalPolicy::FullAccess, full),
-                    policy(ApprovalPolicy::Sandbox, sandbox),
-                    policy(
-                        ApprovalPolicy::Arbiter,
-                        "    on: an agent decides each request in your place and keeps a thread \
-                         of its verdicts, open from the sidebar",
-                    ),
-                    described(
-                        switch_row(vec![Span::raw("  logs")], self.view.logging, width),
-                        logs,
-                        width,
-                    ),
-                ]
+                let mut rows: Vec<Row> = ApprovalPolicy::ALL
+                    .into_iter()
+                    .map(|policy| self.access_row(policy, width))
+                    .collect();
+                rows.push(described(
+                    switch_row(vec![Span::raw("  logs")], self.view.logging, width),
+                    logs,
+                    width,
+                ));
+                rows
             }
             Some(SettingCategory::Updates) => {
                 let dev = self.view.update_channel == Channel::Dev;
@@ -182,6 +164,31 @@ impl SettingsWindow<'_> {
                 }
                 rows
             }
+        }
+    }
+
+    /// An approval mode as a radio row, its text as the welcome has it; Full access warns.
+    fn access_row(&self, policy: ApprovalPolicy, width: usize) -> Row {
+        let active = self.view.approvals == policy;
+        let usable = policy != ApprovalPolicy::Sandbox || self.view.sandbox;
+        let name = match (policy, active) {
+            (ApprovalPolicy::FullAccess, _) => fg(WARNING),
+            (_, true) => fg(TEXT),
+            _ => Style::new(),
+        };
+        let mut lines = vec![Line::from(vec![
+            Span::styled(
+                format!("  {} ", if active { ON } else { OFF }),
+                fg(if active { ACCENT } else { HAIRLINE }),
+            ),
+            Span::styled(policy.title(), if usable { name } else { dim() }),
+        ])];
+        let about = if usable { policy.about() } else { NO_SANDBOX };
+        lines.extend(indented(about, dim(), "    ", width));
+        Row {
+            lines,
+            switch: None,
+            lead: 0,
         }
     }
 

@@ -319,6 +319,8 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .row-text { min-width: 0; } .row-hint { color: var(--muted); font-size: 13px; }
 .row-control { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; justify-content: flex-end; flex-shrink: 0; }
 .row-control input:not([type=checkbox], [type=radio], [type=range]) { width: 96px; }
+.row-control input.wide { width: min(240px, 40vw); }
+.arbiter-field { display: flex; flex-direction: column; gap: var(--s1); margin: 12px 4px 0; }
 .row-control input[type=range] { width: 180px; accent-color: var(--accent); }
 .row-control input[type=range]:disabled { opacity: .45; }
 .range-value { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -1021,6 +1023,7 @@ ul.plain { margin: 0; padding: 0; list-style: none; display: flex; flex-directio
 .welcome-access .option.disabled:hover { background: none; }
 .welcome-access-text { display: flex; flex-direction: column; gap: 2px; }
 .welcome-access-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.welcome-access-name .risky { color: color-mix(in srgb, var(--warn) 80%, var(--fg)); }
 .welcome-badge { padding: 1px 6px; border-radius: 5px; font-size: 12px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .welcome-count { padding-left: var(--s1); }
 .welcome-links { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }

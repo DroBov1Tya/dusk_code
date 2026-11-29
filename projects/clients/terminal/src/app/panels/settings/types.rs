@@ -73,20 +73,13 @@ pub enum SwitchKind {
     WorkHistory,
     /// On is the dev channel, off the stable one.
     DevChannel,
-    /// On sets this approval policy, off goes back to asking.
+    /// On sets this approval policy.
     Approvals(ApprovalPolicy),
     /// Off writes no logs and sends no traces.
     Logging,
     /// Off, chats compact only with `/compact`.
     AutoCompact,
 }
-
-/// The policies the access rows switch on, in their order; logs come after.
-pub const ACCESS_POLICIES: [ApprovalPolicy; 3] = [
-    ApprovalPolicy::FullAccess,
-    ApprovalPolicy::Sandbox,
-    ApprovalPolicy::Arbiter,
-];
 
 /// One row of the agent tree, with what is needed to draw the traces to it.
 pub struct AgentRow {

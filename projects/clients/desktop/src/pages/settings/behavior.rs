@@ -4,7 +4,7 @@
 use dusk_protocol::{
     client::Switch as CoreSwitch,
     config::{
-        ApprovalPolicy, ContextPolicy, ContextPreset,
+        ContextPolicy, ContextPreset,
         bounds::{
             MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MODEL_TIMEOUT_SECONDS, MIN_AGENTS_AT_WORK,
             MIN_ATTEMPTS, MIN_MODEL_TIMEOUT_SECONDS,
@@ -121,38 +121,15 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
             }
             None => body,
         },
-        SettingsPage::Safety => {
-            let rows = [
-                (
-                    "Sandbox",
-                    "Commands run confined to the project",
-                    ApprovalPolicy::Sandbox,
-                ),
-                (
-                    "Auto",
-                    "A second model answers the approvals",
-                    ApprovalPolicy::Arbiter,
-                ),
-                (
-                    "Full access",
-                    "No questions; only for trusted work",
-                    ApprovalPolicy::FullAccess,
-                ),
-            ]
-            .map(|(label, hint, policy)| {
-                let on = ws.status.approvals == policy;
-                line(label, hint, cx).child(
-                    Switch::new(SharedString::from(format!("policy-{label}")))
-                        .checked(on)
-                        .on_click(cx.listener(move |ws, on: &bool, _, cx| {
-                            ws.switch(CoreSwitch::Approvals(policy), *on, cx);
-                        })),
-                )
-            });
-            body.child(list(rows, cx)).child(
-                widgets::muted("With all off, the agent asks before risky actions.", cx).px_1(),
-            )
-        }
+        // One mode at a time, so a radio list; Auto's own settings follow under it.
+        SettingsPage::Safety => body.child(list(
+            crate::pages::welcome::access::choices(
+                ws,
+                crate::pages::welcome::access::Place::Settings,
+                cx,
+            ),
+            cx,
+        )),
         SettingsPage::Memory => match ws.settings.clone() {
             Some(settings) => body.child(list(
                 [

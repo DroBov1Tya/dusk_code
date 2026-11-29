@@ -2,8 +2,7 @@
 
 use super::editor::{FileEditor, flatten};
 use super::types::{
-    ACCESS_POLICIES, AgentRow, EditTarget, FileButton, McpRow, SettingCategory, SettingsHit,
-    SwitchKind,
+    AgentRow, EditTarget, FileButton, McpRow, SettingCategory, SettingsHit, SwitchKind,
 };
 use crate::app::{Action, Input};
 use dusk_protocol::{
@@ -166,7 +165,7 @@ impl SettingsView {
             Some(SettingCategory::Limits) => 5,
             Some(SettingCategory::Appearance) => 1,
             Some(SettingCategory::Updates) => 1,
-            Some(SettingCategory::Access) => ACCESS_POLICIES.len() + 1,
+            Some(SettingCategory::Access) => ApprovalPolicy::ALL.len() + 1,
             Some(SettingCategory::VersionControl) => 1,
             Some(SettingCategory::System) => 1,
             Some(SettingCategory::Skills) => self.skills.len(),
@@ -371,13 +370,14 @@ impl SettingsView {
                 let dev = self.update_channel == Channel::Dev;
                 (SwitchKind::DevChannel, "dev".into(), dev)
             }
-            SettingCategory::Access if row < ACCESS_POLICIES.len() => {
-                let policy = ACCESS_POLICIES[row];
-                (
-                    SwitchKind::Approvals(policy),
-                    policy.name().into(),
-                    self.approvals == policy,
-                )
+            // One mode at a time: choosing one is the only move, and Sandbox needs the
+            // system's confinement.
+            SettingCategory::Access if row < ApprovalPolicy::ALL.len() => {
+                let policy = ApprovalPolicy::ALL[row];
+                if self.approvals == policy || policy == ApprovalPolicy::Sandbox && !self.sandbox {
+                    return None;
+                }
+                (SwitchKind::Approvals(policy), policy.name().into(), false)
             }
             SettingCategory::Access => (SwitchKind::Logging, "logs".into(), self.logging),
             SettingCategory::System => return None,

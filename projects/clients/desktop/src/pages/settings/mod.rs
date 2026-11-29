@@ -222,9 +222,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         SettingsPage::Secrets => secrets::render(ws, cx),
         SettingsPage::Workshop => workshop::render(ws, cx),
         SettingsPage::Plugins => crate::plugins::settings_page(ws, cx),
+        // Auto's arbiter means nothing under another mode, so it shows only under Auto.
         SettingsPage::Safety => {
-            let arbiter = arbiter::render(ws, window, cx);
-            behavior::render(ws, SettingsPage::Safety, cx).child(arbiter)
+            let auto = ws.status.approvals == dusk_protocol::config::ApprovalPolicy::Arbiter;
+            let arbiter = auto.then(|| arbiter::render(ws, window, cx));
+            behavior::render(ws, SettingsPage::Safety, cx).children(arbiter)
         }
         page => behavior::render(ws, page, cx),
     };

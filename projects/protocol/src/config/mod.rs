@@ -22,7 +22,7 @@ pub use memory::{Memory, WorkHistory, default_memory_chars, yes};
 pub use mention::{MAX_NAME_CHARS, ME, Profile, ProfileFile, Snippet, find, is_name, is_name_char};
 pub use panel::{ModeInfo, Settings, ToolInfo, ToolKind};
 pub use plugin::PluginInfo;
-pub use policy::{ApprovalPolicy, ContextPolicy, ContextPreset, UNKNOWN_WINDOW};
+pub use policy::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, UNKNOWN_WINDOW};
 pub use provider::ProviderKind;
 pub use secrets::{HUGGINGFACE, SecretInfo, SecretsInfo};
 pub use tiers::{ModelTier, ModelTiers, TierState, TierStates, is_model_name};

@@ -7,7 +7,7 @@ use crate::{
 };
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
-    config::{ApprovalPolicy, Settings},
+    config::Settings,
     thread::{MAX_AUTO_COMPACT_PERCENT, MIN_AUTO_COMPACT_PERCENT},
 };
 
@@ -38,7 +38,6 @@ pub fn ChatPage(
                         }).collect_view()}
                     </select>
                 </Section>
-                <ApprovalPicker />
                 <AutoCompaction on=p.auto_compact percent=p.auto_compact_percent reload=compacted />
             }
         })}
@@ -75,41 +74,5 @@ fn AutoCompaction(
             </Row>
             {(!on).then(|| view! { <p class="row-warning">"Chats will stop when the context fills up."</p> })}
         </div>
-    }
-}
-
-#[component]
-pub fn ApprovalPicker() -> impl IntoView {
-    // The policy is part of the status, which the core sends again when it changes.
-    let status = state().status;
-    let chosen = move || status.with(|s| s.as_ref().map(|s| s.approvals));
-    view! {
-        <Section title="What agents may do without asking">
-            {[
-                (ApprovalPolicy::Ask, "Ask", "Every file outside the project and every command asks you."),
-                (ApprovalPolicy::Sandbox, "Sandbox", "Commands run in a sandbox; the rest asks."),
-                (ApprovalPolicy::Arbiter, "Auto", "A model decides in your place and explains."),
-                (ApprovalPolicy::FullAccess, "Full access", "Nothing asks. Use only where a mistake is cheap."),
-            ].map(|(policy, name, hint)| view! {
-                <label class="option">
-                    <input type="radio" name="approvals" prop:checked=move || chosen() == Some(policy)
-                        on:change=move |_| run(api::switch(Flag::Approvals(policy), true), |()| ()) />
-                    <span><b>{name}</b>" "<span class="muted">{hint}</span></span>
-                </label>
-            })}
-        </Section>
-    }
-}
-
-#[component]
-pub fn Safety(
-    panel: RwSignal<Option<Settings>>,
-    reload: impl Fn() + Clone + Send + Sync + 'static,
-) -> impl IntoView {
-    let _ = (panel, reload);
-    view! {
-        <h2>"Safety"</h2>
-        <p class="muted">"What the agents may do without asking."</p>
-        <ApprovalPicker />
     }
 }
