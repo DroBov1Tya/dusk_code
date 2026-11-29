@@ -221,6 +221,17 @@ impl Launcher {
         events::team(self, lead, now, false).await;
     }
 
+    /// Why a retry in the chat `lead` cannot start its ended team again, such as the chat
+    /// having left TEAM mode; `Ok` when it can, or when the team runs and needs no start.
+    pub async fn team_may_restart(&self, lead: &str) -> Result<()> {
+        match self.state.team_run(lead).await? {
+            Some(run) if run.status != TeamStatus::Running && !run.goal.trim().is_empty() => {
+                Runner::new(self.clone()).may_lead(lead).await
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// The user retried a task of the chat `lead`. A running team gives it out on this
     /// pass. One that ended, most often stalled on that very task, starts again toward
     /// its last goal, as the lead's `run` would: a retry is a restart, not only a task

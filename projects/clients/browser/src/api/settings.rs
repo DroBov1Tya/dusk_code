@@ -31,6 +31,11 @@ pub async fn number(call: SettingsRequest) -> Res<u64> {
     ask!(settings(call), Response::Number(n) => n)
 }
 
+/// The chats whose own model runs on provider `name`.
+pub async fn provider_chats(name: String) -> Res<Vec<String>> {
+    ask!(settings(SettingsRequest::ProviderChats { name }), Response::Names(n) => n)
+}
+
 pub async fn connect_provider(call: SettingsRequest) -> Res<String> {
     ask!(settings(call), Response::Text(t) => t)
 }

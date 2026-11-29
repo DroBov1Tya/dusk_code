@@ -230,6 +230,10 @@ pub enum ThreadEvent {
     /// The thread's pins changed, by a pin, an unpin or an /undo that took a pinned
     /// message: all of them, oldest message first.
     Pins(Vec<Pin>),
+    /// Finished agents of the chat, by thread, that the user took off its agent list:
+    /// they stay off until they work again. Told when a client puts them away and when
+    /// the chat opens.
+    AgentsCleared(Vec<String>),
     /// Something for the user arrived in the chat (true), or a client showed it to them
     /// (false): its `Thread::unread` changed. Every client listing the chat hears it.
     Unread(bool),

@@ -92,6 +92,12 @@ pub enum SettingsRequest {
         name: String,
         enabled: bool,
     },
+    /// The titles of the chats whose own model runs on a provider, for a client to warn
+    /// before it removes or switches the provider off: they move to the last chosen model.
+    /// Answers with `Response::Names`.
+    ProviderChats {
+        name: String,
+    },
     /// Hides models of a saved provider from the model menus, or shows them again. A
     /// hidden model stays usable where it is already chosen.
     ModelsHidden {

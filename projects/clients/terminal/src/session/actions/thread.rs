@@ -221,6 +221,16 @@ async fn read_agent_context(client: &Client, app: &mut App, thread_id: String) {
 
 /// `/pins` lists the chat's pins, `/pin` pins the agent's last answer, `/unpin N` takes
 /// pin N away.
+/// Keeps the agents `/agents clear` put away, so a restart does not bring them back.
+pub async fn clear_agents(client: &Client, app: &mut App, agents: Vec<String>) {
+    let Some(thread_id) = app.thread_id.clone() else {
+        return;
+    };
+    if let Err(error) = client.threads().clear_agents(&thread_id, agents).await {
+        app.error(format!("cannot keep the agents cleared: {error:#}"));
+    }
+}
+
 pub async fn pin(client: &Client, app: &mut App, ask: crate::app::PinAsk) {
     use crate::app::PinAsk;
     use dusk_protocol::thread::MessageRole;

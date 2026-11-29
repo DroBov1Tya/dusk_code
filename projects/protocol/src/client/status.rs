@@ -45,6 +45,10 @@ pub struct Status {
     pub mode: String,
     pub approvals: ApprovalPolicy,
     pub idle_screen_minutes: u32,
+    /// The share of the input limit, in percent, at which the core compacts a chat's
+    /// context on its own; none while auto-compaction is off.
+    #[serde(default = "auto_compact_at")]
+    pub auto_compact_at: Option<u64>,
     /// Whether clients notify at all.
     pub notifications: bool,
     pub sound_notifications: bool,
@@ -77,4 +81,8 @@ pub struct Status {
     pub artifacts_dir: PathBuf,
     /// Where a chat without a project works: the root of the workspace folders.
     pub workspace_dir: PathBuf,
+}
+
+fn auto_compact_at() -> Option<u64> {
+    Some(crate::thread::AUTO_COMPACT_PERCENT)
 }

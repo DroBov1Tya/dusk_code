@@ -200,6 +200,7 @@ fn reading_and_writing_shared_threads_is_this_list_and_no_more() {
         "command.undo.points",
         "thread.background",
         "thread.cancel",
+        "thread.clear_agents",
         "thread.close",
         "thread.dismiss_proposal",
         "thread.get_approvals",
@@ -247,6 +248,7 @@ fn reading_and_writing_shared_threads_is_this_list_and_no_more() {
     let changes = [
         "thread.background",
         "thread.cancel",
+        "thread.clear_agents",
         "thread.close",
         "thread.dismiss_proposal",
         "thread.pin",

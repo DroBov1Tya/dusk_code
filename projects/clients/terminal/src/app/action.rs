@@ -102,6 +102,8 @@ pub enum Action {
     OpenSnippet(String),
     SaveMe(String),
     SaveSnippet(String, String),
+    /// `/agents clear` put these finished agents away: the core keeps it.
+    ClearAgents(Vec<String>),
     /// Switches a provider on or off; its key stays.
     ProviderEnabled(String, bool),
     /// `/disconnect name`: forget a provider.

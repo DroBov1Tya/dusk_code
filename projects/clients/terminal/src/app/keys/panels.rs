@@ -1014,7 +1014,7 @@ mod team_tests {
                 steps: Vec::new(),
             })),
         });
-        assert_eq!(app.clear_agents(), 1);
+        assert_eq!(app.clear_agents().len(), 1);
         app.team_heard(roster, false);
         let listed: Vec<&str> = app.subagents.iter().map(|c| c.thread_id.as_str()).collect();
         assert_eq!(listed, ["m1", "m3"]);

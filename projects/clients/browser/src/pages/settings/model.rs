@@ -11,7 +11,7 @@ use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::{Answer, Command, SettingsRequest},
     config::{ContextPolicy, ContextPreset, ProviderKind, is_model_name},
-    model::{Effort, ProviderStatus},
+    model::{Effort, ProviderStatus, chats_moved_note},
 };
 use leptos::prelude::*;
 
@@ -143,20 +143,66 @@ pub fn ModelPage() -> impl IntoView {
                             <span class="grow"></span>
                             <button class="ghost" on:click=move |_| {
                                 let name = switched.clone();
-                                run(api::set(SettingsRequest::ProviderEnabled { name, enabled: !enabled }), move |()| load());
+                                if !enabled {
+                                    return run(api::set(SettingsRequest::ProviderEnabled { name, enabled: true }), move |()| load());
+                                }
+                                // The chats on it move to the last chosen model: asked first.
+                                run(api::provider_chats(name.clone()), move |chats| {
+                                    let asked = chats_moved_note(&name, &chats)
+                                        .map(|note| format!("{note} Turn {name} off?"));
+                                    if asked.is_none_or(|text| confirm(&text)) {
+                                        run(api::set(SettingsRequest::ProviderEnabled { name, enabled: false }), move |()| load());
+                                    }
+                                });
                             }>{if enabled { "Turn off" } else { "Turn on" }}</button>
                             <button class="ghost danger" on:click=move |_| {
-                                if confirm("Remove this provider and its key?") {
-                                    let name = removing.clone();
-                                    run(api::set(SettingsRequest::RemoveProvider { name }), move |()| load());
-                                }
+                                let name = removing.clone();
+                                run(api::provider_chats(name.clone()), move |chats| {
+                                    let text = match chats_moved_note(&name, &chats) {
+                                        Some(note) => format!("Remove this provider and its key? {note}"),
+                                        None => "Remove this provider and its key?".to_owned(),
+                                    };
+                                    if confirm(&text) {
+                                        run(api::set(SettingsRequest::RemoveProvider { name }), move |()| load());
+                                    }
+                                });
                             }>"Remove"</button>
                         </div>
                         {provider.limits.as_ref().filter(|_| enabled).map(|limits| view! { <p class="muted">{format!("Limits: {}", limits.text())}</p> })}
                         {match &provider.models {
                             _ if !enabled => view! { <p class="muted">"Off: not asked, its key is kept"</p> }.into_any(),
                             Err(error) => view! { <p class="bad">{error.clone()}</p> }.into_any(),
-                            Ok(models) => models.iter().map(|model| {
+                            Ok(models) => {
+                            // Shows or hides every model the search left in one go.
+                            let ids: Vec<String> = models.iter().map(|model| model.id.clone()).collect();
+                            let what = if query.with_untracked(|q| q.trim().is_empty()) { "all" } else { "these" };
+                            let set_all = {
+                                let owner = provider.name.clone();
+                                move |hidden: bool| {
+                                    let (owner, ids) = (owner.clone(), ids.clone());
+                                    let request = SettingsRequest::ModelsHidden {
+                                        provider: owner.clone(),
+                                        models: ids.clone(),
+                                        hidden,
+                                    };
+                                    run(api::set(request), move |()| providers.update(|list| {
+                                        if let Some(status) = list.iter_mut().find(|p| p.name == owner) {
+                                            status.hidden.retain(|id| !ids.contains(id));
+                                            if hidden {
+                                                status.hidden.extend(ids);
+                                            }
+                                        }
+                                    }));
+                                }
+                            };
+                            let hide_all = set_all.clone();
+                            let bulk = (!models.is_empty()).then(|| view! {
+                                <div class="model-bulk">
+                                    <button class="ghost quiet" on:click=move |_| set_all(false)>{format!("Show {what}")}</button>
+                                    <button class="ghost quiet" on:click=move |_| hide_all(true)>{format!("Hide {what}")}</button>
+                                </div>
+                            });
+                            let rows = models.iter().map(|model| {
                                 let full = format!("{}/{}", provider.name, model.id);
                                 let active = current.get_untracked().as_deref() == Some(full.as_str());
                                 let pick = full.clone();
@@ -192,7 +238,9 @@ pub fn ModelPage() -> impl IntoView {
                                         </span>
                                     </div>
                                 }
-                            }).collect_view().into_any(),
+                            }).collect_view();
+                            view! { {bulk} {rows} }.into_any()
+                            }
                         }}
                     </div>
                 }

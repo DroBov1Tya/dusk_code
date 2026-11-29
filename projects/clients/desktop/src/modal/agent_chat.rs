@@ -468,13 +468,28 @@ impl Workspace {
         );
     }
 
-    /// Takes one finished subagent off the list, or every finished one, for as long as the
-    /// chat is open here; one an approval waits on stays. Its thread stays in the core.
+    /// Takes one finished subagent off the list, or every finished one; one an approval
+    /// waits on stays. The core keeps it away until it works again, after a restart too.
     pub fn clear_agents(&mut self, only: Option<&str>, cx: &mut Context<Self>) {
-        let Some(chat) = self.shown.clone().and_then(|id| self.chats.get_mut(&id)) else {
+        let Some(chat_id) = self.shown.clone() else {
+            return;
+        };
+        let Some(chat) = self.chats.get_mut(&chat_id) else {
             return;
         };
         let gone = chat.clear_agents(only);
+        if !gone.is_empty() {
+            let (thread_id, agents) = (chat_id.clone(), gone.clone());
+            self.core.call(
+                cx,
+                move |client| async move { client.threads().clear_agents(&thread_id, agents).await },
+                |ws, result, cx| {
+                    if let Err(error) = result {
+                        ws.fail(error, cx);
+                    }
+                },
+            );
+        }
         // The chat of an agent just put away has nothing left to show.
         if let Some(Modal::AgentChat { agent, .. }) = &self.modal
             && gone.contains(agent)

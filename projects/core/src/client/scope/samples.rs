@@ -125,6 +125,10 @@ fn threads() -> Vec<T> {
         },
         T::Pins { thread_id: id() },
         T::Seen { thread_id: id() },
+        T::ClearAgents {
+            thread_id: id(),
+            agents: vec![word()],
+        },
     ]
 }
 
@@ -261,6 +265,7 @@ fn settings() -> Vec<S> {
             name: word(),
             enabled: true,
         },
+        S::ProviderChats { name: word() },
         S::ModelsHidden {
             provider: word(),
             models: vec![word()],

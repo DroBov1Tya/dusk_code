@@ -25,8 +25,12 @@ pub use dusk_protocol::tools::Decision;
 
 /// What decides a request in the user's place, in arbiter mode.
 pub trait Judge: Send + Sync {
-    /// An error leaves the request to the user.
-    fn judge<'a>(&'a self, request: &'a Request) -> crate::BoxFuture<'a, Verdict>;
+    /// An error leaves the request to the user. `thread_id` is the thread that asked.
+    fn judge<'a>(
+        &'a self,
+        thread_id: &'a str,
+        request: &'a Request,
+    ) -> crate::BoxFuture<'a, Verdict>;
 }
 
 pub struct Verdict {
@@ -302,7 +306,7 @@ impl Approvals {
     ) -> Result<()> {
         let what = request.what();
         let verdict = match self.judge.get() {
-            Some(judge) => judge.judge(&request).await,
+            Some(judge) => judge.judge(thread_id, &request).await,
             None => Err(anyhow::anyhow!("no arbiter is running")),
         };
         // An unclear answer or a failure is not a no the user gave: they are asked.

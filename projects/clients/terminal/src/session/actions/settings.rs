@@ -5,6 +5,7 @@ use dusk_core::client::Client;
 use dusk_protocol::{
     client::{Command, Switch},
     config::{ContextPolicy, ModelTier, ProviderKind},
+    model::chats_moved_note,
 };
 use ratatui::DefaultTerminal;
 
@@ -93,6 +94,12 @@ pub async fn disconnect(
     terminal: &mut DefaultTerminal,
     name: String,
 ) -> Result<()> {
+    // Which chats move to the last chosen model; a failure here only loses the warning.
+    let moved = client
+        .settings()
+        .provider_chats(&name)
+        .await
+        .unwrap_or_default();
     match client.settings().remove_provider(&name).await {
         Ok(()) => {
             // An open model list shows the providers that are left.
@@ -107,7 +114,10 @@ pub async fn disconnect(
                 };
                 answer(client, app, open, models).await;
             }
-            app.flash = Some(format!("Provider {name} forgotten"));
+            app.flash = Some(match chats_moved_note(&name, &moved) {
+                Some(note) => format!("Provider {name} forgotten. {note}"),
+                None => format!("Provider {name} forgotten"),
+            });
         }
         Err(error) => app.error(format!("cannot forget the provider: {error:#}")),
     }
@@ -122,6 +132,14 @@ pub async fn provider_enabled(
     name: String,
     on: bool,
 ) -> Result<()> {
+    let moved = match on {
+        true => Vec::new(),
+        false => client
+            .settings()
+            .provider_chats(&name)
+            .await
+            .unwrap_or_default(),
+    };
     match client.settings().provider_enabled(&name, on).await {
         Ok(()) => {
             let model = client.status.borrow().model.clone();
@@ -134,7 +152,10 @@ pub async fn provider_enabled(
             };
             answer(client, app, open, models).await;
             let state = if on { "on" } else { "off" };
-            app.flash = Some(format!("Provider {name} is {state}"));
+            app.flash = Some(match chats_moved_note(&name, &moved) {
+                Some(note) => format!("Provider {name} is {state}. {note}"),
+                None => format!("Provider {name} is {state}"),
+            });
         }
         Err(error) => app.error(format!("cannot switch the provider: {error:#}")),
     }

@@ -191,6 +191,32 @@ async fn a_retry_after_the_team_ended_runs_the_team_again() {
     assert_eq!(rig.status(&ids[0]).await, PlanStatus::Done);
 }
 
+/// A Retry whose restart is refused says why, and leaves the task as it was.
+#[tokio::test]
+async fn a_retry_the_ended_team_cannot_run_says_why() {
+    let rig = unasked("team_gate_retry_refused").await;
+    let ids = rig.plan(&[gated("one", command("exit 4"))]).await;
+    rig.run().await;
+    until("the task failed", || async {
+        rig.status(&ids[0]).await == PlanStatus::Failed
+    })
+    .await;
+    if rig.ended().await.is_none() {
+        rig.runtime.stop_team(&rig.lead).await.unwrap();
+    }
+    until("the team ended", || async { rig.ended().await.is_some() }).await;
+
+    rig.state().set_chat_mode(&rig.lead, "MAIN").await.unwrap();
+    let refused = rig
+        .runtime
+        .retry_task(&rig.lead, &ids[0])
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("TEAM mode"), "{refused}");
+    assert_eq!(rig.status(&ids[0]).await, PlanStatus::Failed);
+}
+
 #[tokio::test]
 async fn a_gate_that_may_not_run_unasked_waits_for_the_lead() {
     // The default mode asks, and nobody can be asked from a gate.

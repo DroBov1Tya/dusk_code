@@ -245,18 +245,25 @@ impl Launcher {
         model: Option<Choice>,
     ) -> Result<ThreadHandle> {
         let mode = self.config.current().mode().to_owned();
-        self.new_thread_in(source, cwd, &mode, model).await
+        self.new_thread_in(source, cwd, &mode, model, None).await
     }
 
-    /// A new thread that starts in `mode`, a known mode, instead of the chosen one.
+    /// A new thread that starts in `mode`, a known mode, instead of the chosen one, and
+    /// with `effort` when given (`Some(None)` is the provider's) instead of the settings'.
     pub async fn new_thread_in(
         &self,
         source: &str,
         cwd: &Path,
         mode: &str,
         model: Option<Choice>,
+        effort: Option<Option<crate::config::Effort>>,
     ) -> Result<ThreadHandle> {
         let thread = start_thread(&self.state, &self.paths, source, mode, cwd).await?;
+        if let Some(effort) = effort {
+            self.state
+                .set_chat_effort(&thread.thread_id, effort)
+                .await?;
+        }
         info!(
             "thread {} started in {}",
             thread.thread_id,

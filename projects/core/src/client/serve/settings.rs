@@ -92,6 +92,9 @@ impl Server {
             SettingsRequest::ProviderEnabled { name, enabled } => {
                 runtime.set_provider_enabled(&name, enabled)?;
             }
+            SettingsRequest::ProviderChats { name } => {
+                return Ok(Response::Names(runtime.provider_chats(&name).await?));
+            }
             SettingsRequest::ModelsHidden {
                 provider,
                 models,

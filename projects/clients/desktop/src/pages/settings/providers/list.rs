@@ -1,6 +1,9 @@
 //! The providers that are connected: what each answered, and what can be done with it.
 
-use dusk_protocol::{client::ProviderTarget, model::ProviderStatus};
+use dusk_protocol::{
+    client::ProviderTarget,
+    model::{ProviderStatus, chats_moved_note},
+};
 use gpui_kit::{
     component::{
         Disableable, Sizable,
@@ -270,12 +273,29 @@ impl Workspace {
     pub(super) fn set_provider_enabled(&mut self, name: &str, on: bool, cx: &mut Context<Self>) {
         // What it answered before says nothing about it now.
         self.providers_page.checks.remove(name);
-        let name = name.to_owned();
+        let (name, switched) = (name.to_owned(), name.to_owned());
         self.core.call(
             cx,
-            move |client| async move { client.settings().provider_enabled(&name, on).await },
-            |ws, result, cx| match result {
-                Ok(()) => ws.reload_models(cx),
+            move |client| async move {
+                // Which chats move to the last chosen model; a failure only loses the note.
+                let moved = match on {
+                    true => Vec::new(),
+                    false => client
+                        .settings()
+                        .provider_chats(&name)
+                        .await
+                        .unwrap_or_default(),
+                };
+                client.settings().provider_enabled(&name, on).await?;
+                anyhow::Ok(moved)
+            },
+            move |ws, result, cx| match result {
+                Ok(moved) => {
+                    if let Some(note) = chats_moved_note(&switched, &moved) {
+                        ws.toast(note, cx);
+                    }
+                    ws.reload_models(cx)
+                }
                 Err(error) => ws.fail(error, cx),
             },
         );
@@ -285,9 +305,20 @@ impl Workspace {
         let (name, removed) = (name.to_owned(), name.to_owned());
         self.core.call(
             cx,
-            move |client| async move { client.settings().remove_provider(&name).await },
+            move |client| async move {
+                let moved = client
+                    .settings()
+                    .provider_chats(&name)
+                    .await
+                    .unwrap_or_default();
+                client.settings().remove_provider(&name).await?;
+                anyhow::Ok(moved)
+            },
             move |ws, result, cx| match result {
-                Ok(()) => {
+                Ok(moved) => {
+                    if let Some(note) = chats_moved_note(&removed, &moved) {
+                        ws.toast(note, cx);
+                    }
                     ws.providers.retain(|provider| provider.name != removed);
                     ws.reload_models(cx)
                 }

@@ -132,15 +132,19 @@ impl App {
             };
         }
         if trimmed == "/agents clear" {
-            let count = self.clear_agents();
-            self.flash = Some(match count {
+            let gone = self.clear_agents();
+            self.flash = Some(match gone.len() {
                 0 => "No finished subagents to clear".into(),
                 count => format!(
                     "Cleared {}",
                     dusk_protocol::thread::plural(count as u64, "finished subagent")
                 ),
             });
-            return Action::None;
+            // Kept by the core, so they stay away after a restart.
+            return match gone.is_empty() {
+                true => Action::None,
+                false => Action::ClearAgents(gone),
+            };
         }
         if trimmed == "/access" || trimmed.starts_with("/access ") {
             let name = trimmed["/access".len()..].trim();

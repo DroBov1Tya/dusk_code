@@ -72,13 +72,20 @@ impl Runtime {
              the task it is for",
             found.duty.name()
         );
+        // A restart that is refused is said now, before the task is open again, so the
+        // user learns why instead of a retry that never runs.
+        let launcher = self.of(thread_id).await;
+        launcher
+            .team_may_restart(&found.plan)
+            .await
+            .map_err(|error| anyhow!("the team cannot start again: {error:#}"))?;
         let reopened = state
             .retry_failed_task(thread_id, &found.task_id)
             .await
             .map_err(plan_refusal)?;
         let chat = reopened.plan.clone();
         let task = state.present_task(reopened).await.map_err(plan_refusal)?;
-        self.of(thread_id).await.team_retried(&chat).await;
+        launcher.team_retried(&chat).await;
         Ok((chat, task))
     }
 

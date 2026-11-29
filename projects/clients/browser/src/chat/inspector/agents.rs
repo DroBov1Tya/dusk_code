@@ -3,6 +3,7 @@
 
 use crate::chat::subagent::state_text;
 use crate::state::state;
+use crate::{api, ui::run};
 use dusk_protocol::thread::Subagent as Agent;
 use dusk_protocol::{agent::Doing, thread::AgentState};
 use leptos::prelude::*;
@@ -37,18 +38,27 @@ pub fn AgentsTab(id: String) -> impl IntoView {
     let clear = {
         let thread = id.clone();
         move |_| {
-            if let Some(chat) = app.chat(&thread) {
-                chat.update(|c| {
-                    c.clear_agents(None);
-                });
+            let Some(chat) = app.chat(&thread) else {
+                return;
+            };
+            let gone = chat
+                .try_update(|c| c.clear_agents(None))
+                .unwrap_or_default();
+            // The core keeps them away, after a reload too.
+            if !gone.is_empty() {
+                let thread = thread.clone();
+                run(
+                    async move { api::clear_agents(&thread, gone).await },
+                    |()| (),
+                );
             }
         }
     };
     let finished = move || agents.with(|agents| agents.iter().any(|(agent, _)| !agent.working()));
     view! {
         <div class="agents">
-            // Finished agents leave the list for as long as the chat is open on this page;
-            // one an approval waits on stays, and work brings one back.
+            // Finished agents leave the list, after a reload too; one an approval waits on
+            // stays, and work brings one back.
             <Show when=finished>
                 <div class="agents-head">
                     <button class="ghost quiet" title="Take the agents that are done off the list" on:click=clear.clone()>"Clear finished"</button>

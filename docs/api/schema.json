@@ -9016,6 +9016,27 @@
         },
         {
           "additionalProperties": false,
+          "description": "The titles of the chats whose own model runs on a provider, for a client to warn\nbefore it removes or switches the provider off: they move to the last chosen model.\nAnswers with `Response::Names`.",
+          "properties": {
+            "ProviderChats": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ProviderChats"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Hides models of a saved provider from the model menus, or shows them again. A\nhidden model stays usable where it is already chosen.",
           "properties": {
             "ModelsHidden": {
@@ -9602,6 +9623,16 @@
         "artifacts_dir": {
           "description": "Where pictures of messages and tool results are kept.",
           "type": "string"
+        },
+        "auto_compact_at": {
+          "default": 80,
+          "description": "The share of the input limit, in percent, at which the core compacts a chat's\ncontext on its own; none while auto-compaction is off.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "available_update": {
           "description": "The newer release found on the update channel.",
@@ -12054,6 +12085,22 @@
         },
         {
           "additionalProperties": false,
+          "description": "Finished agents of the chat, by thread, that the user took off its agent list:\nthey stay off until they work again. Told when a client puts them away and when\nthe chat opens.",
+          "properties": {
+            "AgentsCleared": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "AgentsCleared"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Something for the user arrived in the chat (true), or a client showed it to them\n(false): its `Thread::unread` changed. Every client listing the chat hears it.",
           "properties": {
             "Unread": {
@@ -12877,6 +12924,34 @@
           },
           "required": [
             "Pins"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Takes finished agents, threads below the chat, off its agent list for good: they\ncome back when they work again. The chat's clients hear `ThreadEvent::AgentsCleared`.",
+          "properties": {
+            "ClearAgents": {
+              "properties": {
+                "agents": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id",
+                "agents"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ClearAgents"
           ],
           "type": "object"
         },

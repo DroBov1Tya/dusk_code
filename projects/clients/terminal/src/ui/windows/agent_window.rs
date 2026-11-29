@@ -1,7 +1,7 @@
 //! One subagent's thread in a window over the screen: its numbers at the top, beside its
 //! loader, and below them its conversation and actions as they happen.
 
-use dusk_protocol::thread::{AUTO_COMPACT_PERCENT, clock_words, plural};
+use dusk_protocol::thread::{clock_words, plural};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -163,11 +163,11 @@ fn numbers(app: &App, thread_id: &str, width: usize) -> [Vec<Span<'static>>; 3] 
         (tokens.context as f64 / card.limit as f64).clamp(0.0, 1.0)
     };
     let percent = fill * 100.0;
-    let share_color = if percent >= AUTO_COMPACT_PERCENT as f64 {
-        NEGATIVE
-    } else {
-        dusk(fill)
-    };
+    let near = app
+        .status
+        .auto_compact_at
+        .is_some_and(|at| percent >= at as f64);
+    let share_color = if near { NEGATIVE } else { dusk(fill) };
     let rate = card
         .tokens_per_second()
         .map_or("-- tok/s".into(), |rate| format!("~{rate:.1} tok/s"));

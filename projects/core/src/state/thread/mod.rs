@@ -6,6 +6,7 @@
 
 mod approvals;
 mod changes;
+mod cleared;
 mod conversation;
 mod files;
 mod goal;

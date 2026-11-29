@@ -7,15 +7,15 @@
 //! mode leaves to it.
 //!
 //! It is one service for every chat, not a part of any: it runs on the model its settings
-//! name, or, with none named, on the model last chosen in any chat. So choosing a model in
-//! one chat also moves the arbiter's judgments for the others, until a model is set for it.
+//! name, or, with none named, on the own model of the chat that asked, so a model chosen in
+//! one chat never moves the judgments made for another.
 
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use tokio::sync::Mutex;
 
-use super::model_choice::ModelChoice;
+use super::model_choice::{Choice, ModelChoice};
 use crate::{
     BoxFuture,
     config::live::LiveConfig,
@@ -48,7 +48,7 @@ impl Arbiter {
         }
     }
 
-    async fn decide(&self, request: &Request) -> Result<Verdict> {
+    async fn decide(&self, thread_id: &str, request: &Request) -> Result<Verdict> {
         let _one = self.deciding.lock().await;
         if self.state.load_thread(THREAD).await?.is_none() {
             self.state.create_thread(THREAD, THREAD).await?;
@@ -62,7 +62,7 @@ impl Arbiter {
             .start_turn(THREAD)
             .await?
             .context("the arbiter's turn did not start")?;
-        let verdict = self.ask_model().await;
+        let verdict = self.ask_model(thread_id).await;
         let answer = match &verdict {
             Ok(verdict) if verdict.allow => format!("ALLOW: {}", verdict.reason),
             Ok(verdict) => format!("DENY: {}", verdict.reason),
@@ -78,13 +78,33 @@ impl Arbiter {
         verdict
     }
 
-    async fn ask_model(&self) -> Result<Verdict> {
+    /// The model its settings name, else the own model of the chat `thread_id` belongs
+    /// to, else the last chosen one when that chat's provider is gone.
+    async fn choice(&self, thread_id: &str) -> Result<Choice> {
+        let config = self.config.current();
+        if let Some(name) = &config.arbiter().model {
+            return Choice::pick(&config, Some(name)).await;
+        }
+        // A thread deleted while it waited has no chat left: the last chosen judges.
+        let stored = match self.state.root_thread(thread_id).await {
+            Ok(chat) => self.state.chat_model(&chat).await?,
+            Err(_) => None,
+        };
+        let own = match stored {
+            Some(name) => match self.model.known(&name) {
+                Some(known) => Some(known),
+                None => Choice::named(&config, &name)?,
+            },
+            None => None,
+        };
+        own.or_else(|| self.model.current())
+            .context("no model is chosen")
+    }
+
+    async fn ask_model(&self, thread_id: &str) -> Result<Verdict> {
         let config = self.config.current();
         let settings = config.arbiter();
-        let choice = match &settings.model {
-            Some(name) => super::model_choice::Choice::pick(&config, Some(name)).await?,
-            None => self.model.current().context("no model is chosen")?,
-        };
+        let choice = self.choice(thread_id).await?;
         let prompt = match &settings.prompt {
             Some(prompt) => prompt.clone(),
             None => default_prompt()?,
@@ -123,8 +143,8 @@ impl Arbiter {
 }
 
 impl Judge for Arbiter {
-    fn judge<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, Verdict> {
-        Box::pin(self.decide(request))
+    fn judge<'a>(&'a self, thread_id: &'a str, request: &'a Request) -> BoxFuture<'a, Verdict> {
+        Box::pin(self.decide(thread_id, request))
     }
 }
 
@@ -202,16 +222,20 @@ mod tests {
         }
     }
 
-    async fn arbiter(name: &str, says: &'static str) -> Arbiter {
-        let model = ModelChoice::new(Choice {
-            provider_name: "fake".into(),
+    fn says(provider: &str, says: &'static str) -> Choice {
+        Choice {
+            provider_name: provider.into(),
             provider: Arc::new(Says(says)),
             model: Model {
                 id: "fake".into(),
                 context_window: None,
                 max_output: None,
             },
-        });
+        }
+    }
+
+    async fn arbiter(name: &str, says: &'static str) -> Arbiter {
+        let model = ModelChoice::new(self::says("fake", says));
         let config = crate::testing::temp_live_config(name);
         Arbiter::new(
             Arc::new(temp_state(name).await),
@@ -221,12 +245,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn it_judges_on_the_model_of_the_chat_that_asked() {
+        let arbiter = arbiter("arbiter-own", "DENY: the last chosen model answered").await;
+        let own = arbiter
+            .model
+            .own(Some(says("own", "ALLOW: the chat's model answered")));
+        arbiter.state.create_thread("chat", "tui").await.unwrap();
+        arbiter
+            .state
+            .set_chat_model("chat", "own/fake")
+            .await
+            .unwrap();
+        let request = Request::Command {
+            command: "cargo test".into(),
+        };
+        let verdict = arbiter.judge("chat", &request).await.unwrap();
+        assert!(verdict.allow, "{}", verdict.reason);
+        // A chat with no model of its own is judged on the last chosen one.
+        arbiter.state.create_thread("plain", "tui").await.unwrap();
+        assert!(!arbiter.judge("plain", &request).await.unwrap().allow);
+        drop(own);
+    }
+
+    #[tokio::test]
     async fn each_verdict_is_kept_in_its_thread_and_an_unclear_one_goes_to_the_user() {
         let request = Request::Command {
             command: "cargo test".into(),
         };
         let yes = arbiter("arbiter-yes", "ALLOW: runs the tests").await;
-        let verdict = yes.judge(&request).await.unwrap();
+        let verdict = yes.judge("chat", &request).await.unwrap();
         assert!(verdict.allow);
         let thread = yes.state.list_messages(THREAD).await.unwrap();
         assert_eq!(thread.len(), 2);
@@ -234,7 +281,7 @@ mod tests {
         assert_eq!(thread[1].content, "ALLOW: runs the tests");
         assert!(yes.state.list_threads().await.unwrap().is_empty());
         let unclear = arbiter("arbiter-unclear", "sure, why not").await;
-        assert!(unclear.judge(&request).await.is_err());
+        assert!(unclear.judge("chat", &request).await.is_err());
         let kept = unclear.state.list_messages(THREAD).await.unwrap();
         assert!(kept[1].content.starts_with("ASK"));
     }
