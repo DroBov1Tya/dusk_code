@@ -6,7 +6,7 @@ use super::{Agent, StepEnd, insert_project, interrupted, missing_tools, recorded
 use crate::runtime::ThreadEvent;
 use crate::runtime::agent::{Inbox, Loaded, repeats};
 use crate::{
-    message::sources::{SourceBlock, ThreadSources},
+    message::sources::ThreadSources,
     providers::{
         ChatMessage, ChatRequest, ProviderErrorKind, ToolSpec, is_output_limit,
         is_unsupported_pictures, text_calls,
@@ -70,21 +70,21 @@ impl Agent {
         let standing = self.active_goal().await?;
         let workspace = scope.workspace();
         let with_pictures = self.takes_pictures();
-        let sources = ThreadSources {
+        // Read again each step: a plan among them may have been written over since.
+        conversation.attached = ThreadSources {
             state: &self.state,
             workspace,
             thread_id: &self.thread_id,
         }
-        .block(with_pictures)
-        .await?;
+        .attach(&conversation.sources, with_pictures)
+        .await;
         // The provider's last count already holds the project text.
         let project = match conversation.last_prompt {
             Some(_) => 0,
             None => estimate_tokens(&self.project),
         };
-        let attached = project + sources.as_ref().map_or(0, SourceBlock::tokens);
         // Tool results grow the context within a turn, so every step checks it.
-        if let Some(error) = self.context_too_large(&conversation, &tools, attached, true) {
+        if let Some(error) = self.context_too_large(&conversation, &tools, project, true) {
             let provider = None;
             return Ok(StepEnd::TooLarge(TurnFailure { error, provider }));
         }
@@ -93,10 +93,6 @@ impl Agent {
             self.attach_tool_pictures(&conversation, &mut messages);
         }
         insert_project(&mut messages, &self.project);
-        let first_time = sources.map(|block| {
-            messages.push(block.message());
-            block.first_time
-        });
         // The goal is said last, so it stays in view however long the context grows.
         if let Some(goal) = standing {
             messages.push(ChatMessage::System(goal::reminder(&goal)?));
@@ -240,18 +236,6 @@ impl Agent {
             generated => (output.text, generated),
         };
         let answer = TurnAnswer { reasoning, content };
-        // A model that answered, or wrote anything, has read the sources. They are marked
-        // now, not when the turn ends: the block is rebuilt every step, so a mark kept for
-        // the turn's end sent them in full, uncached, with every step until then.
-        let read = matches!(generated, Ok(Ok(_))) || !answer.content.trim().is_empty();
-        if let Some(ids) = first_time.filter(|ids| read && !ids.is_empty())
-            && let Err(error) = self.state.mark_sources_delivered(&ids).await
-        {
-            tracing::warn!(
-                "thread {}: cannot mark sources delivered: {error:#}",
-                self.thread_id
-            );
-        }
         let calls = match generated {
             Err(stop) => return Ok(StepEnd::Stopped(stop, interrupted(answer))),
             // The connection is closed already; what was written so far is kept.

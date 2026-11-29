@@ -4,12 +4,16 @@
 
 mod cut;
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use anyhow::Result;
 
 use crate::{
     config::live::LiveConfig,
+    message::sources::{Sent, SourceBlock},
     providers::{ChatMessage, ToolSpec},
     runtime::{
         model_choice::ModelChoice,
@@ -43,6 +47,11 @@ pub struct Conversation {
     /// text was decided when the result was stored, so turning `limits.shape_output` off
     /// does not change what earlier requests sent.
     pub shaped: HashMap<String, ShapedResult>,
+    /// The sources each of the user's messages took to the model, by message ID.
+    pub sources: HashMap<String, Vec<Sent>>,
+    /// What those come to in a request, read from their files by `ThreadSources::attach`;
+    /// a message without it is counted by `Sent::estimate` and sent without them.
+    pub attached: HashMap<String, SourceBlock>,
 }
 
 impl Conversation {
@@ -57,7 +66,7 @@ impl Conversation {
         let compaction_id = compaction
             .as_ref()
             .map(|compaction| compaction.compaction_id);
-        let messages = state.context_messages(thread_id, after).await?;
+        let (messages, sent) = state.context_messages_sent(thread_id, after).await?;
         let mut senders = HashMap::new();
         for from in messages
             .iter()
@@ -78,6 +87,7 @@ impl Conversation {
             false => HashMap::new(),
         };
         let shaped = state.shaped_results(thread_id, after).await?;
+        let sources = in_full_once(&messages, state.sent_sources(thread_id, sent).await?);
         Ok(Self {
             messages,
             answered_through: state.answered_through(thread_id).await?,
@@ -86,6 +96,8 @@ impl Conversation {
             senders,
             stubs,
             shaped,
+            sources,
+            attached: HashMap::new(),
         })
     }
 
@@ -189,7 +201,18 @@ impl Conversation {
             (None, Some(shaped)) => shaped.saved_tokens,
             (None, None) => 0,
         };
-        message.context_tokens().saturating_sub(saved)
+        message.context_tokens().saturating_sub(saved) + self.source_tokens(message)
+    }
+
+    /// The estimated size of what a user message adds of its sources.
+    pub fn source_tokens(&self, message: &Message) -> u64 {
+        match self.attached.get(&message.message_id) {
+            Some(block) => block.tokens(),
+            None => self
+                .sources
+                .get(&message.message_id)
+                .map_or(0, |sent| sent.iter().map(Sent::estimate).sum()),
+        }
     }
 
     /// The newest message the compaction summary stands in for; 0 without one.
@@ -257,13 +280,19 @@ impl Conversation {
                 message.from_job_id.as_deref().unwrap_or("unknown")
             ))),
             // The model learns who wrote it; thread IDs are how agents address each other.
-            MessageRole::User => Some(ChatMessage::User(match &message.from_thread_id {
-                Some(from) => {
-                    let sender = self.senders.get(from).map_or("an agent", String::as_str);
-                    format!("[message from {sender}, thread {from}]\n{content}")
-                }
-                None => content,
-            })),
+            MessageRole::User => {
+                let text = match &message.from_thread_id {
+                    Some(from) => {
+                        let sender = self.senders.get(from).map_or("an agent", String::as_str);
+                        format!("[message from {sender}, thread {from}]\n{content}")
+                    }
+                    None => content,
+                };
+                Some(match self.attached.get(&message.message_id) {
+                    Some(block) => block.message(text),
+                    None => ChatMessage::User(text),
+                })
+            }
             MessageRole::Assistant => Some(ChatMessage::Assistant {
                 text: content,
                 tool_calls: message.tool_calls.clone(),
@@ -281,6 +310,31 @@ impl Conversation {
             }),
         }
     }
+}
+
+/// The sources sent with each message, a source in full only with the newest message
+/// that took it: a pinned one goes with each of the user's messages, and a request
+/// carries it once.
+fn in_full_once(
+    messages: &[Message],
+    mut sent: HashMap<String, Vec<crate::state::Source>>,
+) -> HashMap<String, Vec<Sent>> {
+    let mut seen = HashSet::new();
+    let mut carried = HashMap::new();
+    for message in messages.iter().rev() {
+        let Some(sources) = sent.remove(&message.message_id) else {
+            continue;
+        };
+        let sources = sources
+            .into_iter()
+            .map(|source| Sent {
+                again: !seen.insert(source.source_id.clone()),
+                source,
+            })
+            .collect();
+        carried.insert(message.message_id.clone(), sources);
+    }
+    carried
 }
 
 /// Whether `Conversation::chat_message` sends this message, without building it: only a
@@ -371,6 +425,8 @@ mod tests {
             senders: HashMap::new(),
             stubs: HashMap::new(),
             shaped: HashMap::new(),
+            sources: HashMap::new(),
+            attached: HashMap::new(),
         };
 
         let messages = conversation.chat_messages();
@@ -408,6 +464,8 @@ mod tests {
             senders: HashMap::new(),
             stubs: HashMap::new(),
             shaped: HashMap::new(),
+            sources: HashMap::new(),
+            attached: HashMap::new(),
         };
         for message in &messages {
             assert_eq!(
@@ -436,6 +494,8 @@ mod tests {
             senders: HashMap::new(),
             stubs: HashMap::new(),
             shaped: HashMap::new(),
+            sources: HashMap::new(),
+            attached: HashMap::new(),
         };
         assert_eq!(
             conversation.system_texts(u64::MAX),
@@ -475,6 +535,8 @@ mod tests {
                     saved_tokens: 990,
                 },
             )]),
+            sources: HashMap::new(),
+            attached: HashMap::new(),
         };
         let sent = |conversation: &Conversation| match &conversation.chat_messages()[2] {
             ChatMessage::Tool { content, .. } => content.clone(),

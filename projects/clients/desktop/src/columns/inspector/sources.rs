@@ -1,6 +1,6 @@
 //! The shown chat's sources: the files and long pastes attached to it. Each goes to the
-//! model in full once, with one request (one model call); a pinned one goes with every
-//! request until it is unpinned. The pin and the removal are the core's; this only shows them.
+//! model once, with the user's message it came with; a pinned one goes with each of the
+//! user's messages until it is unpinned. The pin and the removal are the core's; this only shows them.
 //! A click on one opens it to read.
 
 use dusk_protocol::client::{Answer, Command};
@@ -31,11 +31,11 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         let remove = id.clone();
         let opened = source.clone();
         let state = if pinned {
-            "sent with every request"
+            "Sent with every message"
         } else if source.delivered {
-            "sent once; the model reads it again by its path"
+            "Sent once"
         } else {
-            "goes with the next request"
+            "Goes with your next message"
         };
         column = column.child(
             div()
@@ -76,9 +76,9 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .small()
                         .label(if pinned { "Every time" } else { "Once" })
                         .tooltip(if pinned {
-                            "Stop sending it with every request"
+                            "Stop sending it with every message"
                         } else {
-                            "Send it with every request"
+                            "Send it with every message"
                         })
                         .map(|button| {
                             if pinned {

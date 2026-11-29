@@ -65,11 +65,19 @@ impl State {
             return Ok(());
         };
         let content: String = row.try_get("content")?;
+        // Always the user's own message, so it takes the chat's sources with it.
         sqlx::query(
-            "INSERT INTO pending_messages (thread_id, request_uid, content, created_at, from_thread_id)
-             VALUES (?, ?, ?, ?, NULL)")
-            .bind(thread_id).bind(id).bind(&content).bind(timestamp_ms()?)
-            .execute(&mut *transaction).await.context("queue local resend")?;
+            "INSERT INTO pending_messages (thread_id, request_uid, content, created_at,
+                from_thread_id, from_user)
+             VALUES (?, ?, ?, ?, NULL, 1)",
+        )
+        .bind(thread_id)
+        .bind(id)
+        .bind(&content)
+        .bind(timestamp_ms()?)
+        .execute(&mut *transaction)
+        .await
+        .context("queue local resend")?;
         sqlx::query("DELETE FROM local_unsent WHERE id = ? AND thread_id = ?")
             .bind(id)
             .bind(thread_id)

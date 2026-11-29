@@ -20,7 +20,10 @@ pub async fn run(agent: &Agent, argument: Option<&str>) {
     let applied = async {
         let applied = goal::apply(&agent.state, &agent.thread_id, action).await?;
         if let Some(started) = &applied.started {
-            agent.state.add_pending(&agent.thread_id, started).await?;
+            agent
+                .state
+                .add_user_pending(&agent.thread_id, started)
+                .await?;
         }
         anyhow::Ok(applied)
     };
