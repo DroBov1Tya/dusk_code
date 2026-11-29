@@ -184,8 +184,9 @@ pub enum ThreadEvent {
     AgentsWorking(bool),
     /// The thread's task board changed: every task with its steps.
     Tasks(Vec<Task>),
+    // Boxed: a task is the largest of the events.
     /// One task of the plan this thread leads changed; `Tasks` stays for the board.
-    TaskChanged(Task),
+    TaskChanged(Box<Task>),
     /// The team running this thread's plan changed its status, members or members at once; at
     /// most one a second.
     Team(Team),

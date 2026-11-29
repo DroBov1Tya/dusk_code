@@ -298,7 +298,7 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             result: dusk_protocol::tools::ToolResult::text("The team started.".into()),
         });
         for task in &tasks {
-            chat.apply(ThreadEvent::TaskChanged(task.clone()));
+            chat.apply(ThreadEvent::TaskChanged(Box::new(task.clone())));
         }
         for made in made.iter().filter(|made| made.owned) {
             // The core announces each member as it gives it its task.

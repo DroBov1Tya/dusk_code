@@ -53,7 +53,7 @@ pub struct TaskNode {
     /// The core's completeness check at the end.
     pub critic: bool,
     /// Its own branch and where its merge stands, when the lead isolated it.
-    pub branch: Option<TaskBranch>,
+    pub branch: Option<Box<TaskBranch>>,
     pub rect: Rect,
 }
 

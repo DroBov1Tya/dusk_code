@@ -65,8 +65,9 @@ pub struct Task {
     pub review_of: Option<String>,
     /// The lead gave it up: it failed or was blocked, and no longer holds the next wave.
     pub skipped: bool,
-    /// The branch it works on in a worktree of its own, when the lead isolated it.
-    pub branch: Option<TaskBranch>,
+    /// The branch it works on in a worktree of its own, when the lead isolated it. Boxed:
+    /// most tasks have none, and a task rides in events.
+    pub branch: Option<Box<TaskBranch>>,
 }
 
 /// The branch of an isolated task: its member works in a worktree of its own, and the
@@ -201,7 +202,7 @@ struct TaskFields {
     #[serde(default)]
     skipped: bool,
     #[serde(default)]
-    branch: Option<TaskBranch>,
+    branch: Option<Box<TaskBranch>>,
 }
 
 impl TryFrom<TaskFields> for Task {

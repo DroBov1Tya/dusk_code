@@ -803,8 +803,8 @@ impl<L> ChatLog<L> {
                     .iter_mut()
                     .find(|known| known.task_id == task.task_id)
                 {
-                    Some(known) => *known = task,
-                    None => self.tasks.push(task),
+                    Some(known) => *known = *task,
+                    None => self.tasks.push(*task),
                 }
             }
             ThreadEvent::SubagentStarted {
