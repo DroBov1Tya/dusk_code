@@ -57,7 +57,10 @@ pub fn installed(
             ))
         };
     }
-    let packs = ws.workshop.packs.as_deref().unwrap_or_default();
+    // Until the packs are read, any skill would show as the user's own.
+    let Some(packs) = ws.workshop.packs.as_deref() else {
+        return div().child(crate::ui::widgets::muted("Loading...", cx));
+    };
     // duskcode's own packs first; the core's order otherwise.
     let mut ordered: Vec<&SkillPack> = packs.iter().collect();
     ordered.sort_by_key(|pack| !pack.official);

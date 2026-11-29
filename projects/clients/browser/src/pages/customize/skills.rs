@@ -25,19 +25,22 @@ pub fn Skills(
     let text = RwSignal::new(String::new());
     let sheet = RwSignal::new(None::<NodeText>);
     let packs = RwSignal::new(None::<Vec<SkillPack>>);
-    let load_packs = move || run(api::skill_packs(), move |list| packs.set(Some(list)));
-    load_packs();
-    // A switch changes both what the packs and the settings say.
-    let changed = move || {
-        reload();
-        load_packs();
-    };
+    // Read again whenever the settings are: the packs change with the skills, by a
+    // switch, a store install or a folder added by hand.
+    Effect::new(move |_| {
+        panel.track();
+        run(api::skill_packs(), move |list| packs.set(Some(list)));
+    });
+    let changed = reload;
     view! {
         {move || panel.get().map(|p| {
             if p.skills.is_empty() {
                 return super::workshop::nothing_installed(Scope::Skills, discover).into_any();
             }
-            let packs = packs.get().unwrap_or_default();
+            // Until the packs are read, any skill would show as the user's own.
+            let Some(packs) = packs.get() else {
+                return view! { <p class="muted">"Loading..."</p> }.into_any();
+            };
             let mut ordered: Vec<&SkillPack> = packs.iter().collect();
             // duskcode's own packs first; the core's order otherwise.
             ordered.sort_by_key(|pack| !pack.official);

@@ -117,6 +117,9 @@ pub fn render(
                 })
                 .on_click(cx.listener(move |ws, _, _, cx| {
                     ws.shelf = shelf;
+                    if shelf == Shelf::Skills {
+                        ws.load_packs(cx);
+                    }
                     cx.notify();
                 })),
         );
@@ -222,6 +225,11 @@ impl Workspace {
                 Ok(Answer::Settings(settings)) => {
                     ws.settings = Some(*settings);
                     ws.follow_compact_percent(cx);
+                    // The packs change with the skills: a folder added by hand, a store
+                    // install or a switch.
+                    if ws.shelf == Shelf::Skills {
+                        ws.load_packs(cx);
+                    }
                     cx.notify();
                 }
                 Ok(_) => ws.fail(anyhow::anyhow!("the core gave no settings"), cx),
