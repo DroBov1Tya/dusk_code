@@ -258,7 +258,7 @@ async fn one_yes_at_run_covers_exactly_the_listed_gates() {
     let (progress, asked) = yes_once(&rig);
     let started = rig
         .runner()
-        .run(&rig.lead, GOAL, Some(progress.clone()))
+        .run(&rig.lead, GOAL, None, Some(progress.clone()))
         .await
         .unwrap();
     assert_eq!(started.gates, GatesYes::Allowed);
@@ -291,7 +291,7 @@ async fn one_yes_at_run_covers_exactly_the_listed_gates() {
     // The next run asks for the changed line alone.
     let again = rig
         .runner()
-        .run(&rig.lead, GOAL, Some(progress))
+        .run(&rig.lead, GOAL, None, Some(progress))
         .await
         .unwrap();
     assert_eq!(again.gates, GatesYes::Allowed);

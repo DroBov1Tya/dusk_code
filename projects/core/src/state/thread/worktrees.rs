@@ -87,6 +87,18 @@ impl State {
             .collect()
     }
 
+    /// The worktree at `dir` goes to `thread_id`, as when a team task that has one is
+    /// given to its next member; it counts as made by that thread.
+    pub async fn move_thread_worktree(&self, dir: &str, thread_id: &str) -> Result<()> {
+        sqlx::query("UPDATE thread_worktrees SET thread_id = ?1, made_by = ?1 WHERE dir = ?2")
+            .bind(thread_id)
+            .bind(dir)
+            .execute(&self.pool)
+            .await
+            .context("move the worktree to another thread")?;
+        Ok(())
+    }
+
     /// The thread works in its own folder again.
     pub async fn remove_thread_worktree(&self, thread_id: &str) -> Result<()> {
         sqlx::query("DELETE FROM thread_worktrees WHERE thread_id = ?")

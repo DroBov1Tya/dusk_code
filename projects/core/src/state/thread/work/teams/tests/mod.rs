@@ -65,6 +65,7 @@ pub(super) async fn claim(state: &State, task: &str, owner: &str) {
         owner,
         at_once: 8,
         model: Some("model-a"),
+        isolated: false,
         now: START,
     };
     state.claim_task(LEAD, task, claim).await.unwrap();

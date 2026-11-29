@@ -11,7 +11,8 @@
 //! its files, `gate` is where a command gate starts, `review` has a fresh member check a
 //! task that changed files, `critic` checks the results against the request at the end,
 //! `lead_lines` is what the lead is told, `end` ends a team, `settle` recovers one after
-//! a restart, `events` tells the clients.
+//! a restart, `events` tells the clients. `branch` gives an isolated task a worktree of
+//! its own, and `merge` merges its branch back once it passed.
 //!
 //! The store gives out one wave at a time (`state::current_wave`): a wave starts when
 //! the one before is all done or skipped by the lead.
@@ -19,6 +20,7 @@
 //! Everything it needs to go on is in the database. `Teams` holds a lock and a few caches.
 
 mod allow;
+mod branch;
 mod card;
 mod clean;
 mod critic;
@@ -31,6 +33,7 @@ mod hand_in;
 mod lead_lines;
 mod lease;
 mod member;
+mod merge;
 mod outside;
 mod review;
 mod settle;
@@ -91,6 +94,9 @@ pub struct Teams {
     /// Each task's turns lost to the provider or the runner, uncounted so far. After a
     /// restart it counts again from nothing.
     task_infra_losses: parking_lot::Mutex<HashMap<String, u32>>,
+    /// The teams, by lead, whose merge of a task's branch runs now: one at a time each.
+    /// After a restart it is empty, and a pass starts the merge that waits again.
+    merges: parking_lot::Mutex<HashSet<String>>,
 }
 
 /// The team behind a chat's `tasks`: what its `run`, `stop` and `show` reach.
@@ -172,6 +178,7 @@ impl TeamRunner for Runner {
         &'a self,
         lead: &'a str,
         goal: &'a str,
+        isolate: Option<bool>,
         progress: Option<Progress>,
     ) -> BoxFuture<'a, Started> {
         Box::pin(async move {
@@ -181,6 +188,12 @@ impl TeamRunner for Runner {
             let now = timestamp_ms()?;
             self.start(lead, now).await?;
             self.launcher.state.set_team_goal(lead, goal).await?;
+            if let Some(isolate) = isolate {
+                self.launcher
+                    .state
+                    .set_team_worktrees(lead, isolate)
+                    .await?;
+            }
             events::team(&self.launcher, lead, now, true).await;
             let given = dispatch::pass(&self.launcher, lead, now).await?;
             Ok(Started { given, gates })
@@ -239,7 +252,7 @@ impl Launcher {
         let runner = Runner::new(self.clone());
         let lead = lead.to_owned();
         tokio::spawn(async move {
-            if let Err(error) = runner.run(&lead, &goal, None).await {
+            if let Err(error) = runner.run(&lead, &goal, None, None).await {
                 warn!("team of thread {lead}: cannot start it again for a retry: {error:#}");
                 runner.launcher.team_changed(&lead).await;
             }

@@ -41,6 +41,7 @@ pub struct PlanArguments {
     ids: Option<Vec<String>>,
     text: Option<String>,
     goal: Option<String>,
+    isolate: Option<bool>,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -89,7 +90,7 @@ impl PlanAction {
     fn fields(self) -> &'static [&'static str] {
         match self {
             Self::Add => &["tasks"],
-            Self::Run => &["goal"],
+            Self::Run => &["goal", "isolate"],
             Self::Stop => &[],
             Self::Review => &["id", "ids", "text"],
             Self::Show => &["id"],
@@ -109,6 +110,7 @@ impl PlanArguments {
             ("ids", self.ids.is_some()),
             ("text", self.text.is_some()),
             ("goal", self.goal.is_some()),
+            ("isolate", self.isolate.is_some()),
         ];
         for (field, present) in given {
             ensure!(
@@ -146,6 +148,7 @@ impl Lead {
             ids,
             text,
             goal,
+            isolate,
         } = arguments;
         let name = action.name();
         match action {
@@ -167,7 +170,7 @@ impl Lead {
             PlanAction::Skip => skip(state, thread, &needed(id, "id", name)?, text).await,
             PlanAction::Run => {
                 let goal = needed(goal, "goal", name)?;
-                self.run(state, thread, &goal, context).await
+                self.run(state, thread, &goal, isolate, context).await
             }
             PlanAction::Stop => {
                 self.team.stop(thread).await?;
@@ -291,6 +294,7 @@ impl Lead {
         state: &State,
         thread: &str,
         goal: &str,
+        isolate: Option<bool>,
         context: &ToolContext,
     ) -> Result<Answer> {
         let goal = goal.trim();
@@ -310,7 +314,7 @@ impl Lead {
         );
         let started = self
             .team
-            .run(thread, goal, context.progress.clone())
+            .run(thread, goal, isolate, context.progress.clone())
             .await?;
         let gates = match started.gates {
             GatesYes::Refused => {
@@ -380,6 +384,8 @@ fn same(new: &NewTask, old: &PlanTask) -> bool {
         && new.files == old.files
         && new.tier == old.tier
         && new.effort == old.effort
+        // A task given out has its branch fixed: a call run again may leave it out.
+        && (new.isolated == old.isolated || new.isolated.is_none())
 }
 
 /// The member that holds a task, by the name its thread goes by.

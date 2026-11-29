@@ -226,6 +226,24 @@ pub(super) async fn blocked(launcher: &Launcher, lead: &str, member: &Thread, ta
     tell(launcher, lead, &member.id, &uid(task), &line, true).await;
 }
 
+pub(super) fn merge_line(folded: &str, task: &PlanTask, who: &str, why: &str) -> String {
+    let head = format!("{folded}{} passed but is not merged: ", named(task, who));
+    let tail = ". Accept it with tasks review to merge again, reject it with text to have \
+                it resolve the conflict, or fail and skip it to keep its branch unmerged.";
+    line(&head, &quoted(why, MAX_QUOTED), tail)
+}
+
+/// The merge of a task that passed conflicted or could not run.
+pub(super) async fn merge(launcher: &Launcher, lead: &str, task: &PlanTask, why: &str) {
+    let folded = folded(launcher, lead).await;
+    let from = task.owner_thread_id.as_deref().unwrap_or(lead);
+    let who = who_of(launcher, task.owner_thread_id.as_deref(), task).await;
+    let line = merge_line(&folded, task, &who, why);
+    // Each hold of a merge is its own line: the task stays in review across them.
+    let uid = format!("line:{}:merge:{}", task.task_id, task.updated_at);
+    tell(launcher, lead, from, &uid, &line, true).await;
+}
+
 /// A line's uid: the task, where it stands, and which round of it this is.
 fn uid(task: &PlanTask) -> String {
     format!(

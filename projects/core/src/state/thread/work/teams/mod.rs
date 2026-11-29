@@ -84,7 +84,7 @@ impl State {
              VALUES (?1, 'running', ?2, ?3)
              ON CONFLICT (thread_id) DO UPDATE SET status = 'running', ended_why = NULL,
                  ended_at = NULL, at_once = excluded.at_once, started_at = excluded.started_at,
-                 worktrees = 0, base_commit = NULL, winding_since = NULL, winding_why = NULL
+                 base_commit = NULL, winding_since = NULL, winding_why = NULL
              WHERE teams.status = 'ended'",
         )
         .bind(&root)
@@ -110,6 +110,20 @@ impl State {
         let root = root_of(&mut transaction, thread).await?;
         sqlx::query("UPDATE teams SET goal = ? WHERE thread_id = ?")
             .bind(goal)
+            .bind(&root)
+            .execute(&mut *transaction)
+            .await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    /// Whether the chat's team gives each task a branch of its own unless the task says
+    /// otherwise (`worktrees`). The lead's last word stays for the chat's next runs.
+    pub async fn set_team_worktrees(&self, thread: &str, on: bool) -> Result<(), TeamError> {
+        let mut transaction = self.pool.begin().await?;
+        let root = root_of(&mut transaction, thread).await?;
+        sqlx::query("UPDATE teams SET worktrees = ? WHERE thread_id = ?")
+            .bind(on)
             .bind(&root)
             .execute(&mut *transaction)
             .await?;

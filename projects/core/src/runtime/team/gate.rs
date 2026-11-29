@@ -23,7 +23,7 @@ use crate::{
     message::plain::plain,
     runtime::{Launcher, thread::start},
     state::{GoalCheck, PassedBy, PlanError, PlanStatus, PlanTask, timestamp_ms},
-    tools::{ToolContext, ToolResult, console::run_check},
+    tools::{ToolContext, ToolResult, console::run_check, git::in_worktree},
 };
 
 /// How the note of a task begins when its gate sent it back; `member::deliver_rework`
@@ -69,7 +69,7 @@ pub(super) async fn begin(
         };
         gates.insert(task.task_id.clone(), running);
     }
-    let context = match approved(launcher, lead, command).await {
+    let context = match approved(launcher, lead, task, command).await {
         Ok(context) => context,
         Err(error) => {
             launcher.team.gates.lock().remove(&task.task_id);
@@ -203,13 +203,29 @@ pub(super) async fn resume(launcher: &Launcher, lead: &str) -> Result<()> {
 /// as it is now, which is what a member's own is copied from: a mode the user tightened
 /// while the member worked holds for its gate. Nobody listens for a question here, so
 /// a mode that would ask refuses instead, unless the user allowed this very line for
-/// the team when `run` asked (`allow`). Confinement is the mode's either way.
-async fn approved(launcher: &Launcher, lead: &str, command: &str) -> Result<ToolContext> {
+/// the team when `run` asked (`allow`). Confinement is the mode's either way. A task on
+/// a branch of its own is checked in its worktree.
+async fn approved(
+    launcher: &Launcher,
+    lead: &str,
+    task: &PlanTask,
+    command: &str,
+) -> Result<ToolContext> {
     let state = &launcher.state;
     let folder = dispatch::folder(launcher, lead).await?;
     let workspace = start::workspace(state, &launcher.paths, lead).await?;
+    let mut scope = launcher.scope(&folder, &workspace)?;
+    let worktree = match &task.worktree {
+        Some(dir) => state.worktree_at(dir).await?,
+        None => None,
+    };
+    if let Some(worktree) = worktree {
+        scope = in_worktree(&scope, &worktree.dir, &worktree.project, &worktree.branch)
+            .await
+            .context("the task's worktree is not usable")?;
+    }
     let context = ToolContext {
-        scope: Arc::new(launcher.scope(&folder, &workspace)?),
+        scope: Arc::new(scope),
         config: launcher.config.current(),
         progress: None,
         approvals: Some(Arc::clone(&launcher.approvals)),

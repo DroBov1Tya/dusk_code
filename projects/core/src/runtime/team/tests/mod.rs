@@ -2,6 +2,7 @@
 //! a chat that leads, and members that answer what the test's script says. No test
 //! waits for the 30 s tick: a pass is run at the time the test names.
 
+mod branches;
 mod ends;
 mod gates;
 mod limits;
@@ -305,7 +306,7 @@ impl Rig {
     }
 
     pub async fn try_run(&self) -> anyhow::Result<usize> {
-        let started = self.runner().run(&self.lead, GOAL, None).await?;
+        let started = self.runner().run(&self.lead, GOAL, None, None).await?;
         Ok(started.given)
     }
 

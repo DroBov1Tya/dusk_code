@@ -32,7 +32,7 @@ use anyhow::{Result, ensure};
 use dusk_protocol::thread::{TaskDuty, team_call_id};
 use tracing::{debug, info, warn};
 
-use super::{card, clean, critic, gate, lead_lines, review};
+use super::{branch, card, clean, critic, gate, lead_lines, review};
 use crate::{
     catalog::{agents::GENERAL_AGENT, skills},
     config::{ApprovalPolicy, Config, Effort},
@@ -223,6 +223,7 @@ pub(super) async fn give(
             owner: &member,
             at_once: run.at_once,
             model: model.as_deref(),
+            isolated: branch::isolated(task, run),
             now,
         };
         match state.claim_task(lead, &task.task_id, claim).await {
@@ -244,6 +245,10 @@ pub(super) async fn give(
         }
     };
     let member = claimed.owner_thread_id.clone().unwrap_or_default();
+    if let Some(why) = branch::prepare(launcher, lead, &claimed, &member).await? {
+        return Ok(Given::NoAgent(why));
+    }
+    let claimed = state.plan_task(lead, &claimed.task_id).await?;
     if let Some(effort) = task.effort {
         state.set_agent_effort(&member, effort).await?;
     }
@@ -425,6 +430,12 @@ async fn deliver_card(
     };
     // The lead wrote the card's words, a diff can hold a key: a secret stops here.
     let text = clean::text(launcher, lead, &card).await;
+    // A reviewer of a task on its own branch reads it in that task's worktree.
+    let reviewed = match task.duty {
+        TaskDuty::Review => branch::review_folder(task, &plan),
+        _ => None,
+    };
+    let folder = reviewed.as_deref().unwrap_or(folder);
     launcher
         .deliver_once(member, lead, &card::uid(task), &text, folder)
         .await?;
@@ -461,6 +472,8 @@ pub(super) async fn deliver_rework(
             task.reworks
         )
     };
+    // Sent back to resolve its merge: the conflict waits for it in its worktree.
+    let text = text + &branch::resolve(launcher, task, &uid).await?;
     launcher
         .deliver_once(member, lead, &uid, &text, folder)
         .await?;

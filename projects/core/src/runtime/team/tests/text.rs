@@ -41,6 +41,11 @@ fn task(note: &str) -> PlanTask {
         duty: TaskDuty::Work,
         review_of: None,
         skipped: false,
+        isolated: None,
+        branch: None,
+        worktree: None,
+        merge: None,
+        merge_note: String::new(),
         created_at: 1,
         updated_at: 2,
     }
