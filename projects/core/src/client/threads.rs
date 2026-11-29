@@ -269,6 +269,13 @@ impl Threads<'_> {
         self.done(ThreadRequest::Seen { thread_id }).await
     }
 
+    /// Takes finished agents off the chat's agent list for good, until they work again.
+    pub async fn clear_agents(&self, thread_id: &str, agents: Vec<String>) -> Result<()> {
+        let thread_id = thread_id.to_owned();
+        self.done(ThreadRequest::ClearAgents { thread_id, agents })
+            .await
+    }
+
     async fn opened(&self, request: ThreadRequest) -> Result<String> {
         match self.call(request).await? {
             Response::Opened { thread_id } => Ok(thread_id),

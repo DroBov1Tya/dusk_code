@@ -171,6 +171,12 @@ pub async fn set_pinned(
 }
 
 /// The chat is shown to the user: it is read.
+/// Keeps finished agents off the chat's agent list until they work again.
+pub async fn clear_agents(thread_id: &str, agents: Vec<String>) -> Res<()> {
+    let thread_id = thread_id.to_owned();
+    done(thread(ThreadRequest::ClearAgents { thread_id, agents })).await
+}
+
 pub async fn seen(thread_id: &str) -> Res<()> {
     done(thread(ThreadRequest::Seen {
         thread_id: thread_id.to_owned(),

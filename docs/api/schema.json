@@ -11910,6 +11910,22 @@
         },
         {
           "additionalProperties": false,
+          "description": "Finished agents of the chat, by thread, that the user took off its agent list:\nthey stay off until they work again. Told when a client puts them away and when\nthe chat opens.",
+          "properties": {
+            "AgentsCleared": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "AgentsCleared"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Something for the user arrived in the chat (true), or a client showed it to them\n(false): its `Thread::unread` changed. Every client listing the chat hears it.",
           "properties": {
             "Unread": {
@@ -12733,6 +12749,34 @@
           },
           "required": [
             "Pins"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Takes finished agents, threads below the chat, off its agent list for good: they\ncome back when they work again. The chat's clients hear `ThreadEvent::AgentsCleared`.",
+          "properties": {
+            "ClearAgents": {
+              "properties": {
+                "agents": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id",
+                "agents"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ClearAgents"
           ],
           "type": "object"
         },

@@ -106,6 +106,7 @@ pub async fn apply(
         Action::Access(name) => thread::access(client, app, name).await,
         Action::Tier(ask) => settings::tier(client, app, ask).await,
         Action::Pin(ask) => thread::pin(client, app, ask).await,
+        Action::ClearAgents(agents) => thread::clear_agents(client, app, agents).await,
         Action::SetBranchPrefix(prefix) => settings::set_branch_prefix(client, app, prefix).await,
         Action::SetIdleMinutes(minutes) => settings::set_idle_minutes(client, app, minutes).await,
         Action::SetModelTimeout(seconds) => settings::set_model_timeout(client, app, seconds).await,

@@ -125,6 +125,10 @@ fn threads() -> Vec<T> {
         },
         T::Pins { thread_id: id() },
         T::Seen { thread_id: id() },
+        T::ClearAgents {
+            thread_id: id(),
+            agents: vec![word()],
+        },
     ]
 }
 

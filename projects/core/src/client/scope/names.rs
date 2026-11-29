@@ -52,6 +52,7 @@ named! {
     R::Thread(T::Pin { .. }) => "thread.pin",
     R::Thread(T::Pins { .. }) => "thread.pins",
     R::Thread(T::Seen { .. }) => "thread.seen",
+    R::Thread(T::ClearAgents { .. }) => "thread.clear_agents",
     R::Thread(T::StartProposal { .. }) => "thread.start_proposal",
     R::Thread(T::DismissProposal { .. }) => "thread.dismiss_proposal",
     R::Work(W::Jobs { .. }) => "work.jobs",

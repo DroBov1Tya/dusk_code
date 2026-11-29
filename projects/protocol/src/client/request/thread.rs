@@ -141,6 +141,12 @@ pub enum ThreadRequest {
     Pins {
         thread_id: String,
     },
+    /// Takes finished agents, threads below the chat, off its agent list for good: they
+    /// come back when they work again. The chat's clients hear `ThreadEvent::AgentsCleared`.
+    ClearAgents {
+        thread_id: String,
+        agents: Vec<String>,
+    },
     /// A client shows the chat to the user: it is read. Clients listing it hear
     /// `ThreadEvent::Unread(false)` when it was unread.
     Seen {

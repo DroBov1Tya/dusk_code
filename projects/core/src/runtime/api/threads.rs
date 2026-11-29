@@ -1,7 +1,7 @@
 //! Opening, listing and forking threads.
 
 use crate::runtime::agent::Input;
-use crate::runtime::{Runtime, ThreadHandle};
+use crate::runtime::{Runtime, ThreadEvent, ThreadHandle};
 use crate::{
     runtime::thread::start::{FORK_INTRO, project_dir, start_fork, start_thread},
     state::{LocalUnsent, Message, State, Task, Thread},
@@ -78,6 +78,23 @@ impl Runtime {
     }
 
     /// Pins or unpins one of the thread's messages; answers with its pins.
+    /// Puts away finished agents below the chat `thread_id` belongs to, so they stay off
+    /// its agent list until they work again; gives the chat.
+    pub async fn clear_agents(&self, thread_id: &str, agents: &[String]) -> Result<String> {
+        let launcher = self.of(thread_id).await;
+        let chat = launcher.state.root_thread(thread_id).await?;
+        launcher.state.clear_agents(&chat, agents).await?;
+        Ok(chat)
+    }
+
+    /// What tells a client opening the chat which agents it put away; none when it put
+    /// none away.
+    pub async fn cleared_agents_event(&self, thread_id: &str) -> Result<Option<ThreadEvent>> {
+        let launcher = self.of(thread_id).await;
+        let cleared = launcher.state.cleared_agents(thread_id).await?;
+        Ok((!cleared.is_empty()).then_some(ThreadEvent::AgentsCleared(cleared)))
+    }
+
     pub async fn set_pinned(
         &self,
         thread_id: &str,

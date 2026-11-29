@@ -423,8 +423,8 @@ impl App {
     }
 
     /// `/agents clear`: takes the finished subagents off the list, but not one a request
-    /// of the user's waits on; gives how many went.
-    pub fn clear_agents(&mut self) -> usize {
+    /// of the user's waits on; gives the threads that went.
+    pub fn clear_agents(&mut self) -> Vec<String> {
         let asked: Vec<String> = self
             .approvals
             .iter()
@@ -438,9 +438,29 @@ impl App {
             .collect();
         self.subagents
             .retain(|view| !gone.contains(&view.thread_id));
-        let count = gone.len();
-        self.cleared_agents.extend(gone);
-        count
+        self.cleared_agents.extend(gone.iter().cloned());
+        gone
+    }
+
+    /// Agents put away by another client, or before the chat was opened: they leave the
+    /// list unless they work or a request of the user's waits on them.
+    pub fn agents_cleared(&mut self, agents: Vec<String>) {
+        let asked: Vec<String> = self
+            .approvals
+            .iter()
+            .filter_map(|asked| asked.thread_id.clone())
+            .collect();
+        for thread_id in agents {
+            let working = self
+                .subagents
+                .iter()
+                .any(|view| view.thread_id == thread_id && view.is_working());
+            if working || asked.contains(&thread_id) {
+                continue;
+            }
+            self.subagents.retain(|view| view.thread_id != thread_id);
+            self.cleared_agents.insert(thread_id);
+        }
     }
 
     pub fn agents_at_work(&self) -> bool {
