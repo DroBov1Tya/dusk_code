@@ -829,8 +829,8 @@ async fn store_call(state: &crate::state::State, thread: &str, tool: &str, resul
 }
 
 /// Start opens only a card `propose_session` made. Text a `read` returned that reads as a
-/// card starts nothing and leaves no chat behind; a real card starts once, and is
-/// settled as started only after its brief was sent.
+/// card starts nothing and leaves no chat behind; a real card starts once, on the effort
+/// of the chat that proposed it, and is settled as started only after its brief was sent.
 #[tokio::test]
 async fn start_takes_only_a_card_propose_session_made() {
     use dusk_protocol::thread::{PROPOSE_SESSION_TOOL, Proposal, ProposalState};
@@ -865,6 +865,9 @@ async fn start_takes_only_a_card_propose_session_made() {
         &card("0192-real").result(),
     )
     .await;
+    // The chat that proposed it thinks harder than the settings say; the new one too.
+    let high = Some(dusk_protocol::model::Effort::High);
+    state.set_chat_effort("a", high).await.unwrap();
     let start = ThreadRequest::StartProposal {
         thread_id: "a".into(),
         proposal_id: "0192-real".into(),
@@ -872,6 +875,7 @@ async fn start_takes_only_a_card_propose_session_made() {
     let Response::Opened { thread_id: new } = server.thread(start.clone()).await.unwrap() else {
         panic!("not opened");
     };
+    assert_eq!(state.chat_effort(&new).await.unwrap(), Some(high));
     let (_, settled) = crate::tools::propose_session::find(state, "a", "0192-real")
         .await
         .unwrap();

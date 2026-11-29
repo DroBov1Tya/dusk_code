@@ -214,7 +214,12 @@ impl Runtime {
             }
             None => self.config().current().mode().to_owned(),
         };
-        let handle = launcher.new_thread_in(source, &cwd, &mode, None).await?;
+        // The new session goes on from the chat that proposed it, on its model and effort,
+        // not on whatever another chat chose last.
+        let origin = launcher.chat_model(thread_id).await?;
+        let handle = launcher
+            .new_thread_in(source, &cwd, &mode, origin.choice, Some(origin.effort))
+            .await?;
         Ok((handle, proposal, answering))
     }
 
