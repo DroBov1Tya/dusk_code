@@ -1,0 +1,2 @@
+Added
+Settings show what was only in config.yml before: Teams on or off, team members at once, waiting for a busy provider, how recent a turn cut off by a restart must be to resume by itself, the traces collector, whether chats keep reasoning, and whether file changes are recorded. They are in Limits and Advanced in the desktop app, the browser and the terminal. The tuning keys that stay in the file are described in `docs/advanced-config.md`.

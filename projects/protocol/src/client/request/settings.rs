@@ -12,19 +12,39 @@ use crate::config::{
 pub enum SettingsRequest {
     /// Answers with the input limit it gives.
     ContextPolicy(ContextPolicy),
+    /// Brought within `config::bounds`, as every number below.
     MaxAgentsAtWork(usize),
-    /// Answers with the minutes saved, after the config's bounds.
+    /// Answers with the minutes saved, after the bounds.
     IdleScreenMinutes(u32),
-    /// Answers with the seconds saved, after the config's bounds.
+    /// Answers with the seconds saved, after the bounds.
     ModelTimeout(u32),
-    /// Answers with the tries saved, after the config's bounds.
+    /// Answers with the tries saved, after the bounds.
     MaxAttempts(u32),
     /// The share of the input limit, in percent, at which a chat's context is compacted.
     /// Answers with the percent saved, after the bounds of 60 to 80.
     AutoCompactPercent(u64),
     MemoryChars(usize),
-    /// Answers with the characters saved, after the config's bounds.
+    /// Answers with the characters saved, after the bounds.
     WorkHistoryChars(usize),
+    /// Members of one team at work at once. Answers with the number saved, after the bounds.
+    TeamAtOnce(u32),
+    /// Seconds within which a turn a restart cut off goes on by itself. Answers with the
+    /// seconds saved, after the bounds.
+    ResumeWithinSeconds(u32),
+    /// The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers
+    /// stay as `config.yml` has them. Used from the next start.
+    TracesEndpoint(Option<String>),
+    /// Deletes the log files. Answers with the bytes freed.
+    ClearLogs,
+    /// Removes these keys of `config.yml`, each a `SettingRow` key, so each takes its
+    /// default again. Providers, secrets and memory are kept.
+    Reset(Vec<String>),
+    /// Sets one key of `config.yml`, as a dotted path, to a value written as in the file.
+    /// Refused unless the file still loads with it. Answers with the value saved.
+    Config {
+        key: String,
+        value: String,
+    },
     Switch {
         switch: Switch,
         on: bool,
@@ -131,6 +151,14 @@ pub enum Switch {
     SoundNotifications,
     /// Whether the core compacts a chat's context on its own as it fills up.
     AutoCompact,
+    /// Whether a turn whose provider cannot serve it now waits and goes on by itself.
+    WaitForProvider,
+    /// Whether the files a command changes are recorded.
+    RecordChanges,
+    /// Whether teams run at all.
+    Teams,
+    /// Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.
+    RecordReasoning,
 }
 
 /// Which provider a check asks: one typed in a form and not saved yet, or a saved one.

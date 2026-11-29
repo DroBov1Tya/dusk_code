@@ -1,6 +1,7 @@
 //! The config file itself: what it holds, how it is read privately, checked and
 //! written back.
 
+mod keys;
 mod model;
 mod preferences;
 mod providers;
@@ -8,26 +9,28 @@ mod switches;
 #[cfg(test)]
 mod tests;
 
-use super::sections::{
-    MAX_COMPACT_TAIL_TOKENS, MAX_FAILURE_RUNG, MAX_LOOP_JUDGE_CALLS, MAX_NO_PROGRESS_STEPS,
-    MAX_RESUME_WITHIN_SECONDS, MAX_STUB_KEEP_STEPS, MAX_STUB_MIN_TOKENS, MAX_TEAM_AT_ONCE,
-    MAX_TEAM_GATE_SECONDS, MAX_TEAM_MAX_GATE_RUNS, MAX_TEAM_WRAP_SECONDS, MAX_TEXT_LOOP_REPEATS,
-    MIN_COMPACT_TAIL_TOKENS, MIN_FAILURE_RUNG, MIN_LOOP_JUDGE_CALLS, MIN_NO_PROGRESS_STEPS,
-    MIN_RESUME_WITHIN_SECONDS, MIN_STUB_KEEP_STEPS, MIN_STUB_MIN_TOKENS, MIN_TEAM_AT_ONCE,
-    MIN_TEAM_GATE_SECONDS, MIN_TEAM_MAX_GATE_RUNS, MIN_TEAM_WRAP_SECONDS, MIN_TEXT_LOOP_REPEATS,
-    is_zero, yes,
-};
+use super::sections::{is_zero, yes};
 use super::{
     Appearance, ApprovalPolicy, Arbiter, ContextPolicy, CoreSection, Effort, Limits, Logging,
-    MAX_ATTEMPTS, MAX_MODEL_TIMEOUT_SECONDS, MAX_RETRY_UNREACHABLE_SECONDS, MIN_ATTEMPTS,
-    MIN_MODEL_TIMEOUT_SECONDS, MIN_RETRY_UNREACHABLE_SECONDS, McpServerConfig, Memory, Plugged,
-    PluginConfig, ProviderConfig, Team, ThreadConfig, VersionControl, WorkHistory, Workshop,
+    McpServerConfig, Memory, Plugged, PluginConfig, ProviderConfig, Team, ThreadConfig,
+    VersionControl, WorkHistory, Workshop,
 };
 use crate::{
     init::files::{open_no_follow, read_bounded},
     release::update::Channel,
 };
 use anyhow::{Context, Result, anyhow, ensure};
+use dusk_protocol::config::bounds::{
+    MAX_ATTEMPTS, MAX_COMPACT_TAIL_TOKENS, MAX_FAILURE_RUNG, MAX_IDLE_SCREEN_MINUTES,
+    MAX_LOOP_JUDGE_CALLS, MAX_MODEL_TIMEOUT_SECONDS, MAX_NO_PROGRESS_STEPS,
+    MAX_RESUME_WITHIN_SECONDS, MAX_RETRY_UNREACHABLE_SECONDS, MAX_STUB_KEEP_STEPS,
+    MAX_STUB_MIN_TOKENS, MAX_TEAM_AT_ONCE, MAX_TEAM_GATE_SECONDS, MAX_TEAM_MAX_GATE_RUNS,
+    MAX_TEAM_WRAP_SECONDS, MAX_TEXT_LOOP_REPEATS, MIN_ATTEMPTS, MIN_COMPACT_TAIL_TOKENS,
+    MIN_FAILURE_RUNG, MIN_LOOP_JUDGE_CALLS, MIN_MODEL_TIMEOUT_SECONDS, MIN_NO_PROGRESS_STEPS,
+    MIN_RESUME_WITHIN_SECONDS, MIN_RETRY_UNREACHABLE_SECONDS, MIN_STUB_KEEP_STEPS,
+    MIN_STUB_MIN_TOKENS, MIN_TEAM_AT_ONCE, MIN_TEAM_GATE_SECONDS, MIN_TEAM_MAX_GATE_RUNS,
+    MIN_TEAM_WRAP_SECONDS, MIN_TEXT_LOOP_REPEATS,
+};
 use dusk_protocol::config::{ModelTiers, VoiceSettings};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -63,7 +66,7 @@ pub struct Config {
     #[serde(default)]
     limits: Limits,
     /// Ring the terminal bell when the visible thread completes or fails. A terminal
-    /// profile may silence the bell; set this to false to disable notifications here.
+    /// profile may silence the bell; off, notifications stay silent here.
     #[serde(default = "yes")]
     sound_notifications: bool,
     /// Whether clients notify at all; off keeps them silent whatever sound says.
@@ -150,8 +153,9 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "CoreSection::is_default")]
     core: CoreSection,
     /// Whether a plugin that provides a contract is asked, such as for a forge's pull
-    /// requests. Off, `provides` is shown and no contract program starts.
-    #[serde(default, skip_serializing_if = "super::sections::is_false")]
+    /// requests. On unless the file says off; off, `provides` is shown and no contract
+    /// program starts.
+    #[serde(default = "yes", skip_serializing_if = "super::sections::is_true")]
     plugin_contracts: bool,
     /// The plugin the user chose for a host of a contract.
     #[serde(default, skip_serializing_if = "super::Contracts::is_default")]
@@ -275,6 +279,7 @@ impl Config {
         let mut config: Self = serde_saphyr::from_slice(bytes)
             .map_err(|error| anyhow!("invalid configuration YAML: {}", what_is_wrong(&error)))?;
         config.limits.clamp_auto_compact();
+        config.clamp_sizes();
         config.validate()?;
         Ok(config)
     }
@@ -295,10 +300,6 @@ impl Config {
         for endpoint in [&self.voice.stt, &self.voice.tts].into_iter().flatten() {
             crate::voice::check_endpoint(endpoint)?;
         }
-        ensure!(
-            self.limits.max_agents_at_work > 0,
-            "max_agents_at_work must be above zero"
-        );
         let prefix = &self.version_control.branch_prefix;
         ensure!(
             prefix.len() <= MAX_BRANCH_PREFIX,
@@ -307,14 +308,6 @@ impl Config {
         ensure!(
             prefix.is_empty() || valid_branch_prefix(prefix),
             "version_control.branch_prefix is not a valid branch prefix"
-        );
-        ensure!(
-            self.memory.max_chars > 0,
-            "memory.max_chars must be above zero"
-        );
-        ensure!(
-            self.work_history.max_chars > 0,
-            "work_history.max_chars must be above zero"
         );
         ensure!(
             (MIN_MODEL_TIMEOUT_SECONDS..=MAX_MODEL_TIMEOUT_SECONDS)
@@ -399,7 +392,7 @@ impl Config {
              {MAX_COMPACT_TAIL_TOKENS}"
         );
         ensure!(
-            (MIN_TEAM_AT_ONCE..=MAX_TEAM_AT_ONCE).contains(&limits.team_at_once),
+            (MIN_TEAM_AT_ONCE as usize..=MAX_TEAM_AT_ONCE as usize).contains(&limits.team_at_once),
             "limits.team_at_once must be between {MIN_TEAM_AT_ONCE} and {MAX_TEAM_AT_ONCE}"
         );
         ensure!(
@@ -420,9 +413,8 @@ impl Config {
         self.team.validate()?;
         self.models.validate().map_err(|error| anyhow!(error))?;
         ensure!(
-            self.appearance.idle_screen_minutes <= Appearance::MAX_IDLE_SCREEN_MINUTES,
-            "appearance.idle_screen_minutes must be at most {}",
-            Appearance::MAX_IDLE_SCREEN_MINUTES
+            self.appearance.idle_screen_minutes <= MAX_IDLE_SCREEN_MINUTES,
+            "appearance.idle_screen_minutes must be at most {MAX_IDLE_SCREEN_MINUTES}"
         );
         ensure!(
             self.previous_effort != Some(Effort::Off),

@@ -1,6 +1,7 @@
 //! Steering a running team: stopping it, after a yes, and changing how many members work
 //! at once.
 
+use dusk_protocol::config::bounds::MIN_TEAM_AT_ONCE;
 use dusk_protocol::thread::{MAX_TEAM_AT_ONCE, Team};
 use gpui_kit::{
     component::{
@@ -64,7 +65,7 @@ pub fn at_once(form: &AtOnceForm, cx: &mut Context<Workspace>) -> Div {
     let stepper = controls::stepper(
         "team-at-once",
         at_once,
-        (1, u64::from(MAX_TEAM_AT_ONCE)),
+        (u64::from(MIN_TEAM_AT_ONCE), u64::from(MAX_TEAM_AT_ONCE)),
         at_once.to_string(),
         cx.listener(|ws, _, _, cx| ws.step_team_at_once(-1, cx)),
         cx.listener(|ws, _, _, cx| ws.step_team_at_once(1, cx)),
@@ -148,7 +149,7 @@ impl Workspace {
         form.at_once = form
             .at_once
             .saturating_add_signed(by)
-            .clamp(1, MAX_TEAM_AT_ONCE);
+            .clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE);
         form.error = None;
         cx.notify();
     }

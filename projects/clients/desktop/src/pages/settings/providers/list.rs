@@ -44,16 +44,6 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .tooltip("Ask every provider whether it answers")
                         .on_click(cx.listener(|ws, _, _, cx| ws.check_all_providers(cx))),
                 )
-                .child(
-                    Button::new("provider-remove-all")
-                        .ghost()
-                        .label("Remove all")
-                        .tooltip("Forget every provider and its key")
-                        .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.modal = Some(crate::modal::Modal::RemoveProviders);
-                            cx.notify();
-                        })),
-                )
             }),
     );
     if ws.providers.is_empty() {

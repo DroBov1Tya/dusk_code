@@ -4,7 +4,7 @@
 //! it, and it stays until Start or Skip setup even once a provider connects in the middle.
 //! "Finished" is this browser's own preference, kept in its storage.
 
-mod access;
+pub mod access;
 mod provider;
 mod tools;
 

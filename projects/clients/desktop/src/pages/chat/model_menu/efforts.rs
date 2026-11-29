@@ -10,7 +10,8 @@ use super::{ROW, back_row};
 use crate::pages::chat::model_bar::picker_panel;
 use crate::{ui::widgets, workspace::Workspace};
 
-const EFFORTS: &[&str] = &[
+/// Every level a model may take, default first; a model ignores what it does not know.
+pub const EFFORTS: &[&str] = &[
     "default", "off", "minimal", "low", "medium", "high", "xhigh", "max",
 ];
 

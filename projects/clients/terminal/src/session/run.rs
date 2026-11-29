@@ -145,6 +145,10 @@ pub async fn run(
             view.context_policy = status.context_policy;
             view.effective_limit = status.input_limit;
             view.effort = app.effort;
+            view.approvals = status.approvals;
+            view.idle_screen_minutes = status.idle_screen_minutes;
+            view.notifications = status.notifications;
+            view.sound_notifications = status.sound_notifications;
         }
         let mcp_starting = status.mcp_starting;
         app.mcp = status.mcp.clone();

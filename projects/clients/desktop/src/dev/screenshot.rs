@@ -60,7 +60,7 @@
 //! - `fake=models`: the chatgpt provider with seven models and one in use, for the model
 //!   menu; `fake=sentpicture`: a user's message with a picture thumbnail under it;
 //!   `viewer=picture`: the same picture large over the window;
-//! - `picker=model|mode|access|effort|more`, `attach`, `menu=chat|path|delete|rename|run`:
+//! - `picker=model|mode|access|effort|more|new` (`new` the models list of Settings > LLM), `attach`, `menu=chat|path|delete|rename|run`:
 //!   open a menu or window of the chat;
 //! - `hover=X,Y`: move the pointer to a point of the window; `down=X,Y`, `move=X,Y`,
 //!   `up=X,Y`: press the left button there, move with it held, let it go, as a click
@@ -363,22 +363,18 @@ fn act(
             }
         }
         "settings" => {
-            use crate::pages::settings::ai::Tab;
-
-            let ai_tab = match value {
-                "ai" | "llm" | "model" => Some(Tab::Llm),
-                "voice" => Some(Tab::Voice),
-                "image" => Some(Tab::Image),
-                "video" => Some(Tab::Video),
-                _ => None,
-            };
             ws.settings_page = match value {
-                _ if ai_tab.is_some() => SettingsPage::Ai,
+                "ai" | "llm" | "model" | "models" => SettingsPage::Models,
+                "voice" => SettingsPage::Voice,
                 "chat" => SettingsPage::Chat,
-                "safety" => SettingsPage::Safety,
+                "safety" | "approvals" => SettingsPage::Approvals,
+                "web" => SettingsPage::WebAccess,
+                "secrets" => SettingsPage::Secrets,
+                "limits" => SettingsPage::Limits,
                 "me" => SettingsPage::AboutMe,
                 "notifications" => SettingsPage::Notifications,
                 "vcs" => SettingsPage::VersionControl,
+                "sources" => SettingsPage::StoreSources,
                 "memory" => SettingsPage::Memory,
                 "advanced" => SettingsPage::Advanced,
                 "keyboard" => SettingsPage::Keyboard,
@@ -389,10 +385,25 @@ fn act(
             };
             ws.center = Center::Settings;
             ws.load_settings(cx);
-            if let Some(tab) = ai_tab {
-                ws.select_ai_tab(tab, cx);
-            } else {
-                ws.load_page(ws.settings_page, cx);
+            ws.load_page(ws.settings_page, cx);
+        }
+        // Types into the settings search, as a person would.
+        "find" => {
+            let query = value.to_owned();
+            ws.settings_find
+                .query
+                .update(cx, |input, cx| input.set_value(query, window, cx));
+        }
+        // Opens the Nth hit of the settings search, as a click on it does.
+        "hit" => {
+            let hits = crate::pages::settings::find::hits(ws, cx);
+            match value
+                .parse::<usize>()
+                .ok()
+                .and_then(|n| hits.get(n).copied())
+            {
+                Some(hit) => ws.open_hit(hit, window, cx),
+                None => eprintln!("hit=N: no hit {value}"),
             }
         }
         "shelf" => {
@@ -512,18 +523,24 @@ fn act(
             if ws.settings.is_none() {
                 ws.load_settings(cx);
             }
-            ws.picker = Some(match value {
-                "mode" => Picker::Mode,
-                "access" => Picker::Access,
-                "effort" => Picker::Effort,
-                "more" => Picker::MoreModels,
-                _ => Picker::Model,
-            });
-            // As a click opens it: the provider in use unfolded and the search has the
-            // keys, so `key=` steps type into it.
-            if ws.picker == Some(Picker::MoreModels) {
-                ws.picker = Some(Picker::Model);
-                ws.open_submenu(Picker::MoreModels, window, cx);
+            // The models list of Settings opens as its button does.
+            if value == "new" {
+                ws.picker = None;
+                ws.toggle_default_models(window, cx);
+            } else {
+                ws.picker = Some(match value {
+                    "mode" => Picker::Mode,
+                    "access" => Picker::Access,
+                    "effort" => Picker::Effort,
+                    "more" => Picker::MoreModels,
+                    _ => Picker::Model,
+                });
+                // As a click opens it: the provider in use unfolded and the search has the
+                // keys, so `key=` steps type into it.
+                if ws.picker == Some(Picker::MoreModels) {
+                    ws.picker = Some(Picker::Model);
+                    ws.open_submenu(Picker::MoreModels, window, cx);
+                }
             }
             cx.notify();
         }

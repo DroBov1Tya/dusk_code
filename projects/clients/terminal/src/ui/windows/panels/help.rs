@@ -1,10 +1,11 @@
-//! The keys and commands.
+//! The keys, then the commands as the box offers them, so the two never drift apart.
 
 use ratatui::text::{Line, Span};
 
-use crate::ui::windows::theme::{TEXT_SOFT, fg};
+use crate::app::commands;
+use crate::ui::windows::theme::{DUSK, TEXT_SOFT, bold, fg};
 
-pub const KEYS: [(&str, &str); 48] = [
+pub const KEYS: &[(&str, &str)] = &[
     (
         "Enter",
         "send; while the agent works it waits above the box",
@@ -40,54 +41,7 @@ pub const KEYS: [(&str, &str); 48] = [
     ("PgUp / PgDn", "scroll the transcript; wheel works too"),
     ("Shift+PgUp/Dn", "scroll subagent cards"),
     ("Alt+PgUp/Dn", "scroll MCP tools"),
-    (
-        "Ctrl+T /resume /sessions",
-        "threads, with a preview of each",
-    ),
-    (
-        "/model",
-        "choose the model; /model provider/name uses one the server does not list",
-    ),
-    ("/connect", "add a provider URL and optional API key"),
-    (
-        "/schedules",
-        "the scheduled tasks: run now, switch on or off, remove",
-    ),
-    (
-        "/schedule",
-        "a task in this folder's project: /schedule daily 09:00 <prompt>",
-    ),
-    ("/settings", "concurrent agent limit, tools and skills"),
-    (
-        "/resend",
-        "view saved local messages; Enter explicitly sends one",
-    ),
-    ("/plan", "read and edit this chat's pinned plan"),
-    ("/plans", "this chat's plans; delete old ones"),
-    ("/files", "the files this chat's commands changed"),
-    (
-        "/link",
-        "copy this chat's link, for a message in another chat",
-    ),
-    ("/diff", "review the changes in this chat's folder"),
-    (
-        "/disconnect",
-        "forget a provider and its key: /disconnect name",
-    ),
-    (
-        "/me",
-        "what @me says about you; its files are set in the GUI",
-    ),
-    ("/snippet", "write a snippet for @name: /snippet name"),
-    (
-        "/tier",
-        "subagent models by tier: /tier strong provider/model, /tier weak unset",
-    ),
-    (
-        "/access",
-        "this chat's access: ask, sandbox, auto, full, default",
-    ),
-    ("/agents clear", "take the finished subagents off the list"),
+    ("Ctrl+T", "threads, with a preview of each"),
     ("Ctrl+N", "new thread"),
     (
         "Alt+T / Alt+W",
@@ -97,28 +51,25 @@ pub const KEYS: [(&str, &str); 48] = [
         "Alt+Left/Right",
         "the previous or next tab; Alt+1..9 one by number, a click too",
     ),
-    (
-        "/tab",
-        "tabs: /tab, /tab 2, /tab next, /tab prev, /tab close",
-    ),
     ("Ctrl+O", "settings categories"),
     (
         "F3, card click",
         "open a subagent: its chat, actions and numbers",
     ),
     ("F2", "show or hide the statistics sidebar"),
-    ("/compact", "summarize the context to free it"),
-    ("/context", "what the context holds, part by part"),
     ("Ctrl+C", "clear the box, or copy a selection; twice quits"),
 ];
 
 pub fn help() -> Vec<Line<'static>> {
-    KEYS.iter()
-        .map(|(keys, what)| {
-            Line::from(vec![
-                Span::styled(format!(" {keys:>14}  "), fg(TEXT_SOFT)),
-                Span::raw(*what),
-            ])
-        })
-        .collect()
+    let line = |name: &'static str, what: &'static str| {
+        Line::from(vec![
+            Span::styled(format!(" {name:>14}  "), fg(TEXT_SOFT)),
+            Span::raw(what),
+        ])
+    };
+    let mut lines: Vec<_> = KEYS.iter().map(|(keys, what)| line(keys, what)).collect();
+    lines.push(Line::default());
+    lines.push(Line::from(Span::styled(" commands", bold(DUSK))));
+    lines.extend(commands().map(|(name, what)| line(name, what)));
+    lines
 }

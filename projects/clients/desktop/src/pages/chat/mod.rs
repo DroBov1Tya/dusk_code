@@ -17,7 +17,7 @@ mod media;
 pub mod messages;
 pub mod mode_menu;
 mod model_bar;
-mod model_menu;
+pub mod model_menu;
 mod navigator;
 mod parts;
 pub mod pins;

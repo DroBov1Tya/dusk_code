@@ -2,7 +2,7 @@
 
 use crate::{
     api,
-    ui::{Row, run},
+    ui::{Row, confirm, run},
 };
 use dusk_protocol::client::SettingsRequest;
 use leptos::prelude::*;
@@ -14,13 +14,13 @@ pub fn Secrets() -> impl IntoView {
     let load = move || run(api::secrets(), move |s| info.set(Some(s)));
     load();
     view! {
-        <h2>"Secrets"</h2>
-        <p class="muted">"Keys and tokens, kept in the system keychain. Values are never shown."</p>
+        <p class="muted">"Values are never shown."</p>
         {move || info.get().map(|info| view! {
             {info.problem.clone().map(|p| view! { <p class="bad">{p}</p> })}
             {info.entries.clone().into_iter().map(|entry| {
                 let value = RwSignal::new(String::new());
                 let (set_name, delete_name) = (entry.name.clone(), entry.name.clone());
+                let label = entry.label.clone();
                 view! {
                     <Row name=entry.label.clone() hint=if entry.set { "set" } else { "not set" }>
                         {entry.editable.then(|| view! {
@@ -31,6 +31,9 @@ pub fn Secrets() -> impl IntoView {
                                 run(api::set_secret(name, v), move |()| { value.set(String::new()); load(); });
                             }>"Save"</button>
                             <button class="ghost danger" on:click=move |_| {
+                                if !confirm(&format!("Delete {label}? It cannot be brought back.")) {
+                                    return;
+                                }
                                 let name = delete_name.clone();
                                 run(api::set(SettingsRequest::DeleteSecret { name }), move |()| load());
                             }>"Delete"</button>

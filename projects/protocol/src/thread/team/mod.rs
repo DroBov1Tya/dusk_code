@@ -20,8 +20,7 @@ use crate::thread::TaskStatus;
 
 /// The most members one `Team` lists.
 pub const MAX_TEAM_MEMBERS: usize = 64;
-/// The most members any setting lets work at once; the core holds a team to its own, lower one.
-pub const MAX_TEAM_AT_ONCE: u32 = 8;
+pub use crate::config::bounds::MAX_TEAM_AT_ONCE;
 
 /// The `call_id` of the `SubagentStarted` that announces the member given `task_id`.
 pub fn team_call_id(task_id: &str) -> String {

@@ -4,6 +4,7 @@
 //! as an `Action`.
 
 mod editor;
+mod find;
 mod input;
 mod types;
 mod view;

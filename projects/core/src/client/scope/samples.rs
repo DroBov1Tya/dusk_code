@@ -223,6 +223,15 @@ fn settings() -> Vec<S> {
         S::AutoCompactPercent(70),
         S::MemoryChars(1),
         S::WorkHistoryChars(1),
+        S::TeamAtOnce(1),
+        S::ResumeWithinSeconds(60),
+        S::TracesEndpoint(Some(word())),
+        S::ClearLogs,
+        S::Reset(vec![word()]),
+        S::Config {
+            key: word(),
+            value: word(),
+        },
         S::Switch {
             switch: Switch::Memory,
             on: true,

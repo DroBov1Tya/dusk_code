@@ -96,7 +96,7 @@ pub fn Model(id: Option<String>, chat: ChatSignal) -> impl IntoView {
         <button class="under" title=full
             on:click=move |_| {
                 app.model_chat.set(id.clone());
-                app.show(View::Settings(crate::pages::settings::Page::Model));
+                app.show(View::Settings(crate::pages::settings::Page::Models));
             }>
             {short}<Icon name=IconName::ChevronDown />
         </button>

@@ -3,7 +3,7 @@
 
 use dusk_protocol::{
     client::Switch as CoreSwitch,
-    config::Settings,
+    config::{SettingRow, Settings},
     thread::{AUTO_COMPACT_PERCENT, MAX_AUTO_COMPACT_PERCENT, MIN_AUTO_COMPACT_PERCENT},
 };
 use gpui_kit::{
@@ -15,7 +15,7 @@ use gpui_kit::{
     *,
 };
 
-use super::line;
+use super::setting;
 use crate::{ui::Type, workspace::Workspace};
 
 /// Shown under the rows while the switch is off.
@@ -28,12 +28,7 @@ pub fn render(
     cx: &mut Context<Workspace>,
 ) -> (Vec<Div>, Option<Div>) {
     let on = settings.auto_compact;
-    let switch = line(
-        "Auto-compaction",
-        "Summarize older messages when the context fills up",
-        cx,
-    )
-    .child(
+    let switch = setting(ws, SettingRow::AutoCompact, cx).child(
         Switch::new("auto-compact")
             .checked(on)
             .on_click(cx.listener(|ws, on: &bool, _, cx| {
@@ -47,12 +42,7 @@ pub fn render(
     } else {
         theme.muted_foreground
     };
-    let slider = line(
-        "Compact at",
-        "How full the context gets before it is summarized",
-        cx,
-    )
-    .child(
+    let slider = setting(ws, SettingRow::CompactAt, cx).child(
         div()
             .flex()
             .flex_row()

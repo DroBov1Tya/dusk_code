@@ -1,15 +1,17 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
+use super::Setting;
 use crate::{
     api,
     chat::data::now_ms,
     state::state,
     ui::{Section, Switch, confirm, run},
 };
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::{Answer, Command, SettingsRequest},
-    config::ProviderKind,
-    model::Effort,
+    config::{ContextPolicy, ContextPreset, ProviderKind, is_model_name},
+    model::{Effort, ProviderStatus},
 };
 use leptos::prelude::*;
 
@@ -57,25 +59,58 @@ pub fn ModelPage() -> impl IntoView {
     let scope = if chat.is_some() {
         "For this chat and the chats started from now on; other chats keep their own."
     } else {
-        "For the chats started from now on; each chat keeps its own."
+        "What new chats start with; each chat keeps its own model and effort."
+    };
+    let typed = RwSignal::new(String::new());
+    let choose = move |name: String| {
+        let thread_id = chat_id.get_value();
+        run(
+            api::command(Command::Model {
+                name: Some(name),
+                thread_id,
+            }),
+            move |_| load(),
+        );
+    };
+    let use_typed = move || {
+        let name = typed.get_untracked().trim().to_owned();
+        if is_model_name(&name) {
+            typed.set(String::new());
+            choose(name);
+        } else {
+            app.fail("write the model as provider/model");
+        }
     };
     view! {
-        <h2>"Model"</h2>
-        <p class="muted">"The models the chat can use, and the servers that give them."</p>
         <p class="muted">{scope}</p>
-        <Section title="Reasoning effort">
-            <select prop:value=move || effort().map(|e| e.name()).unwrap_or("default") on:change=move |ev| {
-                let level = Some(event_target_value(&ev));
-                let thread_id = chat_id.get_value();
-                run(api::command(Command::Effort { level, thread_id }), |_| ());
-            }>
-                {Effort::ALL.map(|e| view! { <option value=e.name()>{e.name()}</option> })}
-            </select>
+        <Section title="Model">
+            <input type="search" placeholder="Find a model" aria-label="Find a model"
+                prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
+            <Setting row=SettingRow::Model>
+                <select aria-label="Model" on:change=move |ev| choose(event_target_value(&ev))>
+                    {move || model_options(providers.get(), current.get(), query.get())}
+                </select>
+            </Setting>
+            <Setting row=SettingRow::Effort>
+                <select aria-label="Effort" prop:value=move || effort().map(|e| e.name()).unwrap_or("default") on:change=move |ev| {
+                    let level = Some(event_target_value(&ev));
+                    let thread_id = chat_id.get_value();
+                    run(api::command(Command::Effort { level, thread_id }), |_| ());
+                }>
+                    <option value="default">"default"</option>
+                    {Effort::ALL.map(|e| view! { <option value=e.name()>{e.name()}</option> })}
+                </select>
+            </Setting>
+            <ContextPicker />
+            <Setting row=SettingRow::ModelByName>
+                <input class="wide" placeholder="provider/model" aria-label="Model by name"
+                    prop:value=move || typed.get() on:input=move |ev| typed.set(event_target_value(&ev))
+                    on:keydown=move |ev| if ev.key() == "Enter" { use_typed() } />
+                <button class="ghost" on:click=move |_| use_typed()>"Use"</button>
+            </Setting>
         </Section>
         <Section title="Providers">
             <Show when=move || busy.get()><p class="muted">"Checking the providers…"</p></Show>
-            <input type="search" placeholder="Find a model" aria-label="Find a model"
-                prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
             {move || {
                 let wanted = query.get().trim().to_lowercase();
                 providers.get().into_iter().filter_map(|mut provider| {
@@ -168,6 +203,55 @@ pub fn ModelPage() -> impl IntoView {
     }
 }
 
+/// The options of the model choice: each enabled provider's models but the hidden ones,
+/// those matching the search, grouped by provider. The model in use stays, so the choice
+/// never claims another one.
+fn model_options(
+    providers: Vec<ProviderStatus>,
+    current: Option<String>,
+    query: String,
+) -> impl IntoView {
+    let wanted = query.trim().to_lowercase();
+    let chosen = current.unwrap_or_default();
+    let groups = providers
+        .iter()
+        .filter(|provider| provider.enabled)
+        .filter_map(|provider| {
+            let models = provider.models.as_ref().ok()?;
+            let name_matches = provider.name.to_lowercase().contains(&wanted);
+            let options: Vec<String> = models
+                .iter()
+                .map(|model| (format!("{}/{}", provider.name, model.id), model))
+                .filter(|(full, model)| !provider.is_hidden(&model.id) || *full == chosen)
+                .filter(|(_, model)| name_matches || model.id.to_lowercase().contains(&wanted))
+                .map(|(full, _)| full)
+                .collect();
+            (!options.is_empty()).then(|| (provider.name.clone(), options))
+        })
+        .collect::<Vec<_>>();
+    let listed = groups.iter().any(|(_, options)| options.contains(&chosen));
+    let kept = (!listed).then(|| {
+        let label = if chosen.is_empty() {
+            "No model chosen".to_owned()
+        } else {
+            chosen.clone()
+        };
+        view! { <option value=chosen.clone() selected disabled=chosen.is_empty()>{label}</option> }
+    });
+    view! {
+        {kept}
+        {groups.into_iter().map(|(provider, options)| view! {
+            <optgroup label=provider.clone()>
+                {options.into_iter().map(|full| {
+                    let selected = full == chosen;
+                    let label = full.split_once('/').map_or(full.clone(), |(_, id)| id.to_owned());
+                    view! { <option value=full selected=selected>{label}</option> }
+                }).collect_view()}
+            </optgroup>
+        }).collect_view()}
+    }
+}
+
 #[component]
 pub fn ConnectProvider(done: impl Fn() + Clone + Send + Sync + 'static) -> impl IntoView {
     let kind = RwSignal::new(ProviderKind::OpenAiCompatible);
@@ -212,5 +296,86 @@ pub fn ConnectProvider(done: impl Fn() + Clone + Send + Sync + 'static) -> impl 
                 prop:value=move || key.get() on:input=move |ev| key.set(event_target_value(&ev)) />
             <button class="primary" on:click=connect>"Connect"</button>
         </Section>
+    }
+}
+
+/// The context size: the model's window, a preset, or a number of tokens typed in.
+#[component]
+pub fn ContextPicker() -> impl IntoView {
+    let app = state();
+    let current = move || {
+        app.status
+            .with(|s| s.as_ref().and_then(|s| s.context_policy))
+    };
+    // The tokens being typed for a manual size; `None` while no manual size is edited.
+    let typed = RwSignal::new(None::<String>);
+    let save = move |policy: ContextPolicy| {
+        run(
+            api::number(SettingsRequest::ContextPolicy(policy)),
+            move |_| typed.set(None),
+        );
+    };
+    let pick = move |ev| {
+        let value = event_target_value(&ev);
+        let policy = match value.as_str() {
+            "auto" => ContextPolicy::Auto,
+            "manual" => {
+                let tokens = match current() {
+                    Some(ContextPolicy::Manual(tokens)) => tokens,
+                    _ => app
+                        .status
+                        .with_untracked(|s| s.as_ref().map_or(0, |s| s.input_limit)),
+                };
+                typed.set(Some(tokens.to_string()));
+                return;
+            }
+            other => match ContextPreset::ALL.iter().find(|p| p.name() == other) {
+                Some(preset) => ContextPolicy::Fixed(*preset),
+                None => return,
+            },
+        };
+        save(policy);
+    };
+    let save_typed = move || {
+        let text = typed.get_untracked().unwrap_or_default();
+        match text.trim().parse::<u64>() {
+            Ok(tokens) if tokens > 0 => save(ContextPolicy::Manual(tokens)),
+            _ => app.fail("type the tokens as a number above zero"),
+        }
+    };
+    let selected = move || match (typed.get(), current()) {
+        (Some(_), _) | (_, Some(ContextPolicy::Manual(_))) => "manual".to_owned(),
+        (_, Some(ContextPolicy::Fixed(p))) => p.name().to_owned(),
+        _ => "auto".to_owned(),
+    };
+    let manual_label = move || match current() {
+        Some(ContextPolicy::Manual(tokens)) => format!("Manual: {tokens} tokens"),
+        _ => "Manual".to_owned(),
+    };
+    view! {
+        <Setting row=SettingRow::ContextWindow>
+            {move || typed.get().map(|text| view! {
+                <input type="number" min="1" step="1000" aria-label="Context tokens" prop:value=text
+                    on:input=move |ev| typed.set(Some(event_target_value(&ev)))
+                    on:keydown=move |ev| match ev.key().as_str() {
+                        "Enter" => save_typed(),
+                        "Escape" => typed.set(None),
+                        _ => {}
+                    } />
+                <button class="ghost" on:click=move |_| save_typed()>"Save"</button>
+            })}
+            <select aria-label="Context size" prop:value=selected on:change=pick>
+                <option value="auto" selected=move || selected() == "auto">"Auto (the model's window)"</option>
+                {ContextPreset::ALL.map(|p| view! { <option value=p.name() selected=move || selected() == p.name()>{p.name()}</option> })}
+                <option value="manual" selected=move || selected() == "manual">{manual_label}</option>
+            </select>
+            {move || (typed.get().is_none() && matches!(current(), Some(ContextPolicy::Manual(_)))).then(|| view! {
+                <button class="ghost" title="Change the number of tokens" on:click=move |_| {
+                    if let Some(ContextPolicy::Manual(tokens)) = current() {
+                        typed.set(Some(tokens.to_string()));
+                    }
+                }>"Edit"</button>
+            })}
+        </Setting>
     }
 }

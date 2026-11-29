@@ -204,6 +204,23 @@ const LOCK_SVG: &[u8] = lucide!(
 );
 const POWER_SVG: &[u8] = lucide!(r#"<path d="M12 2v10M6 5a9 9 0 1 0 12 0"/>"#);
 
+/// The settings pages of the Safety group and the store's sources.
+pub const SHIELD: &str = "icons/dusk/shield.svg";
+pub const KEY: &str = "icons/dusk/key-round.svg";
+pub const GAUGE: &str = "icons/dusk/gauge.svg";
+pub const STORE: &str = "icons/dusk/store.svg";
+const SHIELD_SVG: &[u8] = lucide!(
+    r#"<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>"#
+);
+const KEY_SVG: &[u8] = lucide!(
+    r#"<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>"#
+);
+const GAUGE_SVG: &[u8] =
+    lucide!(r#"<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>"#);
+const STORE_SVG: &[u8] = lucide!(
+    r#"<path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/>"#
+);
+
 /// The kit's icons, with ours answered first.
 pub struct Assets;
 
@@ -219,6 +236,10 @@ impl AssetSource for Assets {
             HOME => return Ok(Some(Cow::Borrowed(HOME_SVG))),
             LOCK => return Ok(Some(Cow::Borrowed(LOCK_SVG))),
             POWER => return Ok(Some(Cow::Borrowed(POWER_SVG))),
+            SHIELD => return Ok(Some(Cow::Borrowed(SHIELD_SVG))),
+            KEY => return Ok(Some(Cow::Borrowed(KEY_SVG))),
+            GAUGE => return Ok(Some(Cow::Borrowed(GAUGE_SVG))),
+            STORE => return Ok(Some(Cow::Borrowed(STORE_SVG))),
             PUZZLE => return Ok(Some(Cow::Borrowed(PUZZLE_SVG))),
             GIT_BRANCH => return Ok(Some(Cow::Borrowed(GIT_BRANCH_SVG))),
             GIT_FORK => return Ok(Some(Cow::Borrowed(GIT_FORK_SVG))),

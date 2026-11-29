@@ -2,7 +2,10 @@
 //! and what it still asks for. A pick is saved at once as the default for new chats, the
 //! setting Safety shows; nothing is picked for the user, so Next alone keeps the default.
 
-use dusk_protocol::{client::Switch as CoreSwitch, config::ApprovalPolicy};
+use dusk_protocol::{
+    client::Switch as CoreSwitch,
+    config::{ApprovalPolicy, NO_SANDBOX},
+};
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use crate::{
@@ -14,35 +17,6 @@ use crate::{
     },
     workspace::Workspace,
 };
-
-/// The modes from the least the agent does alone to the most.
-const MODES: [(ApprovalPolicy, &str, &str); 4] = [
-    (
-        ApprovalPolicy::Ask,
-        "Ask",
-        "Edits files in your project on its own. Asks before running commands and before \
-         anything outside the project.",
-    ),
-    (
-        ApprovalPolicy::Sandbox,
-        "Sandbox",
-        "Runs commands without asking, locked so they can write only in your project. Asks \
-         before anything outside it.",
-    ),
-    (
-        ApprovalPolicy::Arbiter,
-        "Auto",
-        "A second model allows or refuses each request for you and says why. When it \
-         cannot decide, it asks you.",
-    ),
-    (
-        ApprovalPolicy::FullAccess,
-        "Full access",
-        "Runs commands and edits files without asking; only settings changes and steps on \
-         your own branches still ask. A wrong command runs before you can stop it, so use it \
-         where the work can be undone.",
-    ),
-];
 
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let muted = cx.theme().muted_foreground;
@@ -57,42 +31,60 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .text_color(muted)
                 .child("This is the default for new chats."),
         );
-    // Sandbox needs the system's confinement; unknown until the settings come.
-    let sandbox = ws.settings.as_ref().is_none_or(|settings| settings.sandbox);
-    let chosen = ws.status.approvals;
-    let rows = MODES.map(|(policy, name, about)| {
-        let usable = policy != ApprovalPolicy::Sandbox || sandbox;
-        let about = if usable {
-            about
-        } else {
-            "Not available here: this system cannot lock commands to the project."
-        };
-        row(policy, name, about, chosen == policy, usable, cx)
-    });
     div()
         .flex()
         .flex_col()
         .gap_4()
         .child(heading)
-        .child(list(rows, cx))
+        .child(list(choices(ws, Place::Welcome, cx), cx))
         .child(div().small().text_color(muted).child(
             "Change it any time in Settings, under Safety, or for one chat with the \
              access button in the message box.",
         ))
 }
 
-/// A mode to pick: the ring, its name (with the recommendation on Full access) and what
-/// it lets the agent do.
+/// Where the modes are picked: the welcome recommends Full access to whoever does not
+/// want to be asked, the settings only warn of it.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Place {
+    Welcome,
+    Settings,
+}
+
+/// One row per approval mode, the chosen one marked; a click saves it as the default for
+/// new chats.
+pub fn choices(ws: &Workspace, place: Place, cx: &mut Context<Workspace>) -> Vec<Div> {
+    // Sandbox needs the system's confinement; unknown until the settings come.
+    let sandbox = ws.settings.as_ref().is_none_or(|settings| settings.sandbox);
+    let chosen = ws.status.approvals;
+    ApprovalPolicy::ALL
+        .into_iter()
+        .map(|policy| {
+            let usable = policy != ApprovalPolicy::Sandbox || sandbox;
+            let about = if usable { policy.about() } else { NO_SANDBOX };
+            row(policy, about, chosen == policy, usable, place, cx)
+        })
+        .collect()
+}
+
+/// A mode to pick: the ring, its name (with the recommendation or the warning on Full
+/// access) and what it lets the agent do.
 fn row(
     policy: ApprovalPolicy,
-    name: &'static str,
     about: &'static str,
     on: bool,
     usable: bool,
+    place: Place,
     cx: &mut Context<Workspace>,
 ) -> Div {
     let theme = cx.theme();
-    let (muted, hover, accent) = (theme.muted_foreground, theme.list_hover, theme.primary);
+    let (muted, hover, accent, warning) = (
+        theme.muted_foreground,
+        theme.list_hover,
+        theme.primary,
+        theme.warning,
+    );
+    let full = policy == ApprovalPolicy::FullAccess;
     let title = div()
         .flex()
         .flex_row()
@@ -100,8 +92,15 @@ fn row(
         .items_center()
         .gap_x_2()
         .gap_y_1()
-        .child(div().body().child(name))
-        .when(policy == ApprovalPolicy::FullAccess, |title| {
+        .child(
+            div()
+                .body()
+                .when(full && place == Place::Settings, |name| {
+                    name.text_color(warning)
+                })
+                .child(policy.title()),
+        )
+        .when(full && place == Place::Welcome, |title| {
             title.child(widgets::badge(
                 "Recommended if you don't want to be asked",
                 accent,
@@ -117,7 +116,11 @@ fn row(
         .child(div().small().text_color(muted).child(about));
     let row = div()
         .id(SharedString::from(format!(
-            "welcome-access-{}",
+            "{}-access-{}",
+            match place {
+                Place::Welcome => "welcome",
+                Place::Settings => "settings",
+            },
             policy.name()
         )))
         .flex()

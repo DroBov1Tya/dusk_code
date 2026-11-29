@@ -239,6 +239,48 @@ pub async fn set_idle_minutes(client: &Client, app: &mut App, minutes: u32) {
     }
 }
 
+pub async fn set_team_at_once(client: &Client, app: &mut App, at_once: u32) {
+    match client.settings().team_at_once(at_once).await {
+        Ok(saved) => {
+            if let Some(Panel::Settings(list)) = &mut app.panel {
+                list.team_at_once = saved as u32;
+            }
+            app.flash = Some(format!("Team members at once: {saved}"));
+        }
+        Err(error) => app.error(format!("cannot save the team members at once: {error:#}")),
+    }
+}
+
+pub async fn set_resume_minutes(client: &Client, app: &mut App, minutes: u32) {
+    match client.settings().resume_within_seconds(minutes * 60).await {
+        Ok(seconds) => {
+            if let Some(Panel::Settings(list)) = &mut app.panel {
+                list.resume_within_seconds = seconds as u32;
+            }
+            app.flash = Some(format!("Resume cut-off turns within {} min", seconds / 60));
+        }
+        Err(error) => app.error(format!("cannot save when turns resume: {error:#}")),
+    }
+}
+
+pub async fn set_traces(client: &Client, app: &mut App, endpoint: String) {
+    let endpoint = (!endpoint.is_empty()).then_some(endpoint);
+    match client.settings().traces_endpoint(endpoint.as_deref()).await {
+        Ok(()) => {
+            if let Some(Panel::Settings(list)) = &mut app.panel {
+                list.traces_endpoint = endpoint.clone();
+                list.traces_input = None;
+            }
+            app.flash = Some(match endpoint {
+                Some(endpoint) => format!("Traces go to {endpoint} from the next start"),
+                None => "Traces: none from the next start".to_owned(),
+            });
+        }
+        // The box stays open with the text, so it can be fixed.
+        Err(error) => app.error(format!("cannot save where traces go: {error:#}")),
+    }
+}
+
 pub async fn set_model_timeout(client: &Client, app: &mut App, seconds: u32) {
     match client.settings().model_timeout(seconds).await {
         Ok(()) => {
@@ -296,7 +338,7 @@ pub async fn set_work_history_chars(client: &Client, app: &mut App, chars: usize
             }
             app.flash = Some(format!("Project memory: up to {chars} characters"));
         }
-        Err(error) => app.error(format!("cannot save the project memory size: {error:#}")),
+        Err(error) => app.error(format!("cannot save the work history size: {error:#}")),
     }
 }
 
@@ -319,6 +361,12 @@ pub async fn switch(
         SwitchKind::Approvals(policy) => Switch::Approvals(policy),
         SwitchKind::Logging => Switch::Logging,
         SwitchKind::AutoCompact => Switch::AutoCompact,
+        SwitchKind::WaitForProvider => Switch::WaitForProvider,
+        SwitchKind::RecordChanges => Switch::RecordChanges,
+        SwitchKind::Teams => Switch::Teams,
+        SwitchKind::RecordReasoning => Switch::RecordReasoning,
+        SwitchKind::Notifications => Switch::Notifications,
+        SwitchKind::SoundNotifications => Switch::SoundNotifications,
     };
     match client.settings().switch(switch, on).await {
         Ok(()) => answer(client, app, open, Command::Settings).await,
@@ -343,5 +391,43 @@ pub async fn next_mode(client: &Client, app: &mut App) {
     match client.settings().next_mode().await {
         Ok(mode) => app.mode = mode,
         Err(error) => app.error(format!("cannot switch the mode: {error:#}")),
+    }
+}
+
+pub async fn reset(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    keys: Vec<String>,
+) {
+    let count = keys.len();
+    match client.settings().reset(keys).await {
+        Ok(()) => {
+            app.flash = Some(match count {
+                1 => "Back to the default".to_owned(),
+                count => format!("{count} settings back to the default"),
+            });
+            answer(client, app, open, Command::Settings).await;
+        }
+        Err(error) => app.error(format!("cannot reset the settings: {error:#}")),
+    }
+}
+
+/// `/config key=value`; the settings are read again when they are open.
+pub async fn set_config(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    key: String,
+    value: String,
+) {
+    match client.settings().config(&key, &value).await {
+        Ok(saved) => {
+            app.flash = Some(format!("{key} = {saved}"));
+            if matches!(app.panel, Some(Panel::Settings(_))) {
+                answer(client, app, open, Command::Settings).await;
+            }
+        }
+        Err(error) => app.error(format!("cannot set {key}: {error:#}")),
     }
 }

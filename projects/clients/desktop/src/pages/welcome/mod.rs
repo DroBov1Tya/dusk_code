@@ -10,7 +10,7 @@
 //! - `swipe`: a sideways trackpad swipe, from the scroll events;
 //! - `name`: the provider's name, taken from the address.
 
-mod access;
+pub mod access;
 mod form;
 mod name;
 mod swipe;

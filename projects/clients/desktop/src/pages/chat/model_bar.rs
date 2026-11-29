@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 
 use crate::ui::widgets;
-use crate::workspace::{Picker, Workspace};
+use crate::workspace::{Center, Picker, Workspace};
 
 /// The access of the chat's tools, beside the attach button inside the box; on a new
 /// chat too, where the choice waits for the first message.
@@ -75,7 +75,7 @@ pub fn models(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> D
     let effort = ws.chat_effort().map_or("default".to_owned(), effort_name);
     let menu = ws
         .picker
-        .filter(|picker| !matches!(picker, Picker::Mode | Picker::Access));
+        .filter(|picker| !matches!(picker, Picker::Mode | Picker::Access | Picker::DefaultModel));
     let menu = menu.map(|picker| {
         popup(
             "model",
@@ -160,7 +160,7 @@ impl Workspace {
         if self.picker == Some(picker) || just_closed {
             self.picker = None;
         } else {
-            if matches!(picker, Picker::Model) && self.providers.is_empty() {
+            if matches!(picker, Picker::Model | Picker::DefaultModel) && self.providers.is_empty() {
                 self.load_models(cx);
             }
             self.picker = Some(picker);
@@ -278,9 +278,18 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The chat a model or effort pick is for: the shown one, or none from Settings, where
+    /// a pick sets only what new chats start with.
+    fn picked_for(&self) -> Option<String> {
+        match self.center {
+            Center::Settings => None,
+            _ => self.shown.clone(),
+        }
+    }
+
     pub fn choose_model(&mut self, name: String, cx: &mut Context<Self>) {
         self.picker = None;
-        let thread_id = self.shown.clone();
+        let thread_id = self.picked_for();
         self.core.call(
             cx,
             // The shown chat and new chats take it; another chat keeps its own.
@@ -299,7 +308,7 @@ impl Workspace {
 
     pub fn choose_effort(&mut self, level: &str, cx: &mut Context<Self>) {
         self.picker = None;
-        let (level, thread_id) = (Some(level.to_owned()), self.shown.clone());
+        let (level, thread_id) = (Some(level.to_owned()), self.picked_for());
         self.core.call(
             cx,
             move |client| async move { client.command(Command::Effort { level, thread_id }).await },

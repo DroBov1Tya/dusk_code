@@ -55,6 +55,40 @@ impl Runtime {
         })
     }
 
+    /// Empties the log files and deletes the ones set aside; answers with the bytes freed.
+    /// The open files are cut to nothing rather than deleted, so the running loggers keep
+    /// writing to them.
+    pub fn clear_logs(&self) -> Result<u64> {
+        let directory = self.launcher.paths.logs_dir();
+        let entries = match std::fs::read_dir(&directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+            Err(error) => return Err(error.into()),
+        };
+        let mut freed = 0;
+        for entry in entries {
+            let entry = entry?;
+            // A link planted in the folder is left alone; the loggers never follow one.
+            let metadata = std::fs::symlink_metadata(entry.path())?;
+            if !metadata.is_file() {
+                continue;
+            }
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.ends_with(".log") {
+                let mut options = std::fs::OpenOptions::new();
+                options.write(true);
+                crate::init::files::open_no_follow(&mut options, &entry.path())?.set_len(0)?;
+            } else if name.ends_with(".log.1") {
+                std::fs::remove_file(entry.path())?;
+            } else {
+                continue;
+            }
+            freed += metadata.len();
+        }
+        Ok(freed)
+    }
+
     pub fn paths(&self) -> &Paths {
         &self.launcher.paths
     }

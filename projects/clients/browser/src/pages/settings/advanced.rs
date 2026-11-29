@@ -1,36 +1,63 @@
-//! Settings: every page of the desktop app, each a view over the same core settings.
+//! Settings > Advanced: logs, traces and what a chat records, in titled groups.
 
-use crate::ui::{Row, Switch};
+use super::Setting;
+use crate::{
+    api,
+    state::state,
+    ui::{Section, Switch, run},
+};
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
     config::Settings,
 };
 use leptos::prelude::*;
 
-use super::{flip, number_row};
+use super::flip;
 
 #[component]
 pub fn Advanced(
     panel: RwSignal<Option<Settings>>,
     reload: impl Fn() + Clone + Send + Sync + 'static,
 ) -> impl IntoView {
+    let app = state();
     view! {
-        <h2>"Advanced"</h2>
-        <p class="muted">"Limits and timings. The defaults suit most work."</p>
         {move || panel.get().map(|p| {
-            let (a, c, d, e, f, g) = (reload.clone(), reload.clone(), reload.clone(), reload.clone(), reload.clone(), reload.clone());
+            let (logs, reasoning, changes, saved) = (reload.clone(), reload.clone(), reload.clone(), reload.clone());
+            let endpoint = RwSignal::new(p.traces_endpoint.clone().unwrap_or_default());
+            let hint = match &p.traces_endpoint {
+                Some(_) => "Where traces go; used from the next start. Empty sends none",
+                None => "An OpenTelemetry collector to send traces to; none now",
+            };
             view! {
-                {number_row("Agents at work", "How many subagents run at once", p.max_agents_at_work, SettingsRequest::MaxAgentsAtWork, a)}
-                {number_row("Model timeout (seconds)", "How long a silent model call waits before it is given up on", p.model_timeout_seconds as usize, |n| SettingsRequest::ModelTimeout(n as u32), c)}
-                {number_row("Tries per call", "Tries of one model call that wrote nothing, the first included", p.max_attempts as usize, |n| SettingsRequest::MaxAttempts(n as u32), d)}
-                {number_row("Idle screen (minutes)", "Before the idle screen of the desktop app", p.idle_screen_minutes as usize, |n| SettingsRequest::IdleScreenMinutes(n as u32), e)}
-                <Row name="Logging" hint="Write logs to the logs folder">
-                    <Switch on=p.logging change=move |on| flip(Flag::Logging, on, f.clone()) />
-                </Row>
-                <Row name="Dev channel" hint="Updates from the development channel">
-                    <Switch on=p.update_channel == dusk_protocol::release::Channel::Dev
-                        change=move |on| flip(Flag::DevChannel, on, g.clone()) />
-                </Row>
+                <Section title="Logging">
+                    <Setting row=SettingRow::LogFiles>
+                        <Switch on=p.logging change=move |on| flip(Flag::Logging, on, logs.clone()) />
+                    </Setting>
+                </Section>
+                <Section title="Telemetry">
+                    <Setting row=SettingRow::Traces hint=hint>
+                        <input type="url" placeholder="https://collector.example.com"
+                            prop:value=move || endpoint.get() on:input=move |ev| endpoint.set(event_target_value(&ev)) />
+                        <button class="ghost" on:click=move |_| {
+                            let typed = endpoint.get_untracked().trim().to_owned();
+                            let request = SettingsRequest::TracesEndpoint((!typed.is_empty()).then_some(typed));
+                            let saved = saved.clone();
+                            run(api::set(request), move |()| {
+                                app.tell("Saved; traces follow it from the next start");
+                                saved();
+                            });
+                        }>"Save"</button>
+                    </Setting>
+                </Section>
+                <Section title="Thread record">
+                    <Setting row=SettingRow::KeepReasoning>
+                        <Switch on=p.record_reasoning change=move |on| flip(Flag::RecordReasoning, on, reasoning.clone()) />
+                    </Setting>
+                    <Setting row=SettingRow::RecordChanges>
+                        <Switch on=p.record_changes change=move |on| flip(Flag::RecordChanges, on, changes.clone()) />
+                    </Setting>
+                </Section>
             }
         })}
     }

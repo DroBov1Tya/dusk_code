@@ -43,6 +43,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail, ensure};
+use dusk_protocol::config::bounds::MIN_TEAM_AT_ONCE;
 use dusk_protocol::thread::{MAX_TEAM_AT_ONCE, Team, TeamEnd, TeamStatus};
 use tokio::task::JoinHandle;
 use tracing::warn;
@@ -164,7 +165,7 @@ impl Runner {
 pub(crate) fn at_once_setting(limits: &Limits) -> u32 {
     u32::try_from(limits.team_members_at_once())
         .unwrap_or(MAX_TEAM_AT_ONCE)
-        .clamp(1, MAX_TEAM_AT_ONCE)
+        .clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE)
 }
 
 impl TeamRunner for Runner {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 40,
+  "x-protocol": 41,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -8390,7 +8390,8 @@
           "$ref": "#/$defs/AgentTree"
         },
         "approvals": {
-          "$ref": "#/$defs/ApprovalPolicy"
+          "$ref": "#/$defs/ApprovalPolicy",
+          "description": "A copy of `Status.approvals` for clients of protocol 40 and older; read the status."
         },
         "arbiter": {
           "$ref": "#/$defs/Arbiter",
@@ -8412,7 +8413,16 @@
           "minimum": 0,
           "type": "integer"
         },
+        "changed": {
+          "default": [],
+          "description": "The keys of `SettingRow`s whose value differs from the default, for a client to\nmark them and offer a reset.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "idle_screen_minutes": {
+          "description": "A copy of `Status.idle_screen_minutes` for clients of protocol 40 and older; read\nthe status, which is sent again whenever it changes.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -8442,7 +8452,7 @@
           "$ref": "#/$defs/Memory"
         },
         "mode": {
-          "description": "The chat's mode, whose switches `tools` shows.",
+          "description": "The mode whose switches `tools` shows, as it was when these settings were read. The\nchosen mode itself is `Status.mode`.",
           "type": "string"
         },
         "model_timeout_seconds": {
@@ -8459,8 +8469,25 @@
           "type": "array"
         },
         "notifications": {
-          "description": "Whether clients notify at all; the bell is the TUI's notification.",
+          "description": "Whether clients notify at all; the bell is the TUI's notification. A copy of\n`Status.notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
+        },
+        "record_changes": {
+          "default": true,
+          "description": "Whether the files a command changes in the project are recorded, with their diffs.",
+          "type": "boolean"
+        },
+        "record_reasoning": {
+          "default": true,
+          "description": "Whether a chat keeps the model's reasoning and tool calls (`thread.record: full`);\noff keeps only its answers.",
+          "type": "boolean"
+        },
+        "resume_within_seconds": {
+          "default": 3600,
+          "description": "Seconds after its last activity within which a turn a restart cut off goes on by\nitself; an older one asks first.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "sandbox": {
           "description": "Commands can run confined on this machine.",
@@ -8473,7 +8500,19 @@
           "type": "array"
         },
         "sound_notifications": {
-          "description": "Whether notifications ring the terminal bell; off stays silent.",
+          "description": "Whether notifications ring the terminal bell; off stays silent. A copy of\n`Status.sound_notifications` for clients of protocol 40 and older; read the status.",
+          "type": "boolean"
+        },
+        "team_at_once": {
+          "default": 3,
+          "description": "Members of one team at work at once, within `bounds::MIN_TEAM_AT_ONCE` and\n`bounds::MAX_TEAM_AT_ONCE`, and never above `max_agents_at_work`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "teams": {
+          "default": true,
+          "description": "Whether teams run at all (`limits.plan_graph`); off, TEAM mode plans on a board\nlike any other mode.",
           "type": "boolean"
         },
         "tools": {
@@ -8483,12 +8522,25 @@
           },
           "type": "array"
         },
+        "traces_endpoint": {
+          "default": null,
+          "description": "The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no\ntraces. Read when the core starts.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "update_channel": {
           "$ref": "#/$defs/Channel"
         },
         "version_control": {
           "$ref": "#/$defs/VersionControl",
           "description": "Version control settings, shown as their own section."
+        },
+        "wait_for_provider": {
+          "default": true,
+          "description": "Whether a turn whose provider cannot serve it now waits and goes on by itself.",
+          "type": "boolean"
         },
         "work_history": {
           "$ref": "#/$defs/WorkHistory"
@@ -8537,6 +8589,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Brought within `config::bounds`, as every number below.",
           "properties": {
             "MaxAgentsAtWork": {
               "format": "uint",
@@ -8551,7 +8604,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the minutes saved, after the config's bounds.",
+          "description": "Answers with the minutes saved, after the bounds.",
           "properties": {
             "IdleScreenMinutes": {
               "format": "uint32",
@@ -8566,7 +8619,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the seconds saved, after the config's bounds.",
+          "description": "Answers with the seconds saved, after the bounds.",
           "properties": {
             "ModelTimeout": {
               "format": "uint32",
@@ -8581,7 +8634,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the tries saved, after the config's bounds.",
+          "description": "Answers with the tries saved, after the bounds.",
           "properties": {
             "MaxAttempts": {
               "format": "uint32",
@@ -8625,7 +8678,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the characters saved, after the config's bounds.",
+          "description": "Answers with the characters saved, after the bounds.",
           "properties": {
             "WorkHistoryChars": {
               "format": "uint",
@@ -8635,6 +8688,98 @@
           },
           "required": [
             "WorkHistoryChars"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Members of one team at work at once. Answers with the number saved, after the bounds.",
+          "properties": {
+            "TeamAtOnce": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "TeamAtOnce"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Seconds within which a turn a restart cut off goes on by itself. Answers with the\nseconds saved, after the bounds.",
+          "properties": {
+            "ResumeWithinSeconds": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "ResumeWithinSeconds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers\nstay as `config.yml` has them. Used from the next start.",
+          "properties": {
+            "TracesEndpoint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "TracesEndpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "ClearLogs",
+          "description": "Deletes the log files. Answers with the bytes freed.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes these keys of `config.yml`, each a `SettingRow` key, so each takes its\ndefault again. Providers, secrets and memory are kept.",
+          "properties": {
+            "Reset": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "Reset"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sets one key of `config.yml`, as a dotted path, to a value written as in the file.\nRefused unless the file still loads with it. Answers with the value saved.",
+          "properties": {
+            "Config": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Config"
           ],
           "type": "object"
         },
@@ -10078,6 +10223,26 @@
         {
           "const": "AutoCompact",
           "description": "Whether the core compacts a chat's context on its own as it fills up.",
+          "type": "string"
+        },
+        {
+          "const": "WaitForProvider",
+          "description": "Whether a turn whose provider cannot serve it now waits and goes on by itself.",
+          "type": "string"
+        },
+        {
+          "const": "RecordChanges",
+          "description": "Whether the files a command changes are recorded.",
+          "type": "string"
+        },
+        {
+          "const": "Teams",
+          "description": "Whether teams run at all.",
+          "type": "string"
+        },
+        {
+          "const": "RecordReasoning",
+          "description": "Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.",
           "type": "string"
         }
       ]

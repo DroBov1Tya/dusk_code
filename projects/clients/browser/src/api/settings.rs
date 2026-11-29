@@ -18,6 +18,15 @@ pub async fn next_mode() -> Res<String> {
     ask!(settings(SettingsRequest::NextMode), Response::Text(t) => t)
 }
 
+/// A change that answers with what was saved, or only that it was.
+pub async fn save(call: SettingsRequest) -> Res<Option<u64>> {
+    match request(settings(call)).await? {
+        Response::Done => Ok(None),
+        Response::Number(n) => Ok(Some(n)),
+        other => unexpected(other),
+    }
+}
+
 pub async fn number(call: SettingsRequest) -> Res<u64> {
     ask!(settings(call), Response::Number(n) => n)
 }
@@ -29,4 +38,9 @@ pub async fn connect_provider(call: SettingsRequest) -> Res<String> {
 pub async fn set_secret(name: String, value: String) -> Res<()> {
     let value = Secret(value);
     set(SettingsRequest::SetSecret { name, value }).await
+}
+
+/// Removes these keys of `config.yml`, so each takes its default.
+pub async fn reset_settings(keys: Vec<String>) -> Res<()> {
+    set(SettingsRequest::Reset(keys)).await
 }

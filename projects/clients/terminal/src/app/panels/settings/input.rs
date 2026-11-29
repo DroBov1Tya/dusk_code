@@ -5,7 +5,10 @@ use super::view::{LIMIT_ROWS, PAGE, WHEEL};
 use crate::app::panels::{Panel, step};
 use crate::app::{Action, App, Input};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use dusk_protocol::{client::Command, config::ContextPolicy};
+use dusk_protocol::{
+    client::Command,
+    config::{ContextPolicy, bounds::MAX_IDLE_SCREEN_MINUTES},
+};
 
 impl App {
     pub fn settings_key(&mut self, key: KeyEvent) -> Action {
@@ -13,33 +16,28 @@ impl App {
             return Action::None;
         };
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        if let Some(input) = &mut view.branch_input {
+        // One line of text: the branch prefix, or where traces go.
+        if view.branch_input.is_some() || view.traces_input.is_some() {
+            let traces = view.traces_input.is_some();
             match key.code {
-                KeyCode::Esc => view.branch_input = None,
-                KeyCode::Enter => return Action::SetBranchPrefix(input.text.trim().to_owned()),
-                KeyCode::Char('a') if ctrl => input.select_all(),
-                KeyCode::Char(c) if !ctrl && c.is_ascii_graphic() => {
-                    input.insert(c.encode_utf8(&mut [0; 4]))
+                KeyCode::Esc => {
+                    view.branch_input = None;
+                    view.traces_input = None;
                 }
-                KeyCode::Backspace => input.backspace(),
-                KeyCode::Delete => input.delete(),
-                KeyCode::Left => {
-                    input.mark(false);
-                    input.left();
+                KeyCode::Enter => {
+                    let input = view.traces_input.as_ref().or(view.branch_input.as_ref());
+                    let text = input.map(|input| input.text.trim().to_owned());
+                    let text = text.unwrap_or_default();
+                    return match traces {
+                        true => Action::SetTraces(text),
+                        false => Action::SetBranchPrefix(text),
+                    };
                 }
-                KeyCode::Right => {
-                    input.mark(false);
-                    input.right();
+                _ => {
+                    if let Some(input) = view.traces_input.as_mut().or(view.branch_input.as_mut()) {
+                        edit_line(input, key.code, ctrl);
+                    }
                 }
-                KeyCode::Home => {
-                    input.mark(false);
-                    input.home();
-                }
-                KeyCode::End => {
-                    input.mark(false);
-                    input.end();
-                }
-                _ => {}
             }
             return Action::None;
         }
@@ -114,7 +112,48 @@ impl App {
         }
         let up = matches!(key.code, KeyCode::Up) || (ctrl && key.code == KeyCode::Char('p'));
         let down = matches!(key.code, KeyCode::Down) || (ctrl && key.code == KeyCode::Char('n'));
+        // The search: typing narrows the hits, Enter opens the chosen one.
+        if let Some(input) = &mut view.search {
+            match key.code {
+                _ if up || down => {
+                    let count = view.len();
+                    step(&mut view.selected, count, down);
+                }
+                KeyCode::Esc => {
+                    view.search = None;
+                    view.selected = 0;
+                }
+                KeyCode::Enter => {
+                    if let Some(hit) = view.hits().get(view.selected).copied() {
+                        view.open_hit(hit);
+                    }
+                }
+                code => {
+                    let before = input.text.clone();
+                    match code {
+                        KeyCode::Char(c) if !ctrl => input.insert(c.encode_utf8(&mut [0; 4])),
+                        code => edit_line(input, code, ctrl),
+                    }
+                    if input.text != before {
+                        view.selected = 0;
+                        view.top = 0;
+                    }
+                }
+            }
+            return Action::None;
+        }
+        // A second D resets the category; any other key forgets the first.
+        let confirmed = std::mem::take(&mut view.confirm_reset);
         match (view.category, key.code) {
+            (_, KeyCode::Char('/')) => view.open_search(""),
+            (Some(_), KeyCode::Char('d')) => return view.reset_row(),
+            (Some(_), KeyCode::Char('D')) => {
+                let keys = view.changed_here();
+                if confirmed && !keys.is_empty() {
+                    return Action::ResetSettings(keys);
+                }
+                view.confirm_reset = !keys.is_empty();
+            }
             _ if up || down => {
                 let count = view.len();
                 step(&mut view.selected, count, down);
@@ -125,6 +164,11 @@ impl App {
                 view.edit_manual_context()
             }
             (Some(SettingCategory::VersionControl), KeyCode::Enter) => view.edit_branch_prefix(),
+            (Some(SettingCategory::Advanced), KeyCode::Enter | KeyCode::Char(' '))
+                if view.selected == 1 =>
+            {
+                view.edit_traces()
+            }
             (Some(SettingCategory::Models), KeyCode::Enter | KeyCode::Char(' ')) => {
                 return view.model_action(view.selected).unwrap_or(Action::None);
             }
@@ -161,7 +205,7 @@ impl App {
                 KeyCode::Left | KeyCode::Right | KeyCode::Char('-' | '+'),
             ) => {
                 let minutes = if matches!(key.code, KeyCode::Right | KeyCode::Char('+')) {
-                    view.idle_screen_minutes.saturating_add(1)
+                    (view.idle_screen_minutes + 1).min(MAX_IDLE_SCREEN_MINUTES)
                 } else {
                     view.idle_screen_minutes.saturating_sub(1)
                 };
@@ -231,7 +275,7 @@ impl App {
 
     pub fn settings_paste(&mut self, pasted: &str) {
         if let Some(Panel::Settings(view)) = &mut self.panel
-            && let Some(input) = &mut view.branch_input
+            && let Some(input) = view.traces_input.as_mut().or(view.branch_input.as_mut())
         {
             input.insert(
                 &pasted
@@ -303,6 +347,35 @@ impl App {
             _ => {}
         }
         Action::None
+    }
+}
+
+/// What a key does in a one-line box of printable ASCII.
+fn edit_line(input: &mut Input, code: KeyCode, ctrl: bool) {
+    match code {
+        KeyCode::Char('a') if ctrl => input.select_all(),
+        KeyCode::Char(c) if !ctrl && c.is_ascii_graphic() => {
+            input.insert(c.encode_utf8(&mut [0; 4]))
+        }
+        KeyCode::Backspace => input.backspace(),
+        KeyCode::Delete => input.delete(),
+        KeyCode::Left => {
+            input.mark(false);
+            input.left();
+        }
+        KeyCode::Right => {
+            input.mark(false);
+            input.right();
+        }
+        KeyCode::Home => {
+            input.mark(false);
+            input.home();
+        }
+        KeyCode::End => {
+            input.mark(false);
+            input.end();
+        }
+        _ => {}
     }
 }
 

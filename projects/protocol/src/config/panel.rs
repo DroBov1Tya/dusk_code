@@ -21,10 +21,13 @@ pub struct Settings {
     /// compacted, within `MIN_AUTO_COMPACT_PERCENT..=MAX_AUTO_COMPACT_PERCENT`.
     #[serde(default = "auto_compact_percent")]
     pub auto_compact_percent: u64,
+    /// A copy of `Status.idle_screen_minutes` for clients of protocol 40 and older; read
+    /// the status, which is sent again whenever it changes.
     pub idle_screen_minutes: u32,
     pub memory: Memory,
     pub work_history: WorkHistory,
     pub update_channel: Channel,
+    /// A copy of `Status.approvals` for clients of protocol 40 and older; read the status.
     pub approvals: ApprovalPolicy,
     /// Version control settings, shown as their own section.
     pub version_control: VersionControl,
@@ -32,15 +35,48 @@ pub struct Settings {
     pub arbiter: Arbiter,
     /// The built-in review prompt, for an editor to show and reset to.
     pub arbiter_default_prompt: String,
-    /// Whether clients notify at all; the bell is the TUI's notification.
+    /// Whether clients notify at all; the bell is the TUI's notification. A copy of
+    /// `Status.notifications` for clients of protocol 40 and older; read the status.
     pub notifications: bool,
-    /// Whether notifications ring the terminal bell; off stays silent.
+    /// Whether notifications ring the terminal bell; off stays silent. A copy of
+    /// `Status.sound_notifications` for clients of protocol 40 and older; read the status.
     pub sound_notifications: bool,
     /// Commands can run confined on this machine.
     pub sandbox: bool,
     /// Log files and traces; off writes and sends nothing.
     pub logging: bool,
-    /// The chat's mode, whose switches `tools` shows.
+    /// The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no
+    /// traces. Read when the core starts.
+    #[serde(default)]
+    pub traces_endpoint: Option<String>,
+    /// Whether a chat keeps the model's reasoning and tool calls (`thread.record: full`);
+    /// off keeps only its answers.
+    #[serde(default = "crate::config::yes")]
+    pub record_reasoning: bool,
+    /// Whether the files a command changes in the project are recorded, with their diffs.
+    #[serde(default = "crate::config::yes")]
+    pub record_changes: bool,
+    /// Members of one team at work at once, within `bounds::MIN_TEAM_AT_ONCE` and
+    /// `bounds::MAX_TEAM_AT_ONCE`, and never above `max_agents_at_work`.
+    #[serde(default = "team_at_once")]
+    pub team_at_once: u32,
+    /// Whether teams run at all (`limits.plan_graph`); off, TEAM mode plans on a board
+    /// like any other mode.
+    #[serde(default = "crate::config::yes")]
+    pub teams: bool,
+    /// Seconds after its last activity within which a turn a restart cut off goes on by
+    /// itself; an older one asks first.
+    #[serde(default = "resume_within_seconds")]
+    pub resume_within_seconds: u32,
+    /// Whether a turn whose provider cannot serve it now waits and goes on by itself.
+    #[serde(default = "crate::config::yes")]
+    pub wait_for_provider: bool,
+    /// The keys of `SettingRow`s whose value differs from the default, for a client to
+    /// mark them and offer a reset.
+    #[serde(default)]
+    pub changed: Vec<String>,
+    /// The mode whose switches `tools` shows, as it was when these settings were read. The
+    /// chosen mode itself is `Status.mode`.
     pub mode: String,
     /// Every mode, in the order Tab walks them.
     pub modes: Vec<ModeInfo>,
@@ -53,6 +89,14 @@ pub struct Settings {
 
 fn auto_compact_percent() -> u64 {
     crate::thread::AUTO_COMPACT_PERCENT
+}
+
+fn team_at_once() -> u32 {
+    crate::config::bounds::DEFAULT_TEAM_AT_ONCE
+}
+
+fn resume_within_seconds() -> u32 {
+    crate::config::bounds::DEFAULT_RESUME_WITHIN_SECONDS
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

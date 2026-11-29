@@ -7,11 +7,13 @@ use super::lines::{
 use super::{Row, SettingsWindow};
 use crate::app::{McpRow, SettingCategory};
 use crate::ui::windows::{
-    theme::{ACCENT, DUSK, FAILED, HAIRLINE, NEGATIVE, OFF, ON, TEXT, TEXT_SOFT, bold, dim, fg},
+    theme::{
+        ACCENT, DUSK, FAILED, HAIRLINE, NEGATIVE, OFF, ON, TEXT, TEXT_SOFT, WARNING, bold, dim, fg,
+    },
     wrap,
 };
 use dusk_protocol::{
-    config::{ApprovalPolicy, ContextPolicy, ContextPreset},
+    config::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, SearchHit},
     release::Channel,
     thread::short_size,
 };
@@ -21,18 +23,79 @@ use ratatui::{
 };
 
 impl SettingsWindow<'_> {
+    /// The rows of the list: the search's hits while it is open, else the category's,
+    /// a changed one with a dot before its name.
     pub(super) fn rows(&self, width: usize) -> Vec<Row> {
+        if self.view.search.is_some() {
+            return self
+                .view
+                .hits()
+                .into_iter()
+                .map(|hit| {
+                    let place = match hit {
+                        SearchHit::Page(page) => page.group().label(),
+                        SearchHit::Row(row) => row.page().label(),
+                    };
+                    Row {
+                        lines: vec![right(
+                            vec![Span::raw(format!("  {}", hit.label().to_lowercase()))],
+                            Span::styled(format!("{}  ", place.to_lowercase()), dim()),
+                            width,
+                        )],
+                        switch: None,
+                        lead: 0,
+                    }
+                })
+                .collect();
+        }
+        let mut rows = self.category_rows(width);
+        for (index, row) in rows.iter_mut().enumerate() {
+            if !self.view.marked(index) {
+                continue;
+            }
+            let Some(line) = row.lines.get_mut(row.lead) else {
+                continue;
+            };
+            // The name starts after two spaces; the dot takes the first.
+            if let Some(first) = line.spans.first_mut()
+                && let Some(rest) = first.content.strip_prefix("  ")
+            {
+                let rest = Span::styled(format!(" {rest}"), first.style);
+                *first = Span::styled("\u{2022}", fg(ACCENT));
+                line.spans.insert(1, rest);
+            }
+        }
+        rows
+    }
+
+    fn category_rows(&self, width: usize) -> Vec<Row> {
         match self.view.category {
+            // The group's name stands beside its first category, as the other apps head
+            // each group of their menus.
             None => SettingCategory::ALL
                 .iter()
-                .map(|category| Row {
-                    lines: vec![right(
-                        vec![Span::raw(format!("  {}", category.name()))],
-                        Span::styled("open > ", dim()),
-                        width,
-                    )],
-                    switch: None,
-                    lead: 0,
+                .enumerate()
+                .map(|(index, category)| {
+                    let group = category.page().group();
+                    let first =
+                        index == 0 || SettingCategory::ALL[index - 1].page().group() != group;
+                    let label = if first {
+                        group.label().to_lowercase()
+                    } else {
+                        String::new()
+                    };
+                    Row {
+                        lines: vec![right(
+                            vec![
+                                Span::styled(format!("  {label:<11}"), dim()),
+                                Span::raw(category.name()),
+                            ],
+                            Span::styled("open > ", dim()),
+                            width,
+                        )],
+                        switch: None,
+                        lead: 0,
+                    }
                 })
                 .collect(),
             Some(SettingCategory::Models) => self.model_rows(width),
@@ -50,11 +113,12 @@ impl SettingsWindow<'_> {
                     memory_size_row(
                         "  memory size, characters",
                         self.view.memory.max_chars,
+                        self.view.memory.enabled,
                         width,
                     ),
                     described(
                         switch_row(
-                            vec![Span::raw("  project memory")],
+                            vec![Span::raw("  work history")],
                             self.view.work_history.enabled,
                             width,
                         ),
@@ -62,8 +126,9 @@ impl SettingsWindow<'_> {
                         width,
                     ),
                     memory_size_row(
-                        "  project memory size, characters",
+                        "  work history size, characters",
                         self.view.work_history.max_chars,
+                        self.view.work_history.enabled,
                         width,
                     ),
                 ]
@@ -110,48 +175,108 @@ impl SettingsWindow<'_> {
                 vec![described(row, about, width)]
             }
             Some(SettingCategory::System) => self.system_rows(width),
-            Some(SettingCategory::Access) => {
-                let full = "    on: no questions; off: asks before outside paths and commands";
-                let sandbox = match self.view.sandbox {
-                    true => {
-                        "    on: commands run without asking, writing only in the working \
-                         folders; outside paths are still asked"
-                    }
-                    false => "    this system has no sandbox for commands",
-                };
+            Some(SettingCategory::Access) => ApprovalPolicy::ALL
+                .into_iter()
+                .map(|policy| self.access_row(policy, width))
+                .collect(),
+            Some(SettingCategory::Advanced) => {
                 let logs = "    off: no log files and no traces are written or sent, from now on";
-                let policy = |policy: ApprovalPolicy, about: &'static str| {
-                    let label = format!("  {}", policy.name());
-                    described(
-                        switch_row(vec![Span::raw(label)], self.view.approvals == policy, width),
-                        about,
-                        width,
-                    )
+                let sent = self.view.traces_endpoint.as_deref().unwrap_or("none");
+                let mut lines = vec![right(
+                    vec![Span::raw("  traces to")],
+                    Span::styled(format!("{sent}  "), fg(TEXT)),
+                    width,
+                )];
+                if let Some(input) = &self.view.traces_input {
+                    lines.push(manual_context_line(input, width));
+                }
+                let traces = Row {
+                    lines,
+                    switch: None,
+                    lead: 0,
                 };
                 vec![
-                    policy(ApprovalPolicy::FullAccess, full),
-                    policy(ApprovalPolicy::Sandbox, sandbox),
-                    policy(
-                        ApprovalPolicy::Arbiter,
-                        "    on: an agent decides each request in your place and keeps a thread \
-                         of its verdicts, open from the sidebar",
-                    ),
                     described(
                         switch_row(vec![Span::raw("  logs")], self.view.logging, width),
                         logs,
                         width,
                     ),
+                    described(
+                        traces,
+                        "    an OpenTelemetry collector, from the next start; empty sends none",
+                        width,
+                    ),
+                    described(
+                        switch_row(
+                            vec![Span::raw("  keep reasoning")],
+                            self.view.record_reasoning,
+                            width,
+                        ),
+                        "    chats keep the model's reasoning and tool calls; off, only answers",
+                        width,
+                    ),
+                    described(
+                        switch_row(
+                            vec![Span::raw("  record file changes")],
+                            self.view.record_changes,
+                            width,
+                        ),
+                        "    files a command changes are noted with their diffs, for /files",
+                        width,
+                    ),
                 ]
             }
+            Some(SettingCategory::Notifications) => vec![
+                described(
+                    switch_row(
+                        vec![Span::raw("  notifications")],
+                        self.view.notifications,
+                        width,
+                    ),
+                    "    tell when a turn ends or a question waits; for every app",
+                    width,
+                ),
+                described(
+                    switch_row(
+                        vec![Span::raw("  bell")],
+                        self.view.sound_notifications,
+                        width,
+                    ),
+                    "    ring the terminal bell with each one",
+                    width,
+                ),
+            ],
             Some(SettingCategory::Updates) => {
                 let dev = self.view.update_channel == Channel::Dev;
                 let about = "    on: every tag, pre-releases too; off: full releases only. \
                              /update and duskcode --update follow it";
-                vec![described(
-                    switch_row(vec![Span::raw("  dev channel")], dev, width),
-                    about,
-                    width,
-                )]
+                let checked = match self.checked.map(|at| at.elapsed().as_secs() / 60) {
+                    None => "not checked yet".to_owned(),
+                    Some(0) => "checked just now".to_owned(),
+                    Some(1) => "checked 1 min ago".to_owned(),
+                    Some(minutes) => format!("checked {minutes} min ago"),
+                };
+                let check = Row {
+                    lines: vec![right(
+                        vec![Span::raw("  check for updates")],
+                        Span::styled(format!("{checked}  open >  "), dim()),
+                        width,
+                    )],
+                    switch: None,
+                    lead: 0,
+                };
+                vec![
+                    described(
+                        switch_row(vec![Span::raw("  dev channel")], dev, width),
+                        about,
+                        width,
+                    ),
+                    described(
+                        check,
+                        "    asks GitHub for the newest release and shows how to install it",
+                        width,
+                    ),
+                ]
             }
             Some(SettingCategory::Skills) => {
                 let mut rows: Vec<Row> = self
@@ -182,6 +307,31 @@ impl SettingsWindow<'_> {
                 }
                 rows
             }
+        }
+    }
+
+    /// An approval mode as a radio row, its text as the welcome has it; Full access warns.
+    fn access_row(&self, policy: ApprovalPolicy, width: usize) -> Row {
+        let active = self.view.approvals == policy;
+        let usable = policy != ApprovalPolicy::Sandbox || self.view.sandbox;
+        let name = match (policy, active) {
+            (ApprovalPolicy::FullAccess, _) => fg(WARNING),
+            (_, true) => fg(TEXT),
+            _ => Style::new(),
+        };
+        let mut lines = vec![Line::from(vec![
+            Span::styled(
+                format!("  {} ", if active { ON } else { OFF }),
+                fg(if active { ACCENT } else { HAIRLINE }),
+            ),
+            Span::styled(policy.title(), if usable { name } else { dim() }),
+        ])];
+        let about = if usable { policy.about() } else { NO_SANDBOX };
+        lines.extend(indented(about, dim(), "    ", width));
+        Row {
+            lines,
+            switch: None,
+            lead: 0,
         }
     }
 
@@ -327,7 +477,7 @@ impl SettingsWindow<'_> {
             ),
             row(
                 "auto-compaction",
-                if self.view.auto_compact { "on" } else { "off" }.into(),
+                on_off(self.view.auto_compact),
                 "    summarize older messages when the context fills up",
             ),
             row(
@@ -337,6 +487,26 @@ impl SettingsWindow<'_> {
                     true => "    how full the context gets before it is summarized",
                     false => "    off: chats will stop when the context fills up",
                 },
+            ),
+            row(
+                "teams",
+                on_off(self.view.teams),
+                "    in TEAM mode a plan runs as a team of agents; off, it stays a task list",
+            ),
+            row(
+                "team members at once",
+                self.view.team_at_once.to_string(),
+                "    members of one team at work together, never more than concurrent agents",
+            ),
+            row(
+                "wait for the provider",
+                on_off(self.view.wait_for_provider),
+                "    when a provider is busy or out of reach, wait and go on instead of failing",
+            ),
+            row(
+                "resume within, min",
+                (self.view.resume_within_seconds / 60).to_string(),
+                "    a turn cut off by a restart goes on by itself if this recent; older asks",
             ),
         ]
     }
@@ -452,5 +622,12 @@ impl SettingsWindow<'_> {
             format!("{} / {}", report.threads, report.messages),
         ));
         rows
+    }
+}
+
+fn on_off(on: bool) -> String {
+    match on {
+        true => "on".into(),
+        false => "off".into(),
     }
 }

@@ -47,8 +47,6 @@ pub fn AboutMe() -> impl IntoView {
     load();
     let (new_name, new_text) = (RwSignal::new(String::new()), RwSignal::new(String::new()));
     view! {
-        <h2>"About me"</h2>
-        <p class="muted">"What the agents know about you, and snippets for @names."</p>
         <Section title="About me (@me)">
             <textarea rows="6" disabled=move || !loaded.get() prop:value=move || about.get() on:input=move |ev| { about.set(event_target_value(&ev)); save.set(Save::Quiet); }></textarea>
             <Show when=move || !loaded.get() && !loading.get()>

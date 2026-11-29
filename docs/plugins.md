@@ -699,7 +699,7 @@ shows the same. Nothing is sorted or picked by stars: a mirror writes its own co
 
 ### Mirrors
 
-A mirror is added in Settings, Workshop, or in `config.yml`; its key, when given, is
+A mirror is added in Settings, Store sources, or in `config.yml`; its key, when given, is
 pinned, so a mirror signed by another key is refused, not asked about. In Settings you
 type the list's https address, or a GitHub repository's (`https://github.com/owner/name`,
 read as `https://owner.github.io/name/index.json`), and its key; Check reads the list

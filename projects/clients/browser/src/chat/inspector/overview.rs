@@ -8,6 +8,7 @@ use crate::{
     state::state,
     ui::{Icon, IconName, compact, confirm, run, sleep, tone_text},
 };
+use dusk_protocol::config::bounds::MIN_TEAM_AT_ONCE;
 use dusk_protocol::thread::{
     ContextReport, EVENTS_PAGE, LogEntry, LogKind, MAX_TEAM_AT_ONCE, OVERVIEW_LOG, Overview,
     PlanCounts, Task, Team, ThreadTokens, plural,
@@ -256,7 +257,11 @@ fn TeamControls(thread: String, at_once: u32, form: AtOnceForm) -> impl IntoView
         );
     };
     let step = move |by: i32| {
-        asked.update(|n| *n = n.saturating_add_signed(by).clamp(1, MAX_TEAM_AT_ONCE));
+        asked.update(|n| {
+            *n = n
+                .saturating_add_signed(by)
+                .clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE)
+        });
         error.set(None);
     };
     let form = move || {
@@ -265,7 +270,7 @@ fn TeamControls(thread: String, at_once: u32, form: AtOnceForm) -> impl IntoView
                 <div class="ov-at-once">
                     <span class="muted">"Members at once"</span>
                     <button class="ghost" aria-label="Fewer"
-                        prop:disabled=move || asked.get() <= 1
+                        prop:disabled=move || asked.get() <= MIN_TEAM_AT_ONCE
                         on:click=move |_| step(-1)>"\u{2212}"</button>
                     <b>{move || asked.get()}</b>
                     <button class="ghost" aria-label="More"

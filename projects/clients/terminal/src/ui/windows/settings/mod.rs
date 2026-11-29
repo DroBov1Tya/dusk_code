@@ -34,20 +34,37 @@ pub struct SettingsWindow<'a> {
     pub view: &'a mut SettingsView,
     /// Off while the idle screen plays over the window.
     pub cursor: bool,
+    /// When this run last asked for the newest release.
+    pub checked: Option<std::time::Instant>,
 }
 
 pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
     let cursor = app.screensaver.is_none();
+    let checked = app.update_checked;
     let Some(Panel::Settings(view)) = &mut app.panel else {
         return;
     };
-    SettingsWindow { view, cursor }.draw(frame, screen);
+    SettingsWindow {
+        view,
+        cursor,
+        checked,
+    }
+    .draw(frame, screen);
 }
 
 impl SettingsWindow<'_> {
     pub(super) fn hints(&self) -> &'static str {
+        if self.view.search.is_some() {
+            return " type to search  up/down choose  enter open  esc close ";
+        }
+        if self.view.confirm_reset {
+            return " D again: changed settings here back to the default  any other key: keep ";
+        }
+        if self.view.editor.is_none() && self.view.marked(self.view.selected) {
+            return " d this back to the default  D every changed one here  esc back ";
+        }
         match (self.view.category, &self.view.editor) {
-            (None, _) => " up/down choose  enter open  esc close ",
+            (None, _) => " up/down choose  enter open  / search  esc close ",
             (Some(SettingCategory::Models), _) if self.view.manual_context.is_some() => {
                 " digits enter token count  Ctrl+A select all  enter save  esc cancel "
             }
@@ -55,6 +72,15 @@ impl SettingsWindow<'_> {
                 " type the prefix  Ctrl+A select all  enter save  esc cancel "
             }
             (Some(SettingCategory::VersionControl), _) => " enter/click edit  esc back ",
+            (Some(SettingCategory::Advanced), _) if self.view.traces_input.is_some() => {
+                " type the address  Ctrl+A select all  enter save  esc cancel "
+            }
+            (Some(SettingCategory::Advanced), _) => {
+                " up/down choose  space/click switch  enter edit traces  esc back "
+            }
+            (Some(SettingCategory::Updates), _) => {
+                " up/down choose  space/click switch or check  esc back "
+            }
             (Some(SettingCategory::System), _) => " read every 2 s while open  esc back ",
             (Some(SettingCategory::Limits | SettingCategory::Appearance), _) => {
                 " up/down choose  left/right change  esc back "
@@ -65,10 +91,10 @@ impl SettingsWindow<'_> {
             (Some(SettingCategory::Personalize), _) => {
                 " up/down choose  space/click switch  left/right or click +/- size  esc back "
             }
-            (
-                Some(SettingCategory::Tools | SettingCategory::Updates | SettingCategory::Access),
-                _,
-            ) => " up/down choose  space/click switch  esc back ",
+            (Some(SettingCategory::Access), _) => " up/down choose  space/click pick  esc back ",
+            (Some(SettingCategory::Tools | SettingCategory::Notifications), _) => {
+                " up/down choose  space/click switch  esc back "
+            }
             (Some(_), Some(_)) => " Ctrl+S save  Ctrl+R revert  Esc close  click another one ",
             (Some(SettingCategory::Agents), None) => {
                 " up/down choose  enter edit  space switch  left/right limit  r reload  esc back "
@@ -110,7 +136,7 @@ impl SettingsWindow<'_> {
                     ("  memory size, characters", self.view.memory.max_chars)
                 } else {
                     (
-                        "  project memory size, characters",
+                        "  work history size, characters",
                         self.view.work_history.max_chars,
                     )
                 };
@@ -175,12 +201,13 @@ impl SettingsWindow<'_> {
     pub fn draw(&mut self, frame: &mut Frame, screen: Rect) {
         self.view.hits.clear();
         let area = window(screen, 150);
-        let title = match self.view.category {
-            None => " settings ".to_owned(),
-            Some(SettingCategory::Tools) => {
+        let title = match (&self.view.search, self.view.category) {
+            (Some(input), _) => format!(" settings / search: {}_ ", input.text),
+            (None, None) => " settings ".to_owned(),
+            (None, Some(SettingCategory::Tools)) => {
                 format!(" settings / tools in {} mode ", self.view.mode)
             }
-            Some(category) => format!(" settings / {} ", category.name()),
+            (None, Some(category)) => format!(" settings / {} ", category.name()),
         };
         let block = Block::bordered()
             .border_type(BorderType::Rounded)

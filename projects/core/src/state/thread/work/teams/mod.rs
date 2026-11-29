@@ -14,6 +14,7 @@ mod wind;
 #[cfg(test)]
 mod tests;
 
+use dusk_protocol::config::bounds::MIN_TEAM_AT_ONCE;
 use dusk_protocol::thread::{MAX_TEAM_AT_ONCE, Team, TeamEnd, TeamStatus};
 use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
 
@@ -63,7 +64,7 @@ impl State {
         at_once: u32,
         now: i64,
     ) -> Result<TeamRun, TeamError> {
-        if !(1..=MAX_TEAM_AT_ONCE).contains(&at_once) {
+        if !(MIN_TEAM_AT_ONCE..=MAX_TEAM_AT_ONCE).contains(&at_once) {
             return Err(TeamError::PastCeiling {
                 ceiling: MAX_TEAM_AT_ONCE,
             });
