@@ -137,7 +137,37 @@ pub fn ModelPage() -> impl IntoView {
                         {match &provider.models {
                             _ if !enabled => view! { <p class="muted">"Off: not asked, its key is kept"</p> }.into_any(),
                             Err(error) => view! { <p class="bad">{error.clone()}</p> }.into_any(),
-                            Ok(models) => models.iter().map(|model| {
+                            Ok(models) => {
+                            // Shows or hides every model the search left in one go.
+                            let ids: Vec<String> = models.iter().map(|model| model.id.clone()).collect();
+                            let what = if query.with_untracked(|q| q.trim().is_empty()) { "all" } else { "these" };
+                            let set_all = {
+                                let owner = provider.name.clone();
+                                move |hidden: bool| {
+                                    let (owner, ids) = (owner.clone(), ids.clone());
+                                    let request = SettingsRequest::ModelsHidden {
+                                        provider: owner.clone(),
+                                        models: ids.clone(),
+                                        hidden,
+                                    };
+                                    run(api::set(request), move |()| providers.update(|list| {
+                                        if let Some(status) = list.iter_mut().find(|p| p.name == owner) {
+                                            status.hidden.retain(|id| !ids.contains(id));
+                                            if hidden {
+                                                status.hidden.extend(ids);
+                                            }
+                                        }
+                                    }));
+                                }
+                            };
+                            let hide_all = set_all.clone();
+                            let bulk = (!models.is_empty()).then(|| view! {
+                                <div class="model-bulk">
+                                    <button class="ghost quiet" on:click=move |_| set_all(false)>{format!("Show {what}")}</button>
+                                    <button class="ghost quiet" on:click=move |_| hide_all(true)>{format!("Hide {what}")}</button>
+                                </div>
+                            });
+                            let rows = models.iter().map(|model| {
                                 let full = format!("{}/{}", provider.name, model.id);
                                 let active = current.get_untracked().as_deref() == Some(full.as_str());
                                 let pick = full.clone();
@@ -173,7 +203,9 @@ pub fn ModelPage() -> impl IntoView {
                                         </span>
                                     </div>
                                 }
-                            }).collect_view().into_any(),
+                            }).collect_view();
+                            view! { {bulk} {rows} }.into_any()
+                            }
                         }}
                     </div>
                 }
