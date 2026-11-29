@@ -60,7 +60,7 @@
 //! - `fake=models`: the chatgpt provider with seven models and one in use, for the model
 //!   menu; `fake=sentpicture`: a user's message with a picture thumbnail under it;
 //!   `viewer=picture`: the same picture large over the window;
-//! - `picker=model|mode|access|effort|more`, `attach`, `menu=chat|path|delete|rename|run`:
+//! - `picker=model|mode|access|effort|more|new` (`new` the models list of Settings > LLM), `attach`, `menu=chat|path|delete|rename|run`:
 //!   open a menu or window of the chat;
 //! - `hover=X,Y`: move the pointer to a point of the window; `down=X,Y`, `move=X,Y`,
 //!   `up=X,Y`: press the left button there, move with it held, let it go, as a click
@@ -512,18 +512,24 @@ fn act(
             if ws.settings.is_none() {
                 ws.load_settings(cx);
             }
-            ws.picker = Some(match value {
-                "mode" => Picker::Mode,
-                "access" => Picker::Access,
-                "effort" => Picker::Effort,
-                "more" => Picker::MoreModels,
-                _ => Picker::Model,
-            });
-            // As a click opens it: the provider in use unfolded and the search has the
-            // keys, so `key=` steps type into it.
-            if ws.picker == Some(Picker::MoreModels) {
-                ws.picker = Some(Picker::Model);
-                ws.open_submenu(Picker::MoreModels, window, cx);
+            // The models list of Settings opens as its button does.
+            if value == "new" {
+                ws.picker = None;
+                ws.toggle_default_models(window, cx);
+            } else {
+                ws.picker = Some(match value {
+                    "mode" => Picker::Mode,
+                    "access" => Picker::Access,
+                    "effort" => Picker::Effort,
+                    "more" => Picker::MoreModels,
+                    _ => Picker::Model,
+                });
+                // As a click opens it: the provider in use unfolded and the search has the
+                // keys, so `key=` steps type into it.
+                if ws.picker == Some(Picker::MoreModels) {
+                    ws.picker = Some(Picker::Model);
+                    ws.open_submenu(Picker::MoreModels, window, cx);
+                }
             }
             cx.notify();
         }

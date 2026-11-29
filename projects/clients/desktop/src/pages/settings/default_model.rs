@@ -49,6 +49,7 @@ pub fn picker(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .child(
             Button::new("settings-model")
                 .outline()
+                .small()
                 .label(label)
                 .dropdown_caret(true)
                 .tooltip("Pick the model new chats start with")
@@ -86,7 +87,7 @@ pub fn effort(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 impl Workspace {
     /// Opens the models list of Settings on the provider in use, its search empty and
     /// taking the keys, or closes it.
-    fn toggle_default_models(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_default_models(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_picker(Picker::DefaultModel, cx);
         if self.picker != Some(Picker::DefaultModel) {
             return;
