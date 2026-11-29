@@ -1,7 +1,7 @@
 //! `plan_edit`: the pinned plans of the chat, Markdown files among its sources. The
 //! first call creates one; later calls rewrite it whole, or delete it once it no longer
-//! describes the work. Pinned sources come back with every request, so a plan stays
-//! between the user and the model; the one written last is the current plan.
+//! describes the work. Pinned sources go with every message of the user, so a plan
+//! stays between the user and the model; the one written last is the current plan.
 
 use std::{path::Path, sync::Arc};
 
@@ -59,11 +59,11 @@ impl Tool for PlanEdit {
 
     fn description(&self, _context: &ToolContext) -> String {
         "Create or rewrite this chat's pinned plan: one Markdown file, pinned so the whole \
-         of it comes back with every message. Give the whole plan as Markdown, not a patch; \
-         the plan keeps one name, so call the tool again to update it. With delete: true \
-         it deletes a plan instead: remove a plan that is finished or was replaced and no \
-         longer describes the work, rather than leave it pinned. The current plan goes only \
-         once finished; until then rewrite it."
+         of it comes back with every message of the user. Give the whole plan as Markdown, \
+         not a patch; the plan keeps one name, so call the tool again to update it. With \
+         delete: true it deletes a plan instead: remove a plan that is finished or was \
+         replaced and no longer describes the work, rather than leave it pinned. The current \
+         plan goes only once finished; until then rewrite it."
             .into()
     }
 
