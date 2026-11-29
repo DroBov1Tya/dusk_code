@@ -4,12 +4,12 @@ use crate::{
     api,
     chat::data::now_ms,
     state::state,
-    ui::{Section, Switch, confirm, run},
+    ui::{Row, Section, Switch, confirm, run},
 };
 use dusk_protocol::{
     client::{Answer, Command, SettingsRequest},
-    config::ProviderKind,
-    model::Effort,
+    config::{ProviderKind, is_model_name},
+    model::{Effort, ProviderStatus},
 };
 use leptos::prelude::*;
 
@@ -57,25 +57,59 @@ pub fn ModelPage() -> impl IntoView {
     let scope = if chat.is_some() {
         "For this chat and the chats started from now on; other chats keep their own."
     } else {
-        "For the chats started from now on; each chat keeps its own."
+        "What new chats start with; each chat keeps its own model and effort."
+    };
+    let typed = RwSignal::new(String::new());
+    let choose = move |name: String| {
+        let thread_id = chat_id.get_value();
+        run(
+            api::command(Command::Model {
+                name: Some(name),
+                thread_id,
+            }),
+            move |_| load(),
+        );
+    };
+    let use_typed = move || {
+        let name = typed.get_untracked().trim().to_owned();
+        if is_model_name(&name) {
+            typed.set(String::new());
+            choose(name);
+        } else {
+            app.fail("write the model as provider/model");
+        }
     };
     view! {
         <h2>"Model"</h2>
         <p class="muted">"The models the chat can use, and the servers that give them."</p>
         <p class="muted">{scope}</p>
-        <Section title="Reasoning effort">
-            <select prop:value=move || effort().map(|e| e.name()).unwrap_or("default") on:change=move |ev| {
-                let level = Some(event_target_value(&ev));
-                let thread_id = chat_id.get_value();
-                run(api::command(Command::Effort { level, thread_id }), |_| ());
-            }>
-                {Effort::ALL.map(|e| view! { <option value=e.name()>{e.name()}</option> })}
-            </select>
+        <Section title="Model">
+            <input type="search" placeholder="Find a model" aria-label="Find a model"
+                prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
+            <Row name="Model" hint="The models the chat's menu offers; hidden ones are left out">
+                <select aria-label="Model" on:change=move |ev| choose(event_target_value(&ev))>
+                    {move || model_options(providers.get(), current.get(), query.get())}
+                </select>
+            </Row>
+            <Row name="Effort" hint="How hard the model thinks">
+                <select aria-label="Effort" prop:value=move || effort().map(|e| e.name()).unwrap_or("default") on:change=move |ev| {
+                    let level = Some(event_target_value(&ev));
+                    let thread_id = chat_id.get_value();
+                    run(api::command(Command::Effort { level, thread_id }), |_| ());
+                }>
+                    <option value="default">"default"</option>
+                    {Effort::ALL.map(|e| view! { <option value=e.name()>{e.name()}</option> })}
+                </select>
+            </Row>
+            <Row name="Use a model by name" hint="For providers that don't list their models">
+                <input class="wide" placeholder="provider/model" aria-label="Model by name"
+                    prop:value=move || typed.get() on:input=move |ev| typed.set(event_target_value(&ev))
+                    on:keydown=move |ev| if ev.key() == "Enter" { use_typed() } />
+                <button class="ghost" on:click=move |_| use_typed()>"Use"</button>
+            </Row>
         </Section>
         <Section title="Providers">
             <Show when=move || busy.get()><p class="muted">"Checking the providers…"</p></Show>
-            <input type="search" placeholder="Find a model" aria-label="Find a model"
-                prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
             {move || {
                 let wanted = query.get().trim().to_lowercase();
                 providers.get().into_iter().filter_map(|mut provider| {
@@ -165,6 +199,55 @@ pub fn ModelPage() -> impl IntoView {
         </Section>
         <ModelTiers providers />
         <ConnectProvider done=load />
+    }
+}
+
+/// The options of the model choice: each enabled provider's models but the hidden ones,
+/// those matching the search, grouped by provider. The model in use stays, so the choice
+/// never claims another one.
+fn model_options(
+    providers: Vec<ProviderStatus>,
+    current: Option<String>,
+    query: String,
+) -> impl IntoView {
+    let wanted = query.trim().to_lowercase();
+    let chosen = current.unwrap_or_default();
+    let groups = providers
+        .iter()
+        .filter(|provider| provider.enabled)
+        .filter_map(|provider| {
+            let models = provider.models.as_ref().ok()?;
+            let name_matches = provider.name.to_lowercase().contains(&wanted);
+            let options: Vec<String> = models
+                .iter()
+                .map(|model| (format!("{}/{}", provider.name, model.id), model))
+                .filter(|(full, model)| !provider.is_hidden(&model.id) || *full == chosen)
+                .filter(|(_, model)| name_matches || model.id.to_lowercase().contains(&wanted))
+                .map(|(full, _)| full)
+                .collect();
+            (!options.is_empty()).then(|| (provider.name.clone(), options))
+        })
+        .collect::<Vec<_>>();
+    let listed = groups.iter().any(|(_, options)| options.contains(&chosen));
+    let kept = (!listed).then(|| {
+        let label = if chosen.is_empty() {
+            "No model chosen".to_owned()
+        } else {
+            chosen.clone()
+        };
+        view! { <option value=chosen.clone() selected disabled=chosen.is_empty()>{label}</option> }
+    });
+    view! {
+        {kept}
+        {groups.into_iter().map(|(provider, options)| view! {
+            <optgroup label=provider.clone()>
+                {options.into_iter().map(|full| {
+                    let selected = full == chosen;
+                    let label = full.split_once('/').map_or(full.clone(), |(_, id)| id.to_owned());
+                    view! { <option value=full selected=selected>{label}</option> }
+                }).collect_view()}
+            </optgroup>
+        }).collect_view()}
     }
 }
 

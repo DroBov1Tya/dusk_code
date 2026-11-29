@@ -18,7 +18,7 @@ use crate::pages::chat::model_bar::{picker_hint, picker_panel};
 use crate::ui::looping::Loop;
 use crate::{
     ui::{Type, icons::REFRESH, widgets},
-    workspace::Workspace,
+    workspace::{Picker, Workspace},
 };
 
 /// The models of a provider More models offers: all but the hidden ones, and the one in use
@@ -144,8 +144,11 @@ pub fn all_models(
                 scroll = scroll.child(widgets::muted("Every model is hidden in Settings", cx));
             }
             Ok(_) => {
-                // The digits pick from the list as it stands unfiltered, as `first_models` does.
-                let keyed = !searching && current.split('/').next() == Some(provider.name.as_str());
+                // The digits pick from the list as it stands unfiltered, as `first_models` does,
+                // and only over the model bar.
+                let keyed = !searching
+                    && ws.picker == Some(Picker::MoreModels)
+                    && current.split('/').next() == Some(provider.name.as_str());
                 for (index, model) in models.iter().enumerate() {
                     let name = format!("{}/{}", provider.name, model.id);
                     let key = (keyed && index < FIRST).then_some(index + 1);

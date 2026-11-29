@@ -145,6 +145,8 @@ pub enum Picker {
     Model,
     Effort,
     MoreModels,
+    /// The models list of Settings, for the model new chats start with.
+    DefaultModel,
 }
 
 pub struct Workspace {

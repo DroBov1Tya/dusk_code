@@ -250,11 +250,6 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
 }
 
 pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    let model = ws
-        .status
-        .model
-        .clone()
-        .unwrap_or_else(|| "No model selected".to_owned());
     div()
         .flex()
         .flex_col()
@@ -266,19 +261,22 @@ pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .gap_3()
                 .child(super::ai::section(
                     "Language models",
-                    "Choose what your agents use for chat and tools.",
+                    "What new chats start with. Each chat keeps its own model and effort; \
+                     change them for one chat from its message box.",
                     cx,
                 ))
                 .child(list(
                     [
                         model_line(
-                            "Active model",
+                            "Model for new chats",
                             "",
-                            div()
-                                .body()
-                                .font_weight(FontWeight::MEDIUM)
-                                .truncate()
-                                .child(model),
+                            super::default_model::picker(ws, cx),
+                            cx,
+                        ),
+                        model_line(
+                            "Effort",
+                            "How hard the model thinks",
+                            super::default_model::effort(ws, cx),
                             cx,
                         ),
                         context_line(ws, cx),

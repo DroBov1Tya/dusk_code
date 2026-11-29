@@ -7,8 +7,9 @@ mod efforts;
 mod keys;
 mod more;
 
+pub use efforts::EFFORTS;
 use efforts::efforts;
-use more::all_models;
+pub use more::all_models;
 
 use gpui_kit::{
     component::{
@@ -140,7 +141,7 @@ pub fn render(
                 ),
         );
     let side = match picker {
-        Picker::Model | Picker::Mode | Picker::Access => None,
+        Picker::Model | Picker::Mode | Picker::Access | Picker::DefaultModel => None,
         Picker::Effort => Some(efforts(
             effort,
             max_height,

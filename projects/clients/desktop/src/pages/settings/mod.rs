@@ -6,6 +6,7 @@ mod appearance;
 pub mod arbiter;
 mod behavior;
 pub mod compaction;
+mod default_model;
 pub use behavior::LimitEdit;
 pub mod providers;
 mod secrets;
