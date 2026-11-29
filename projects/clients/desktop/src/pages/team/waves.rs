@@ -6,8 +6,8 @@
 use std::{collections::HashMap, time::Instant};
 
 use dusk_protocol::thread::{
-    GoalCheck, RunMark, Subagent, Task, TaskDuty, TaskStatus, duration_words, role_name,
-    short_model, team_layout,
+    GoalCheck, RunMark, Subagent, Task, TaskBranch, TaskDuty, TaskStatus, duration_words,
+    role_name, short_model, team_layout,
 };
 use gpui_kit::{
     component::{
@@ -387,6 +387,10 @@ fn task_block(
             .meta()
             .child(word)
     });
+    let branch = task
+        .branch
+        .as_ref()
+        .map(|branch| branch_chip(view.key, &task.task_id, branch, cx));
     let right = match right {
         Some((word, color)) => Some(div().text_color(color).child(word)),
         None => match task.status {
@@ -438,6 +442,7 @@ fn task_block(
                 .child(task.title()),
         )
         .children(chip)
+        .children(branch)
         .children(right.map(|right| right.min_w_0().truncate().meta()))
         .on_click(cx.listener(move |ws, _, _, cx| {
             let folds = of(ws).mine(&chat);
@@ -455,6 +460,44 @@ fn task_block(
         SharedString::from(format!("{}-task-body-{}", view.key, task.task_id)),
         details(task, run, view, cx),
     ))
+}
+
+/// Where an isolated task's merge stands, as a chip: "on branch", "merging", "merge
+/// conflict"; its branch and why a merge waits show on hover.
+pub fn branch_chip(key: &str, task_id: &str, branch: &TaskBranch, cx: &App) -> Stateful<Div> {
+    branch_chip_as(key, task_id, branch, branch.word(), cx)
+}
+
+/// `branch_chip` with its own word, for a place too narrow for the whole one.
+pub fn branch_chip_as(
+    key: &str,
+    task_id: &str,
+    branch: &TaskBranch,
+    word: &'static str,
+    cx: &App,
+) -> Stateful<Div> {
+    let theme = cx.theme();
+    let color = match branch.tone() {
+        dusk_protocol::thread::Tone::Success => theme.muted_foreground,
+        tone => widgets::tone(tone, cx),
+    };
+    let tip = match branch.note.trim() {
+        "" => branch.name.clone(),
+        note => format!("{}: {note}", branch.name),
+    };
+    let tip = SharedString::from(tip);
+    div()
+        .id(SharedString::from(format!("{key}-branch-{task_id}")))
+        .flex_none()
+        .px_1p5()
+        .rounded_sm()
+        .bg(color.opacity(0.12))
+        .text_color(color)
+        .meta()
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+        })
+        .child(word)
 }
 
 /// A task's state as a small mark before its words: a check once done, else a dot drawn
@@ -524,6 +567,14 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
         }
         None => div().text_color(muted).child("Not given to a member yet"),
     };
+    // Its own branch: the name, and where its merge stands.
+    let branch = task.branch.as_ref().map(|branch| {
+        div().mt_1().text_color(muted).truncate().child(format!(
+            "Branch {} \u{00B7} {}",
+            branch.name,
+            branch.word()
+        ))
+    });
     // The note is model or program text: drawn as plain text, a few lines at most. Why a
     // task failed, a gate's output tail with it, is what decides a retry: more of it shows.
     let failed = task.status == TaskStatus::Failed;
@@ -614,6 +665,7 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
         .pb_3()
         .small()
         .child(who)
+        .children(branch)
         .children(note)
         .children(report)
         .child(actions)

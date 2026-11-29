@@ -55,6 +55,7 @@ fn plan() -> Vec<Made> {
             "backend-engineer",
             true,
             json!({ "depends_on": ["t1"], "files": ["src/entry.rs"],
+                    "branch": { "name": "agent/team-entry", "merge": "merged" },
                     "gate": { "kind": "command", "command": "cargo test -p cache" },
                     "result": "Status: done\nResult: Entry carries a deadline (src/entry.rs)\n\
                                Checked: cargo test -p cache, 14 passed\n\
@@ -68,6 +69,8 @@ fn plan() -> Vec<Made> {
             "backend-engineer",
             true,
             json!({ "depends_on": ["t2"], "files": ["src/cache.rs"],
+                    "branch": { "name": "agent/team-cache", "merge": "conflict",
+                                "note": "its merge conflicts in src/cache.rs" },
                     "brief": "get() compares the deadline with the clock and removes an entry past it.",
                     "acceptance": "Reading an expired key returns None and frees it",
                     "gate": { "kind": "command", "command": "cargo test -p cache" },

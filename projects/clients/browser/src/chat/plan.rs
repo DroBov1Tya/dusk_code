@@ -140,6 +140,12 @@ fn row(number: usize, task: Task, review: Option<String>, thread_id: String) -> 
         };
         view! { <span class=format!("plan-owner {tone}")>{word}</span> }
     });
+    // An isolated task's branch, and where its merge stands; the name on hover.
+    let branch = task.branch.as_ref().map(|branch| {
+        let tone = tone_text(branch.tone());
+        let title = branch.name.clone();
+        view! { <span class=format!("plan-owner {tone}") title=title>{branch.word()}</span> }
+    });
     let word = if task.skipped {
         // Given up by the lead: it holds no wave, and says so quietly.
         view! { <span class="plan-word muted">"skipped"</span> }.into_any()
@@ -162,6 +168,7 @@ fn row(number: usize, task: Task, review: Option<String>, thread_id: String) -> 
         <span class=format!("plan-glyph {tone}") aria-hidden="true">{glyph}</span>
         <span class="plan-text">{task.title()}</span>
         {review}
+        {branch}
         {task.owner.map(|owner| view! { <span class="plan-owner muted">{owner.name}</span> })}
         {word}
     }
