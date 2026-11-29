@@ -147,6 +147,7 @@ mod tests {
             builtin: false,
             enabled: true,
             skills: Vec::new(),
+            official: false,
         }
     }
 

@@ -28,6 +28,7 @@ impl Runtime {
         packs::list(
             &self.launcher.paths.skills_dir(),
             &self.launcher.config.current(),
+            &crate::plugins::store::official_folders(&self.launcher.paths),
         )
     }
 

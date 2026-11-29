@@ -9224,6 +9224,11 @@
         "name": {
           "type": "string"
         },
+        "official": {
+          "default": false,
+          "description": "Made by duskcode: the built-in pack, or one the store installed from the official\nlist as its owners' work, as the store's record says. A pack's own text, such as a\nskill's `source`, never makes it so.",
+          "type": "boolean"
+        },
         "skills": {
           "items": {
             "$ref": "#/$defs/PackSkill"

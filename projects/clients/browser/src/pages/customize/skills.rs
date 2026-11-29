@@ -40,7 +40,7 @@ pub fn Skills(
             let packs = packs.get().unwrap_or_default();
             let mut ordered: Vec<&SkillPack> = packs.iter().collect();
             // duskcode's own packs first; the core's order otherwise.
-            ordered.sort_by_key(|pack| !pack.official(&p.skills));
+            ordered.sort_by_key(|pack| !pack.official);
             let mut sections: Vec<AnyView> = ordered
                 .into_iter()
                 .filter_map(|pack| {
@@ -51,7 +51,7 @@ pub fn Skills(
                         .cloned()
                         .collect();
                     (!skills.is_empty())
-                        .then(|| section(Some(pack), &p.skills, skills, changed.clone(), sheet))
+                        .then(|| section(Some(pack), skills, changed.clone(), sheet))
                 })
                 .collect();
             let loose: Vec<SkillInfo> = p
@@ -65,7 +65,7 @@ pub fn Skills(
                 .cloned()
                 .collect();
             if !loose.is_empty() {
-                sections.push(section(None, &p.skills, loose, changed.clone(), sheet));
+                sections.push(section(None, loose, changed.clone(), sheet));
             }
             view! { <div class="skill-packs">{sections}</div> }.into_any()
         })}
@@ -84,7 +84,6 @@ pub fn Skills(
 /// A pack's head over its skills' tiles; with no pack, the user's own skills.
 fn section(
     pack: Option<&SkillPack>,
-    all: &[SkillInfo],
     skills: Vec<SkillInfo>,
     changed: impl Fn() + Clone + Send + Sync + 'static,
     sheet: RwSignal<Option<NodeText>>,
@@ -107,7 +106,7 @@ fn section(
             "Skills in no pack, such as the ones you wrote.".to_owned(),
         ),
     };
-    let official = pack.is_some_and(|pack| pack.official(all));
+    let official = pack.is_some_and(|pack| pack.official);
     let off = pack.is_some_and(|pack| !pack.enabled);
     let (on, count) = match pack {
         Some(pack) => (

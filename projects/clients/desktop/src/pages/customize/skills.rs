@@ -60,7 +60,7 @@ pub fn installed(
     let packs = ws.workshop.packs.as_deref().unwrap_or_default();
     // duskcode's own packs first; the core's order otherwise.
     let mut ordered: Vec<&SkillPack> = packs.iter().collect();
-    ordered.sort_by_key(|pack| !pack.official(&settings.skills));
+    ordered.sort_by_key(|pack| !pack.official);
     let mut page = div().flex().flex_col().gap(px(size::GAP_XL));
     for pack in ordered {
         let skills: Vec<&SkillInfo> = shown
@@ -69,7 +69,7 @@ pub fn installed(
             .filter(|skill| pack.skills.iter().any(|own| own.name == skill.name))
             .collect();
         if !skills.is_empty() {
-            page = page.child(section(Some(pack), &settings.skills, &skills, cx));
+            page = page.child(section(Some(pack), &skills, cx));
         }
     }
     let loose: Vec<&SkillInfo> = shown
@@ -82,18 +82,13 @@ pub fn installed(
         })
         .collect();
     if !loose.is_empty() {
-        page = page.child(section(None, &settings.skills, &loose, cx));
+        page = page.child(section(None, &loose, cx));
     }
     page
 }
 
 /// A pack's head over a card of its skills; with no pack, the user's own skills.
-fn section(
-    pack: Option<&SkillPack>,
-    all: &[SkillInfo],
-    skills: &[&SkillInfo],
-    cx: &mut Context<Workspace>,
-) -> Div {
+fn section(pack: Option<&SkillPack>, skills: &[&SkillInfo], cx: &mut Context<Workspace>) -> Div {
     let muted = cx.theme().muted_foreground;
     let (title, about) = match pack {
         Some(pack) if pack.builtin => (
@@ -129,7 +124,7 @@ fn section(
                 .child(title)
                 .tooltip(move |window, cx| Tooltip::new(about.clone()).build(window, cx)),
         )
-        .when(pack.is_some_and(|pack| pack.official(all)), |head| {
+        .when(pack.is_some_and(|pack| pack.official), |head| {
             head.child(workshop::tier::mark(Tier::Official, cx))
         });
     let on = match pack {

@@ -50,25 +50,11 @@ pub struct SkillPack {
     /// The pack's own switch; off hides every skill in it.
     pub enabled: bool,
     pub skills: Vec<PackSkill>,
-}
-
-impl SkillPack {
-    /// Made by duskcode: the built-in pack, or one whose every skill names duskcode as its
-    /// source. The core marks a skill from an unverified source as such, so a copy that
-    /// only claims it does not pass.
-    pub fn official(&self, skills: &[SkillInfo]) -> bool {
-        let by_duskcode = |name: &str| {
-            skills.iter().any(|skill| {
-                skill.name == name
-                    && skill.source.as_deref().is_some_and(|source| {
-                        source.eq_ignore_ascii_case("duskcode")
-                            || source.eq_ignore_ascii_case("duskcode-workshop")
-                    })
-            })
-        };
-        self.builtin
-            || (!self.skills.is_empty() && self.skills.iter().all(|skill| by_duskcode(&skill.name)))
-    }
+    /// Made by duskcode: the built-in pack, or one the store installed from the official
+    /// list as its owners' work, as the store's record says. A pack's own text, such as a
+    /// skill's `source`, never makes it so.
+    #[serde(default)]
+    pub official: bool,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -196,44 +182,6 @@ mod tests {
             undone: false,
             can_undo: true,
         }
-    }
-
-    #[test]
-    fn a_pack_is_official_only_when_every_skill_names_duskcode() {
-        let info = |name: &str, source: Option<&str>| SkillInfo {
-            name: name.into(),
-            description: String::new(),
-            kind: SkillKind::Other,
-            source: source.map(Into::into),
-            tags: Vec::new(),
-            enabled: true,
-            problem: None,
-        };
-        let pack = |builtin, names: &[&str]| SkillPack {
-            name: "eng".into(),
-            title: String::new(),
-            description: String::new(),
-            builtin,
-            enabled: true,
-            skills: names
-                .iter()
-                .map(|name| PackSkill {
-                    name: (*name).into(),
-                    enabled: true,
-                })
-                .collect(),
-        };
-        let skills = [
-            info("eng/a", Some("Duskcode")),
-            info("eng/b", Some("duskcode-workshop")),
-            info("eng/c", Some("Duskcode, unverified")),
-            info("eng/d", None),
-        ];
-        assert!(pack(true, &[]).official(&skills));
-        assert!(pack(false, &["eng/a", "eng/b"]).official(&skills));
-        assert!(!pack(false, &["eng/a", "eng/c"]).official(&skills));
-        assert!(!pack(false, &["eng/a", "eng/d"]).official(&skills));
-        assert!(!pack(false, &[]).official(&skills));
     }
 
     #[test]
