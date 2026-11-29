@@ -151,7 +151,12 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
   (the user's correction of one entry, marked as theirs). A fact whose file changed is
   marked stale and kept; a file that is gone takes its facts along. Records are checked:
   inside the project, no secret files, closed kinds, size and count caps, texts cleared of
-  secrets, and a team member writes only about its task's files.
+  secrets, and a team member writes only about its task's files. A thread in a worktree of
+  its own (`branch`, `ask_agent` with `isolated`) gets a copy of its project's graph on its
+  first ask, measured against the worktree's files: a file changed on the branch is stale
+  there only. A path in the project's folder reads as the same file in the worktree, but
+  facts are written only about the worktree's files. On a merge, the facts of the files
+  written about there replace the project's; an abandoned branch takes its copy along.
 - **Episodes and `recall`.** `limits.episodes` (on): for a saved project, what ended a
   repeated failure, or a goal the evaluator found met, is stored as an episode (at most
   500 a project). `limits.episode_lesson` (on) adds a one-line lesson from the model. The
