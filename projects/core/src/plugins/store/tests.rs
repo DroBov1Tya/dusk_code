@@ -203,3 +203,49 @@ async fn the_live_store_installs_a_plugin() {
     remove(&paths, "telegram").await.unwrap();
     assert!(!folder.exists());
 }
+
+/// Only a folder the store put there from the official list, signed by the key built in
+/// and made by its owners, counts as duskcode's; a vendor's or a mirror's pack, someone
+/// else's entry of the official list and a folder the user made do not.
+#[test]
+fn only_the_owners_installs_from_the_official_list_are_official() {
+    use dusk_protocol::plugin::OFFICIAL_SOURCE;
+    let paths = crate::testing::temp_paths("store-official");
+    let item = |folder: &str, source: &str, key: &str, author: &str| Installed {
+        version: "1.0.0".into(),
+        sha256: SHA.into(),
+        source: source.into(),
+        url: String::new(),
+        key: record::fingerprint(key),
+        kind: Kind::Pack,
+        folder: format!("skills/{folder}"),
+        author: author.into(),
+        license: String::new(),
+        origin: String::new(),
+        target: String::new(),
+        tier: None,
+    };
+    let items = [
+        item("ours", OFFICIAL_SOURCE, index::PUBLIC_KEY, "Duskcode"),
+        item("theirs", OFFICIAL_SOURCE, index::PUBLIC_KEY, "acme"),
+        item("vendor", "acme", "acme-key", "Duskcode"),
+        item("mirror", OFFICIAL_SOURCE, "friend-key", "Duskcode"),
+    ];
+    for folder in ["ours", "theirs", "vendor", "mirror", "loose", "gone"] {
+        fs::create_dir_all(paths.skills_dir().join(folder)).unwrap();
+    }
+    Record::update(&paths, |record| {
+        for installed in items {
+            let name = installed.folder.trim_start_matches("skills/").to_owned();
+            record.installed.insert(name, installed);
+        }
+        Ok(())
+    })
+    .unwrap();
+    let official = official_folders(&paths);
+    assert_eq!(official.into_iter().collect::<Vec<_>>(), ["skills/ours"]);
+
+    // Its folder gone, it is official no more.
+    fs::remove_dir_all(paths.skills_dir().join("ours")).unwrap();
+    assert!(official_folders(&paths).is_empty());
+}

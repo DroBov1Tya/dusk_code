@@ -8,7 +8,7 @@
 //! narrow what is shown here. The hero, the shelves and the results share one grid of 1 to
 //! 4 columns from the page's measured width; a shelf shows one row and pages by a row.
 
-mod card;
+pub mod card;
 mod detail;
 mod filters;
 mod hero;

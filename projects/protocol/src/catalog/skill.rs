@@ -50,6 +50,11 @@ pub struct SkillPack {
     /// The pack's own switch; off hides every skill in it.
     pub enabled: bool,
     pub skills: Vec<PackSkill>,
+    /// Made by duskcode: the built-in pack, or one the store installed from the official
+    /// list as its owners' work, as the store's record says. A pack's own text, such as a
+    /// skill's `source`, never makes it so.
+    #[serde(default)]
+    pub official: bool,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

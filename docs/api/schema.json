@@ -4471,6 +4471,14 @@
     "NodeText": {
       "description": "A skill's or an agent's file as a client edits it.",
       "properties": {
+        "files": {
+          "default": [],
+          "description": "The other files of its folder, relative to it, such as `references/api.md`; a\nnested skill's or agent's folder is not among them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "metadata": {
           "description": "The front matter fields with plain values, by name, such as `description` and\n`license`.",
           "items": {
@@ -9381,6 +9389,11 @@
         },
         "name": {
           "type": "string"
+        },
+        "official": {
+          "default": false,
+          "description": "Made by duskcode: the built-in pack, or one the store installed from the official\nlist as its owners' work, as the store's record says. A pack's own text, such as a\nskill's `source`, never makes it so.",
+          "type": "boolean"
         },
         "skills": {
           "items": {

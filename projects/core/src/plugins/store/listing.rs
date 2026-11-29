@@ -356,6 +356,11 @@ pub fn guard_names(listings: &mut [Listing], taken: &BTreeMap<String, BTreeSet<S
 /// lowercase one stays for lists signed before it.
 const OWNERS: [&str; 3] = ["Duskcode", "duskcode", "DroBov1Tya"];
 
+/// Whether `author` is one of the official Workshop's maintainers.
+pub(super) fn by_owner(author: &str) -> bool {
+    OWNERS.contains(&author)
+}
+
 /// How far `entry` is trusted: its source's tier, lowered to Verified for an entry of the
 /// official list that somebody else made. Only the official list's badge and author are
 /// read, and only to lower: a mirror's list cannot raise its own trust by what it says.
@@ -364,7 +369,7 @@ pub fn tier(source: &Fetched, entry: &Entry) -> Tier {
         || entry
             .author
             .as_deref()
-            .is_some_and(|author| !OWNERS.contains(&author));
+            .is_some_and(|author| !by_owner(author));
     if source.tier == Tier::Official && not_ours {
         Tier::Verified
     } else {

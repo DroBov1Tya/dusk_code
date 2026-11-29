@@ -354,6 +354,24 @@ pub fn installed_skills(paths: &Paths) -> std::collections::BTreeSet<String> {
         .collect()
 }
 
+/// The folders under the rules folder, such as `skills/eng`, that the store installed
+/// from the official list as its owners' work: signed by the key built in, with an owner
+/// as the author the list named. What a folder's own files claim plays no part.
+pub fn official_folders(paths: &Paths) -> std::collections::BTreeSet<String> {
+    let record = Record::load(paths).unwrap_or_default();
+    record
+        .installed
+        .iter()
+        .filter(|(name, item)| {
+            !item.folder.is_empty()
+                && item.source == dusk_protocol::plugin::OFFICIAL_SOURCE
+                && record.tier(paths, name) == Tier::Official
+                && listing::by_owner(&item.author)
+        })
+        .map(|(_, item)| item.folder.clone())
+        .collect()
+}
+
 /// What the store installed as `name`, when it may remove it: it installed it and its
 /// folder is there. Asked before anything changes.
 pub fn check_removable(paths: &Paths, name: &str) -> Result<Kind> {
