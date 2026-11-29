@@ -152,8 +152,9 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "CoreSection::is_default")]
     core: CoreSection,
     /// Whether a plugin that provides a contract is asked, such as for a forge's pull
-    /// requests. Off, `provides` is shown and no contract program starts.
-    #[serde(default, skip_serializing_if = "super::sections::is_false")]
+    /// requests. On unless the file says off; off, `provides` is shown and no contract
+    /// program starts.
+    #[serde(default = "yes", skip_serializing_if = "super::sections::is_true")]
     plugin_contracts: bool,
     /// The plugin the user chose for a host of a contract.
     #[serde(default, skip_serializing_if = "super::Contracts::is_default")]

@@ -562,10 +562,14 @@ fn the_team_section_names_models_and_roles() {
 
 #[test]
 fn contract_keys_round_trip_and_old_files_still_load() {
+    // On when the file does not say, and then nothing is written for it.
     let old = parse("notifications: true\n").unwrap();
-    assert!(!old.contracts_on());
+    assert!(old.contracts_on());
     let yaml = old.to_yaml().unwrap();
     assert!(!yaml.contains("plugin_contracts") && !yaml.contains("contracts"));
+    let off = parse("plugin_contracts: false\n").unwrap();
+    assert!(!off.contracts_on());
+    assert!(!parse(&off.to_yaml().unwrap()).unwrap().contracts_on());
 
     let mut config = parse("plugin_contracts: true\n").unwrap();
     assert!(config.contracts_on());
