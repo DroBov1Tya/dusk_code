@@ -92,7 +92,13 @@ pub fn models(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> D
                 .label(short_model(&model))
                 .dropdown_caret(true)
                 .tooltip(format!("{} \u{00B7} {effort}", short_model(&model)))
-                .on_click(cx.listener(|ws, _, _, cx| ws.toggle_picker(Picker::Model, cx))),
+                .on_click(cx.listener(|ws, _, window, cx| {
+                    ws.toggle_picker(Picker::Model, cx);
+                    // Closed, the hidden search gives the keys back to the message.
+                    if ws.picker.is_none() {
+                        ws.leave_models_search_after_click(window, cx);
+                    }
+                })),
         )
         .children(menu)
 }
