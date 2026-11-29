@@ -169,7 +169,9 @@ async fn a_retry_after_the_team_ended_runs_the_team_again() {
     })
     .await;
     if rig.ended().await.is_none() {
-        rig.runtime.stop_team(&rig.lead).await.unwrap();
+        // The team may end by itself between the look and the stop: then there is
+        // nothing left to stop, which is as good.
+        let _ = rig.runtime.stop_team(&rig.lead).await;
     }
     until("the team ended", || async { rig.ended().await.is_some() }).await;
     assert_ne!(rig.ended().await, Some(TeamEnd::Done));
