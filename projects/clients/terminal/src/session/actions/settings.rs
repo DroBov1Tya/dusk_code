@@ -296,7 +296,7 @@ pub async fn set_work_history_chars(client: &Client, app: &mut App, chars: usize
             }
             app.flash = Some(format!("Project memory: up to {chars} characters"));
         }
-        Err(error) => app.error(format!("cannot save the project memory size: {error:#}")),
+        Err(error) => app.error(format!("cannot save the work history size: {error:#}")),
     }
 }
 

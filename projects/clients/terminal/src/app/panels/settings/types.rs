@@ -1,6 +1,6 @@
 //! The plain types of the settings panel: its categories, rows, switches and hits.
 
-use dusk_protocol::config::{ApprovalPolicy, McpInfo, McpToolInfo};
+use dusk_protocol::config::{ApprovalPolicy, McpInfo, McpToolInfo, SettingsPage};
 
 /// A row of the MCP list: a server, or one of its tools under it.
 #[derive(Clone, Copy)]
@@ -9,17 +9,18 @@ pub enum McpRow<'a> {
     Tool(&'a McpInfo, &'a McpToolInfo),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SettingCategory {
     Models,
     Agents,
     Tools,
     Skills,
     Mcp,
-    /// What the agent keeps about the user.
+    /// Memory and the work history of each project.
     Personalize,
     Limits,
-    /// Whether tools ask before leaving their folders and before commands.
+    /// The approval mode: whether tools ask before leaving their folders and before
+    /// commands.
     Access,
     /// The prefix of the branch names the tool creates.
     VersionControl,
@@ -27,39 +28,49 @@ pub enum SettingCategory {
     Appearance,
     Updates,
     System,
+    /// Log files, and where traces and the thread record are set.
+    Advanced,
 }
 
 impl SettingCategory {
-    pub const ALL: [Self; 12] = [
+    /// In the protocol's order, so the list reads as the other apps' menus do.
+    pub const ALL: [Self; 13] = [
         Self::Models,
         Self::Agents,
         Self::Skills,
-        Self::Mcp,
         Self::Tools,
-        Self::Personalize,
-        Self::Limits,
+        Self::Mcp,
         Self::Access,
+        Self::Limits,
+        Self::Personalize,
         Self::VersionControl,
         Self::Appearance,
         Self::Updates,
         Self::System,
+        Self::Advanced,
     ];
 
-    pub fn name(self) -> &'static str {
+    /// The settings page this category is, whose name and group every app shares.
+    pub fn page(self) -> SettingsPage {
         match self {
-            Self::Models => "models",
-            Self::Agents => "agents",
-            Self::Tools => "tools",
-            Self::Skills => "skills",
-            Self::Mcp => "mcp",
-            Self::Personalize => "personalize",
-            Self::Limits => "limits",
-            Self::Access => "access",
-            Self::VersionControl => "version control",
-            Self::Appearance => "appearance",
-            Self::Updates => "updates",
-            Self::System => "system",
+            Self::Models => SettingsPage::Models,
+            Self::Agents => SettingsPage::Agents,
+            Self::Tools => SettingsPage::Tools,
+            Self::Skills => SettingsPage::Skills,
+            Self::Mcp => SettingsPage::Mcp,
+            Self::Personalize => SettingsPage::Memory,
+            Self::Limits => SettingsPage::Limits,
+            Self::Access => SettingsPage::Approvals,
+            Self::VersionControl => SettingsPage::VersionControl,
+            Self::Appearance => SettingsPage::Appearance,
+            Self::Updates => SettingsPage::Updates,
+            Self::System => SettingsPage::Usage,
+            Self::Advanced => SettingsPage::Advanced,
         }
+    }
+
+    pub fn name(self) -> String {
+        self.page().label().to_lowercase()
     }
 }
 
@@ -132,4 +143,22 @@ pub struct SettingsHit {
     pub left: u16,
     pub right: u16,
     pub target: HitTarget,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The list must keep the protocol's order, or it reads unlike the other apps.
+    #[test]
+    fn categories_follow_the_protocol_order() {
+        let order = |category: &SettingCategory| {
+            SettingsPage::ALL
+                .iter()
+                .position(|page| *page == category.page())
+        };
+        let positions: Vec<_> = SettingCategory::ALL.iter().map(order).collect();
+        assert!(positions.iter().all(Option::is_some));
+        assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+    }
 }

@@ -165,7 +165,8 @@ impl SettingsView {
             Some(SettingCategory::Limits) => 5,
             Some(SettingCategory::Appearance) => 1,
             Some(SettingCategory::Updates) => 1,
-            Some(SettingCategory::Access) => ApprovalPolicy::ALL.len() + 1,
+            Some(SettingCategory::Access) => ApprovalPolicy::ALL.len(),
+            Some(SettingCategory::Advanced) => 1,
             Some(SettingCategory::VersionControl) => 1,
             Some(SettingCategory::System) => 1,
             Some(SettingCategory::Skills) => self.skills.len(),
@@ -351,7 +352,7 @@ impl SettingsView {
             },
             SettingCategory::Personalize if row == 2 => (
                 SwitchKind::WorkHistory,
-                "project memory".into(),
+                "work history".into(),
                 self.work_history.enabled,
             ),
             SettingCategory::Personalize if row != 0 => return None,
@@ -379,7 +380,11 @@ impl SettingsView {
                 }
                 (SwitchKind::Approvals(policy), policy.name().into(), false)
             }
-            SettingCategory::Access => (SwitchKind::Logging, "logs".into(), self.logging),
+            SettingCategory::Access => return None,
+            SettingCategory::Advanced if row == 0 => {
+                (SwitchKind::Logging, "logs".into(), self.logging)
+            }
+            SettingCategory::Advanced => return None,
             SettingCategory::System => return None,
         };
         Some(Action::Switch {
@@ -456,7 +461,8 @@ impl SettingsView {
             | SettingCategory::Updates
             | SettingCategory::Access
             | SettingCategory::VersionControl
-            | SettingCategory::System => false,
+            | SettingCategory::System
+            | SettingCategory::Advanced => false,
         }
     }
 

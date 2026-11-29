@@ -25,16 +25,32 @@ use ratatui::{
 impl SettingsWindow<'_> {
     pub(super) fn rows(&self, width: usize) -> Vec<Row> {
         match self.view.category {
+            // The group's name stands beside its first category, as the other apps head
+            // each group of their menus.
             None => SettingCategory::ALL
                 .iter()
-                .map(|category| Row {
-                    lines: vec![right(
-                        vec![Span::raw(format!("  {}", category.name()))],
-                        Span::styled("open > ", dim()),
-                        width,
-                    )],
-                    switch: None,
-                    lead: 0,
+                .enumerate()
+                .map(|(index, category)| {
+                    let group = category.page().group();
+                    let first =
+                        index == 0 || SettingCategory::ALL[index - 1].page().group() != group;
+                    let label = if first {
+                        group.label().to_lowercase()
+                    } else {
+                        String::new()
+                    };
+                    Row {
+                        lines: vec![right(
+                            vec![
+                                Span::styled(format!("  {label:<11}"), dim()),
+                                Span::raw(category.name()),
+                            ],
+                            Span::styled("open > ", dim()),
+                            width,
+                        )],
+                        switch: None,
+                        lead: 0,
+                    }
                 })
                 .collect(),
             Some(SettingCategory::Models) => self.model_rows(width),
@@ -56,7 +72,7 @@ impl SettingsWindow<'_> {
                     ),
                     described(
                         switch_row(
-                            vec![Span::raw("  project memory")],
+                            vec![Span::raw("  work history")],
                             self.view.work_history.enabled,
                             width,
                         ),
@@ -64,7 +80,7 @@ impl SettingsWindow<'_> {
                         width,
                     ),
                     memory_size_row(
-                        "  project memory size, characters",
+                        "  work history size, characters",
                         self.view.work_history.max_chars,
                         width,
                     ),
@@ -112,18 +128,24 @@ impl SettingsWindow<'_> {
                 vec![described(row, about, width)]
             }
             Some(SettingCategory::System) => self.system_rows(width),
-            Some(SettingCategory::Access) => {
+            Some(SettingCategory::Access) => ApprovalPolicy::ALL
+                .into_iter()
+                .map(|policy| self.access_row(policy, width))
+                .collect(),
+            // Traces and the thread record are set in config.yml for now; the notes say where.
+            Some(SettingCategory::Advanced) => {
                 let logs = "    off: no log files and no traces are written or sent, from now on";
-                let mut rows: Vec<Row> = ApprovalPolicy::ALL
-                    .into_iter()
-                    .map(|policy| self.access_row(policy, width))
-                    .collect();
-                rows.push(described(
-                    switch_row(vec![Span::raw("  logs")], self.view.logging, width),
-                    logs,
-                    width,
-                ));
-                rows
+                vec![
+                    described(
+                        switch_row(vec![Span::raw("  logs")], self.view.logging, width),
+                        logs,
+                        width,
+                    ),
+                    note(
+                        "  telemetry: traces go to a collector only when logging.traces names one",
+                    ),
+                    note("  thread record: thread.record, full or answer, says what a chat keeps"),
+                ]
             }
             Some(SettingCategory::Updates) => {
                 let dev = self.view.update_channel == Channel::Dev;
