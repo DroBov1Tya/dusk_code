@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::message::sources::ThreadSources;
-use dusk_protocol::thread::wrap;
+use dusk_protocol::thread::{source_tag, wrap};
 
 const ONCE: &str = "ONCE BODY";
 const PINNED: &str = "PINNED BODY";
@@ -24,15 +24,45 @@ fn times(request: &[ChatMessage], text: &str) -> usize {
         .sum()
 }
 
-/// The user's message in `request` that starts with `start`.
-fn user<'a>(request: &'a [ChatMessage], start: &str) -> &'a str {
+/// The user's message in `request` that starts with `start`, and its pictures.
+fn user_with<'a>(request: &'a [ChatMessage], start: &str) -> (&'a str, usize) {
     request
         .iter()
         .find_map(|message| match message {
-            ChatMessage::User(said) if said.starts_with(start) => Some(said.as_str()),
+            ChatMessage::User(said) if said.starts_with(start) => Some((said.as_str(), 0)),
+            ChatMessage::UserWithPictures { text, pictures } if text.starts_with(start) => {
+                Some((text.as_str(), pictures.len()))
+            }
             _ => None,
         })
         .unwrap_or_else(|| panic!("no message {start:?} in {request:?}"))
+}
+
+fn user<'a>(request: &'a [ChatMessage], start: &str) -> &'a str {
+    user_with(request, start).0
+}
+
+/// How many pictures one request sent with the user's messages.
+fn pictures(request: &[ChatMessage]) -> usize {
+    request
+        .iter()
+        .map(|message| match message {
+            ChatMessage::UserWithPictures { pictures, .. } => pictures.len(),
+            _ => 0,
+        })
+        .sum()
+}
+
+/// A small PNG of one shade, so two pictures differ.
+fn png(shade: u8) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    image::RgbImage::from_pixel(8, 8, image::Rgb([shade; 3]))
+        .write_to(
+            &mut std::io::Cursor::new(&mut bytes),
+            image::ImageFormat::Png,
+        )
+        .unwrap();
+    bytes
 }
 
 fn runner_in(
@@ -57,7 +87,8 @@ fn runner_in(
 }
 
 /// Counts what the provider received across a turn of two steps, a second message of
-/// the user, a turn another agent started, a compaction and a message after it.
+/// the user, a turn another agent started, a compaction and a message after it: the
+/// texts and the pictures, one of each sent once and one of each pinned.
 #[tokio::test]
 async fn sources_go_with_the_users_messages_only() {
     let state = thread_state("sources_sent").await;
@@ -86,7 +117,12 @@ async fn sources_go_with_the_users_messages_only() {
     let pinned = sources.keep_pasted_blocks(&wrap(PINNED)).await.unwrap();
     let id = state.sources("thread").await.unwrap()[1].source_id.clone();
     state.pin_source("thread", &id, true).await.unwrap();
-    let first = format!("look {once} {pinned}");
+    let shot = sources.add_picture("once.png", &png(40)).await.unwrap();
+    let pinned_shot = sources.add_picture("pinned.png", &png(200)).await.unwrap();
+    let pin = &pinned_shot.source_id;
+    state.pin_source("thread", pin, true).await.unwrap();
+    let (shot, pinned_shot) = (source_tag(&shot.name), source_tag(&pinned_shot.name));
+    let first = format!("look {once} {pinned} {shot} {pinned_shot}");
     let client = async move {
         input.send(first).await.unwrap();
         next_turn_finished(&mut output).await;
@@ -106,13 +142,19 @@ async fn sources_go_with_the_users_messages_only() {
             );
             assert_eq!(times(step, PINNED), 1);
             assert!(user(step, "look").contains(ONCE));
+            assert_eq!(pictures(step), 2, "both pictures, with their message");
+            assert_eq!(user_with(step, "look").1, 2);
             assert!(matches!(
                 step.last(),
-                Some(ChatMessage::Tool { .. } | ChatMessage::User(_))
+                Some(
+                    ChatMessage::Tool { .. }
+                        | ChatMessage::User(_)
+                        | ChatMessage::UserWithPictures { .. }
+                )
             ));
         }
         assert!(
-            !matches!(requests[1].last(), Some(ChatMessage::User(said)) if said.contains(ONCE)),
+            matches!(requests[1].last(), Some(ChatMessage::Tool { .. })),
             "nothing is added at the end"
         );
         let second = &requests[3];
@@ -131,8 +173,15 @@ async fn sources_go_with_the_users_messages_only() {
             "with the newest message"
         );
         assert!(user(second, "look").contains("sent again with a later message"));
+        assert_eq!(pictures(second), 2, "each picture once");
+        assert_eq!(user_with(second, "look").1, 1, "the once picture stays");
+        assert_eq!(
+            user_with(second, "again").1,
+            1,
+            "the pinned picture moves to the newest message"
+        );
     }
-    // The report counts them on their own line: the once source and one pinned copy.
+    // The report counts them on their own line: the two messages that took sources.
     let report = commands::context_report(
         &state,
         Some("thread"),
@@ -184,6 +233,8 @@ async fn sources_go_with_the_users_messages_only() {
     let agent = &requests[4];
     assert_eq!((times(agent, ONCE), times(agent, PINNED)), (1, 1));
     assert!(!user(agent, "[message from").contains("[attached"));
+    assert_eq!(pictures(agent), 2, "no picture more for an agent's turn");
+    assert_eq!(user_with(agent, "[message from").1, 0);
     assert_eq!(
         times(&requests[5], PINNED),
         1,
@@ -197,4 +248,10 @@ async fn sources_go_with_the_users_messages_only() {
         "the next message of the user takes it again"
     );
     assert!(user(after, "after").contains(PINNED));
+    assert_eq!(
+        pictures(after),
+        1,
+        "only the pinned picture, with the new message"
+    );
+    assert_eq!(user_with(after, "after").1, 1);
 }
