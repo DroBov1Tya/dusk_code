@@ -108,6 +108,13 @@ pub async fn apply(
         Action::Pin(ask) => thread::pin(client, app, ask).await,
         Action::SetBranchPrefix(prefix) => settings::set_branch_prefix(client, app, prefix).await,
         Action::SetIdleMinutes(minutes) => settings::set_idle_minutes(client, app, minutes).await,
+        Action::SetDefaultTeamAtOnce(at_once) => {
+            settings::set_team_at_once(client, app, at_once).await
+        }
+        Action::SetResumeMinutes(minutes) => {
+            settings::set_resume_minutes(client, app, minutes).await
+        }
+        Action::SetTraces(endpoint) => settings::set_traces(client, app, endpoint).await,
         Action::SetModelTimeout(seconds) => settings::set_model_timeout(client, app, seconds).await,
         Action::SetMaxAttempts(attempts) => settings::set_max_attempts(client, app, attempts).await,
         Action::SetAutoCompactPercent(percent) => {

@@ -63,6 +63,12 @@ pub enum Action {
     SetAutoCompactPercent(u64),
     SetIdleMinutes(u32),
     SetBranchPrefix(String),
+    /// Members of one team at work at once, for teams that start from now.
+    SetDefaultTeamAtOnce(u32),
+    /// Minutes within which a turn cut off by a restart goes on by itself.
+    SetResumeMinutes(u32),
+    /// The collector traces go to from the next start; empty sends none.
+    SetTraces(String),
     /// `/plan`: open the chat's pinned plan in the editor.
     OpenPlan,
     /// `/plans`: list the chat's plans to delete old ones.
@@ -192,6 +198,14 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         ),
         ("/plan", "read and edit this chat's pinned plan"),
         ("/plans", "this chat's plans; delete old ones"),
+        (
+            "/schedules",
+            "the scheduled tasks: run now, switch on or off, remove",
+        ),
+        (
+            "/schedule",
+            "a task in this folder's project: /schedule daily 09:00 <prompt>",
+        ),
         (
             "/overview",
             "how the chat's work stands: plan, tokens, changes, activity, log",

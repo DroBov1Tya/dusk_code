@@ -68,6 +68,7 @@ impl SettingsWindow<'_> {
                     memory_size_row(
                         "  memory size, characters",
                         self.view.memory.max_chars,
+                        self.view.memory.enabled,
                         width,
                     ),
                     described(
@@ -82,6 +83,7 @@ impl SettingsWindow<'_> {
                     memory_size_row(
                         "  work history size, characters",
                         self.view.work_history.max_chars,
+                        self.view.work_history.enabled,
                         width,
                     ),
                 ]
@@ -132,30 +134,104 @@ impl SettingsWindow<'_> {
                 .into_iter()
                 .map(|policy| self.access_row(policy, width))
                 .collect(),
-            // Traces and the thread record are set in config.yml for now; the notes say where.
             Some(SettingCategory::Advanced) => {
                 let logs = "    off: no log files and no traces are written or sent, from now on";
+                let sent = self.view.traces_endpoint.as_deref().unwrap_or("none");
+                let mut lines = vec![right(
+                    vec![Span::raw("  traces to")],
+                    Span::styled(format!("{sent}  "), fg(TEXT)),
+                    width,
+                )];
+                if let Some(input) = &self.view.traces_input {
+                    lines.push(manual_context_line(input, width));
+                }
+                let traces = Row {
+                    lines,
+                    switch: None,
+                    lead: 0,
+                };
                 vec![
                     described(
                         switch_row(vec![Span::raw("  logs")], self.view.logging, width),
                         logs,
                         width,
                     ),
-                    note(
-                        "  telemetry: traces go to a collector only when logging.traces names one",
+                    described(
+                        traces,
+                        "    an OpenTelemetry collector, from the next start; empty sends none",
+                        width,
                     ),
-                    note("  thread record: thread.record, full or answer, says what a chat keeps"),
+                    described(
+                        switch_row(
+                            vec![Span::raw("  keep reasoning")],
+                            self.view.record_reasoning,
+                            width,
+                        ),
+                        "    chats keep the model's reasoning and tool calls; off, only answers",
+                        width,
+                    ),
+                    described(
+                        switch_row(
+                            vec![Span::raw("  record file changes")],
+                            self.view.record_changes,
+                            width,
+                        ),
+                        "    files a command changes are noted with their diffs, for /files",
+                        width,
+                    ),
                 ]
             }
+            Some(SettingCategory::Notifications) => vec![
+                described(
+                    switch_row(
+                        vec![Span::raw("  notifications")],
+                        self.view.notifications,
+                        width,
+                    ),
+                    "    tell when a turn ends or a question waits; for every app",
+                    width,
+                ),
+                described(
+                    switch_row(
+                        vec![Span::raw("  bell")],
+                        self.view.sound_notifications,
+                        width,
+                    ),
+                    "    ring the terminal bell with each one",
+                    width,
+                ),
+            ],
             Some(SettingCategory::Updates) => {
                 let dev = self.view.update_channel == Channel::Dev;
                 let about = "    on: every tag, pre-releases too; off: full releases only. \
                              /update and duskcode --update follow it";
-                vec![described(
-                    switch_row(vec![Span::raw("  dev channel")], dev, width),
-                    about,
-                    width,
-                )]
+                let checked = match self.checked.map(|at| at.elapsed().as_secs() / 60) {
+                    None => "not checked yet".to_owned(),
+                    Some(0) => "checked just now".to_owned(),
+                    Some(1) => "checked 1 min ago".to_owned(),
+                    Some(minutes) => format!("checked {minutes} min ago"),
+                };
+                let check = Row {
+                    lines: vec![right(
+                        vec![Span::raw("  check for updates")],
+                        Span::styled(format!("{checked}  open >  "), dim()),
+                        width,
+                    )],
+                    switch: None,
+                    lead: 0,
+                };
+                vec![
+                    described(
+                        switch_row(vec![Span::raw("  dev channel")], dev, width),
+                        about,
+                        width,
+                    ),
+                    described(
+                        check,
+                        "    asks GitHub for the newest release and shows how to install it",
+                        width,
+                    ),
+                ]
             }
             Some(SettingCategory::Skills) => {
                 let mut rows: Vec<Row> = self
@@ -356,7 +432,7 @@ impl SettingsWindow<'_> {
             ),
             row(
                 "auto-compaction",
-                if self.view.auto_compact { "on" } else { "off" }.into(),
+                on_off(self.view.auto_compact),
                 "    summarize older messages when the context fills up",
             ),
             row(
@@ -366,6 +442,26 @@ impl SettingsWindow<'_> {
                     true => "    how full the context gets before it is summarized",
                     false => "    off: chats will stop when the context fills up",
                 },
+            ),
+            row(
+                "teams",
+                on_off(self.view.teams),
+                "    in TEAM mode a plan runs as a team of agents; off, it stays a task list",
+            ),
+            row(
+                "team members at once",
+                self.view.team_at_once.to_string(),
+                "    members of one team at work together, never more than concurrent agents",
+            ),
+            row(
+                "wait for the provider",
+                on_off(self.view.wait_for_provider),
+                "    when a provider is busy or out of reach, wait and go on instead of failing",
+            ),
+            row(
+                "resume within, min",
+                (self.view.resume_within_seconds / 60).to_string(),
+                "    a turn cut off by a restart goes on by itself if this recent; older asks",
             ),
         ]
     }
@@ -481,5 +577,12 @@ impl SettingsWindow<'_> {
             format!("{} / {}", report.threads, report.messages),
         ));
         rows
+    }
+}
+
+fn on_off(on: bool) -> String {
+    match on {
+        true => "on".into(),
+        false => "off".into(),
     }
 }

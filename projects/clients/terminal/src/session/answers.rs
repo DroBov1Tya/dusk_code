@@ -121,6 +121,7 @@ pub async fn answer(
         }
         Ok(Answer::Jobs(_)) => app.flash = Some("no background jobs in this thread".into()),
         Ok(Answer::Update(info)) => {
+            app.update_checked = Some(std::time::Instant::now());
             app.panel = Some(Panel::Update {
                 info: Some(info),
                 note: None,

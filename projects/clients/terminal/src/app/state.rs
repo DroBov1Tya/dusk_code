@@ -79,6 +79,8 @@ pub struct App {
     pub frame: usize,
     /// The idle screen, while it plays.
     pub screensaver: Option<crate::screensaver::Playing>,
+    /// When this run last asked for the newest release, for the updates settings.
+    pub update_checked: Option<std::time::Instant>,
     pub pressed: Option<Pressed>,
     /// The folder duskcode runs in, by name, for the status bar.
     pub folder: String,
@@ -252,6 +254,7 @@ impl App {
             transcript_area: None,
             frame: 0,
             screensaver: None,
+            update_checked: None,
             pressed: None,
             folder: std::env::current_dir()
                 .ok()

@@ -13,7 +13,9 @@ use dusk_protocol::{
         ToolInfo, WorkHistory,
         bounds::{
             MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS,
-            MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_MEMORY_CHARS, MIN_MODEL_TIMEOUT_SECONDS,
+            MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK, MIN_ATTEMPTS,
+            MIN_MEMORY_CHARS, MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS,
+            MIN_TEAM_AT_ONCE,
         },
     },
     model::Effort,
@@ -53,6 +55,19 @@ pub struct SettingsView {
     pub approvals: ApprovalPolicy,
     pub sandbox: bool,
     pub logging: bool,
+    /// The collector traces go to; none sends none.
+    pub traces_endpoint: Option<String>,
+    /// The box the collector is typed in, while it is open.
+    pub traces_input: Option<Input>,
+    pub record_reasoning: bool,
+    pub record_changes: bool,
+    pub team_at_once: u32,
+    pub teams: bool,
+    pub resume_within_seconds: u32,
+    pub wait_for_provider: bool,
+    /// From the status, as `approvals`.
+    pub notifications: bool,
+    pub sound_notifications: bool,
     /// The mode whose tools are shown.
     pub mode: String,
     pub tools: Vec<ToolInfo>,
@@ -121,6 +136,16 @@ impl SettingsView {
             approvals: status.approvals,
             sandbox: settings.sandbox,
             logging: settings.logging,
+            traces_endpoint: settings.traces_endpoint,
+            traces_input: None,
+            record_reasoning: settings.record_reasoning,
+            record_changes: settings.record_changes,
+            team_at_once: settings.team_at_once,
+            teams: settings.teams,
+            resume_within_seconds: settings.resume_within_seconds,
+            wait_for_provider: settings.wait_for_provider,
+            notifications: status.notifications,
+            sound_notifications: status.sound_notifications,
             tools: settings.tools,
             skills: settings.skills,
             mcp: settings.mcp,
@@ -145,6 +170,7 @@ impl SettingsView {
         next.effort = self.effort;
         next.manual_context = self.manual_context.take();
         next.branch_input = self.branch_input.take();
+        next.traces_input = self.traces_input.take();
         next.model_error = self.model_error.take();
         next.category = self.category;
         next.selected = self.selected.min(next.len().saturating_sub(1));
@@ -162,11 +188,12 @@ impl SettingsView {
             Some(SettingCategory::Agents) => LIMIT_ROWS + self.agents.len(),
             Some(SettingCategory::Tools) => self.tools.len(),
             Some(SettingCategory::Personalize) => 4,
-            Some(SettingCategory::Limits) => 5,
+            Some(SettingCategory::Limits) => 9,
             Some(SettingCategory::Appearance) => 1,
-            Some(SettingCategory::Updates) => 1,
+            Some(SettingCategory::Notifications) => 2,
+            Some(SettingCategory::Updates) => 2,
             Some(SettingCategory::Access) => ApprovalPolicy::ALL.len(),
-            Some(SettingCategory::Advanced) => 1,
+            Some(SettingCategory::Advanced) => 4,
             Some(SettingCategory::VersionControl) => 1,
             Some(SettingCategory::System) => 1,
             Some(SettingCategory::Skills) => self.skills.len(),
@@ -237,6 +264,13 @@ impl SettingsView {
         self.branch_input = Some(input);
     }
 
+    pub(super) fn edit_traces(&mut self) {
+        let mut input = Input::default();
+        input.set(self.traces_endpoint.clone().unwrap_or_default());
+        input.select_all();
+        self.traces_input = Some(input);
+    }
+
     pub(super) fn edit_manual_context(&mut self) {
         if self.selected_model.is_none() {
             self.model_error = Some("choose a model with /model first".into());
@@ -283,16 +317,16 @@ impl SettingsView {
                 MAX_MODEL_TIMEOUT_SECONDS,
             )),
             2 => Action::SetMaxAttempts(step(self.max_attempts, MIN_ATTEMPTS, MAX_ATTEMPTS)),
-            // Right turns it on, left off.
-            3 if more != self.auto_compact => Action::Switch {
-                kind: SwitchKind::AutoCompact,
-                name: "auto-compaction".into(),
-                on: more,
-            },
-            3 => Action::None,
+            // Right turns a switch on, left off.
+            3 => turn(
+                SwitchKind::AutoCompact,
+                "auto-compaction",
+                self.auto_compact,
+                more,
+            ),
             // The share means nothing while auto-compaction is off.
-            _ if !self.auto_compact => Action::None,
-            _ => {
+            4 if !self.auto_compact => Action::None,
+            4 => {
                 let (min, max) = (
                     MIN_AUTO_COMPACT_PERCENT as u32,
                     MAX_AUTO_COMPACT_PERCENT as u32,
@@ -300,13 +334,31 @@ impl SettingsView {
                 let percent = step(self.auto_compact_percent as u32, min, max);
                 Action::SetAutoCompactPercent(percent.into())
             }
+            5 => turn(SwitchKind::Teams, "teams", self.teams, more),
+            6 => Action::SetDefaultTeamAtOnce(step(
+                self.team_at_once,
+                MIN_TEAM_AT_ONCE,
+                MAX_TEAM_AT_ONCE,
+            )),
+            7 => turn(
+                SwitchKind::WaitForProvider,
+                "waiting for the provider",
+                self.wait_for_provider,
+                more,
+            ),
+            _ => Action::SetResumeMinutes(step(
+                self.resume_within_seconds / 60,
+                MIN_RESUME_WITHIN_SECONDS / 60,
+                MAX_RESUME_WITHIN_SECONDS / 60,
+            )),
         }
     }
 
+    /// A size changes nothing while its feature is off.
     pub(super) fn memory_size_action(&self, row: usize, more: bool) -> Action {
         let current = match row {
-            1 => self.memory.max_chars,
-            3 => self.work_history.max_chars,
+            1 if self.memory.enabled => self.memory.max_chars,
+            3 if self.work_history.enabled => self.work_history.max_chars,
             _ => return Action::None,
         };
         let chars = current - current % MEMORY_STEP;
@@ -361,15 +413,34 @@ impl SettingsView {
                 "auto-compaction".into(),
                 self.auto_compact,
             ),
+            SettingCategory::Limits if row == 5 => (SwitchKind::Teams, "teams".into(), self.teams),
+            SettingCategory::Limits if row == 7 => (
+                SwitchKind::WaitForProvider,
+                "waiting for the provider".into(),
+                self.wait_for_provider,
+            ),
             SettingCategory::Limits
             | SettingCategory::Appearance
             | SettingCategory::VersionControl => return None,
+            SettingCategory::Notifications if row == 0 => (
+                SwitchKind::Notifications,
+                "notifications".into(),
+                self.notifications,
+            ),
+            SettingCategory::Notifications => (
+                SwitchKind::SoundNotifications,
+                "the bell".into(),
+                self.sound_notifications,
+            ),
             SettingCategory::Personalize => {
                 (SwitchKind::Memory, "memory".into(), self.memory.enabled)
             }
-            SettingCategory::Updates => {
+            SettingCategory::Updates if row == 0 => {
                 let dev = self.update_channel == Channel::Dev;
                 (SwitchKind::DevChannel, "dev".into(), dev)
+            }
+            SettingCategory::Updates => {
+                return Some(Action::Command(Command::Update { channel: None }));
             }
             // One mode at a time: choosing one is the only move, and Sandbox needs the
             // system's confinement.
@@ -384,6 +455,16 @@ impl SettingsView {
             SettingCategory::Advanced if row == 0 => {
                 (SwitchKind::Logging, "logs".into(), self.logging)
             }
+            SettingCategory::Advanced if row == 2 => (
+                SwitchKind::RecordReasoning,
+                "reasoning in chats".into(),
+                self.record_reasoning,
+            ),
+            SettingCategory::Advanced if row == 3 => (
+                SwitchKind::RecordChanges,
+                "recording file changes".into(),
+                self.record_changes,
+            ),
             SettingCategory::Advanced => return None,
             SettingCategory::System => return None,
         };
@@ -392,6 +473,18 @@ impl SettingsView {
             name,
             on: !on,
         })
+    }
+}
+
+/// What left or right asks of a switch row: right turns it on, left off.
+fn turn(kind: SwitchKind, name: &str, on: bool, more: bool) -> Action {
+    match more != on {
+        true => Action::Switch {
+            kind,
+            name: name.into(),
+            on: more,
+        },
+        false => Action::None,
     }
 }
 
@@ -409,6 +502,12 @@ impl SettingsView {
                 self.selected = row;
                 if self.branch_input.is_none() {
                     self.edit_branch_prefix();
+                }
+            }
+            Some(SettingCategory::Advanced) if row == 1 => {
+                self.selected = row;
+                if self.traces_input.is_none() {
+                    self.edit_traces();
                 }
             }
             Some(SettingCategory::Models) => {
@@ -458,6 +557,7 @@ impl SettingsView {
             | SettingCategory::Personalize
             | SettingCategory::Limits
             | SettingCategory::Appearance
+            | SettingCategory::Notifications
             | SettingCategory::Updates
             | SettingCategory::Access
             | SettingCategory::VersionControl

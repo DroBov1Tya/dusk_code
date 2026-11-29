@@ -26,6 +26,8 @@ pub enum SettingCategory {
     VersionControl,
     /// How the app looks and behaves on screen.
     Appearance,
+    /// Whether the app tells that a chat needs you, and rings the bell.
+    Notifications,
     Updates,
     System,
     /// Log files, and where traces and the thread record are set.
@@ -34,7 +36,7 @@ pub enum SettingCategory {
 
 impl SettingCategory {
     /// In the protocol's order, so the list reads as the other apps' menus do.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Models,
         Self::Agents,
         Self::Skills,
@@ -45,6 +47,7 @@ impl SettingCategory {
         Self::Personalize,
         Self::VersionControl,
         Self::Appearance,
+        Self::Notifications,
         Self::Updates,
         Self::System,
         Self::Advanced,
@@ -63,6 +66,7 @@ impl SettingCategory {
             Self::Access => SettingsPage::Approvals,
             Self::VersionControl => SettingsPage::VersionControl,
             Self::Appearance => SettingsPage::Appearance,
+            Self::Notifications => SettingsPage::Notifications,
             Self::Updates => SettingsPage::Updates,
             Self::System => SettingsPage::Usage,
             Self::Advanced => SettingsPage::Advanced,
@@ -90,6 +94,14 @@ pub enum SwitchKind {
     Logging,
     /// Off, chats compact only with `/compact`.
     AutoCompact,
+    WaitForProvider,
+    RecordChanges,
+    /// Off, TEAM mode plans on a board and runs no team.
+    Teams,
+    /// Off, a chat keeps only the model's answers.
+    RecordReasoning,
+    Notifications,
+    SoundNotifications,
 }
 
 /// One row of the agent tree, with what is needed to draw the traces to it.

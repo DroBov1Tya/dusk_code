@@ -34,14 +34,22 @@ pub struct SettingsWindow<'a> {
     pub view: &'a mut SettingsView,
     /// Off while the idle screen plays over the window.
     pub cursor: bool,
+    /// When this run last asked for the newest release.
+    pub checked: Option<std::time::Instant>,
 }
 
 pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
     let cursor = app.screensaver.is_none();
+    let checked = app.update_checked;
     let Some(Panel::Settings(view)) = &mut app.panel else {
         return;
     };
-    SettingsWindow { view, cursor }.draw(frame, screen);
+    SettingsWindow {
+        view,
+        cursor,
+        checked,
+    }
+    .draw(frame, screen);
 }
 
 impl SettingsWindow<'_> {
@@ -55,6 +63,15 @@ impl SettingsWindow<'_> {
                 " type the prefix  Ctrl+A select all  enter save  esc cancel "
             }
             (Some(SettingCategory::VersionControl), _) => " enter/click edit  esc back ",
+            (Some(SettingCategory::Advanced), _) if self.view.traces_input.is_some() => {
+                " type the address  Ctrl+A select all  enter save  esc cancel "
+            }
+            (Some(SettingCategory::Advanced), _) => {
+                " up/down choose  space/click switch  enter edit traces  esc back "
+            }
+            (Some(SettingCategory::Updates), _) => {
+                " up/down choose  space/click switch or check  esc back "
+            }
             (Some(SettingCategory::System), _) => " read every 2 s while open  esc back ",
             (Some(SettingCategory::Limits | SettingCategory::Appearance), _) => {
                 " up/down choose  left/right change  esc back "
@@ -66,10 +83,9 @@ impl SettingsWindow<'_> {
                 " up/down choose  space/click switch  left/right or click +/- size  esc back "
             }
             (Some(SettingCategory::Access), _) => " up/down choose  space/click pick  esc back ",
-            (
-                Some(SettingCategory::Tools | SettingCategory::Updates | SettingCategory::Advanced),
-                _,
-            ) => " up/down choose  space/click switch  esc back ",
+            (Some(SettingCategory::Tools | SettingCategory::Notifications), _) => {
+                " up/down choose  space/click switch  esc back "
+            }
             (Some(_), Some(_)) => " Ctrl+S save  Ctrl+R revert  Esc close  click another one ",
             (Some(SettingCategory::Agents), None) => {
                 " up/down choose  enter edit  space switch  left/right limit  r reload  esc back "
