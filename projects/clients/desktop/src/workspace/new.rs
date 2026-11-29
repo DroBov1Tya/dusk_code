@@ -46,6 +46,7 @@ impl Workspace {
             cx.notify()
         })
         .detach();
+        let settings_find = crate::pages::settings::SettingsFind::new(window, cx);
         let providers_page = crate::pages::settings::providers::State::new(window, cx);
         cx.subscribe_in(
             &providers_page.models_filter,
@@ -148,6 +149,7 @@ impl Workspace {
             right_scroll: ScrollHandle::new(),
             modal: None,
             settings_page: SettingsPage::Models,
+            settings_find,
             font_search,
             fonts: crate::ui::theme::font_families(cx),
             model_input,

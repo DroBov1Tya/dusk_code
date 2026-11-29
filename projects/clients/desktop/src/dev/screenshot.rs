@@ -387,6 +387,25 @@ fn act(
             ws.load_settings(cx);
             ws.load_page(ws.settings_page, cx);
         }
+        // Types into the settings search, as a person would.
+        "find" => {
+            let query = value.to_owned();
+            ws.settings_find
+                .query
+                .update(cx, |input, cx| input.set_value(query, window, cx));
+        }
+        // Opens the Nth hit of the settings search, as a click on it does.
+        "hit" => {
+            let hits = crate::pages::settings::find::hits(ws, cx);
+            match value
+                .parse::<usize>()
+                .ok()
+                .and_then(|n| hits.get(n).copied())
+            {
+                Some(hit) => ws.open_hit(hit, window, cx),
+                None => eprintln!("hit=N: no hit {value}"),
+            }
+        }
         "shelf" => {
             ws.shelf = match value {
                 "skills" => Shelf::Skills,

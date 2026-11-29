@@ -3,7 +3,7 @@
 
 use dusk_protocol::{
     client::Switch as CoreSwitch,
-    config::{ContextPolicy, ContextPreset},
+    config::{ContextPolicy, ContextPreset, SettingRow},
 };
 use gpui_kit::{
     component::{
@@ -15,7 +15,7 @@ use gpui_kit::{
     *,
 };
 
-use super::{SettingsPage, line, list, loading};
+use super::{SettingsPage, list, loading, marks, setting, setting_hinted};
 use crate::{
     ui::{Type, controls, widgets},
     workspace::Workspace,
@@ -30,32 +30,28 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                 .clone()
                 .map(|settings| super::compaction::render(ws, &settings, cx));
             let body = body.child(list(
-                [
-                    line("Mode", "What the chat may do and how it is told", cx).child(
-                        div()
-                            .relative()
-                            .child(
-                                Button::new("settings-mode")
-                                    .outline()
-                                    .label(ws.status.mode.to_lowercase())
-                                    .dropdown_caret(true)
-                                    .tooltip("Pick a mode")
-                                    .on_click(cx.listener(|ws, _, _, cx| {
-                                        ws.toggle_picker(crate::workspace::Picker::Mode, cx)
-                                    })),
-                            )
-                            .children(
-                                matches!(ws.picker, Some(crate::workspace::Picker::Mode)).then(
-                                    || {
-                                        widgets::on_top(widgets::appear(
-                                            "settings-mode-open",
-                                            crate::pages::chat::mode_menu::render(ws, true, cx),
-                                        ))
-                                    },
-                                ),
-                            ),
-                    ),
-                ],
+                [setting(ws, SettingRow::Mode, cx).child(
+                    div()
+                        .relative()
+                        .child(
+                            Button::new("settings-mode")
+                                .outline()
+                                .label(ws.status.mode.to_lowercase())
+                                .dropdown_caret(true)
+                                .tooltip("Pick a mode")
+                                .on_click(cx.listener(|ws, _, _, cx| {
+                                    ws.toggle_picker(crate::workspace::Picker::Mode, cx)
+                                })),
+                        )
+                        .children(
+                            matches!(ws.picker, Some(crate::workspace::Picker::Mode)).then(|| {
+                                widgets::on_top(widgets::appear(
+                                    "settings-mode-open",
+                                    crate::pages::chat::mode_menu::render(ws, true, cx),
+                                ))
+                            }),
+                        ),
+                )],
                 cx,
             ));
             match compaction {
@@ -76,15 +72,15 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
             body.child(list(
                 [
                     switch_line(
-                        "Notifications",
-                        "Tell when a turn ends or a question waits, while the window is away",
+                        ws,
+                        SettingRow::Notifications,
                         notifications,
                         CoreSwitch::Notifications,
                         cx,
                     ),
                     switch_line(
-                        "Sound",
-                        "A short sound with each notification",
+                        ws,
+                        SettingRow::Sound,
                         sound,
                         CoreSwitch::SoundNotifications,
                         cx,
@@ -102,7 +98,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                     format!("Now: {prefix}")
                 };
                 body.child(list(
-                    [line("Branch prefix", &current, cx)
+                    [setting_hinted(ws, SettingRow::BranchPrefix, &current, cx)
                         .child(div().w(px(200.)).child(Input::new(&ws.branch_input)))
                         .child(
                             Button::new("branch-prefix-save")
@@ -116,41 +112,44 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
             None => body.child(loading(cx)),
         },
         // One mode at a time, so a radio list; Auto's own settings follow under it.
-        SettingsPage::Approvals => body.child(list(
-            crate::pages::welcome::access::choices(
-                ws,
-                crate::pages::welcome::access::Place::Settings,
+        SettingsPage::Approvals => {
+            let choices = list(
+                crate::pages::welcome::access::choices(
+                    ws,
+                    crate::pages::welcome::access::Place::Settings,
+                    cx,
+                ),
                 cx,
-            ),
-            cx,
-        )),
+            );
+            body.child(marks::mark(ws, SettingRow::Approvals, choices, cx))
+        }
         SettingsPage::Memory => match ws.settings.clone() {
             Some(settings) => body.child(list(
                 [
                     switch_line(
-                        "Memory",
-                        "What the agents remember between chats",
+                        ws,
+                        SettingRow::Memory,
                         settings.memory.enabled,
                         CoreSwitch::Memory,
                         cx,
                     ),
                     size_line(
-                        "Memory size",
-                        "Characters kept; every request carries them",
+                        ws,
+                        SettingRow::MemorySize,
                         settings.memory.max_chars,
                         (true, settings.memory.enabled),
                         cx,
                     ),
                     switch_line(
-                        "Work history",
-                        "A summary of past work in each project",
+                        ws,
+                        SettingRow::WorkHistory,
                         settings.work_history.enabled,
                         CoreSwitch::WorkHistory,
                         cx,
                     ),
                     size_line(
-                        "Work history size",
-                        "Characters kept for each project",
+                        ws,
+                        SettingRow::WorkHistorySize,
                         settings.work_history.max_chars,
                         (false, settings.work_history.enabled),
                         cx,
@@ -212,21 +211,24 @@ pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .child(list(
                     [
                         model_line(
-                            "Model for new chats",
+                            ws,
+                            SettingRow::Model,
                             "",
                             super::default_model::picker(ws, cx),
                             cx,
                         ),
                         model_line(
-                            "Effort",
-                            "How hard the model thinks",
+                            ws,
+                            SettingRow::Effort,
+                            SettingRow::Effort.hint(),
                             super::default_model::effort(ws, cx),
                             cx,
                         ),
                         context_line(ws, cx),
                         model_line(
-                            "Use a model by name",
-                            "For providers that don't list their models.",
+                            ws,
+                            SettingRow::ModelByName,
+                            SettingRow::ModelByName.hint(),
                             div()
                                 .flex()
                                 .items_center()
@@ -247,23 +249,17 @@ pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .child(super::providers::render(ws, cx))
 }
 
-fn model_line(label: &str, hint: &str, control: Div, cx: &App) -> Div {
-    let names = div()
+fn model_line(
+    ws: &Workspace,
+    row: SettingRow,
+    hint: &str,
+    control: Div,
+    cx: &mut Context<Workspace>,
+) -> Div {
+    let names = marks::names(ws, row, hint, cx)
         .flex_1()
-        .flex_basis(px(140.))
-        .min_w_0()
-        .child(div().body().child(label.to_owned()));
-    let names = if hint.is_empty() {
-        names
-    } else {
-        names.child(
-            div()
-                .small()
-                .text_color(cx.theme().muted_foreground)
-                .child(hint.to_owned()),
-        )
-    };
-    div()
+        .flex_basis(px(140.));
+    let line = div()
         .flex()
         .flex_wrap()
         .items_center()
@@ -272,7 +268,9 @@ fn model_line(label: &str, hint: &str, control: Div, cx: &App) -> Div {
         .px_4()
         .py_3()
         .child(names)
-        .child(control.flex_1().flex_basis(px(260.)).min_w_0())
+        .children(marks::reset(ws, row, cx))
+        .child(control.flex_1().flex_basis(px(260.)).min_w_0());
+    marks::mark(ws, row, line, cx)
 }
 
 /// How much of the model's window a request may fill: the model's own, or a fixed size.
@@ -296,14 +294,14 @@ fn context_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         limit => widgets::short(limit),
     };
     let hint = format!("{limit} tokens per request");
-    model_line("Context window", &hint, row, cx)
+    model_line(ws, SettingRow::ContextWindow, &hint, row, cx)
 }
 
 /// A size in characters as a few steps; one the config holds beside them shows as it is.
 /// Off while its feature is off, since the size then means nothing.
 fn size_line(
-    label: &'static str,
-    hint: &str,
+    ws: &Workspace,
+    row: SettingRow,
     current: usize,
     (memory, enabled): (bool, bool),
     cx: &mut Context<Workspace>,
@@ -313,9 +311,9 @@ fn size_line(
         sizes.push(current);
         sizes.sort_unstable();
     }
-    let mut row = div().flex().flex_row().gap_1();
+    let mut choices = div().flex().flex_row().gap_1();
     for size in sizes {
-        let button = Button::new(SharedString::from(format!("{label}-{size}")))
+        let button = Button::new(SharedString::from(format!("{row:?}-{size}")))
             .compact()
             // Whole thousands read as 2k, not 2.0k.
             .label(match size % 1000 {
@@ -323,13 +321,13 @@ fn size_line(
                 _ => widgets::short(size as u64),
             })
             .on_click(cx.listener(move |ws, _, _, cx| ws.set_chars(memory, size, cx)));
-        row = row.child(controls::choice(button, size == current, cx).disabled(!enabled));
+        choices = choices.child(controls::choice(button, size == current, cx).disabled(!enabled));
     }
     let hint = match enabled {
-        true => hint.to_owned(),
-        false => format!("{hint}. Switch it on to change the size"),
+        true => row.hint().to_owned(),
+        false => format!("{}. Switch it on to change the size", row.hint()),
     };
-    line(label, &hint, cx).child(row)
+    setting_hinted(ws, row, &hint, cx).child(choices)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -433,31 +431,27 @@ fn typed_limit(text: &str, (min, max): (u64, u64), name: &str) -> Result<u64, St
 
 /// The switch that serves this core to browsers on this machine, with its port.
 fn web_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    line(
-        "Serve the chats",
-        "Opens the chats in a browser on this machine, beside this window",
-        cx,
-    )
-    .child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap_2()
-            .child(
-                div()
-                    .meta()
-                    .text_color(cx.theme().muted_foreground)
-                    .child("Port"),
-            )
-            .child(div().w(px(84.)).child(Input::new(&ws.web_port))),
-    )
-    .child(
-        Switch::new("web-access")
-            .checked(ws.web.is_some())
-            .disabled(ws.web_busy)
-            .on_click(cx.listener(|ws, on: &bool, _, cx| ws.set_web(*on, cx))),
-    )
+    setting(ws, SettingRow::ServeChats, cx)
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .child(
+                    div()
+                        .meta()
+                        .text_color(cx.theme().muted_foreground)
+                        .child("Port"),
+                )
+                .child(div().w(px(84.)).child(Input::new(&ws.web_port))),
+        )
+        .child(
+            Switch::new("web-access")
+                .checked(ws.web.is_some())
+                .disabled(ws.web_busy)
+                .on_click(cx.listener(|ws, on: &bool, _, cx| ws.set_web(*on, cx))),
+        )
 }
 
 /// Whether the server listens for other devices too. Set before it starts; the hint
@@ -468,9 +462,9 @@ fn web_global_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             "Anyone on your network who holds the address can use your agents and files; \
              the traffic is not encrypted"
         }
-        false => "Off: only this machine. On: phones and computers on your network too",
+        false => SettingRow::OtherDevices.hint(),
     };
-    line("Other devices", hint, cx).child(
+    setting_hinted(ws, SettingRow::OtherDevices, hint, cx).child(
         Switch::new("web-global")
             .checked(ws.web_global)
             .disabled(ws.web_busy || ws.web.is_some())
@@ -530,14 +524,14 @@ fn web_address(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
 }
 
 pub(super) fn switch_line(
-    label: &'static str,
-    hint: &str,
+    ws: &Workspace,
+    row: SettingRow,
     on: bool,
     switch: CoreSwitch,
     cx: &mut Context<Workspace>,
 ) -> Div {
-    line(label, hint, cx).child(
-        Switch::new(label)
+    setting(ws, row, cx).child(
+        Switch::new(row.label())
             .checked(on)
             .on_click(cx.listener(move |ws, on: &bool, _, cx| ws.switch(switch.clone(), *on, cx))),
     )

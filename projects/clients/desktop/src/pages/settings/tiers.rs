@@ -2,7 +2,7 @@
 //! give the subagents it asks, each one of the connected providers' models or the chat's
 //! own. The core keeps them and says in the status which one lost its provider.
 
-use dusk_protocol::config::{ModelTier, TierState};
+use dusk_protocol::config::{ModelTier, SettingRow, TierState};
 use gpui_kit::{
     component::{
         ActiveTheme, IconName, Sizable,
@@ -13,7 +13,7 @@ use gpui_kit::{
     *,
 };
 
-use super::{line, list};
+use super::{list, setting};
 use crate::{ui::Type, workspace::Workspace};
 
 /// What an unset tier shows: the subagent answers on the model of the chat that asks.
@@ -36,10 +36,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 }
 
 fn row(ws: &Workspace, tier: ModelTier, state: &TierState, cx: &mut Context<Workspace>) -> Div {
-    let (label, hint) = match tier {
-        ModelTier::Strong => ("Strong", "Design, review and hard debugging"),
-        ModelTier::Default => ("Default", "Most of the work an agent hands off"),
-        ModelTier::Weak => ("Weak", "Mechanical work and read-only scouting"),
+    let row = match tier {
+        ModelTier::Strong => SettingRow::StrongModel,
+        ModelTier::Default => SettingRow::DefaultModel,
+        ModelTier::Weak => SettingRow::WeakModel,
     };
     let missing = state.chosen.as_deref().filter(|_| state.missing);
     let warning = cx.theme().warning;
@@ -51,7 +51,7 @@ fn row(ws: &Workspace, tier: ModelTier, state: &TierState, cx: &mut Context<Work
             "{provider} is not connected, so the chat's model answers"
         ))
     });
-    line(label, hint, cx).child(
+    setting(ws, row, cx).child(
         div()
             .flex()
             .flex_col()

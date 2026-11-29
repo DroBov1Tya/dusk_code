@@ -1,21 +1,24 @@
 //! Settings > Advanced: logs, traces and what a chat records, in titled groups.
 
-use dusk_protocol::{client::Switch as CoreSwitch, config::Settings};
+use dusk_protocol::{
+    client::Switch as CoreSwitch,
+    config::{SettingRow, Settings},
+};
 use gpui_kit::{
     component::{button::Button, input::Input},
     *,
 };
 
 use super::behavior::switch_line;
-use super::{group, line};
+use super::{group, setting_hinted};
 use crate::workspace::Workspace;
 
 pub(super) fn groups(ws: &Workspace, settings: &Settings, cx: &mut Context<Workspace>) -> [Div; 3] {
     let logging = group(
         "Logging",
         [switch_line(
-            "Log files",
-            "Written on this machine only. Off, no traces are sent either",
+            ws,
+            SettingRow::LogFiles,
             settings.logging,
             CoreSwitch::Logging,
             cx,
@@ -28,7 +31,7 @@ pub(super) fn groups(ws: &Workspace, settings: &Settings, cx: &mut Context<Works
     };
     let telemetry = group(
         "Telemetry",
-        [line("Traces", &sent, cx)
+        [setting_hinted(ws, SettingRow::Traces, &sent, cx)
             .child(div().w(px(240.)).child(Input::new(&ws.traces_input)))
             .child(
                 Button::new("traces-save")
@@ -43,15 +46,15 @@ pub(super) fn groups(ws: &Workspace, settings: &Settings, cx: &mut Context<Works
         "Thread record",
         [
             switch_line(
-                "Keep reasoning",
-                "Chats keep the model's reasoning and tool calls. Off, only its answers",
+                ws,
+                SettingRow::KeepReasoning,
                 settings.record_reasoning,
                 CoreSwitch::RecordReasoning,
                 cx,
             ),
             switch_line(
-                "Record file changes",
-                "Files a command changes are noted with their diffs, for the changes list",
+                ws,
+                SettingRow::RecordChanges,
                 settings.record_changes,
                 CoreSwitch::RecordChanges,
                 cx,

@@ -8,7 +8,11 @@ pub mod arbiter;
 mod behavior;
 pub mod compaction;
 mod default_model;
+pub mod find;
 pub use behavior::LimitEdit;
+pub use find::SettingsFind;
+mod marks;
+pub use marks::{setting, setting_hinted};
 mod limits;
 pub mod providers;
 mod secrets;
@@ -71,9 +75,16 @@ fn glyph(page: SettingsPage) -> Option<Glyph> {
     })
 }
 
+/// Whether the menu lists the page: this app has it, and Plugins only while a plugin adds
+/// settings.
+fn listed(ws: &Workspace, page: SettingsPage) -> bool {
+    glyph(page).is_some() && (page != SettingsPage::Plugins || crate::plugins::any_settings(ws))
+}
+
 pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
     ws.token_box.settle(window, cx);
     ws.repositories.settle(window, cx);
+    ws.settings_find.settle(window, cx);
     let theme = cx.theme();
     let (border, muted) = (theme.border, theme.muted_foreground);
     let menu_width = if window.viewport_size().width < px(1200.) {
@@ -91,8 +102,17 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .pt_4()
         .border_r_1()
         .border_color(border);
+    let (field, found) = find::field(ws, cx);
+    menu = menu.child(field);
     let plugins = crate::plugins::any_settings(ws);
-    for (index, group) in SettingsGroup::ALL.into_iter().enumerate() {
+    let groups = match found {
+        Some(found) => {
+            menu = menu.child(found);
+            &[][..]
+        }
+        None => &SettingsGroup::ALL[..],
+    };
+    for (index, group) in groups.iter().copied().enumerate() {
         menu = menu.child(
             div()
                 .px_2()
@@ -125,12 +145,15 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 )
                 .on_click(cx.listener(move |ws, _, _, cx| {
                     ws.settings_page = page;
+                    ws.settings_find.focus = None;
+                    ws.settings_find.confirm = None;
                     ws.load_page(page, cx);
                     cx.notify();
                 }))
         }));
     }
     let page = ws.settings_page;
+    let reset = marks::page_reset(ws, page, cx);
     let body = match page {
         SettingsPage::Models => behavior::llm(ws, cx),
         SettingsPage::Voice => {
@@ -159,6 +182,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .min_w_0()
             .h_full()
             .overflow_y_scroll()
+            .track_scroll(&ws.settings_find.scroll)
             .child(
                 // A reading width in the middle of the page, not a strip along its left.
                 div()
@@ -169,7 +193,16 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     .flex()
                     .flex_col()
                     .gap_4()
-                    .child(crate::ui::page_title(page.label(), page.about(), cx))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_start()
+                            .justify_between()
+                            .gap_4()
+                            .child(crate::ui::page_title(page.label(), page.about(), cx))
+                            .children(reset),
+                    )
                     .child(body),
             ),
     )

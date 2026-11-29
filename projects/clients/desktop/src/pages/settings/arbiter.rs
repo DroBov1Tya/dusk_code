@@ -1,6 +1,6 @@
 //! Auto mode's arbiter on the Safety page: the model it judges on and its review prompt.
 
-use dusk_protocol::config::{Arbiter, MAX_ARBITER_PROMPT_CHARS};
+use dusk_protocol::config::{Arbiter, MAX_ARBITER_PROMPT_CHARS, SettingRow};
 use gpui_kit::{
     component::{
         ActiveTheme,
@@ -10,7 +10,7 @@ use gpui_kit::{
     *,
 };
 
-use super::{line, list};
+use super::{list, marks, setting};
 use crate::{ui::Type, workspace::Workspace};
 
 pub struct ArbiterForm {
@@ -56,18 +56,27 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .gap_3()
         .child(div().font_weight(FontWeight::MEDIUM).child("Auto mode"))
         .child(list(
-            [
-                line("Model", "Judges the approvals; empty uses the chat's", cx)
-                    .child(div().w(px(240.)).child(Input::new(&ws.arbiter.model))),
-            ],
+            [setting(ws, SettingRow::ArbiterModel, cx)
+                .child(div().w(px(240.)).child(Input::new(&ws.arbiter.model)))],
             cx,
         ))
-        .child(
+        .child(marks::mark(
+            ws,
+            SettingRow::ArbiterPrompt,
             div()
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(div().small().child("Review prompt"))
+                .rounded_lg()
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .child(marks::names(ws, SettingRow::ArbiterPrompt, "", cx))
+                        .children(marks::reset(ws, SettingRow::ArbiterPrompt, cx)),
+                )
                 .child(div().small().text_color(muted).child(format!(
                     "Guides the judgment only; it cannot widen what the approval mode \
                              allows. Unclear answers go to you. Up to \
@@ -92,7 +101,8 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                                 .on_click(cx.listener(|ws, _, _, cx| ws.save_arbiter(true, cx))),
                         ),
                 ),
-        )
+            cx,
+        ))
 }
 
 impl Workspace {

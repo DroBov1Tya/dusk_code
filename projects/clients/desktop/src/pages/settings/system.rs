@@ -156,12 +156,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .label("Check again")
                     .on_click(cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Updates, cx))),
             ),
-            line(
-                "Dev builds",
-                "Every build of the main branch, before it is released",
-                cx,
-            )
-            .child(
+            super::setting(ws, dusk_protocol::config::SettingRow::DevBuilds, cx).child(
                 gpui_kit::component::switch::Switch::new("update-dev")
                     .checked(dev)
                     .on_click(cx.listener(|ws, on: &bool, _, cx| ws.set_channel(*on, cx))),

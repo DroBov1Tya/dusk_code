@@ -189,6 +189,8 @@ pub struct Workspace {
     pub todo_done_open: bool,
     pub modal: Option<Modal>,
     pub settings_page: SettingsPage,
+    /// The settings search, and the row a hit lit.
+    pub settings_find: crate::pages::settings::SettingsFind,
     pub font_search: Entity<InputState>,
     /// The machine's font families, read once.
     pub fonts: Vec<String>,
