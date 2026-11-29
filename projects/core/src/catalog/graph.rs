@@ -44,6 +44,8 @@ const MAX_DEPTH: usize = 8;
 const MAX_NODES: usize = 1000;
 /// The most files a node's window lists.
 const MAX_FILES: usize = 50;
+/// The most folder entries read to find them, so a huge data tree is not walked whole.
+const MAX_VISITED: usize = 5000;
 /// Folders that hold dependencies or build output, never nodes, and can be huge.
 const SKIPPED: [&str; 6] = [
     "node_modules",
@@ -336,15 +338,22 @@ pub fn read_node_text(directory: &Path, file: &str, name: &str) -> Result<NodeTe
 }
 
 /// The other files of a node's folder, relative to it and sorted: never through a link,
-/// never into a nested node's folder or a skipped one, at most `MAX_FILES`.
+/// never into a nested node's folder or a skipped one, at most `MAX_FILES` of the first
+/// `MAX_VISITED` entries.
 fn files(directory: &Path, file: &str, name: &str) -> Vec<String> {
     let mut found = Vec::new();
+    let mut visited = 0;
     let mut folders = vec![(directory.join(name), String::new(), 0)];
     while let Some((folder, prefix, depth)) = folders.pop() {
         let Ok(entries) = fs::read_dir(&folder) else {
             continue;
         };
         for entry in entries.flatten() {
+            visited += 1;
+            if visited > MAX_VISITED {
+                folders.clear();
+                break;
+            }
             let Ok(kind) = entry.file_type() else {
                 continue;
             };
