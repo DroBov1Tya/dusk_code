@@ -267,6 +267,7 @@ async fn an_edit_is_for_a_task_nobody_started() {
         after: Some(vec![ids[1].clone()]),
         tier: Some(dusk_protocol::config::ModelTier::Strong),
         effort: Some(dusk_protocol::model::Effort::High),
+        isolated: None,
     };
     let edited = state.edit_plan_task(LEAD, &ids[0], &edit).await.unwrap();
     assert_eq!(edited.description, "other words");

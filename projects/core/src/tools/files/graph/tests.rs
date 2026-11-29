@@ -294,6 +294,7 @@ async fn a_member_records_only_the_files_of_its_task() {
         owner: "m1",
         at_once: 4,
         model: None,
+        isolated: false,
         now: 1,
     };
     state

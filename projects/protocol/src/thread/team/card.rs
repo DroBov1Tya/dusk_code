@@ -54,6 +54,13 @@ pub fn task_card(tasks: &[Task], task_id: &str) -> Option<TaskCard> {
         ("Acceptance", task.acceptance.trim().to_owned()),
         ("Files", task.files.join(", ")),
     ]);
+    if let Some(branch) = &task.branch {
+        let mut value = format!("{} \u{00B7} {}", branch.name, branch.word());
+        if !branch.note.trim().is_empty() {
+            value.push_str(&format!(": {}", branch.note.trim()));
+        }
+        fields.push(("Branch", value));
+    }
     fields.push((
         "Gate",
         match &task.gate {

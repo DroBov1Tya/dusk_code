@@ -132,6 +132,7 @@ impl Fixture {
             owner,
             at_once: 8,
             model: None,
+            isolated: false,
             now: timestamp(),
         };
         self.state.claim_task(LEAD, task, claim).await.unwrap();
@@ -204,8 +205,9 @@ async fn the_plan_form_costs_what_the_design_says() {
     let f = fixture("plan_bytes").await;
     let plan = spec_bytes(&f.tasks, &f.context);
     // `tier` and `effort` per task: 263 bytes more than before them; editing any field,
-    // several ids at once and retrying in place: 167 more.
-    assert_eq!(plan, (5, 1663, 905));
+    // several ids at once and retrying in place: 167 more; a branch of its own for a
+    // task, and as the team's default: 293 more.
+    assert_eq!(plan, (5, 1897, 964));
     let main = ToolContext {
         config: tool_context_with(&f.context.scope, "limits:\n  plan_graph: true\n").config,
         ..f.context.clone()
@@ -214,7 +216,7 @@ async fn the_plan_form_costs_what_the_design_says() {
     let growth = (plan.0 + plan.1 + plan.2) - (board.0 + board.1 + board.2);
     println!("board {board:?}, plan {plan:?}, growth {growth}");
     assert_eq!(board.0 + board.1 + board.2, 1274);
-    assert_eq!(growth, 1299);
+    assert_eq!(growth, 1592);
 }
 
 fn seven() -> Value {
@@ -846,6 +848,7 @@ impl TeamRunner for Recorder {
         &'a self,
         _lead: &'a str,
         _goal: &'a str,
+        _isolate: Option<bool>,
         _progress: Option<crate::tools::Progress>,
     ) -> BoxFuture<'a, super::team::Started> {
         *self.runs.lock() += 1;
@@ -937,7 +940,8 @@ async fn a_task_needs_accept_and_files_and_tasks_at_once_share_none() {
         { "key": "b", "text": "two", "accept": "x", "files": ["src/main.rs"] }] });
     assert_eq!(
         refused(shared).await,
-        "task a and task b share src/main.rs; give it to one, or put one after the other"
+        "task a and task b share src/main.rs; give it to one, put one after the other, or set \
+         isolated on both"
     );
     assert!(f.ids().await.is_empty());
     // One after the other may share; a scout needs no files.

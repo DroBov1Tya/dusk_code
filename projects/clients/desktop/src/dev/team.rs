@@ -55,6 +55,7 @@ fn plan() -> Vec<Made> {
             "backend-engineer",
             true,
             json!({ "depends_on": ["t1"], "files": ["src/entry.rs"],
+                    "branch": { "name": "agent/team-entry", "merge": "merged" },
                     "gate": { "kind": "command", "command": "cargo test -p cache" },
                     "result": "Status: done\nResult: Entry carries a deadline (src/entry.rs)\n\
                                Checked: cargo test -p cache, 14 passed\n\
@@ -68,6 +69,8 @@ fn plan() -> Vec<Made> {
             "backend-engineer",
             true,
             json!({ "depends_on": ["t2"], "files": ["src/cache.rs"],
+                    "branch": { "name": "agent/team-cache", "merge": "conflict",
+                                "note": "its merge conflicts in src/cache.rs" },
                     "brief": "get() compares the deadline with the clock and removes an entry past it.",
                     "acceptance": "Reading an expired key returns None and frees it",
                     "gate": { "kind": "command", "command": "cargo test -p cache" },
@@ -298,7 +301,7 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             result: dusk_protocol::tools::ToolResult::text("The team started.".into()),
         });
         for task in &tasks {
-            chat.apply(ThreadEvent::TaskChanged(task.clone()));
+            chat.apply(ThreadEvent::TaskChanged(Box::new(task.clone())));
         }
         for made in made.iter().filter(|made| made.owned) {
             // The core announces each member as it gives it its task.

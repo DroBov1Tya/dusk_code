@@ -99,6 +99,7 @@ fn legal(from: From, mv: Move, task: &mut PlanTask) -> bool {
             task.lease_until = lease;
             task.attempts += 1;
             task.model = Some("model-a".to_owned());
+            task.isolated = Some(false);
         }
         (From::Claimed, Move::Start { owner: true }) => task.status = Running,
         (From::Claimed | From::Running, Move::Renew { owner: true }) => {

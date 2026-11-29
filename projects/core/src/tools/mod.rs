@@ -11,7 +11,7 @@ mod builtin;
 mod computer;
 pub mod console;
 mod files;
-mod git;
+pub(crate) mod git;
 mod harness;
 pub mod mcp;
 mod registry;

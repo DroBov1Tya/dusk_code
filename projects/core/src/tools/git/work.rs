@@ -21,7 +21,7 @@ const MAX_LISTED: usize = 20;
 const LEFT_BEHIND: &str = "Work left uncommitted when the branch was abandoned";
 
 /// What git needs of a folder; the rest of a project does not matter to it.
-pub(super) fn folder(dir: &Path) -> Project {
+pub(crate) fn folder(dir: &Path) -> Project {
     Project {
         id: String::new(),
         name: String::new(),
@@ -101,7 +101,7 @@ pub async fn start(
 
 /// `agent/<name>`, the name cut to plain characters, or the thread's own when none
 /// is given; a number is added while git has the name already.
-fn free_name(name: Option<&str>, thread_id: &str, taken: &[String]) -> Result<String> {
+pub(crate) fn free_name(name: Option<&str>, thread_id: &str, taken: &[String]) -> Result<String> {
     let wanted = name.unwrap_or(thread_id);
     let mut slug: String = wanted
         .chars()
@@ -326,7 +326,7 @@ async fn ready_for_merge(origin: &Path, base: &str) -> Result<()> {
 
 /// The error of a merge into `origin` that did not finish, with whether the folder is
 /// left mid-merge: one is aborted when it can be, and said plainly when it cannot.
-async fn merge_failed(origin: &Path, error: anyhow::Error) -> anyhow::Error {
+pub(crate) async fn merge_failed(origin: &Path, error: anyhow::Error) -> anyhow::Error {
     if !git::merging(origin).await {
         return error.context(format!(
             "the merge failed; {} is not mid-merge",
@@ -617,7 +617,7 @@ async fn top(dir: &Path) -> Result<PathBuf> {
 
 /// Whether a file still has the lines git marks a conflict with. A file that cannot be
 /// read, such as one deleted on a side, has none.
-fn has_markers(path: &Path) -> bool {
+pub(crate) fn has_markers(path: &Path) -> bool {
     std::fs::read(path).is_ok_and(|bytes| {
         String::from_utf8_lossy(&bytes)
             .lines()
@@ -625,7 +625,7 @@ fn has_markers(path: &Path) -> bool {
     })
 }
 
-async fn conflicts(dir: &Path) -> Result<Vec<String>> {
+pub(crate) async fn conflicts(dir: &Path) -> Result<Vec<String>> {
     Ok(git::info(&folder(&top(dir).await?))
         .await?
         .changes
@@ -635,7 +635,7 @@ async fn conflicts(dir: &Path) -> Result<Vec<String>> {
         .collect())
 }
 
-fn listed(files: &[String]) -> String {
+pub(crate) fn listed(files: &[String]) -> String {
     let mut shown: Vec<&str> = files.iter().take(MAX_LISTED).map(String::as_str).collect();
     let more = files.len().saturating_sub(MAX_LISTED);
     let more = format!("and {more} more");

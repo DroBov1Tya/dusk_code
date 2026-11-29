@@ -58,6 +58,7 @@ pub fn claim(owner: &str) -> Claim<'_> {
         owner,
         at_once: 8,
         model: Some("model-a"),
+        isolated: false,
         now: NOW,
     }
 }

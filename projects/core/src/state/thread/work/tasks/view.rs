@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use dusk_protocol::thread::{
-    PLAN_PAGE_DONE, PlanCounts, PlanPage, Task, TaskItem, TaskOwner, TaskStatus,
+    PLAN_PAGE_DONE, PlanCounts, PlanPage, Task, TaskBranch, TaskItem, TaskOwner, TaskStatus,
 };
 use sqlx::{Row, SqliteConnection};
 
@@ -188,7 +188,9 @@ fn task_from(task: PlanTask, items: Vec<TaskItem>, owner: Option<TaskOwner>, use
         attempts: task.attempts,
         reworks: task.reworks,
         retries: task.retries,
-        waits_on: task.waits_on.map(waits_on),
+        // A wait for the core's merge is no shape an older client knows: the branch
+        // says it.
+        waits_on: task.waits_on.and_then(waits_on),
         note: task.note,
         model: task.model,
         steps: used.steps,
@@ -198,6 +200,13 @@ fn task_from(task: PlanTask, items: Vec<TaskItem>, owner: Option<TaskOwner>, use
         duty: task.duty,
         review_of: task.review_of,
         skipped: task.skipped,
+        branch: task.branch.map(|name| {
+            Box::new(TaskBranch {
+                name,
+                merge: task.merge,
+                note: task.merge_note,
+            })
+        }),
     }
 }
 
@@ -213,14 +222,15 @@ fn status(status: PlanStatus) -> TaskStatus {
     }
 }
 
-fn waits_on(waits: WaitsOn) -> dusk_protocol::thread::WaitsOn {
+fn waits_on(waits: WaitsOn) -> Option<dusk_protocol::thread::WaitsOn> {
     use dusk_protocol::thread::WaitsOn as Shown;
-    match waits {
+    Some(match waits {
         WaitsOn::Task(id) => Shown::Task(id),
         WaitsOn::Message(id) => Shown::Message(id),
         WaitsOn::Lead => Shown::Lead,
         WaitsOn::Review(id) => Shown::Review(id),
-    }
+        WaitsOn::Merge => return None,
+    })
 }
 
 /// The steps of each task, in order, by task id.

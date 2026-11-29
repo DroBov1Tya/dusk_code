@@ -42,6 +42,7 @@ pub struct TaskArguments {
     pub kind: Option<String>,
     pub tier: Option<ModelTier>,
     pub effort: Option<Effort>,
+    pub isolated: Option<bool>,
 }
 
 impl TaskArguments {
@@ -103,6 +104,7 @@ pub async fn new_tasks(
             files: parts.files.unwrap_or_default(),
             tier: entry.tier,
             effort: entry.effort,
+            isolated: entry.isolated,
         });
     }
     refuse_shared_files(&tasks, &labels, &reach)?;
@@ -116,11 +118,15 @@ pub async fn new_tasks(
 
 /// Two tasks of one add that share a file and could run at once: neither is `after` the
 /// other through the keys of the add. The claim would hold one back anyway; refused here,
-/// the lead decides which order it is.
+/// the lead decides which order it is. Two tasks each `isolated` work in worktrees of
+/// their own and may share files: their merges come one after the other.
 fn refuse_shared_files(tasks: &[NewTask], labels: &[String], reach: &[Vec<bool>]) -> Result<()> {
     for (first, mine) in tasks.iter().enumerate() {
         for (second, theirs) in tasks.iter().enumerate().skip(first + 1) {
             if reach[first][second] || reach[second][first] {
+                continue;
+            }
+            if mine.isolated == Some(true) && theirs.isolated == Some(true) {
                 continue;
             }
             let shared = mine.files.entries().iter().find_map(|entry| {
@@ -139,7 +145,8 @@ fn refuse_shared_files(tasks: &[NewTask], labels: &[String], reach: &[Vec<bool>]
             });
             if let Some(path) = shared {
                 bail!(
-                    "{} and {} share {}; give it to one, or put one after the other",
+                    "{} and {} share {}; give it to one, put one after the other, or set \
+                     isolated on both",
                     labels[first],
                     labels[second],
                     plain(path, 80)
@@ -211,6 +218,7 @@ pub async fn task_edit(
         files: parts.files,
         tier: entry.tier,
         effort: entry.effort,
+        isolated: entry.isolated,
     })
 }
 

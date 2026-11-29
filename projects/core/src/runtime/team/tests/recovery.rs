@@ -65,6 +65,7 @@ async fn a_stop_between_the_claim_and_the_card_delivers_the_card_once() {
         owner: &made,
         at_once: 3,
         model: None,
+        isolated: false,
         now,
     };
     rig.state().claim_task(&rig.lead, &id, claim).await.unwrap();
@@ -97,6 +98,7 @@ async fn a_claimed_task_nobody_works_on_reopens_when_its_lease_runs_out() {
         owner: &made,
         at_once: 3,
         model: None,
+        isolated: false,
         now: now - crate::state::LEASE_MS - 1_000,
     };
     rig.state().claim_task(&rig.lead, &id, claim).await.unwrap();
@@ -126,6 +128,7 @@ async fn stopped_after_the_turn(rig: &Rig, outcome: TurnOutcome) -> (String, Str
         owner: &made,
         at_once: 3,
         model: None,
+        isolated: false,
         now: timestamp_ms().unwrap(),
     };
     let claimed = state.claim_task(&rig.lead, &id, claim).await.unwrap();
@@ -204,6 +207,7 @@ async fn an_end_cut_off_before_its_work_was_returned_is_finished() {
         owner: &made,
         at_once: 3,
         model: None,
+        isolated: false,
         now,
     };
     rig.state().claim_task(&rig.lead, &id, claim).await.unwrap();

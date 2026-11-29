@@ -493,7 +493,7 @@ fn a_conversation_reads_the_same_from_history_and_live() {
         ThreadEvent::Idle,
         // The team gives a task out, its member works and hands it in: nothing of it is
         // an item but the member's line, which history names the same way.
-        ThreadEvent::TaskChanged(plan_task("t1", TaskStatus::Claimed)),
+        ThreadEvent::TaskChanged(Box::new(plan_task("t1", TaskStatus::Claimed))),
         member_started("member1", "t1"),
         ThreadEvent::Subagent {
             thread_id: "member1".into(),
@@ -503,7 +503,7 @@ fn a_conversation_reads_the_same_from_history_and_live() {
             thread_id: "member1".into(),
             event: Box::new(ThreadEvent::Idle),
         },
-        ThreadEvent::TaskChanged(plan_task("t1", TaskStatus::Review)),
+        ThreadEvent::TaskChanged(Box::new(plan_task("t1", TaskStatus::Review))),
         ThreadEvent::Team(team(&[("member1", "t1", TaskStatus::Review)])),
         ThreadEvent::FromAgent(handed_in),
     ];

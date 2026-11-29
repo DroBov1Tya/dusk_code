@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use super::{Arrow, Edge, EdgeTone, Ends, Rect, across, arc};
-use crate::thread::{GoalCheck, Task, TaskDuty, TaskStatus, WaitsOn};
+use crate::thread::{GoalCheck, Task, TaskBranch, TaskDuty, TaskMerge, TaskStatus, WaitsOn};
 
 /// A plan of more tasks than this folds its done waves.
 pub const FOLD_PAST: usize = 40;
@@ -52,6 +52,8 @@ pub struct TaskNode {
     pub skipped: bool,
     /// The core's completeness check at the end.
     pub critic: bool,
+    /// Its own branch and where its merge stands, when the lead isolated it.
+    pub branch: Option<Box<TaskBranch>>,
     pub rect: Rect,
 }
 
@@ -177,8 +179,13 @@ pub fn task_word(task: &Task) -> &'static str {
             Some(WaitsOn::Lead) => "asks the lead",
             _ => "blocked",
         },
-        TaskStatus::Review if task.gate == Some(GoalCheck::UserConfirmation) => "confirm",
-        TaskStatus::Review => "in review",
+        TaskStatus::Review => match task.branch.as_ref().and_then(|branch| branch.merge) {
+            Some(TaskMerge::Conflict) => "conflict",
+            Some(TaskMerge::Held) => "asks the lead",
+            Some(TaskMerge::Waiting) => "merging",
+            _ if task.gate == Some(GoalCheck::UserConfirmation) => "confirm",
+            _ => "in review",
+        },
         TaskStatus::Done => "done",
         TaskStatus::Failed => "failed",
     }
@@ -370,6 +377,7 @@ fn node(tasks: &[Task], at: usize, wave: usize, rect: Rect) -> TaskNode {
         review: task.review_word(tasks),
         skipped: task.skipped,
         critic: task.duty == TaskDuty::Critic,
+        branch: task.branch.clone(),
         rect,
     }
 }

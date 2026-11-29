@@ -65,6 +65,55 @@ pub struct Task {
     pub review_of: Option<String>,
     /// The lead gave it up: it failed or was blocked, and no longer holds the next wave.
     pub skipped: bool,
+    /// The branch it works on in a worktree of its own, when the lead isolated it. Boxed:
+    /// most tasks have none, and a task rides in events.
+    pub branch: Option<Box<TaskBranch>>,
+}
+
+/// The branch of an isolated task: its member works in a worktree of its own, and the
+/// core merges the branch back once the task passes.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskBranch {
+    /// Such as `agent/team-77aa01bc`.
+    pub name: String,
+    /// `None` while the work goes on.
+    pub merge: Option<TaskMerge>,
+    /// Why a merge waits for the lead: the conflicting files, or what stopped it.
+    #[serde(default)]
+    pub note: String,
+}
+
+/// Where the merge of an isolated task's branch stands.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskMerge {
+    /// The task passed; the core merges it, after the user's yes unless in full access.
+    Waiting,
+    /// The branch conflicts with the one it merges into; the lead decides.
+    Conflict,
+    /// The merge could not run, such as when the user said no; the lead decides.
+    Held,
+    /// Merged into the branch it was made from.
+    Merged,
+}
+
+impl TaskMerge {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Conflict => "conflict",
+            Self::Held => "held",
+            Self::Merged => "merged",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        [Self::Waiting, Self::Conflict, Self::Held, Self::Merged]
+            .into_iter()
+            .find(|merge| merge.name() == text)
+    }
 }
 
 /// What a task of a plan is for.
@@ -152,6 +201,8 @@ struct TaskFields {
     review_of: Option<String>,
     #[serde(default)]
     skipped: bool,
+    #[serde(default)]
+    branch: Option<Box<TaskBranch>>,
 }
 
 impl TryFrom<TaskFields> for Task {
@@ -195,6 +246,7 @@ impl TryFrom<TaskFields> for Task {
             duty: fields.duty,
             review_of: fields.review_of,
             skipped: fields.skipped,
+            branch: fields.branch,
         })
     }
 }

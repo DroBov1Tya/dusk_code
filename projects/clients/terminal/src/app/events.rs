@@ -181,8 +181,8 @@ impl App {
                     .iter_mut()
                     .find(|known| known.task_id == task.task_id)
                 {
-                    Some(known) => *known = task,
-                    None => self.tasks.push(task),
+                    Some(known) => *known = *task,
+                    None => self.tasks.push(*task),
                 }
                 self.overview_stale = true;
             }

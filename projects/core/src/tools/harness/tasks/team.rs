@@ -27,11 +27,13 @@ pub trait TeamRunner: Send + Sync {
     /// Starts the team of the plan toward `goal`, or goes on with the one running; a
     /// second call with a team running changes nothing, since a restart runs it again. In
     /// a mode that asks for each command, the user is asked once, through `progress`, to
-    /// allow the plan's gate commands.
+    /// allow the plan's gate commands. `isolate` sets whether each task works on a
+    /// branch of its own unless it says otherwise; `None` keeps the last setting.
     fn run<'a>(
         &'a self,
         lead: &'a str,
         goal: &'a str,
+        isolate: Option<bool>,
         progress: Option<Progress>,
     ) -> BoxFuture<'a, Started>;
 
@@ -59,6 +61,7 @@ impl TeamRunner for NoTeam {
         &'a self,
         _lead: &'a str,
         _goal: &'a str,
+        _isolate: Option<bool>,
         _progress: Option<Progress>,
     ) -> BoxFuture<'a, Started> {
         Box::pin(async { anyhow::bail!(NOT_BUILT) })

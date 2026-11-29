@@ -74,7 +74,7 @@ impl Workspace {
     pub fn plan_heard(&mut self, thread_id: &str, event: &ThreadEvent, cx: &mut Context<Self>) {
         let tasks = match event {
             ThreadEvent::Tasks(tasks) => tasks.as_slice(),
-            ThreadEvent::TaskChanged(task) => std::slice::from_ref(task),
+            ThreadEvent::TaskChanged(task) => std::slice::from_ref(&**task),
             _ => return,
         };
         if self.shown.as_deref() == Some(thread_id) {

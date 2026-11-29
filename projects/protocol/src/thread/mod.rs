@@ -55,8 +55,8 @@ pub use proposal::{
 pub use suggestion::{SUGGEST_NEXT_TOOL, SUGGESTION_CHARS, SuggestNext, Suggestion};
 pub use summary::{Found, Thread};
 pub use task::{
-    PLAN_PAGE_DONE, PlanCounts, PlanPage, Task, TaskDuty, TaskItem, TaskOwner, TaskStatus, WaitsOn,
-    current_task,
+    PLAN_PAGE_DONE, PlanCounts, PlanPage, Task, TaskBranch, TaskDuty, TaskItem, TaskMerge,
+    TaskOwner, TaskStatus, WaitsOn, current_task,
 };
 pub use team::{
     GENERAL_ROLE, Joining, KnownAgent, MAX_TEAM_AT_ONCE, MAX_TEAM_MEMBERS, MemberRow, TaskCard,
