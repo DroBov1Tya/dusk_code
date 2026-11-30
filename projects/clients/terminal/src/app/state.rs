@@ -60,6 +60,8 @@ pub struct App {
     /// The shown tab, by index into `tabs`.
     pub tab: usize,
     pub tab_hits: Vec<TabHit>,
+    /// The tab, by place on the strip, whose close waits for `y` as its chat works.
+    pub closing: Option<usize>,
     pub focus: Focus,
     pub panel: Option<Panel>,
     pub activity: Activity,
@@ -244,6 +246,7 @@ impl App {
             tabs: vec![Tab::default()],
             tab: 0,
             tab_hits: Vec::new(),
+            closing: None,
             focus: Focus::Input,
             panel: None,
             activity: Activity::Idle,

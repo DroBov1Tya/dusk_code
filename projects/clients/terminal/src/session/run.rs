@@ -50,6 +50,7 @@ pub async fn run(
     client: &mut Client,
     mut terminal: DefaultTerminal,
     thread: Option<String>,
+    tabs_file: PathBuf,
 ) -> Result<()> {
     let status = client.status.borrow_and_update().clone();
     let mut app = App::new(status.clone());
@@ -58,8 +59,10 @@ pub async fn run(
     let mut open = None;
     let mut held = Held::new();
     let mut seen = super::seen::Seen::default();
+    let mut saved_tabs = super::saved_tabs::SavedTabs::new(tabs_file);
+    tabs::restore(client, &mut app, &mut open, &mut held, saved_tabs.read()).await;
     if let Some(thread_id) = thread {
-        open = Some(OpenThread::resume(client, &mut app, &thread_id).await?);
+        tabs::open_asked(client, &mut app, &mut open, &mut held, thread_id).await?;
     }
     // Shipped files follow the build; a local edit to one is replaced, so say which.
     let updated = &status.updated_builtin;
@@ -220,6 +223,7 @@ pub async fn run(
             send(client, &mut app, &mut open, text, false).await;
         }
         tabs::tend(client, &mut app, &mut held).await;
+        saved_tabs.keep(app.saved_tabs());
         seen.mark(client, app.thread_id.as_deref()).await;
         let working = app.is_busy() || app.agents_at_work() || app.tabs_working();
         terminal_status.update(working);

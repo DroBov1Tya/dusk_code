@@ -44,11 +44,11 @@ pub fn stars(frame: &mut Frame, area: Rect, sparse: u64, turn: Option<usize>) {
             if !seed.is_multiple_of(sparse) {
                 continue;
             }
-            // Air on both sides, so a star never sits between two words.
+            // Air on both sides, so a star never sits between two words, nor on a tab.
             let clear = (x.saturating_sub(2)..=x + 2).all(|near| {
                 buffer
                     .cell((near, y))
-                    .is_none_or(|cell| cell.symbol() == " ")
+                    .is_none_or(|cell| cell.symbol() == " " && cell.bg == Color::Reset)
             });
             if !clear {
                 continue;

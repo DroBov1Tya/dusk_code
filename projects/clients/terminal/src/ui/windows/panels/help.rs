@@ -41,15 +41,26 @@ pub const KEYS: &[(&str, &str)] = &[
     ("PgUp / PgDn", "scroll the transcript; wheel works too"),
     ("Shift+PgUp/Dn", "scroll subagent cards"),
     ("Alt+PgUp/Dn", "scroll MCP tools"),
-    ("Ctrl+T", "threads, with a preview of each"),
+    (
+        "Ctrl+L",
+        "threads, with a preview of each; t opens one in a new tab",
+    ),
     ("Ctrl+N", "new thread"),
     (
-        "Alt+T / Alt+W",
-        "a new tab; close this tab, its thread goes on",
+        "Ctrl+T, Alt+T",
+        "a new tab, at most 5; the + on the top line too",
     ),
     (
-        "Alt+Left/Right",
-        "the previous or next tab; Alt+1..9 one by number, a click too",
+        "Ctrl+W, Alt+W",
+        "close this tab; its thread goes on, y confirms while it works",
+    ),
+    (
+        "Ctrl+PgUp/PgDn",
+        "the previous or next tab; Alt+Left/Right too",
+    ),
+    (
+        "Alt+1..5",
+        "a tab by number; a click shows it, x or a middle click closes it",
     ),
     ("Ctrl+O", "settings categories"),
     (

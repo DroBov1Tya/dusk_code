@@ -75,6 +75,11 @@ async fn main() -> Result<()> {
     cli::resources::ensure().await;
     // Started before the screen is taken, so a first-start message stays readable.
     let hello = Hello::new(session::THREAD_SOURCE);
+    // The open tabs are kept beside the database they name threads of.
+    let tabs_file = state_db
+        .clone()
+        .unwrap_or_else(|| paths.state_db())
+        .with_extension("tui-tabs");
     let hub = dusk_core::app::start_hub(paths, state_db).await?;
     let mut client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
     let web = match web {
@@ -86,7 +91,7 @@ async fn main() -> Result<()> {
         None => None,
     };
     let terminal = host::terminal::enter()?;
-    let result = session::run(&mut client, terminal, thread).await;
+    let result = session::run(&mut client, terminal, thread, tabs_file).await;
     host::terminal::leave();
     // Browsers go first, so none of them calls a core that has stopped.
     if let Some(server) = web {

@@ -171,6 +171,8 @@ pub enum Action {
     /// A command the core answers for the client, such as the threads for /resume.
     Command(Command),
     OpenThread(String),
+    /// Open a thread in a tab of its own, or show the tab that holds it.
+    OpenInTab(String),
     /// Download a release and put it in place of the running binary.
     InstallUpdate(String),
     /// Open a page in the system's browser.
