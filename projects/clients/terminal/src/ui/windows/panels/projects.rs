@@ -18,11 +18,18 @@ pub fn sheet(view: &ProjectsView, width: usize) -> Sheet {
     if let Some(form) = &view.form {
         return form_sheet(form, &view.note, width);
     }
-    if let Some((_, removal)) = &view.removing {
+    if let Some((id, removal)) = &view.removing {
         let mut sheet = Sheet::new(
             "delete project",
             "y deletes for good  any other key keeps it",
         );
+        // Name what goes, so the y answers for this project and no other.
+        if let Some(row) = view.projects.iter().find(|row| &row.project.id == id) {
+            let project = &row.project;
+            sheet.words(&project.name, bold(TEXT), width);
+            sheet.words(&project.dir.display().to_string(), dim(), width);
+            sheet.blank();
+        }
         let question = removal.question();
         let mut lines = question.lines();
         if let Some(first) = lines.next() {

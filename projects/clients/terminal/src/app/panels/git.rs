@@ -81,16 +81,21 @@ impl GitBar {
         let branch = info
             .and_then(|info| info.branch.clone())
             .unwrap_or_else(|| "the current branch".into());
-        let remote = info
-            .and_then(|info| info.web.clone())
-            .map_or("origin".to_owned(), |web| format!("origin ({web})"));
-        let ahead = match info.and_then(|info| info.ahead_behind) {
-            Some((ahead, _)) => format!(", {}", dusk_protocol::thread::plural(ahead, "commit")),
-            None => " as a new upstream".to_owned(),
+        // The core pushes to the branch's upstream, which may be another remote than origin;
+        // origin is only where a branch without one goes.
+        let to = match info.and_then(|info| info.ahead_behind) {
+            Some((ahead, _)) => format!(
+                "to its upstream, {}",
+                dusk_protocol::thread::plural(ahead, "commit")
+            ),
+            None => {
+                let remote = info
+                    .and_then(|info| info.web.clone())
+                    .map_or("origin".to_owned(), |web| format!("origin ({web})"));
+                format!("to {remote} as a new upstream")
+            }
         };
-        format!(
-            "Push {branch} to {remote}{ahead}? A push is never forced: the remote may refuse it."
-        )
+        format!("Push {branch} {to}? A push is never forced: the remote may refuse it.")
     }
 }
 
@@ -99,7 +104,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_push_question_names_the_branch_and_the_remote() {
+    fn the_push_question_names_the_branch_and_its_upstream() {
         let bar = GitBar {
             info: Some(GitInfo {
                 branch: Some("work".into()),
@@ -111,7 +116,24 @@ mod tests {
         };
         let question = bar.push_question();
         assert!(
-            question.starts_with("Push work to origin (https://github.com/o/r), 2 commits?"),
+            question.starts_with("Push work to its upstream, 2 commits?"),
+            "{question}"
+        );
+    }
+
+    #[test]
+    fn a_branch_without_upstream_goes_to_origin() {
+        let bar = GitBar {
+            info: Some(GitInfo {
+                branch: Some("work".into()),
+                web: Some("https://github.com/o/r".into()),
+                ..GitInfo::default()
+            }),
+            ..GitBar::default()
+        };
+        let question = bar.push_question();
+        assert!(
+            question.starts_with("Push work to origin (https://github.com/o/r) as a new upstream?"),
             "{question}"
         );
     }

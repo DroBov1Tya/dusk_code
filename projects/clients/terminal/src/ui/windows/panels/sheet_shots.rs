@@ -106,6 +106,10 @@ fn projects_list_form_and_question() {
         question.contains("Delete the project and its 12 chats?"),
         "{question}"
     );
+    assert!(
+        question.contains("shop") && question.contains("/work/shop"),
+        "{question}"
+    );
 }
 
 #[test]
@@ -145,7 +149,7 @@ fn diff_with_git_actions() {
     }));
     let text = render(&mut app, "diff-git");
     assert!(text.contains("main") && text.contains("1 staged"), "{text}");
-    assert!(text.contains("Push main to origin"), "{text}");
+    assert!(text.contains("Push main to its upstream"), "{text}");
 }
 
 #[test]
