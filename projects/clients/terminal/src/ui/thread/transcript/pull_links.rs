@@ -70,33 +70,65 @@ fn known(kept: &ThreadPull) -> Option<Known> {
     })
 }
 
+/// The chips go where the markdown draws labels: not in a fenced block or a `code` span,
+/// where they would show as written and be copied with the code, and not inside the
+/// `(...)` of a `[text](url)` or the `<...>` of an autolink, but after them.
 fn chips<'a>(text: &'a str, known: &[Known]) -> Cow<'a, str> {
     // ASCII lowering keeps every byte where it was, so an index in one is one in the other.
     let lower = text.to_ascii_lowercase();
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
-    let mut from = 0;
-    while let Some(found) = lower[from..].find("https://") {
-        let start = from + found;
-        // The link runs to a space or a mark that closes it.
-        let end = text[start..]
-            .find(|c: char| c.is_whitespace() || matches!(c, ')' | ']' | '>' | '"' | '`'))
-            .map_or(text.len(), |at| start + at);
-        from = end.max(start + 1);
-        let link = &lower[start..end];
-        let hit = known.iter().find(|pull| {
-            link.strip_prefix(&pull.prefix).is_some_and(|rest| {
-                let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-                rest[..digits].parse::<u64>().ok() == Some(pull.number)
-                    && !rest[digits..].starts_with(|c: char| c.is_alphanumeric())
-            })
-        });
-        if let Some(pull) = hit {
-            // A sentence's end is not part of the link.
-            let end = start + link.trim_end_matches(['.', ',', ';', ':', '!', '?']).len();
-            out.push_str(&text[copied..end]);
+    let mut in_fence = false;
+    let mut line_start = 0;
+    for line in text.split_inclusive('\n') {
+        let base = line_start;
+        line_start += line.len();
+        // A fence toggles as the markdown's does: a line starting with three backticks.
+        if line.trim_start().starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence || !line.contains("://") {
+            continue;
+        }
+        let code = code_spans(line);
+        let mut from = 0;
+        while let Some(found) = lower[base + from..base + line.len()].find("https://") {
+            let start = from + found;
+            // The link runs to a space or a mark that closes it.
+            let end = line[start..]
+                .find(|c: char| c.is_whitespace() || matches!(c, ')' | ']' | '>' | '"' | '`'))
+                .map_or(line.len(), |at| start + at);
+            from = end.max(start + 1);
+            if code.iter().any(|span| span.contains(&start)) {
+                continue;
+            }
+            let link = &lower[base + start..base + end];
+            let hit = known.iter().find(|pull| {
+                link.strip_prefix(&pull.prefix).is_some_and(|rest| {
+                    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+                    rest[..digits].parse::<u64>().ok() == Some(pull.number)
+                        && !rest[digits..].starts_with(|c: char| c.is_alphanumeric())
+                })
+            });
+            let Some(pull) = hit else {
+                continue;
+            };
+            let before = &line[..start];
+            let after = &line[end..];
+            let at = if before.ends_with("](") && after.starts_with(')')
+                || before.ends_with('<') && after.starts_with('>')
+            {
+                // After the destination's closing mark, so the link stays whole.
+                end + 1
+            } else {
+                // A sentence's end is not part of the link.
+                start + link.trim_end_matches(['.', ',', ';', ':', '!', '?']).len()
+            };
+            out.push_str(&text[copied..base + at]);
             out.push_str(&pull.chip);
-            copied = end;
+            copied = base + at;
+            from = from.max(at);
         }
     }
     match copied {
@@ -106,6 +138,16 @@ fn chips<'a>(text: &'a str, known: &[Known]) -> Cow<'a, str> {
             Cow::Owned(out)
         }
     }
+}
+
+/// The byte ranges of a line's `code` spans, paired as the markdown pairs them: a
+/// backtick opens, the next closes, and one left alone opens nothing.
+fn code_spans(line: &str) -> Vec<std::ops::Range<usize>> {
+    let ticks: Vec<usize> = line.match_indices('`').map(|(at, _)| at).collect();
+    ticks
+        .chunks_exact(2)
+        .map(|pair| pair[0]..pair[1] + 1)
+        .collect()
 }
 
 #[cfg(test)]
@@ -164,5 +206,34 @@ mod tests {
         assert_ne!(stamp(), before);
         set(&[]);
         assert_eq!(mark(text), text);
+    }
+
+    /// Code stays as written, so a copy of it has no chip; a markdown link or an
+    /// autolink keeps its destination whole and gets the chip after it.
+    #[test]
+    fn code_and_link_destinations_keep_their_text() {
+        set(&[pull(12, Some(PullState::Merged))]);
+        let url = "https://github.com/o/r/pull/12";
+        let fenced = format!("Run:\n```\ngh pr view {url}\n```\nthen {url}");
+        assert_eq!(
+            mark(&fenced),
+            format!("Run:\n```\ngh pr view {url}\n```\nthen {url} {{{{accent: #12 merged}}}}")
+        );
+        let inline = format!("Run `gh pr view {url}` now");
+        assert_eq!(mark(&inline), inline);
+        assert_eq!(
+            mark(&format!("See [the change]({url}).")),
+            format!("See [the change]({url}) {{{{accent: #12 merged}}}}.")
+        );
+        assert_eq!(
+            mark(&format!("See <{url}>")),
+            format!("See <{url}> {{{{accent: #12 merged}}}}")
+        );
+        // A lone backtick opens no code.
+        assert_eq!(
+            mark(&format!("a ` and {url}")),
+            format!("a ` and {url} {{{{accent: #12 merged}}}}")
+        );
+        set(&[]);
     }
 }
