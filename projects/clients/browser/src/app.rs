@@ -113,6 +113,18 @@ fn Shell(auth: RwSignal<Auth>) -> impl IntoView {
 /// The workspace over `app`, whatever fills it.
 fn page(app: AppState) -> impl IntoView {
     Effect::new(move |_| theme::apply(&app.theme.get()));
+    // The core's choice, as each status brings it; a status that does not reach the
+    // settings names none.
+    Effect::new(move |_| {
+        let named = app
+            .status
+            .with(|status| status.as_ref().map(|status| status.theme.clone()));
+        if let Some(id) = named.filter(|id| !id.is_empty())
+            && app.theme.get_untracked() != id
+        {
+            app.theme.set(id);
+        }
+    });
     crate::chat::seen::watch(app);
     let welcome = Welcome::new();
     welcome.ask();
