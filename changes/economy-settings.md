@@ -1,0 +1,2 @@
+Added
+Settings > Chat has an Economy group: "Drop old tool outputs" (off by default) sends the model a one-line note in place of each earlier turn's tool output once you write, keeping the last 1 to 5 turns whole, while the chat still shows every output; beside it, switches for the context savers that were only in `config.yml`: putting away long results, trimming command output, compacting between turns and fixed tool descriptions.

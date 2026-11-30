@@ -141,7 +141,7 @@ impl SettingsPage {
     pub fn about(self) -> &'static str {
         match self {
             Self::Models => "What new chats start with, and the providers behind them.",
-            Self::Chat => "How a new chat starts: its mode and when it compacts.",
+            Self::Chat => "How a new chat starts, when it compacts, and how it saves context.",
             Self::Agents => "The agents, and which of them may ask which.",
             Self::Skills => "What the agents may load when a task needs it.",
             Self::Tools => "What the agents may use in each mode.",

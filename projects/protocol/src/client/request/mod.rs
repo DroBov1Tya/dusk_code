@@ -51,7 +51,7 @@ pub use catalog::CatalogRequest;
 pub use git::GitRequest;
 pub use plugin::PluginRequest;
 pub use project::ProjectRequest;
-pub use settings::{ProviderTarget, SettingsRequest, Switch};
+pub use settings::{ProviderTarget, Saver, SettingsRequest, Switch};
 pub use terminal::{MAX_TERMINAL_INPUT, MAX_TERMINAL_SIDE, MAX_TERMINALS, TerminalRequest};
 pub use thread::ThreadRequest;
 pub use voice::{VoiceRequest, wav};

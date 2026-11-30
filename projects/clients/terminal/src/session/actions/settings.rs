@@ -272,6 +272,18 @@ pub async fn set_team_at_once(client: &Client, app: &mut App, at_once: u32) {
     }
 }
 
+pub async fn set_drop_keep_turns(client: &Client, app: &mut App, turns: u32) {
+    match client.settings().drop_keep_turns(turns).await {
+        Ok(saved) => {
+            if let Some(Panel::Settings(list)) = &mut app.panel {
+                list.drop_keep_turns = saved as u32;
+            }
+            app.flash = Some(format!("Tool outputs kept whole: last {saved} turns"));
+        }
+        Err(error) => app.error(format!("cannot save the turns kept: {error:#}")),
+    }
+}
+
 pub async fn set_resume_minutes(client: &Client, app: &mut App, minutes: u32) {
     match client.settings().resume_within_seconds(minutes * 60).await {
         Ok(seconds) => {
@@ -388,6 +400,7 @@ pub async fn switch(
         SwitchKind::RecordReasoning => Switch::RecordReasoning,
         SwitchKind::Notifications => Switch::Notifications,
         SwitchKind::SoundNotifications => Switch::SoundNotifications,
+        SwitchKind::Saver(saver) => Switch::Saver(saver),
     };
     match client.settings().switch(switch, on).await {
         Ok(()) => answer(client, app, open, Command::Settings).await,

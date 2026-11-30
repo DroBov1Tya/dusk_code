@@ -67,6 +67,8 @@ pub enum Action {
     SetDefaultTeamAtOnce(u32),
     /// Minutes within which a turn cut off by a restart goes on by itself.
     SetResumeMinutes(u32),
+    /// Turns whose tool outputs stay whole while old ones are dropped.
+    SetDropKeepTurns(u32),
     /// The collector traces go to from the next start; empty sends none.
     SetTraces(String),
     /// Removes these keys of `config.yml`, so they take their defaults.

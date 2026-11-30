@@ -89,6 +89,7 @@ named! {
     R::Settings(S::WorkHistoryChars(_)) => "settings.work_history_chars",
     R::Settings(S::TeamAtOnce(_)) => "settings.team_at_once",
     R::Settings(S::ResumeWithinSeconds(_)) => "settings.resume_within_seconds",
+    R::Settings(S::DropKeepTurns(_)) => "settings.drop_keep_turns",
     R::Settings(S::TracesEndpoint(_)) => "settings.traces_endpoint",
     R::Settings(S::ClearLogs) => "settings.clear_logs",
     R::Settings(S::Reset(_)) => "settings.reset",

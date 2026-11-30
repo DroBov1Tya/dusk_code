@@ -31,6 +31,9 @@ pub enum SettingsRequest {
     /// Seconds within which a turn a restart cut off goes on by itself. Answers with the
     /// seconds saved, after the bounds.
     ResumeWithinSeconds(u32),
+    /// Turns whose tool outputs stay whole while old ones are dropped
+    /// (`limits.drop_keep_turns`). Answers with the number saved, after the bounds.
+    DropKeepTurns(u32),
     /// The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers
     /// stay as `config.yml` has them. Used from the next start.
     TracesEndpoint(Option<String>),
@@ -165,6 +168,24 @@ pub enum Switch {
     Teams,
     /// Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.
     RecordReasoning,
+    /// One of the switches that keep a chat's context small.
+    Saver(Saver),
+}
+
+/// A switch that keeps the context a chat sends small, each a key of `limits`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Saver {
+    /// `drop_old_outputs`: earlier turns' tool outputs go as stubs once the user writes.
+    DropOldOutputs,
+    /// `stub_results`: old long results go as stubs when that pays for the cache.
+    StubResults,
+    /// `shape_output`: known commands' output is sent without passing tests and progress.
+    ShapeOutput,
+    /// `compact_early`: compacts between turns past 60% of the input limit.
+    CompactEarly,
+    /// `stable_prefix`: tool descriptions stay fixed until the next compaction.
+    StablePrefix,
 }
 
 /// Which provider a check asks: one typed in a form and not saved yet, or a saved one.
