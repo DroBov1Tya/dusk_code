@@ -17,6 +17,16 @@ pub enum ScheduleAction {
         id: String,
         on: bool,
     },
+    /// The form for a new task, in this session's project or the first.
+    New,
+    /// The form for this task.
+    Edit(String),
+    /// The form's task, made or changed.
+    Save(dusk_protocol::project::ScheduleDraft),
+    /// The tasks that ran since the user last said "got it".
+    Away,
+    /// "Got it": the report stays away until tasks run again.
+    Seen,
 }
 
 /// The repeat and the prompt from what follows `/schedule `; `now` places a single run.

@@ -1,8 +1,13 @@
 //! Keys. Typing goes to the message; Tab walks the foldable entries; panels take every
 //! key while open.
 
+mod files;
+mod folders;
+mod git;
 mod input;
 mod panels;
+mod projects;
+mod schedule_edit;
 mod workshop;
 
 use super::{
@@ -66,6 +71,13 @@ impl App {
             }
             Event::Paste(text) if matches!(self.panel, Some(Panel::Paste(_))) => {
                 self.editor_paste(&text.replace("\r\n", "\n").replace('\r', "\n"));
+                Action::None
+            }
+            Event::Mouse(mouse) if self.panel.as_ref().is_some_and(folders::owns) => {
+                self.folders_mouse(mouse)
+            }
+            Event::Paste(text) if self.panel.as_ref().is_some_and(folders::owns) => {
+                self.folders_paste(&text);
                 Action::None
             }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Agent(_))) => {

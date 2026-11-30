@@ -31,6 +31,11 @@ pub use panels::{
     SwitchKind, THEME_ROWS, ThreadList,
 };
 pub use panels::{
+    AwayView, ContentsView, Field, FilesAction, FilesTab, FilesView, FormField, GitAction, GitAsk,
+    GitBar, GitLine, GitProject, ProjectAction, ProjectForm, ProjectRow, ProjectsView,
+    ScheduleEditor, Viewer,
+};
+pub use panels::{
     Choice, Confirm, PackPage, Reviewed, Row, Step, Workshop, choices, order_word, reviewed_first,
 };
 pub use state::{App, OwnModel, compact_number};

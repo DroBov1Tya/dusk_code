@@ -96,10 +96,14 @@ pub enum Action {
     RetryTasks(Vec<String>),
     /// Let this many members of the chat's running team work at once.
     SetTeamAtOnce(u32),
-    /// `/files`: what this chat's commands changed in the project.
-    ChangedFiles,
-    /// `/diff`: the folder's changes line by line.
-    Diff,
+    /// `/projects` and the keys of its panel.
+    Project(super::ProjectAction),
+    /// `/diff` and its git actions.
+    Git(super::GitAction),
+    /// `/files`: the project's files, this chat's changes and the outputs.
+    Files(super::FilesAction),
+    /// A store listing's files, or one of them by path, for the contents panel.
+    Contents(Option<String>),
     /// `/me`: what `@me` says about the user, in the editor.
     OpenMe,
     /// `/snippet name`: a snippet for `@name`, new or as it is.
@@ -215,7 +219,7 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         ("/plans", "this chat's plans; delete old ones"),
         (
             "/schedules",
-            "the scheduled tasks: run now, switch on or off, remove",
+            "the scheduled tasks: new, edit, run now, switch on or off, remove",
         ),
         (
             "/schedule",
@@ -230,12 +234,22 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
             "/pin",
             "pin the agent's last answer; /unpin N takes pin N away",
         ),
-        ("/files", "the files this chat's commands changed"),
+        (
+            "/files",
+            "the project's files, the ones this chat changed, and the outputs, to read",
+        ),
+        (
+            "/projects",
+            "the projects: switch, add with variables, delete",
+        ),
         (
             "/link",
             "copy this chat's link, for a message in another chat",
         ),
-        ("/diff", "review the changes in this chat's folder"),
+        (
+            "/diff",
+            "review the changes in this chat's folder; stage, commit, pull, push",
+        ),
         (
             "/disconnect",
             "forget a provider and its key: /disconnect name",

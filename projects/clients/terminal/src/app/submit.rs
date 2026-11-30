@@ -30,7 +30,8 @@ impl App {
             "/plans" => return Action::OpenPlans,
             "/overview" => return Action::Overview,
             "/schedules" => return Action::Schedule(ScheduleAction::Open),
-            "/files" => return Action::ChangedFiles,
+            "/files" => return Action::Files(super::FilesAction::Open),
+            "/projects" => return Action::Project(super::ProjectAction::Open),
             "/link" => {
                 return match &self.thread_id {
                     Some(id) => Action::Copy(dusk_protocol::thread::thread_link(id)),
@@ -40,7 +41,7 @@ impl App {
                     }
                 };
             }
-            "/diff" => return Action::Diff,
+            "/diff" => return Action::Git(super::GitAction::Open),
             "/me" => return Action::OpenMe,
             "/pins" => return Action::Pin(super::PinAsk::List),
             "/pin" => return Action::Pin(super::PinAsk::Last),

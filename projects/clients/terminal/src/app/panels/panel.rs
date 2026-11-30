@@ -82,6 +82,16 @@ pub enum Panel {
     },
     /// One source open to read, opened from the list of sources.
     Source(Box<SourceReader>),
+    /// `/projects`: the projects, their form and the question before a deletion.
+    Projects(Box<super::ProjectsView>),
+    /// `/files`: the project's files, this chat's changes and the outputs.
+    Files(Box<super::FilesView>),
+    /// The form of a scheduled task, opened from `/schedules`.
+    ScheduleEdit(Box<super::ScheduleEditor>),
+    /// The tasks that ran while the user was away.
+    Away(Box<super::AwayView>),
+    /// A store listing's files, opened from the Workshop.
+    Contents(Box<super::ContentsView>),
 }
 
 /// What the plans panel asks `y` for.
@@ -162,6 +172,8 @@ pub struct DiffView {
     /// One file is open, scrolled to `scroll`.
     pub open: bool,
     pub scroll: usize,
+    /// The git actions on the project's folder.
+    pub git: super::GitBar,
 }
 
 /// The thread's background jobs and the output of the chosen one, read again every second

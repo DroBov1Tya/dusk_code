@@ -3,6 +3,7 @@
 mod connection;
 mod context;
 mod diff;
+mod files;
 mod frame;
 mod help;
 mod jobs;
@@ -10,7 +11,10 @@ mod models;
 pub mod overview;
 mod paste;
 mod plugins;
+mod projects;
+mod schedule_editor;
 mod schedules;
+mod sheet;
 mod source;
 mod threads;
 mod unsent;

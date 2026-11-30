@@ -22,6 +22,9 @@ impl App {
         if matches!(self.panel, Some(Panel::Workshop(_))) {
             return self.workshop_key(key);
         }
+        if self.panel.as_ref().is_some_and(super::folders::owns) {
+            return self.folders_key(key);
+        }
         let busy = self.is_busy();
         let Some(panel) = &mut self.panel else {
             return Action::None;
@@ -269,28 +272,6 @@ impl App {
                 }
                 return Action::None;
             }
-            Panel::Diff(view) => {
-                match key.code {
-                    _ if view.open && (up || down) => {
-                        view.scroll = if up {
-                            view.scroll.saturating_sub(1)
-                        } else {
-                            view.scroll + 1
-                        }
-                    }
-                    KeyCode::PageUp if view.open => view.scroll = view.scroll.saturating_sub(15),
-                    KeyCode::PageDown if view.open => view.scroll += 15,
-                    _ if up || down => step(&mut view.selected, view.files.len(), down),
-                    KeyCode::Enter if !view.open => {
-                        view.open = true;
-                        view.scroll = 0;
-                    }
-                    KeyCode::Esc | KeyCode::Left if view.open => view.open = false,
-                    KeyCode::Esc => self.panel = None,
-                    _ => {}
-                }
-                return Action::None;
-            }
             Panel::Effort { selected } => {
                 match key.code {
                     _ if up || down => step(selected, EFFORTS.len(), down),
@@ -515,6 +496,13 @@ impl App {
                         });
                     }
                     KeyCode::Char('d') => *removing = true,
+                    KeyCode::Char('n') => return Action::Schedule(ScheduleAction::New),
+                    KeyCode::Char('e') => {
+                        return id.map_or(Action::None, |id| {
+                            Action::Schedule(ScheduleAction::Edit(id))
+                        });
+                    }
+                    KeyCode::Char('w') => return Action::Schedule(ScheduleAction::Away),
                     KeyCode::Esc => self.panel = None,
                     _ => {}
                 }
@@ -663,6 +651,13 @@ impl App {
                 _ => {}
             },
             Panel::Settings(_) | Panel::Workshop(_) => {}
+            // `folders_key` takes these.
+            Panel::Diff(_)
+            | Panel::Projects(_)
+            | Panel::Files(_)
+            | Panel::ScheduleEdit(_)
+            | Panel::Away(_)
+            | Panel::Contents(_) => {}
         }
         Action::None
     }
