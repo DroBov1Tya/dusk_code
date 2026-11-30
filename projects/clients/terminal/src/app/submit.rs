@@ -29,6 +29,7 @@ impl App {
             "/plan" => return Action::OpenPlan,
             "/plans" => return Action::OpenPlans,
             "/overview" => return Action::Overview,
+            "/team" | "/log" | "/pulls" => return self.open_work(trimmed),
             "/schedules" => return Action::Schedule(ScheduleAction::Open),
             "/files" => return Action::ChangedFiles,
             "/link" => {

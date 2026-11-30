@@ -184,6 +184,7 @@ pub async fn apply(
         Action::Copy(text) => copy(app, text),
         Action::Settings(ask) => settings_pages::apply(client, app, open, ask).await,
         Action::Chats(action) => chats::apply(client, app, open, action).await,
+        Action::Work(action) => work::apply(client, app, action).await,
     }
     Ok(Flow::Go)
 }

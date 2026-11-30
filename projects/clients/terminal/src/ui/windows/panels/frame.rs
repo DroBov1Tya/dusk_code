@@ -43,6 +43,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Some(Panel::Agent(_)) => return agent_window::draw(frame, screen, app),
         Some(Panel::Settings(_)) => return settings::draw(frame, screen, app),
         Some(Panel::Sheet(_)) => return super::sheet::draw(frame, screen, app),
+        Some(Panel::Work(_)) => return super::work::draw(frame, screen, app),
         _ => {}
     }
     let Some(panel) = &app.panel else {
@@ -331,7 +332,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             model_rows = rows;
             ("model", model_hints(list), lines, Some(row))
         }
-        Panel::Paste(_) | Panel::Agent(_) | Panel::Update { .. } => return,
+        Panel::Paste(_) | Panel::Agent(_) | Panel::Update { .. } | Panel::Work(_) => return,
     };
     let cap = if matches!(app.panel, Some(Panel::Diff(_) | Panel::Source(_))) {
         120

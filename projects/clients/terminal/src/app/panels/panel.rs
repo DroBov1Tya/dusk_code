@@ -84,6 +84,8 @@ pub enum Panel {
     Source(Box<SourceReader>),
     /// A skill diff, a shell block to run, what's new or the welcome; see `panels::sheet`.
     Sheet(Box<super::sheet::Sheet>),
+    /// The team's tasks, the activity log or the pull requests.
+    Work(Box<super::work::WorkPanel>),
 }
 
 /// What the plans panel asks `y` for.
@@ -107,6 +109,8 @@ pub struct SourceReader {
     pub next: Option<u64>,
     /// The line kept in view while scrolling.
     pub row: usize,
+    /// A picture source, as read and decoded; none for text or while it is read.
+    pub picture: Option<std::sync::Arc<image::RgbaImage>>,
 }
 
 impl SourceReader {

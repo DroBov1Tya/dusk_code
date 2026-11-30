@@ -43,6 +43,9 @@ impl App {
                 if let Some(action) = self.press_button(x, y) {
                     return action;
                 }
+                if self.pulls_mark.is_some_and(|mark| inside(mark, x, y)) {
+                    return self.open_work("/pulls");
+                }
                 if let Some(task_id) = self.task_at(x, y) {
                     match self.unfolded_tasks.iter().position(|id| *id == task_id) {
                         Some(index) => {

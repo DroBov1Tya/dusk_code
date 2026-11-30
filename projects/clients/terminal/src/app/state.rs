@@ -60,6 +60,8 @@ pub struct App {
     /// The shown tab, by index into `tabs`.
     pub tab: usize,
     pub tab_hits: Vec<TabHit>,
+    /// The pull request mark on the top line on the last frame; a click lists them.
+    pub pulls_mark: Option<ratatui::layout::Rect>,
     /// The tab, by place on the strip, whose close waits for `y` as its chat works.
     pub closing: Option<usize>,
     pub focus: Focus,
@@ -248,6 +250,7 @@ impl App {
             tabs: vec![Tab::default()],
             tab: 0,
             tab_hits: Vec::new(),
+            pulls_mark: None,
             closing: None,
             focus: Focus::Input,
             panel: None,

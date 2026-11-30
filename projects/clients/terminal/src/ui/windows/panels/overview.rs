@@ -1,6 +1,7 @@
 //! /overview: how the thread's work stands, as text, in the Overview's order: progress,
-//! members, tokens, context, changes, activity and the event log. A section with
-//! nothing to say is left out.
+//! members, isolated tasks' branches, tokens, context, changes, activity and the event
+//! log. A section with nothing to say is left out; the last line names the keys of the
+//! team's own panels.
 
 use ratatui::text::{Line, Span};
 
@@ -11,7 +12,10 @@ use dusk_protocol::thread::{
 use dusk_protocol::project::{PullState, ThreadPull};
 
 use super::{context::context, threads::PULL_MARK};
-use crate::app::{App, AtOnceEdit, OverviewView, compact_number};
+use crate::app::{
+    App, AtOnceEdit, OverviewView, compact_number,
+    work::{waits_for_user, work_tasks},
+};
 use crate::ui::text::format::printable;
 use crate::ui::windows::theme::{
     ACCENT, DONE, DOT, FAILED, NEGATIVE, ON, POSITIVE, TEXT, TEXT_MUTED, bold, dim, fg, tone_fg,
@@ -53,6 +57,39 @@ pub fn overview(app: &App, view: &OverviewView) -> Vec<Line<'static>> {
                 format!("     {}", printable(&row.line())),
                 dim(),
             )));
+        }
+    }
+    let tasks = work_tasks(&app.tasks);
+    let waiting = tasks
+        .iter()
+        .filter(|(_, task)| waits_for_user(task))
+        .count();
+    if waiting > 0 {
+        lines.push(Line::default());
+        lines.push(Line::from(Span::styled(
+            match waiting {
+                1 => "   1 task waits for your confirmation: t lists it to confirm".to_owned(),
+                count => format!("   {count} tasks wait for your confirmation: t lists them"),
+            },
+            bold(ACCENT),
+        )));
+    }
+    let isolated: Vec<_> = tasks
+        .iter()
+        .filter_map(|(number, task)| Some((number, task, task.branch.as_ref()?)))
+        .collect();
+    if !isolated.is_empty() {
+        heading(
+            &mut lines,
+            "branches",
+            plural(isolated.len(), "isolated task"),
+        );
+        for (number, task, branch) in isolated {
+            lines.push(Line::from(vec![
+                Span::raw(format!("   #{number} {}", printable(&task.title()))),
+                Span::raw("\t"),
+                Span::styled(format!("{}  ", branch.word()), fg(tone_fg(branch.tone()))),
+            ]));
         }
     }
     if app.tokens.model_calls > 0 {
@@ -106,6 +143,18 @@ pub fn overview(app: &App, view: &OverviewView) -> Vec<Line<'static>> {
             ]));
         }
     }
+    lines.push(Line::default());
+    let mut more = vec!["l the whole activity log"];
+    if !tasks.is_empty() {
+        more.insert(0, "t the team's tasks");
+    }
+    if !app.pulls.is_empty() {
+        more.push("p the pull requests and their checks");
+    }
+    lines.push(Line::from(Span::styled(
+        format!(" {}", more.join(&format!(" {DOT} "))),
+        dim(),
+    )));
     lines
 }
 

@@ -68,7 +68,13 @@ impl Sidebar<'_> {
         let content_bottom = mcp_section
             .map(|section| section.y.saturating_sub(1).max(y))
             .unwrap_or(area.bottom());
-        if self.app.tasks.iter().any(|task| !task.done) && y < content_bottom {
+        if self
+            .app
+            .tasks
+            .iter()
+            .any(|task| !task.done || crate::app::work::merge_pending(task))
+            && y < content_bottom
+        {
             let remaining = content_bottom - y;
             // The tasks take what they need, up to half of what is left.
             let room = remaining.div_ceil(2).max(3).min(remaining);
