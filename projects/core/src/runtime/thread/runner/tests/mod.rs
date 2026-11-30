@@ -470,6 +470,7 @@ mod chant;
 mod chat_model;
 mod episodes;
 mod goals;
+mod identity;
 mod judge;
 mod progress;
 mod repeats;

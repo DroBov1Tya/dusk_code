@@ -2,7 +2,9 @@
 
 use super::calls::Called;
 use super::wait::waits_out;
-use super::{Agent, StepEnd, insert_project, interrupted, missing_tools, recorded_reasoning};
+use super::{
+    Agent, StepEnd, insert_identity, insert_project, interrupted, missing_tools, recorded_reasoning,
+};
 use crate::runtime::ThreadEvent;
 use crate::runtime::agent::{Inbox, Loaded, repeats};
 use crate::{
@@ -93,6 +95,8 @@ impl Agent {
             self.attach_tool_pictures(&conversation, &mut messages);
         }
         insert_project(&mut messages, &self.project);
+        let choice = self.model.current().context("provider is unavailable")?;
+        insert_identity(&mut messages, &choice);
         // The goal is said last, so it stays in view however long the context grows.
         if let Some(goal) = standing {
             messages.push(ChatMessage::System(goal::reminder(&goal)?));
@@ -103,7 +107,6 @@ impl Agent {
         if let Some(note) = note {
             messages.push(ChatMessage::System(note));
         }
-        let choice = self.model.current().context("provider is unavailable")?;
         let limits = config.limits();
         let chant = (reads_text && limits.text_loops).then_some(limits.text_loop_repeats);
         let set = self.effort(&config).await;

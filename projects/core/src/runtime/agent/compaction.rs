@@ -318,12 +318,13 @@ impl Agent {
         };
         let mut messages = conversation.chat_messages_through(through);
         super::agent::insert_project(&mut messages, &self.project);
+        let choice = self.model.current().context("provider is unavailable")?;
+        super::agent::insert_identity(&mut messages, &choice);
         let attached = self.state.sources(&self.thread_id).await?;
         messages.push(ChatMessage::System(sources_note(&attached)));
         messages.push(ChatMessage::User(format!(
             "{prompt}\n\n{tail}Answer with text only; do not call tools."
         )));
-        let choice = self.model.current().context("provider is unavailable")?;
         let config = self.config_now().await;
         // Same tools, project text and key as the steps, so the provider's cache of the
         // thread serves this request too; without them the whole context is read cold.
