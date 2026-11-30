@@ -37,8 +37,9 @@ const MAX_LISTED_CHARS: usize = 400;
 
 /// The skill that edits skills; its name is all the reminder needs.
 const EVOLVE: &str = "skill-evolve";
-const REMINDER: &str = "If what worked in this task differs from these steps or beats them, \
-                        update this skill with skill-evolve before you answer.";
+const REMINDER: &str = "When the task is done: if the user corrected you on what this skill \
+                        covers, or what worked differs from these steps or beats them, make \
+                        a small fix to it with skill-evolve before you answer.";
 
 pub struct LoadSkill {
     directory: PathBuf,

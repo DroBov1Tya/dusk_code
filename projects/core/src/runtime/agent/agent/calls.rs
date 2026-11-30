@@ -533,6 +533,7 @@ impl Agent {
     async fn record_skills(&self, call: &ToolCall, before: Baseline) -> Vec<(SkillChange, String)> {
         let mut told = Vec::new();
         for change in self.skill_watch.changed(before).await {
+            self.skill_changed(&change.skill);
             let (added, removed) = counts(change.before.as_deref().unwrap_or(""), &change.after);
             let line = format!("+{added} -{removed} lines");
             let described = match (call.name.as_str(), call.arguments["description"].as_str()) {
@@ -616,6 +617,7 @@ impl Agent {
         // ran and did not fail.
         if finished.is_some() && outcome != "failed" {
             if let Some(skill) = self.tools.loaded_skill(&call.name, &call.arguments) {
+                self.skill_loaded(&skill);
                 if let Err(error) = self
                     .state
                     .record_item_use(Some(&self.thread_id), KIND_SKILL, &skill)
@@ -660,6 +662,9 @@ impl Agent {
             .as_ref()
             .filter(|_| limits.episodes)
             .and_then(|result| self.repeats.lock().solved(&turn.turn_id, call, result));
+        if let Some(solved) = &solved {
+            self.notice_repeat(&turn.turn_id, solved.count).await;
+        }
         if let Some(solved) = solved
             && self.record_fixed(&turn.turn_id, call, &solved).await
             && limits.episode_lesson

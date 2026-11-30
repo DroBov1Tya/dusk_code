@@ -12,6 +12,7 @@ mod mail;
 mod mailboxes;
 mod rate;
 mod repeats;
+mod skill_nudge;
 mod vision;
 
 pub(crate) use agent::Admit;
