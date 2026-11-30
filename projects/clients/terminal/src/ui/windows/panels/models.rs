@@ -138,6 +138,8 @@ pub fn models(
             .filter(|entry| entry.provider == provider.name)
         {
             lines.extend(key_box(entry, width));
+            // Scrolling follows the box and its error, which sit below the selected row.
+            selected_line = lines.len() - 1;
         }
         for model in models {
             let name = format!("{}/{}", provider.name, model.id);

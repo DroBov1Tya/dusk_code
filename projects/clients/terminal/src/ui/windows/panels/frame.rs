@@ -58,7 +58,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             let hints = match form.preset {
                 None => "up/down choose  enter pick  esc cancel",
                 Some(preset) if preset.needs_key() => {
-                    "tab focus  enter next/save  ctrl+k check  ctrl+o key page  esc back"
+                    "up/down/tab focus  enter next/save  ctrl+k check  ctrl+o key  esc back"
                 }
                 Some(_) => "up/down/tab focus  enter next/save  ctrl+k check  esc back",
             };
