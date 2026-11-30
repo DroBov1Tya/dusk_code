@@ -246,6 +246,11 @@ impl App {
                 match key.code {
                     _ if up || down => {
                         step(&mut view.selected, view.jobs.len(), down);
+                        view.open = false;
+                        view.stale = true;
+                    }
+                    KeyCode::Enter => {
+                        view.open = !view.open;
                         view.stale = true;
                     }
                     KeyCode::Char('x') => {
