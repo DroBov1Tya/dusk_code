@@ -8,6 +8,8 @@ mod git;
 #[cfg(test)]
 mod plan_tests;
 mod plugin;
+#[cfg(test)]
+mod project_tests;
 mod projects;
 mod publish;
 mod pulls;

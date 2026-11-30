@@ -11,6 +11,7 @@ pub mod git;
 pub mod graph;
 pub mod ledger;
 mod outputs;
+pub mod removal;
 pub mod schedule;
 
 use std::path::{Component, Path, PathBuf};

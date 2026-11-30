@@ -136,6 +136,7 @@ named! {
     R::Catalog(C::Voice) => "catalog.voice",
     R::Project(P::List) => "project.list",
     R::Project(P::Save { .. }) => "project.save",
+    R::Project(P::Removal { .. }) => "project.removal",
     R::Project(P::Remove { .. }) => "project.remove",
     R::Project(P::Git { .. }) => "project.git",
     R::Project(P::Diff { .. }) => "project.diff",

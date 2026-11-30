@@ -18,6 +18,12 @@ pub enum ProjectRequest {
         description: String,
         dir: PathBuf,
     },
+    /// What removing the project would delete, for the client to ask about first.
+    Removal {
+        id: String,
+    },
+    /// Deletes the project with its chats and everything they hold; a branch with work
+    /// on it is kept. The project's folder and repository are not touched.
     Remove {
         id: String,
     },

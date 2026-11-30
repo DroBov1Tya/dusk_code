@@ -287,6 +287,7 @@ fn project(request: &Project) -> Area {
         Project::WriteFile { .. } => Area::FileWrite,
         Project::List
         | Project::Save { .. }
+        | Project::Removal { .. }
         | Project::Remove { .. }
         | Project::Git { .. }
         | Project::Diff { .. }

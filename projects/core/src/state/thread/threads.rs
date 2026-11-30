@@ -411,101 +411,111 @@ impl State {
         sqlx::query("PRAGMA defer_foreign_keys = ON")
             .execute(&mut *transaction)
             .await?;
-        let ids: Vec<String> = sqlx::query_scalar(family!("SELECT id FROM family"))
-            .bind(id)
-            .fetch_all(&mut *transaction)
-            .await
-            .context("find the chat's threads")?;
-        let known: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM threads WHERE id = ?")
-            .bind(id)
-            .fetch_one(&mut *transaction)
-            .await?;
-        ensure!(known == 1 && !ids.is_empty(), "no such chat");
-        let folders: Vec<String> = sqlx::query_scalar(family!(
-            "SELECT folder FROM thread_folders WHERE thread_id IN (SELECT id FROM family)"
-        ))
-        .bind(id)
-        .fetch_all(&mut *transaction)
-        .await?;
-        // The keys that name a row, read from the schema so a table added later is covered
-        // too. A key with its own ON DELETE action is left to it.
-        let keys: Vec<(String, String, String, String, bool)> = sqlx::query_as(
-            "SELECT m.name, f.\"from\", f.\"table\", f.\"to\", c.\"notnull\"
-             FROM sqlite_master m, pragma_foreign_key_list(m.name) f, pragma_table_info(m.name) c
-             WHERE m.type = 'table' AND m.name != 'threads' AND f.on_delete = 'NO ACTION'
-                AND c.name = f.\"from\"",
-        )
-        .fetch_all(&mut *transaction)
-        .await?;
-        let family = serde_json::to_string(&ids).context("list the chat's threads")?;
-        // Names come from the schema itself, never from a caller. A row is the chat's when
-        // any of its thread columns names one of the chat's threads.
-        // As a search, each column found by its index; as a filter, never NULL.
-        let of_chat = |table: &str, filter: bool| {
-            let columns: Vec<String> = keys
-                .iter()
-                .filter(|(child, _, parent, _, _)| child == table && parent == "threads")
-                .map(|(_, column, ..)| {
-                    let named =
-                        format!("\"{table}\".\"{column}\" IN (SELECT value FROM json_each(?1))");
-                    if filter {
-                        format!("COALESCE({named}, 0)")
-                    } else {
-                        named
-                    }
-                })
-                .collect();
-            (!columns.is_empty()).then(|| format!("({})", columns.join(" OR ")))
-        };
-        // First the rows of other chats, and the rows of no thread, that point at a row of
-        // the chat by another key: a link that may be empty is cleared, so another chat
-        // keeps its record; any other such row goes. No chat is left undeletable by a row
-        // that points into it.
-        for (table, column, parent, key, required) in &keys {
-            let Some(doomed) = of_chat(parent, false) else {
-                continue;
-            };
-            let points = format!(
-                "\"{table}\".\"{column}\" IN (SELECT \"{key}\" FROM \"{parent}\" WHERE {doomed})"
-            );
-            let sql = match of_chat(table, true) {
-                // The chat's own rows go below.
-                Some(own) if !required => format!(
-                    "UPDATE \"{table}\" SET \"{column}\" = NULL WHERE {points} AND NOT {own}"
-                ),
-                Some(own) => format!("DELETE FROM \"{table}\" WHERE {points} AND NOT {own}"),
-                None => format!("DELETE FROM \"{table}\" WHERE {points}"),
-            };
-            sqlx::query(sqlx::AssertSqlSafe(sql))
-                .bind(&family)
-                .execute(&mut *transaction)
-                .await
-                .with_context(|| format!("unlink {table} from the chat"))?;
-        }
-        // Then every row of the chat's threads, found by the column that names the thread.
-        for (table, column, parent, ..) in &keys {
-            if parent != "threads" {
-                continue;
-            }
-            let sql = format!(
-                "DELETE FROM \"{table}\" WHERE \"{column}\" IN (SELECT value FROM json_each(?1))"
-            );
-            sqlx::query(sqlx::AssertSqlSafe(sql))
-                .bind(&family)
-                .execute(&mut *transaction)
-                .await
-                .with_context(|| format!("delete the chat's rows of {table}"))?;
-        }
-        sqlx::query("DELETE FROM threads WHERE id IN (SELECT value FROM json_each(?))")
-            .bind(&family)
-            .execute(&mut *transaction)
-            .await
-            .context("delete the chat")?;
+        let folders = erase_chat(&mut transaction, id).await?;
         // Foreign keys are checked here, so a key the steps above missed fails the delete
         // instead of leaving a row dangling.
         transaction.commit().await.context("commit the delete")?;
         Ok(folders)
     }
+}
+
+/// Deletes the chat `id` and its agents' threads in `transaction`, which defers its
+/// foreign keys; answers with their files folders. The caller commits.
+pub(crate) async fn erase_chat(
+    transaction: &mut sqlx::SqliteConnection,
+    id: &str,
+) -> Result<Vec<String>> {
+    let ids: Vec<String> = sqlx::query_scalar(family!("SELECT id FROM family"))
+        .bind(id)
+        .fetch_all(&mut *transaction)
+        .await
+        .context("find the chat's threads")?;
+    let known: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM threads WHERE id = ?")
+        .bind(id)
+        .fetch_one(&mut *transaction)
+        .await?;
+    ensure!(known == 1 && !ids.is_empty(), "no such chat");
+    let folders: Vec<String> = sqlx::query_scalar(family!(
+        "SELECT folder FROM thread_folders WHERE thread_id IN (SELECT id FROM family)"
+    ))
+    .bind(id)
+    .fetch_all(&mut *transaction)
+    .await?;
+    // The keys that name a row, read from the schema so a table added later is covered
+    // too. A key with its own ON DELETE action is left to it.
+    let keys: Vec<(String, String, String, String, bool)> = sqlx::query_as(
+        "SELECT m.name, f.\"from\", f.\"table\", f.\"to\", c.\"notnull\"
+         FROM sqlite_master m, pragma_foreign_key_list(m.name) f, pragma_table_info(m.name) c
+         WHERE m.type = 'table' AND m.name != 'threads' AND f.on_delete = 'NO ACTION'
+            AND c.name = f.\"from\"",
+    )
+    .fetch_all(&mut *transaction)
+    .await?;
+    let family = serde_json::to_string(&ids).context("list the chat's threads")?;
+    // Names come from the schema itself, never from a caller. A row is the chat's when
+    // any of its thread columns names one of the chat's threads.
+    // As a search, each column found by its index; as a filter, never NULL.
+    let of_chat = |table: &str, filter: bool| {
+        let columns: Vec<String> = keys
+            .iter()
+            .filter(|(child, _, parent, _, _)| child == table && parent == "threads")
+            .map(|(_, column, ..)| {
+                let named =
+                    format!("\"{table}\".\"{column}\" IN (SELECT value FROM json_each(?1))");
+                if filter {
+                    format!("COALESCE({named}, 0)")
+                } else {
+                    named
+                }
+            })
+            .collect();
+        (!columns.is_empty()).then(|| format!("({})", columns.join(" OR ")))
+    };
+    // First the rows of other chats, and the rows of no thread, that point at a row of
+    // the chat by another key: a link that may be empty is cleared, so another chat
+    // keeps its record; any other such row goes. No chat is left undeletable by a row
+    // that points into it.
+    for (table, column, parent, key, required) in &keys {
+        let Some(doomed) = of_chat(parent, false) else {
+            continue;
+        };
+        let points = format!(
+            "\"{table}\".\"{column}\" IN (SELECT \"{key}\" FROM \"{parent}\" WHERE {doomed})"
+        );
+        let sql = match of_chat(table, true) {
+            // The chat's own rows go below.
+            Some(own) if !required => {
+                format!("UPDATE \"{table}\" SET \"{column}\" = NULL WHERE {points} AND NOT {own}")
+            }
+            Some(own) => format!("DELETE FROM \"{table}\" WHERE {points} AND NOT {own}"),
+            None => format!("DELETE FROM \"{table}\" WHERE {points}"),
+        };
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(&family)
+            .execute(&mut *transaction)
+            .await
+            .with_context(|| format!("unlink {table} from the chat"))?;
+    }
+    // Then every row of the chat's threads, found by the column that names the thread.
+    for (table, column, parent, ..) in &keys {
+        if parent != "threads" {
+            continue;
+        }
+        let sql = format!(
+            "DELETE FROM \"{table}\" WHERE \"{column}\" IN (SELECT value FROM json_each(?1))"
+        );
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(&family)
+            .execute(&mut *transaction)
+            .await
+            .with_context(|| format!("delete the chat's rows of {table}"))?;
+    }
+    sqlx::query("DELETE FROM threads WHERE id IN (SELECT value FROM json_each(?))")
+        .bind(&family)
+        .execute(&mut *transaction)
+        .await
+        .context("delete the chat")?;
+    Ok(folders)
 }
 
 fn decode_thread(row: SqliteRow) -> Result<Thread> {

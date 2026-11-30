@@ -69,15 +69,20 @@ pub fn ProjectDialog(editing: RwSignal<Option<Option<Project>>>) -> impl IntoVie
         let Some(project) = editing.get_untracked().flatten() else {
             return;
         };
-        if confirm("Remove this project from duskcode? Its folder stays as it is.") {
-            run(
-                async move { api::remove_project(&project.id).await },
-                move |()| {
-                    dismiss();
-                    app.refresh();
-                },
-            );
-        }
+        // The core says what goes first: the chats and the branches it keeps.
+        let id = project.id;
+        let asked = id.clone();
+        run(
+            async move { api::project_removal(&asked).await },
+            move |removal| {
+                if confirm(&removal.question()) {
+                    run(async move { api::remove_project(&id).await }, move |()| {
+                        dismiss();
+                        app.refresh();
+                    });
+                }
+            },
+        );
     };
     view! {
         <Show when=move || editing.get().is_some()>
@@ -104,7 +109,7 @@ pub fn ProjectDialog(editing: RwSignal<Option<Option<Project>>>) -> impl IntoVie
                         <button class="ghost" on:click=move |_| dismiss()>"Cancel"</button>
                         <span class="grow"></span>
                         <Show when=move || editing.get().flatten().is_some()>
-                            <button class="ghost danger" on:click=remove>"Remove"</button>
+                            <button class="ghost danger" on:click=remove>"Delete"</button>
                         </Show>
                     </div>
                 </div>

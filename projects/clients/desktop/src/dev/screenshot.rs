@@ -604,6 +604,20 @@ fn act(
                         title: "Explain get() Function and Risk".into(),
                     })
                 }
+                "remove-project" => {
+                    let kept = dusk_protocol::project::KeptBranch {
+                        branch: "agent/fix-login".into(),
+                        dir: "/Users/me/code/app-worktrees/agent-fix-login".into(),
+                        why: "2 uncommitted files, 1 commit not merged".into(),
+                    };
+                    ws.modal = Some(Modal::RemoveProject {
+                        id: String::new(),
+                        removal: dusk_protocol::project::ProjectRemoval {
+                            chats: 12,
+                            kept: vec![kept],
+                        },
+                    })
+                }
                 "rename" => {
                     let title = cx.new(|cx| {
                         let mut input = InputState::new(window, cx);

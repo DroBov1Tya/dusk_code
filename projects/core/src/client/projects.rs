@@ -6,7 +6,7 @@ use dusk_protocol::{
     client::{GitRequest, ProjectRequest, Request, Response, Secret},
     project::{
         FileDiff, FileEntry, FileStamp, FileText, GitInfo, GitOutcome, OutputFile, Project,
-        PullStatus, PullSummary, RepositoryStatus, Schedule, ScheduleDraft,
+        ProjectRemoval, PullStatus, PullSummary, RepositoryStatus, Schedule, ScheduleDraft,
     },
 };
 use std::path::PathBuf;
@@ -41,6 +41,20 @@ impl Projects<'_> {
         }
     }
 
+    /// What removing the project would delete, to ask the user about first.
+    pub async fn removal(&self, id: &str) -> Result<ProjectRemoval> {
+        let id = id.to_owned();
+        match self
+            .0
+            .call(Request::Project(ProjectRequest::Removal { id }))
+            .await?
+        {
+            Response::ProjectRemoval(removal) => Ok(removal),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Deletes the project with its chats; its folder stays.
     pub async fn remove(&self, id: &str) -> Result<()> {
         let id = id.to_owned();
         self.0
