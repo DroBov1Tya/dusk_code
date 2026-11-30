@@ -157,6 +157,10 @@ async fn list(client: &Client, app: &mut App, all: bool) {
         Ok(threads) => threads,
         Err(error) => return app.error(format!("cannot list the chats: {error:#}")),
     };
+    // The list was closed meanwhile: nothing to show it in.
+    if !matches!(app.panel, Some(Panel::Threads(_))) {
+        return;
+    }
     let Some(Panel::Threads(old)) = app.panel.take() else {
         return;
     };
