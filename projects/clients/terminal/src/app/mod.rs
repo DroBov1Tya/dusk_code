@@ -24,8 +24,8 @@ pub use hits::{
     TranscriptHit,
 };
 pub use keys::EFFORTS;
-pub use panels::settings;
 pub use panels::providers;
+pub use panels::settings;
 pub use panels::{
     AgentRow, AgentWindow, AtOnceEdit, Connection, DiffView, FileButton, FileEditor, HitTarget,
     JobsView, McpRow, ModelList, OverviewView, Panel, PlansAsk, PluginRow, Preset, Preview,
@@ -33,10 +33,15 @@ pub use panels::{
     SwitchKind, THEME_ROWS, ThreadList,
 };
 pub use panels::{
+    AwayView, ContentsView, Field, FilesAction, FilesTab, FilesView, FormField, GitAction, GitAsk,
+    GitBar, GitLine, GitProject, ProjectAction, ProjectForm, ProjectRow, ProjectsView,
+    ScheduleEditor, Viewer,
+};
+pub use panels::{
     Choice, Confirm, PackPage, Reviewed, Row, Step, Workshop, choices, order_word, reviewed_first,
 };
-pub use panels::{sheet, threads as thread_list, threads::ListRow};
 pub use panels::{EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel, work};
+pub use panels::{sheet, threads as thread_list, threads::ListRow};
 pub use state::{App, OwnModel, compact_number};
 #[cfg(test)]
 pub(crate) use tabs::tests::app as test_app;

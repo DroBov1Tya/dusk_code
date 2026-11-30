@@ -109,6 +109,23 @@ pub const KEYS: &[(&str, &str)] = &[
         "\u{2442} click",
         "the pull request mark on the top line: the chat's pull requests",
     ),
+    (
+        "/projects keys",
+        "enter new chat there, a add, e edit and variables, d delete",
+    ),
+    (
+        "/diff keys",
+        "s stage, a all, c commit, x discard, f fetch, l pull, p push, b branch, w switch",
+    ),
+    (
+        "/files keys",
+        "tab files, changes, outputs; enter read; o open; d delete an output",
+    ),
+    (
+        "/schedules keys",
+        "n new, e edit, w while you were away; ctrl+s saves the form",
+    ),
+    ("Workshop Ctrl+F", "the chosen listing's files, to read"),
     ("Ctrl+C", "clear the box, or copy a selection; twice quits"),
 ];
 

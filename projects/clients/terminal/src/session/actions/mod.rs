@@ -2,19 +2,25 @@
 //! of each action lives in the file of its area:
 //!
 //! - `thread`: the thread on screen, its turns, agents and access mode;
-//! - `work`: what a thread works on: plan, changes, sources, jobs;
+//! - `work`: what a thread works on: plan, sources, jobs;
 //! - `settings`: providers, plugins and the values of the settings panel;
 //! - `settings_pages`: what the later settings pages ask: web access, secrets, sources;
 //! - `providers`: one provider's check, new key and hidden models, and the connect form's check;
 //! - `store`: the Workshop's list of the plugin store, installs and removals;
 //! - `files`: the files the app edits in place: @me, snippets, skills, agents, MCP servers;
 //! - `panels`: commands answered in a panel, and the update window;
-//! - `browser`: pages opened in the system's browser.
+//! - `browser`: pages opened in the system's browser;
+//! - `projects`, `git`, `browse`, `contents`: projects, git on the diff, the files panel
+//!   and a store listing's files.
 
+mod browse;
 mod browser;
 mod chats;
+mod contents;
 mod files;
+mod git;
 mod panels;
+mod projects;
 mod providers;
 mod settings;
 mod settings_pages;
@@ -23,6 +29,7 @@ mod thread;
 mod work;
 
 pub use panels::set_update_note;
+pub use projects::here;
 pub use settings_pages::load_wanted;
 
 use anyhow::Result;
@@ -107,8 +114,10 @@ pub async fn apply(
         Action::RetryTasks(ids) => work::retry_tasks(client, app, ids).await,
         Action::SetTeamAtOnce(at_once) => work::set_team_at_once(client, app, at_once).await,
         Action::Overview => work::overview(client, app).await,
-        Action::Diff => work::diff(client, app).await,
-        Action::ChangedFiles => work::changed_files(client, app).await,
+        Action::Project(action) => projects::apply(client, app, open, action).await,
+        Action::Git(action) => git::apply(client, app, action).await,
+        Action::Files(action) => browse::apply(client, app, action).await,
+        Action::Contents(path) => contents::apply(client, app, path).await,
         Action::SavePlan(text) => work::save_plan(client, app, text).await,
         Action::Access(name) => thread::access(client, app, name).await,
         Action::Tier(ask) => settings::tier(client, app, ask).await,

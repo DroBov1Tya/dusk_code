@@ -1,9 +1,14 @@
 //! Keys. Typing goes to the message; Tab walks the foldable entries; panels take every
 //! key while open.
 
+mod files;
+mod folders;
+mod git;
 mod input;
 mod panels;
+mod projects;
 mod providers;
+mod schedule_edit;
 mod sheet;
 mod threads;
 mod work;
@@ -77,6 +82,13 @@ impl App {
             }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Sheet(_))) => {
                 self.sheet_mouse(mouse)
+            }
+            Event::Mouse(mouse) if self.panel.as_ref().is_some_and(folders::owns) => {
+                self.folders_mouse(mouse)
+            }
+            Event::Paste(text) if self.panel.as_ref().is_some_and(folders::owns) => {
+                self.folders_paste(&text);
+                Action::None
             }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Agent(_))) => {
                 self.agent_window_mouse(mouse)

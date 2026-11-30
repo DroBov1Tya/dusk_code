@@ -59,8 +59,9 @@ pub async fn run(
     let mut open = None;
     let mut held = Held::new();
     let mut seen = super::seen::Seen::default();
-    let mut saved_tabs = super::saved_tabs::SavedTabs::new(tabs_file);
+    let mut saved_tabs = super::saved_tabs::SavedTabs::new(tabs_file.clone());
     tabs::restore(client, &mut app, &mut open, &mut held, saved_tabs.read()).await;
+    super::schedules::away(client, &mut app, tabs_file.with_file_name("schedules-seen")).await;
     if let Some(thread_id) = thread {
         tabs::open_asked(client, &mut app, &mut open, &mut held, thread_id).await?;
     }
@@ -207,7 +208,9 @@ pub async fn run(
         // A fork summary opens its new thread; this one stays as it was.
         if let Some(summary) = app.forked.take() {
             close(client, open.take()).await;
-            match client.threads().fork(&summary, cwd.clone()).await {
+            // /projects may have moved the session to another folder.
+            let here = env::current_dir().unwrap_or_else(|_| cwd.clone());
+            match client.threads().fork(&summary, here).await {
                 Ok(thread_id) => {
                     app.open(Some(thread_id.clone()), None, &[]);
                     app.transcript.notice(
@@ -334,7 +337,10 @@ pub async fn run(
             }
             _ = git_clock.tick() => {
                 // A thread on a branch of its own works in its worktree: that is shown.
-                let dir = app.branch.as_ref().map_or_else(|| cwd.clone(), |own| own.dir.clone());
+                let dir = app.branch.as_ref().map_or_else(
+                    || env::current_dir().unwrap_or_else(|_| cwd.clone()),
+                    |own| own.dir.clone(),
+                );
                 app.git = dusk_core::app::git_summary(&dir).await;
                 Action::None
             }

@@ -12,7 +12,6 @@ use unicode_width::UnicodeWidthStr;
 
 use super::connection::connection;
 use super::context::context;
-use super::diff;
 use super::help::help;
 use super::jobs::jobs;
 use super::models::{model_hints, models};
@@ -44,6 +43,9 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Some(Panel::Settings(_)) => return settings::draw(frame, screen, app),
         Some(Panel::Sheet(_)) => return super::sheet::draw(frame, screen, app),
         Some(Panel::Work(_)) => return super::work::draw(frame, screen, app),
+        Some(ref panel) if super::folder_sheet::owns(panel) => {
+            return super::folder_sheet::draw(frame, screen, app);
+        }
         _ => {}
     }
     let Some(panel) = &app.panel else {
@@ -90,7 +92,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 (Some(_), _) => "left/right choose  enter do it  esc cancel",
                 (None, Some(_)) => "up/down choose  enter on/off  i install/update  esc back",
                 (None, None) => {
-                    "type to narrow  enter open/install  tab category  ctrl+o order  \
+                    "type to narrow  enter open/install  ctrl+f files  tab category  ctrl+o order  \
                      ctrl+u update all  ctrl+r reload  esc back"
                 }
             };
@@ -113,7 +115,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             let (lines, row) = schedules(tasks, *selected, *removing);
             (
                 "scheduled tasks",
-                "enter run now  space on/off  d remove  esc close",
+                "enter run now  n new  e edit  space on/off  d remove  w while away  esc close",
                 lines,
                 Some(row),
             )
@@ -307,25 +309,6 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             };
             ("overview", hints, overview(app, view), None)
         }
-        Panel::Diff(view) => {
-            let width = screen.width.saturating_sub(8).min(116) as usize;
-            let (lines, hints) = match view.open {
-                true => (
-                    diff::file(view, width),
-                    "up/down pgup/pgdn scroll  esc back to the files",
-                ),
-                false => (
-                    diff::list(view, width),
-                    "up/down choose  enter open  esc close",
-                ),
-            };
-            (
-                "changes",
-                hints,
-                lines,
-                (!view.open).then_some(view.selected),
-            )
-        }
         Panel::Models(list) => {
             let width = screen.width.saturating_sub(8).min(72) as usize;
             let (lines, row, rows) = models(list, &app.status.provider_health, width);
@@ -333,8 +316,15 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             ("model", model_hints(list), lines, Some(row))
         }
         Panel::Paste(_) | Panel::Agent(_) | Panel::Update { .. } | Panel::Work(_) => return,
+        // `folder_sheet` draws these.
+        Panel::Diff(_)
+        | Panel::Projects(_)
+        | Panel::Files(_)
+        | Panel::ScheduleEdit(_)
+        | Panel::Away(_)
+        | Panel::Contents(_) => return,
     };
-    let cap = if matches!(app.panel, Some(Panel::Diff(_) | Panel::Source(_))) {
+    let cap = if matches!(app.panel, Some(Panel::Source(_))) {
         120
     } else {
         76
@@ -354,14 +344,12 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         // The context scrolls by its top row rather than following a selection.
         Some(Panel::Context { row, .. }) => (*row).min(lines.len().saturating_sub(inner)),
         Some(Panel::Overview(view)) => view.row.min(lines.len().saturating_sub(inner)),
-        Some(Panel::Diff(view)) if view.open => view.scroll.min(lines.len().saturating_sub(inner)),
         Some(Panel::Source(reader)) => reader.row.min(lines.len().saturating_sub(inner)),
         _ => selected.map_or(0, |row| (row + 1).saturating_sub(inner)),
     };
     match &mut app.panel {
         Some(Panel::Context { row, .. }) => *row = skip,
         Some(Panel::Overview(view)) => view.row = skip,
-        Some(Panel::Diff(view)) if view.open => view.scroll = skip,
         Some(Panel::Source(reader)) => reader.row = skip,
         _ => {}
     }

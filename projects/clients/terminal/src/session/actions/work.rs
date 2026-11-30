@@ -1,4 +1,4 @@
-//! Actions on what a thread works on: its plan, changes, sources and jobs.
+//! Actions on what a thread works on: its plan, sources and jobs.
 
 use dusk_core::client::Client;
 use std::{sync::Arc, time::Duration};
@@ -10,7 +10,7 @@ use dusk_protocol::{
 };
 
 use crate::app::{
-    App, DiffView, OverviewView, Panel, PasteEditor, SourceReader, WorkAction, WorkPanel,
+    App, OverviewView, Panel, PasteEditor, SourceReader, WorkAction, WorkPanel,
     work::{LOG_PAGE, same_page},
 };
 use crate::session::{
@@ -164,50 +164,6 @@ pub async fn remove_plan(client: &Client, app: &mut App, id: Option<String>) {
 
 fn plural(count: u64) -> &'static str {
     if count == 1 { "" } else { "s" }
-}
-
-pub async fn diff(client: &Client, app: &mut App) {
-    let Some(thread_id) = app.thread_id.clone() else {
-        app.flash = Some("Send a message first; the changes belong to a chat".into());
-        return;
-    };
-    match client.work().diff(&thread_id, None).await {
-        Ok(files) if files.is_empty() => {
-            app.flash = Some("No changes: the folder matches the last commit".into())
-        }
-        Ok(files) => {
-            app.panel = Some(Panel::Diff(DiffView {
-                files,
-                selected: 0,
-                open: false,
-                scroll: 0,
-            }))
-        }
-        Err(error) => app.error(format!("cannot read the changes: {error:#}")),
-    }
-}
-
-pub async fn changed_files(client: &Client, app: &mut App) {
-    let Some(thread_id) = app.thread_id.clone() else {
-        app.flash = Some("Send a message first; the files belong to a chat".into());
-        return;
-    };
-    match client.work().changed_files(&thread_id).await {
-        Ok(files) if files.is_empty() => {
-            app.flash = Some("No commands of this chat changed a file yet".into())
-        }
-        Ok(files) => {
-            let shown: Vec<_> = files.iter().take(5).map(|f| f.path.as_str()).collect();
-            let more = files.len() - shown.len();
-            let tail = if more > 0 {
-                format!(" +{more}")
-            } else {
-                String::new()
-            };
-            app.flash = Some(format!("Changed: {}{tail}", shown.join(", ")));
-        }
-        Err(error) => app.error(format!("cannot read the files: {error:#}")),
-    }
 }
 
 pub async fn sources(
