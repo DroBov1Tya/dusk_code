@@ -45,6 +45,9 @@ pub struct Status {
     pub mode: String,
     pub approvals: ApprovalPolicy,
     pub idle_screen_minutes: u32,
+    /// The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.
+    #[serde(default)]
+    pub theme: String,
     /// The share of the input limit, in percent, at which the core compacts a chat's
     /// context on its own; none while auto-compaction is off.
     #[serde(default = "auto_compact_at")]

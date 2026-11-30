@@ -64,8 +64,8 @@ impl Config {
         self.arbiter = arbiter;
     }
 
-    pub fn appearance(&self) -> Appearance {
-        self.appearance
+    pub fn appearance(&self) -> &Appearance {
+        &self.appearance
     }
 
     pub fn set_idle_screen_minutes(&mut self, minutes: u32) {
