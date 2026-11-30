@@ -29,6 +29,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `fake=pulls` | four pull requests in Changes, one of each state and checks (a click on a count opens its window of checks), a chat of the chosen project with eight pull requests of its own, seven read and counted under its icon and one not read yet left out (`hover=` on the icon shows their card, faded at the bottom while it scrolls on), and a chat whose links to two of them are drawn as chips (`hover=` on one shows its card); needs `right=all` before it, since reading the column again replaces the fake |
 | `fake=branch` | the shown chat works on `agent/fix-login` in a worktree: the Changes module says so under the project's branch |
 | `fake=unread` | three loose chats at the top of the sidebar: one unread, one read, one unread whose agent works again |
+| `fake=jobs`, `fake=jobs-open` | four background jobs of the shown chat in the Jobs module, one in each state, by name; `-open` unfolds the failed one with its command and output (after `right=all`, since reading the column again replaces the fake) |
 | `fake=forge-signin`, `fake=forge-unserved` | the quiet line in Changes when the forge asks to sign in (its hint as a command to copy), or when no plugin serves the host |
 | `fake=plan-limits` | the ChatGPT plan's 5-hour and weekly windows in the limits ring |
 | `fake=store` | fills the Workshop with made-up listings of every tier and kind, packs and a failed source instead of the store's, drawn with the Workshop's real covers and screenshots (`dev/media/`, built in only with the feature) |
