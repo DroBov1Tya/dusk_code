@@ -14,7 +14,7 @@ mod plugins;
 mod projects;
 mod schedule_editor;
 mod schedules;
-mod sheet;
+mod folder_sheet;
 #[cfg(test)]
 mod sheet_shots;
 mod source;

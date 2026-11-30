@@ -6,7 +6,7 @@ use ratatui::text::{Line, Span};
 
 use dusk_protocol::project::{ChangeKind, DiffKind};
 
-use super::{frame::selectable, sheet::Sheet};
+use super::{frame::selectable, folder_sheet::Sheet};
 use crate::app::{DiffView, GitAsk, GitBar, GitLine};
 use crate::ui::text::format::printable;
 use crate::ui::windows::{
@@ -121,7 +121,7 @@ fn header(sheet: &mut Sheet, git: &GitBar, width: usize) {
         };
         sheet
             .lines
-            .push(super::sheet::field(&label, input, true, false, width));
+            .push(super::folder_sheet::field(&label, input, true, false, width));
     }
     sheet.blank();
 }

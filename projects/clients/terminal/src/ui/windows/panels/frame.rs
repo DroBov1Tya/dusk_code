@@ -41,8 +41,8 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Some(Panel::Update { .. }) => return draw_update(frame, screen, app),
         Some(Panel::Agent(_)) => return agent_window::draw(frame, screen, app),
         Some(Panel::Settings(_)) => return settings::draw(frame, screen, app),
-        Some(ref panel) if super::sheet::owns(panel) => {
-            return super::sheet::draw(frame, screen, app);
+        Some(ref panel) if super::folder_sheet::owns(panel) => {
+            return super::folder_sheet::draw(frame, screen, app);
         }
         _ => {}
     }
@@ -316,7 +316,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             ("model", hints, lines, Some(row))
         }
         Panel::Paste(_) | Panel::Agent(_) | Panel::Update { .. } => return,
-        // `sheet` draws these.
+        // `folder_sheet` draws these.
         Panel::Diff(_)
         | Panel::Projects(_)
         | Panel::Files(_)

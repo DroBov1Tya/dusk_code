@@ -6,7 +6,7 @@ use ratatui::text::{Line, Span};
 
 use dusk_protocol::project::{ChangeKind, OutputKind};
 
-use super::{frame::selectable, sheet::Sheet};
+use super::{frame::selectable, folder_sheet::Sheet};
 use crate::app::{ContentsView, FilesTab, FilesView, Viewer, compact_number};
 use crate::ui::text::format::printable;
 use crate::ui::windows::{

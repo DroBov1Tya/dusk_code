@@ -9,7 +9,7 @@ use ratatui::{
 
 use super::{
     frame::selectable,
-    sheet::{Sheet, choice, field, label_span},
+    folder_sheet::{Sheet, choice, field, label_span},
 };
 use crate::app::{AwayView, Field, ScheduleEditor};
 use crate::ui::text::format::printable;

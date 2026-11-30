@@ -6,7 +6,7 @@ use ratatui::text::{Line, Span};
 
 use super::{
     frame::selectable,
-    sheet::{Sheet, field, label_span},
+    folder_sheet::{Sheet, field, label_span},
 };
 use crate::app::{FormField, ProjectForm, ProjectsView};
 use crate::ui::windows::{
