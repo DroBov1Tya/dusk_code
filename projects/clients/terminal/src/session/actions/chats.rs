@@ -13,6 +13,7 @@ use crate::session::{
     prefs::Prefs,
     runs,
     thread::{OpenThread, close, show_skill_changes},
+    welcome,
 };
 
 pub async fn apply(
@@ -60,6 +61,7 @@ pub async fn apply(
             }
         }
         ChatAction::WelcomeDone => {
+            welcome::closed();
             Prefs::change(|prefs| prefs.welcome_done = true);
         }
     }
@@ -111,6 +113,12 @@ async fn delete(client: &Client, app: &mut App, open: &mut Option<OpenThread>, t
         close(client, open.take()).await;
     }
     if let Err(error) = client.threads().delete(&thread_id).await {
+        // The chat stays on screen; its next message opens it again.
+        if shown {
+            let mut kept = OpenThread::new(thread_id);
+            kept.ended = true;
+            *open = Some(kept);
+        }
         app.flash = Some(format!("cannot delete the chat: {error:#}"));
         return;
     }

@@ -3,6 +3,8 @@
 //! without asking, and done. Both are remembered in the terminal's preferences, so they
 //! never come back. People who already have a provider never see the welcome.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use dusk_core::client::Client;
 use dusk_protocol::client::{Answer, Command};
 
@@ -11,6 +13,15 @@ use crate::app::{
     App, Panel,
     sheet::{Page, Sheet, Welcome},
 };
+
+/// The welcome was closed in this run. The preferences remember it for the next start;
+/// this holds it even when they cannot be written, so it does not open again.
+static CLOSED: AtomicBool = AtomicBool::new(false);
+
+/// The welcome was closed, with Esc or done.
+pub fn closed() {
+    CLOSED.store(true, Ordering::Relaxed);
+}
 
 /// Whether the welcome is under way: it comes back once a form opened from it closes.
 #[derive(Default)]
@@ -62,7 +73,7 @@ impl Greeting {
         if !self.welcoming {
             return;
         }
-        if Prefs::load().welcome_done {
+        if CLOSED.load(Ordering::Relaxed) || Prefs::load().welcome_done {
             self.welcoming = false;
             return;
         }
