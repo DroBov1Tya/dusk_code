@@ -100,6 +100,13 @@ fn hits(panel: &Panel) -> &[(u16, usize)] {
 
 /// Chooses the item; false when it was chosen already, so the click acts on it.
 fn choose(panel: &mut Panel, item: usize) -> bool {
+    // A click answers a waiting question with no, as any key other than y does.
+    match panel {
+        Panel::Projects(view) => view.removing = None,
+        Panel::Diff(view) => view.git.asking = None,
+        Panel::Files(view) => view.deleting = false,
+        _ => {}
+    }
     let selected = match panel {
         Panel::Projects(view) => match &mut view.form {
             Some(form) => return focus(&form.fields(), &mut form.focus, item),

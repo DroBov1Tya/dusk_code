@@ -132,6 +132,7 @@ async fn reload(client: &Client, app: &mut App) -> Result<()> {
         }
     }
     let here = std::env::current_dir()
+        .and_then(|dir| dir.canonicalize())
         .ok()
         .and_then(|dir| containing(&projects, &dir).map(|project| project.id.clone()));
     let rows: Vec<ProjectRow> = projects
