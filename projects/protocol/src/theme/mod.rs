@@ -70,6 +70,20 @@ pub fn find(id: &str) -> &'static Theme {
         .unwrap_or(&THEMES[0])
 }
 
+/// The id of a theme by the name the clients kept before the catalogue: the desktop's
+/// `gui.json` and the browser's storage held "Light", "Solar Dusk" and the like, so a
+/// choice made then is still worn after the upgrade. Anything else is none.
+pub fn legacy(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "Dusk" => "dusk",
+        "Light" => "dusk-light",
+        "Dark" => "dark",
+        "Solar Dusk" => "solar-dusk",
+        "Eclipse" => "eclipse",
+        _ => return None,
+    })
+}
+
 impl Theme {
     /// A colour of the palette; the catalogue is checked by a test, so this never fails
     /// for one of its strings and gives black for anything else.
@@ -133,6 +147,15 @@ mod tests {
         }
         assert_eq!(find("no such theme").id, DEFAULT);
         assert_eq!(find("").id, DEFAULT);
+    }
+
+    #[test]
+    fn the_old_names_find_their_themes() {
+        for name in ["Dusk", "Light", "Dark", "Solar Dusk", "Eclipse"] {
+            let id = super::legacy(name).unwrap();
+            assert_eq!(find(id).id, id, "{name}");
+        }
+        assert_eq!(super::legacy("dusk-light"), None);
     }
 
     #[test]

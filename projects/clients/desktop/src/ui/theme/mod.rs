@@ -93,6 +93,9 @@ impl Default for Prefs {
 struct Stored {
     file: PathBuf,
     prefs: Prefs,
+    /// A theme chosen by its old name before the core kept the choice, until the core is
+    /// told; see `follow`.
+    legacy: Option<&'static str>,
 }
 
 impl Global for Stored {}
@@ -104,7 +107,17 @@ pub fn init(file: PathBuf, cx: &mut App) {
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
     prefs.layout = prefs.layout.refreshed();
-    cx.set_global(Stored { file, prefs });
+    // Builds before the shared catalogue kept the palette's name here.
+    let legacy = themes::legacy(&prefs.theme);
+    if let Some(id) = legacy {
+        prefs.theme = id.to_owned();
+    }
+    let legacy = legacy.filter(|id| *id != themes::DEFAULT);
+    cx.set_global(Stored {
+        file,
+        prefs,
+        legacy,
+    });
     apply(cx);
 }
 
@@ -140,12 +153,24 @@ pub fn font_families(cx: &App) -> Vec<String> {
 
 /// Wears the theme the core names, when it is not the one shown; an empty id is a status
 /// that does not reach the settings, and changes nothing.
-pub fn follow(id: &str, cx: &mut App) {
-    if id.is_empty() || prefs(cx).theme == id {
-        return;
+///
+/// A theme picked by its old name, before the core kept the choice, outweighs the core's
+/// default once: it is returned for the caller to keep in the core, so the upgrade does
+/// not drop it. A core that names another theme already wins.
+pub fn follow(id: &str, cx: &mut App) -> Option<&'static str> {
+    if id.is_empty() {
+        return None;
     }
-    let id = id.to_owned();
-    change(cx, move |prefs| prefs.theme = id);
+    if let Some(legacy) = cx.global_mut::<Stored>().legacy.take()
+        && id == themes::DEFAULT
+    {
+        return Some(legacy);
+    }
+    if prefs(cx).theme != id {
+        let id = id.to_owned();
+        change(cx, move |prefs| prefs.theme = id);
+    }
+    None
 }
 
 fn apply(cx: &mut App) {

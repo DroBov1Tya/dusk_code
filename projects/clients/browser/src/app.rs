@@ -112,16 +112,26 @@ fn Shell(auth: RwSignal<Auth>) -> impl IntoView {
 
 /// The workspace over `app`, whatever fills it.
 fn page(app: AppState) -> impl IntoView {
+    // Before the first `apply` keeps the id in place of the old name.
+    let legacy = StoredValue::new(theme::legacy());
     Effect::new(move |_| theme::apply(&app.theme.get()));
     // The core's choice, as each status brings it; a status that does not reach the
-    // settings names none.
+    // settings names none. A theme picked here by its old name outweighs the core's
+    // default once and is kept in the core, so the upgrade does not drop it.
     Effect::new(move |_| {
         let named = app
             .status
             .with(|status| status.as_ref().map(|status| status.theme.clone()));
-        if let Some(id) = named.filter(|id| !id.is_empty())
-            && app.theme.get_untracked() != id
+        let Some(id) = named.filter(|id| !id.is_empty()) else {
+            return;
+        };
+        if let Some(old) = legacy.try_update_value(Option::take).flatten()
+            && id == dusk_protocol::theme::DEFAULT
         {
+            crate::ui::run(crate::api::config("appearance.theme", old), |_| ());
+            return;
+        }
+        if app.theme.get_untracked() != id {
             app.theme.set(id);
         }
     });

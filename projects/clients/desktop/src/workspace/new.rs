@@ -118,7 +118,7 @@ impl Workspace {
         cx.observe_window_activation(window, |_, _, cx| cx.notify())
             .detach();
         let first = status.borrow().clone();
-        crate::ui::theme::follow(&first.theme, cx);
+        let legacy_theme = crate::ui::theme::follow(&first.theme, cx);
         let mut workspace = Self {
             core,
             home,
@@ -279,6 +279,9 @@ impl Workspace {
         };
         workspace.pump_events(events, cx);
         workspace.pump_status(status, cx);
+        if let Some(id) = legacy_theme {
+            workspace.wear_theme(id, cx);
+        }
         workspace.watch_idle(cx);
         // The terminal panel is here: the agent may reach its shells and open new ones.
         workspace.core.run(|client| async move {

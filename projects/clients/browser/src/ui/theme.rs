@@ -9,14 +9,25 @@ use web_sys::HtmlElement;
 
 const KEY: &str = "duskcode-theme";
 
-/// The id last shown here, or the default.
-pub fn stored() -> String {
-    let saved = web_sys::window()
+fn saved() -> Option<String> {
+    web_sys::window()
         .and_then(|window| window.local_storage().ok().flatten())
-        .and_then(|storage| storage.get_item(KEY).ok().flatten());
-    theme::find(saved.as_deref().unwrap_or_default())
-        .id
-        .to_owned()
+        .and_then(|storage| storage.get_item(KEY).ok().flatten())
+}
+
+/// The id last shown here, or the default; builds before the shared catalogue kept the
+/// palette's name, which still finds its theme.
+pub fn stored() -> String {
+    let saved = saved().unwrap_or_default();
+    let id = theme::legacy(&saved).unwrap_or(&saved);
+    theme::find(id).id.to_owned()
+}
+
+/// A theme this browser chose by its old name, before the core kept the choice: the one
+/// to give the core once, unless it is the default. Read it before the first `apply`,
+/// which keeps the id instead.
+pub fn legacy() -> Option<&'static str> {
+    theme::legacy(&saved()?).filter(|id| *id != theme::DEFAULT)
 }
 
 /// The stylesheet's variables and the colour of the theme each one takes.
