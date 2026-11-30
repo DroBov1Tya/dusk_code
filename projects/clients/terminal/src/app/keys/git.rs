@@ -110,7 +110,9 @@ fn git_key(view: &mut DiffView, c: char) -> Action {
         'a' => return run(GitRequest::StageAll),
         'x' => git.asking = path.map(GitAsk::Discard),
         'c' if git.staged_count() == 0 => {
-            git.note = Some(Err("nothing is staged: s stages the file, a stages all".into()))
+            git.note = Some(Err(
+                "nothing is staged: s stages the file, a stages all".into()
+            ))
         }
         'c' => git.line = Some(GitLine::Commit(Input::default())),
         'f' => return run(GitRequest::Fetch),

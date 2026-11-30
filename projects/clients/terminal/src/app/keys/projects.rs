@@ -175,7 +175,14 @@ mod tests {
         }
         assert!(matches!(press(&mut app, KeyCode::Enter), Action::None));
         let saved = app.folders_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
-        let Action::Project(ProjectAction::Save { id, name, dir, vars, .. }) = saved else {
+        let Action::Project(ProjectAction::Save {
+            id,
+            name,
+            dir,
+            vars,
+            ..
+        }) = saved
+        else {
             panic!("the form saves");
         };
         assert_eq!((id, name.as_str(), dir.as_str()), (None, "shop", "/w/shop"));

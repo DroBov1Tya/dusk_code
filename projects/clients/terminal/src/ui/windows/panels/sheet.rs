@@ -96,7 +96,10 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Some(Panel::Contents(view)) => view.viewer.is_some(),
         _ => false,
     };
-    let width = screen.width.saturating_sub(4).min(if wide { 120 } else { 84 });
+    let width = screen
+        .width
+        .saturating_sub(4)
+        .min(if wide { 120 } else { 84 });
     let inner = width.saturating_sub(2) as usize;
     let sheet = match &app.panel {
         Some(Panel::Projects(view)) => projects::sheet(view, inner),
@@ -163,7 +166,10 @@ fn render(frame: &mut Frame, screen: Rect, width: u16, sheet: Sheet) -> (Vec<(u1
         )))
         .title_bottom(
             Line::from(Span::styled(
-                format!(" {} ", wrap::clip(&sheet.hints, width.saturating_sub(4) as usize)),
+                format!(
+                    " {} ",
+                    wrap::clip(&sheet.hints, width.saturating_sub(4) as usize)
+                ),
                 dim(),
             ))
             .right_aligned(),
@@ -179,7 +185,13 @@ fn render(frame: &mut Frame, screen: Rect, width: u16, sheet: Sheet) -> (Vec<(u1
 
 /// A labelled text field; the focused one shows its cursor on the raised surface, a
 /// masked one stars only.
-pub fn field(label: &str, input: &Input, focused: bool, masked: bool, width: usize) -> Line<'static> {
+pub fn field(
+    label: &str,
+    input: &Input,
+    focused: bool,
+    masked: bool,
+    width: usize,
+) -> Line<'static> {
     let shown: String = match masked {
         true => "*".repeat(input.text.chars().count()),
         false => crate::ui::text::format::printable(&input.text),

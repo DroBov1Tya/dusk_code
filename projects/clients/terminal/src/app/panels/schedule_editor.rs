@@ -236,13 +236,9 @@ impl ScheduleEditor {
                 .ok_or("that time does not exist on this day")?;
             Ok(moment.timestamp_millis())
         };
-        let repeat = self.kind.repeat(
-            &self.time.text,
-            self.interval,
-            self.day,
-            self.days,
-            once,
-        )?;
+        let repeat = self
+            .kind
+            .repeat(&self.time.text, self.interval, self.day, self.days, once)?;
         Ok(ScheduleDraft {
             id: self.id.clone(),
             project_id: project_id.clone(),
@@ -294,7 +290,10 @@ mod tests {
     #[test]
     fn the_form_makes_the_repeat_it_shows_and_keeps_what_it_edits() {
         let mut editor = ScheduleEditor::new(projects(), Some("b"));
-        assert_eq!(editor.draft(), Err("write what the agent does each time".into()));
+        assert_eq!(
+            editor.draft(),
+            Err("write what the agent does each time".into())
+        );
         editor.prompt.insert("sum up the day");
         editor.time = Input::holding("18:30".into());
         let draft = editor.draft().unwrap();
@@ -318,7 +317,10 @@ mod tests {
         assert!(!editor.fields().contains(&Field::Time));
         editor.focus = Field::Detail;
         editor.cycle(true);
-        assert_eq!(editor.draft().unwrap().repeat, Repeat::Interval { minutes: 120 });
+        assert_eq!(
+            editor.draft().unwrap().repeat,
+            Repeat::Interval { minutes: 120 }
+        );
 
         let task = Schedule {
             id: "t".into(),

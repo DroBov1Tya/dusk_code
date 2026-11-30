@@ -100,13 +100,15 @@ mod tests {
 
     #[test]
     fn the_push_question_names_the_branch_and_the_remote() {
-        let mut bar = GitBar::default();
-        bar.info = Some(GitInfo {
-            branch: Some("work".into()),
-            ahead_behind: Some((2, 0)),
-            web: Some("https://github.com/o/r".into()),
-            ..GitInfo::default()
-        });
+        let bar = GitBar {
+            info: Some(GitInfo {
+                branch: Some("work".into()),
+                ahead_behind: Some((2, 0)),
+                web: Some("https://github.com/o/r".into()),
+                ..GitInfo::default()
+            }),
+            ..GitBar::default()
+        };
         let question = bar.push_question();
         assert!(
             question.starts_with("Push work to origin (https://github.com/o/r), 2 commits?"),

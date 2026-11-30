@@ -23,9 +23,16 @@ pub fn sheet(view: &DiffView, width: usize) -> Sheet {
         let current = git.info.as_ref().and_then(|info| info.branch.as_deref());
         let branches = git.info.as_ref().map_or(&[][..], |info| &info.branches);
         for (index, branch) in branches.iter().enumerate() {
-            let mark = if Some(branch.as_str()) == current { "current " } else { "" };
+            let mark = if Some(branch.as_str()) == current {
+                "current "
+            } else {
+                ""
+            };
             let line = selectable(
-                vec![Span::raw(format!(" {}", wrap::clip(branch, width.saturating_sub(12))))],
+                vec![Span::raw(format!(
+                    " {}",
+                    wrap::clip(branch, width.saturating_sub(12))
+                ))],
                 Span::styled(mark.to_owned(), dim()),
                 index == row,
             );
@@ -58,7 +65,9 @@ fn hints(view: &DiffView) -> String {
         return "enter switch to it  any other key back".into();
     }
     let actions = match git.project {
-        Some(_) => "  s stage/unstage  a all  c commit  x discard  f fetch  l pull  p push  b branch  w switch",
+        Some(_) => {
+            "  s stage/unstage  a all  c commit  x discard  f fetch  l pull  p push  b branch  w switch"
+        }
         None => "",
     };
     match view.open {

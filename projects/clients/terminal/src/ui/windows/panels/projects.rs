@@ -73,7 +73,11 @@ pub fn sheet(view: &ProjectsView, width: usize) -> Sheet {
     }
     if view.here.is_some() {
         sheet.blank();
-        sheet.words(&format!("{ON} new chats of this session start here"), dim(), width);
+        sheet.words(
+            &format!("{ON} new chats of this session start here"),
+            dim(),
+            width,
+        );
     }
     sheet
 }
@@ -107,7 +111,13 @@ fn form_sheet(form: &ProjectForm, note: &Option<Result<String, String>>, width: 
             sheet.row(line, item(FormField::Folder), focus == FormField::Folder);
         }
         None => sheet.row(
-            field("Folder", &form.folder, focus == FormField::Folder, false, width),
+            field(
+                "Folder",
+                &form.folder,
+                focus == FormField::Folder,
+                false,
+                width,
+            ),
             item(FormField::Folder),
             focus == FormField::Folder,
         ),
@@ -131,12 +141,24 @@ fn form_sheet(form: &ProjectForm, note: &Option<Result<String, String>>, width: 
         width,
     );
     sheet.row(
-        field("New variable", &form.var_name, focus == FormField::VarName, false, width),
+        field(
+            "New variable",
+            &form.var_name,
+            focus == FormField::VarName,
+            false,
+            width,
+        ),
         item(FormField::VarName),
         focus == FormField::VarName,
     );
     sheet.row(
-        field("Value", &form.var_value, focus == FormField::VarValue, true, width),
+        field(
+            "Value",
+            &form.var_value,
+            focus == FormField::VarValue,
+            true,
+            width,
+        ),
         item(FormField::VarValue),
         focus == FormField::VarValue,
     );

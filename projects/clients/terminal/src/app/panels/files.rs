@@ -167,7 +167,7 @@ mod tests {
         assert!(matches!(view.open(), Some(FilesAction::Folder(path)) if path == "src"));
         view.selected = 1;
         assert!(
-            matches!(view.open(), Some(FilesAction::Read(path)) if path == PathBuf::from("/work/p/README.md"))
+            matches!(view.open(), Some(FilesAction::Read(path)) if path == *"/work/p/README.md")
         );
         view.folder = "src/app".into();
         view.selected = 0;

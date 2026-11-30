@@ -59,7 +59,10 @@ pub async fn apply(
                         .with_context(|| format!("{} is saved, but not {name}", project.name))?;
                 }
                 if let Some(view) = projects_view(app)
-                    && let Some(at) = view.projects.iter().position(|r| r.project.id == project.id)
+                    && let Some(at) = view
+                        .projects
+                        .iter()
+                        .position(|r| r.project.id == project.id)
                 {
                     view.selected = at;
                 }
@@ -170,10 +173,10 @@ async fn switch(
 ) -> Result<()> {
     std::env::set_current_dir(&project.dir)
         .with_context(|| format!("cannot work in {}", project.dir.display()))?;
-    app.folder = project
-        .dir
-        .file_name()
-        .map_or_else(|| project.name.clone(), |name| name.to_string_lossy().into_owned());
+    app.folder = project.dir.file_name().map_or_else(
+        || project.name.clone(),
+        |name| name.to_string_lossy().into_owned(),
+    );
     answer(client, app, open, Command::New).await;
     app.transcript.notice(
         format!(

@@ -15,6 +15,8 @@ mod projects;
 mod schedule_editor;
 mod schedules;
 mod sheet;
+#[cfg(test)]
+mod sheet_shots;
 mod source;
 mod threads;
 mod unsent;

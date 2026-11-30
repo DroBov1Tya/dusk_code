@@ -33,6 +33,8 @@ impl ContentsView {
     }
 
     pub fn count(&self) -> usize {
-        self.contents.as_ref().map_or(0, |contents| contents.files.len())
+        self.contents
+            .as_ref()
+            .map_or(0, |contents| contents.files.len())
     }
 }

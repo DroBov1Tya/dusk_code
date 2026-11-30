@@ -93,7 +93,11 @@ pub fn sheet(view: &FilesView, width: usize) -> Sheet {
         }
         FilesTab::Changed => {
             if view.changed.is_empty() {
-                sheet.words("No commands of this chat changed a file yet.", thought(), width);
+                sheet.words(
+                    "No commands of this chat changed a file yet.",
+                    thought(),
+                    width,
+                );
             }
             for (row, change) in view.changed.iter().enumerate() {
                 let line = selectable(
@@ -109,7 +113,11 @@ pub fn sheet(view: &FilesView, width: usize) -> Sheet {
         }
         FilesTab::Outputs => {
             if view.outputs.is_empty() {
-                sheet.words("The agents have not written an output yet.", thought(), width);
+                sheet.words(
+                    "The agents have not written an output yet.",
+                    thought(),
+                    width,
+                );
             }
             for (row, output) in view.outputs.iter().enumerate() {
                 let name = output
@@ -126,12 +134,19 @@ pub fn sheet(view: &FilesView, width: usize) -> Sheet {
                 let right = match view.deleting && row == view.selected {
                     true => Span::styled("press y to delete it ".to_owned(), fg(NEGATIVE)),
                     false => Span::styled(
-                        format!("{} {DOT} {kind} {DOT} {} ", compact_number(output.bytes), moment(output.modified)),
+                        format!(
+                            "{} {DOT} {kind} {DOT} {} ",
+                            compact_number(output.bytes),
+                            moment(output.modified)
+                        ),
                         dim(),
                     ),
                 };
                 let line = selectable(
-                    vec![Span::raw(format!("   {}", wrap::clip(&printable(&name), room)))],
+                    vec![Span::raw(format!(
+                        "   {}",
+                        wrap::clip(&printable(&name), room)
+                    ))],
                     right,
                     row == view.selected,
                 );

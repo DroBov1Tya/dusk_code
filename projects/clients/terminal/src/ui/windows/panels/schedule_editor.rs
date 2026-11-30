@@ -44,14 +44,13 @@ pub fn sheet(editor: &ScheduleEditor, width: usize) -> Sheet {
                     .map_or("Add a project first: /projects", |(_, name)| name.as_str());
                 choice("Project", &printable(name), focused(field_))
             }
-            Field::Prompt => {
-                sheet.words(
-                    "Instructions: what the agent does each time, in a new chat",
-                    dim(),
-                    width,
-                );
-                field("Instructions", &editor.prompt, focused(field_), false, width)
-            }
+            Field::Prompt => field(
+                "Instructions",
+                &editor.prompt,
+                focused(field_),
+                false,
+                width,
+            ),
             Field::Repeat => choice("Repeat", editor.kind_name(), focused(field_)),
             Field::Detail if editor.kind == RepeatKind::Custom => days(editor, focused(field_)),
             Field::Detail => choice("", &editor.detail(), focused(field_)),
@@ -72,6 +71,13 @@ pub fn sheet(editor: &ScheduleEditor, width: usize) -> Sheet {
             }
         };
         sheet.row(line, item(field_), focused(field_));
+        if field_ == Field::Prompt && editor.prompt.text.trim().is_empty() {
+            sheet.words(
+                "  what the agent does each time, in a new chat",
+                dim(),
+                width,
+            );
+        }
     }
     let model = editor.model.as_deref().unwrap_or("the chosen model");
     sheet.blank();
@@ -102,18 +108,22 @@ pub fn away(view: &AwayView, width: usize) -> Sheet {
         "enter open its chat  g got it  esc later",
     );
     let count = dusk_protocol::thread::plural(view.ran.len(), "task");
-    sheet.words(&format!("While you were away: {count} ran"), bold(TEXT), width);
+    sheet.words(
+        &format!("While you were away: {count} ran"),
+        bold(TEXT),
+        width,
+    );
     sheet.blank();
     let room = width.saturating_sub(36);
     for (row, (task, project)) in view.ran.iter().enumerate() {
         let title = task.prompt.lines().next().unwrap_or_default();
         let when = task.last_run_at.map(moment).unwrap_or_default();
         let line = selectable(
-            vec![Span::raw(format!(" {}", wrap::clip(&printable(title), room)))],
-            Span::styled(
-                format!("{} {DOT} ran {when} ", printable(project)),
-                dim(),
-            ),
+            vec![Span::raw(format!(
+                " {}",
+                wrap::clip(&printable(title), room)
+            ))],
+            Span::styled(format!("{} {DOT} ran {when} ", printable(project)), dim()),
             row == view.selected,
         );
         sheet.row(line, row, row == view.selected);

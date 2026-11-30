@@ -46,13 +46,16 @@ pub async fn apply(client: &Client, app: &mut App, action: GitAction) {
 /// What git said in one line, conflicts first.
 fn said(result: Result<GitOutcome>) -> Result<String, String> {
     match result {
-        Ok(outcome) if !outcome.conflicts.is_empty() => Err(format!(
-            "conflicts in {}",
-            outcome.conflicts.join(", ")
-        )),
+        Ok(outcome) if !outcome.conflicts.is_empty() => {
+            Err(format!("conflicts in {}", outcome.conflicts.join(", ")))
+        }
         Ok(outcome) => {
             let last = outcome.message.lines().last().unwrap_or_default().trim();
-            Ok(if last.is_empty() { "Done".into() } else { last.into() })
+            Ok(if last.is_empty() {
+                "Done".into()
+            } else {
+                last.into()
+            })
         }
         Err(error) => Err(format!("{error:#}")),
     }
@@ -133,8 +136,7 @@ async fn open(client: &Client, app: &mut App) {
         }
         None => {
             if git.why.is_none() {
-                git.why =
-                    Some("this folder is not a saved project; /projects adds it".into());
+                git.why = Some("this folder is not a saved project; /projects adds it".into());
             }
             let Some(thread_id) = app.thread_id.clone() else {
                 app.flash = Some("Send a message first; the changes belong to a chat".into());

@@ -94,7 +94,14 @@ pub async fn apply(client: &Client, app: &mut App, action: ScheduleAction) {
                 let added = draft.id.is_none();
                 match projects.save_schedule(draft).await {
                     Ok(tasks) => {
-                        app.flash = Some(if added { "Task scheduled" } else { "Task saved" }.into());
+                        app.flash = Some(
+                            if added {
+                                "Task scheduled"
+                            } else {
+                                "Task saved"
+                            }
+                            .into(),
+                        );
                         app.panel = None;
                         Some(tasks)
                     }
