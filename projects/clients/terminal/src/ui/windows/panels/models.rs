@@ -1,17 +1,40 @@
 //! /model: the models of every provider.
 
-use dusk_protocol::model::{CallHealth, ProviderHealth};
-use ratatui::text::{Line, Span};
+use dusk_protocol::model::{CallHealth, ProviderHealth, ProviderStatus};
+use ratatui::{
+    style::Style,
+    text::{Line, Span},
+};
 
 use super::frame::selectable;
-use crate::app::{ModelList, compact_number};
+use crate::app::{
+    ModelList, compact_number,
+    providers::{Check, Reconnect, failure_headline},
+};
 use crate::ui::windows::{
     theme::{
-        ACCENT, ELLIPSIS, NEGATIVE, OFF, ON, POSITIVE, SUN_GLYPH, TEXT, TEXT_MUTED, bold, dim, fg,
-        thought,
+        ACCENT, ELLIPSIS, NEGATIVE, OFF, ON, POSITIVE, RAISED, SUN_GLYPH, TEXT, TEXT_MUTED, bold,
+        dim, fg, thought,
     },
     wrap,
 };
+
+/// The keys the footer names, for what the list shows now.
+pub fn model_hints(list: &ModelList) -> &'static str {
+    match &list.view.models_of {
+        _ if list.view.reconnect.is_some() => {
+            "type or paste a new key  enter reconnect  esc cancel"
+        }
+        Some(open) if open.filter.is_some() => "type to filter  enter show/hide  esc clear",
+        Some(_) => "enter/space show/hide  a show all  h hide all  / filter  esc back",
+        None if list.filter.is_some() => "type to filter  enter choose  esc clear",
+        // The keys of the row under the cursor; the footer has room for one set.
+        None if list.on_provider_row() => {
+            "enter models  x check  n new key  t on/off  d remove  / filter  esc"
+        }
+        None => "enter choose  / filter  c connect  r check all  d remove  esc close",
+    }
+}
 
 /// How a provider's calls went since the core started; nothing when it has not been asked.
 fn calls(health: Option<&ProviderHealth>) -> Span<'static> {
@@ -26,16 +49,24 @@ fn calls(health: Option<&ProviderHealth>) -> Span<'static> {
 }
 
 /// Providers with a light for whether they answered, each followed by its models. The
-/// lines, and the line of the selected model.
+/// lines, the line of the selected row, and the line of each row for the mouse.
 pub fn models(
     list: &ModelList,
     health: &[ProviderHealth],
     width: usize,
-) -> (Vec<Line<'static>>, usize) {
+) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let Some(all) = &list.providers else {
         let checking = format!(" checking the providers {ELLIPSIS}");
-        return (vec![Line::from(Span::styled(checking, thought()))], 0);
+        return (
+            vec![Line::from(Span::styled(checking, thought()))],
+            0,
+            Vec::new(),
+        );
     };
+    if list.view.models_of.is_some() {
+        return switches(list, width);
+    }
+    let mut rows = Vec::new();
     let mut lines = Vec::new();
     if let Some(filter) = &list.filter {
         lines.push(Line::from(vec![
@@ -65,6 +96,7 @@ pub fn models(
             selected_line = lines.len();
         }
         let removing = list.removing.as_deref() == Some(provider.name.as_str());
+        rows.push(lines.len());
         lines.push(selectable(
             vec![
                 Span::styled(format!(" {} ", light.0), fg(light.1)),
@@ -82,6 +114,7 @@ pub fn models(
             index == list.selected,
         ));
         index += 1;
+        lines.extend(checked(list.view.check(&provider.name), provider, width));
         // Why a provider failed, in full under its name.
         if let Err(error) = &provider.models {
             lines.extend(
@@ -98,6 +131,14 @@ pub fn models(
                     .map(|spans| Line::from([vec![Span::raw("    ")], spans].concat())),
             );
         }
+        if let Some(entry) = list
+            .view
+            .reconnect
+            .as_ref()
+            .filter(|entry| entry.provider == provider.name)
+        {
+            lines.extend(key_box(entry, width));
+        }
         for model in models {
             let name = format!("{}/{}", provider.name, model.id);
             let mark = if list.current.as_deref() == Some(name.as_str()) {
@@ -112,6 +153,7 @@ pub fn models(
             if index == list.selected {
                 selected_line = lines.len();
             }
+            rows.push(lines.len());
             lines.push(selectable(
                 vec![mark, Span::raw(model.id.clone())],
                 Span::styled(window, dim()),
@@ -129,5 +171,125 @@ pub fn models(
             thought(),
         )));
     }
-    (lines, selected_line)
+    (lines, selected_line, rows)
+}
+
+/// Lines indented under a provider's row, wrapped to the width.
+fn under(text: String, style: Style, width: usize) -> Vec<Line<'static>> {
+    wrap::words(vec![Span::styled(text, style)], width.saturating_sub(4), 0)
+        .into_iter()
+        .map(|spans| Line::from([vec![Span::raw("    ")], spans].concat()))
+        .collect()
+}
+
+/// What the last check of a provider found, under its row. When the check failed and the
+/// provider's own lines say why in full, only the kind of failure is said here.
+fn checked(check: Option<&Check>, provider: &ProviderStatus, width: usize) -> Vec<Line<'static>> {
+    let text = match check {
+        None => return Vec::new(),
+        Some(Check::Running) => return under(format!("checking {ELLIPSIS}"), thought(), width),
+        Some(Check::Done(Ok(found))) => {
+            return under(format!("Checked: {found}"), fg(POSITIVE), width);
+        }
+        Some(Check::Done(Err(_))) if provider.models.is_err() => failure_headline(provider.failure)
+            .unwrap_or("It did not answer.")
+            .to_owned(),
+        Some(Check::Done(Err(error))) => error.clone(),
+    };
+    under(format!("Checked: {text}"), fg(NEGATIVE), width)
+}
+
+/// The box for a new key, as stars, with why the last try failed.
+fn key_box(entry: &Reconnect, width: usize) -> Vec<Line<'static>> {
+    let mut lines = under(
+        "New API key; left empty, the saved key is used again. Its chats stay.".to_owned(),
+        dim(),
+        width,
+    );
+    let at = entry.input.text[..entry.input.cursor].chars().count();
+    let total = entry.input.text.chars().count();
+    let mut value = "*".repeat(at);
+    value.push('\u{258F}');
+    value.push_str(&"*".repeat(total - at));
+    let room = width.saturating_sub(6).max(1);
+    let shown: String = value
+        .chars()
+        .skip(value.chars().count().saturating_sub(room))
+        .collect();
+    lines.push(Line::from(vec![
+        Span::raw("    "),
+        Span::styled(format!(" {shown} "), fg(ACCENT).bg(RAISED)),
+    ]));
+    if let Some(error) = &entry.error {
+        lines.extend(under(error.clone(), fg(NEGATIVE), width));
+    }
+    lines
+}
+
+/// One provider's models, each with a switch for whether the model list offers it.
+fn switches(list: &ModelList, width: usize) -> (Vec<Line<'static>>, usize, Vec<usize>) {
+    let Some(open) = &list.view.models_of else {
+        return (Vec::new(), 0, Vec::new());
+    };
+    let status = list.status(&open.provider);
+    let total = status
+        .and_then(|status| status.models.as_ref().ok())
+        .map_or(0, Vec::len);
+    let shown = status
+        .and_then(|status| status.models.as_ref().ok())
+        .map_or(0, |models| {
+            models
+                .iter()
+                .filter(|model| status.is_some_and(|status| !status.is_hidden(&model.id)))
+                .count()
+        });
+    let mut lines = vec![Line::from(vec![
+        Span::styled(format!(" {}", open.provider), bold(TEXT)),
+        Span::styled(format!("  {shown} of {total} in the model list"), dim()),
+    ])];
+    lines.extend(
+        wrap::words(
+            vec![Span::styled(
+                "A hidden model stays usable by name; the one in use stays listed.".to_owned(),
+                dim(),
+            )],
+            width,
+            1,
+        )
+        .into_iter()
+        .map(Line::from),
+    );
+    if let Some(filter) = &open.filter {
+        lines.push(Line::from(vec![
+            Span::styled(" / ", fg(ACCENT)),
+            Span::styled(format!("{filter}\u{258F}"), bold(TEXT)),
+        ]));
+    }
+    lines.push(Line::default());
+    let models = list.switches();
+    let (mut rows, mut selected_line) = (Vec::new(), lines.len());
+    for (index, model) in models.iter().enumerate() {
+        let on = status.is_some_and(|status| !status.is_hidden(&model.id));
+        let switch = match on {
+            true => Span::styled(format!(" {ON} shown "), fg(POSITIVE)),
+            false => Span::styled(format!(" {OFF} hidden"), dim()),
+        };
+        if index == open.selected {
+            selected_line = lines.len();
+        }
+        rows.push(lines.len());
+        lines.push(selectable(
+            vec![
+                switch,
+                Span::raw("  "),
+                Span::styled(model.id.clone(), if on { fg(TEXT) } else { dim() }),
+            ],
+            Span::raw(""),
+            index == open.selected,
+        ));
+    }
+    if models.is_empty() {
+        lines.push(Line::from(Span::styled(" no models match", thought())));
+    }
+    (lines, selected_line, rows)
 }
