@@ -6,9 +6,32 @@ use std::time::Instant;
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{buffer::CellWidth, layout::Rect, style::Style, text::Span};
 
-use super::{Action, App, Button, Entry, Focus, Pressed, Selection, TEXT_COLUMN, TabMove};
+use super::{
+    Action, App, Button, Entry, Focus, Pressed, Selection, TEXT_COLUMN, TabMove, TabTarget,
+};
 
 impl App {
+    /// A click on the tab strip, over a panel too: a tab shows, its close mark or a
+    /// middle click closes it, the `+` opens a new one.
+    pub fn tab_mouse(&mut self, mouse: MouseEvent) -> Option<Action> {
+        let target = self.tab_at(mouse.column, mouse.row)?;
+        let step = match (mouse.kind, target) {
+            (MouseEventKind::Down(MouseButton::Left), TabTarget::Show(place)) => TabMove::Go(place),
+            (MouseEventKind::Down(MouseButton::Left), TabTarget::Close(place))
+            | (
+                MouseEventKind::Down(MouseButton::Middle),
+                TabTarget::Show(place) | TabTarget::Close(place),
+            ) => TabMove::CloseAt(place),
+            (MouseEventKind::Down(MouseButton::Left), TabTarget::New) => TabMove::New,
+            _ => return None,
+        };
+        self.flash = None;
+        if !matches!(step, TabMove::CloseAt(_)) {
+            self.closing = None;
+        }
+        Some(self.tab_action(step))
+    }
+
     pub fn mouse(&mut self, mouse: MouseEvent) -> Action {
         let (x, y) = (mouse.column, mouse.row);
         match mouse.kind {
@@ -17,13 +40,6 @@ impl App {
             MouseEventKind::Moved => self.hover = self.entry_at(x, y),
             MouseEventKind::Down(MouseButton::Left) => {
                 self.flash = None;
-                let tab = self
-                    .tab_hits
-                    .iter()
-                    .find(|hit| y == hit.row && x >= hit.left && x < hit.right);
-                if let Some(place) = tab.map(|hit| hit.place) {
-                    return Action::Tab(TabMove::Go(place));
-                }
                 if let Some(action) = self.press_button(x, y) {
                     return action;
                 }

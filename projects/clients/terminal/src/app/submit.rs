@@ -70,7 +70,7 @@ impl App {
         }
         if trimmed == "/tab" || trimmed.starts_with("/tab ") {
             return match TabMove::parse(&trimmed["/tab".len()..]) {
-                Some(step) => Action::Tab(step),
+                Some(step) => self.tab_action(step),
                 None => {
                     self.flash =
                         Some("Use /tab, /tab 2, /tab next, /tab prev or /tab close".into());

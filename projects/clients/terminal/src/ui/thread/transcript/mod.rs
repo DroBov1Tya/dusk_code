@@ -114,7 +114,7 @@ fn welcome(frame: &mut Frame, area: Rect) {
         Line::default(),
         Line::from(Span::styled("Write a message to begin.", Style::new())),
         Line::from(Span::styled(
-            "Ctrl+T opens a thread you had before, F1 shows every key.",
+            "Ctrl+L opens a thread you had before, Ctrl+T a new tab, F1 every key.",
             dim(),
         )),
     ];

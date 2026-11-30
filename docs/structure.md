@@ -245,18 +245,19 @@ calls; it decides nothing.
 ### clients/terminal
 
 ```
-app/  (37)
+app/  (38)
   composer/  (6)
   keys/  (4)
   panels/  (10)
     settings/  (6)
+  tabs/  (1)
   thread/  (8)
     transcript/  (1)
 cli/  (7)
 host/  (4)
 screensaver/  (12)
   scenes/  (6)
-session/  (15)
+session/  (16)
   actions/  (8)
 ui/  (60)
   sidebar/  (7)

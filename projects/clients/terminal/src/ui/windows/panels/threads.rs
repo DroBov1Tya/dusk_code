@@ -42,7 +42,7 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
         .title(Line::from(Span::styled(" threads ", bold(DUSK))))
         .title_bottom(
             Line::from(Span::styled(
-                " up/down choose  enter open  y copy UID  n new  esc close ",
+                " up/down choose  enter open  t new tab  y copy UID  n new  esc close ",
                 dim(),
             ))
             .right_aligned(),

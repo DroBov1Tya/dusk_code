@@ -170,6 +170,8 @@ pub async fn apply(
         Action::StopAgent(thread_id) => thread::stop_agent(client, app, thread_id).await,
         Action::OpenThread(thread_id) if app.thread_id.as_deref() == Some(&thread_id) => {}
         Action::OpenThread(thread_id) => thread::open_thread(client, app, open, thread_id).await,
+        // The tabs took it before.
+        Action::OpenInTab(_) => {}
         Action::Preview(thread_id) => preview(client, app, thread_id).await,
         Action::OpenAgent(thread_id) => thread::open_agent(client, app, thread_id).await,
         Action::Copy(text) => copy(app, text),

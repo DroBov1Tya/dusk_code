@@ -645,6 +645,16 @@ impl App {
                     self.panel = None;
                     return chosen.map_or(Action::None, Action::OpenThread);
                 }
+                KeyCode::Char('t') => {
+                    let chosen = list
+                        .threads
+                        .get(list.selected)
+                        .map(|thread| thread.id.clone());
+                    if chosen.is_some() {
+                        self.panel = None;
+                    }
+                    return chosen.map_or(Action::None, Action::OpenInTab);
+                }
                 KeyCode::Char('n') => {
                     self.panel = None;
                     return Action::Command(Command::New);

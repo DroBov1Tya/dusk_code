@@ -1,7 +1,10 @@
 //! Tabs: threads kept open side by side, like a terminal's tabs. The shown tab's thread
 //! lives in the `App` fields as before; every other tab keeps the same fields in a `Tab`
 //! and trades them with the `App` to be shown or to take one of its events. Which tabs
-//! are open is presentation, kept nowhere else.
+//! are open is presentation: the client keeps their thread ids to open them again at the
+//! next start, and nothing else.
+
+mod strip;
 
 use std::{
     collections::{HashSet, VecDeque},
@@ -14,13 +17,21 @@ use dusk_protocol::{
     tools::QuestionQueue,
 };
 
-use super::{Activity, App, Asked, Focus, Input, Poll, SubagentView, Transcript};
+use super::{Action, Activity, App, Asked, Focus, Input, Panel, Poll, SubagentView, Transcript};
+
+pub use strip::{PLUS, Strip, TabHit, TabTarget};
+
+/// More tabs than this do not fit a terminal's top line with their titles readable.
+pub const MAX_TABS: usize = 5;
+pub const TAB_LIMIT: &str = "5 tabs is the limit \u{2014} close one first";
 
 /// What a tab key or `/tab` asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TabMove {
     New,
     Close,
+    /// Close the tab at this place on the strip, once confirmed.
+    CloseAt(usize),
     Next,
     Previous,
     /// The tab at this place on the strip, from 0.
@@ -43,14 +54,6 @@ impl TabMove {
     }
 }
 
-/// A tab on the strip on the last drawn frame, by its place on the strip.
-pub struct TabHit {
-    pub row: u16,
-    pub left: u16,
-    pub right: u16,
-    pub place: usize,
-}
-
 /// Declares `Tab` with the per-thread fields of `App`, and the trade of the two. A field
 /// of `App` that belongs to the thread on screen is listed here, or another tab's thread
 /// would show it.
@@ -62,6 +65,8 @@ macro_rules! per_thread {
             $(pub $field: $type,)*
             /// It finished in the background and has not been looked at since.
             pub unseen: bool,
+            /// Its turn failed in the background and has not been looked at since.
+            pub failed: bool,
             /// Closed while its agent worked: off the strip until the work ends, or back
             /// on it when the agent asks something.
             pub closed: bool,
@@ -84,6 +89,7 @@ per_thread! {
     transcript: Transcript,
     input: Input,
     focus: Focus,
+    panel: Option<Panel>,
     activity: Activity,
     tokens: ThreadTokens,
     scroll: usize,
@@ -174,9 +180,83 @@ impl App {
         result
     }
 
-    pub fn new_tab(&mut self) {
+    /// Opens a tab for a new thread and shows it; at the limit it says so instead.
+    pub fn new_tab(&mut self) -> bool {
+        if !self.room_for_tab() {
+            return false;
+        }
         self.tabs.push(self.fresh_tab());
         self.select_tab(self.tabs.len() - 1);
+        true
+    }
+
+    /// Another tab fits on the strip; when not, the status line says why.
+    pub fn room_for_tab(&mut self) -> bool {
+        let room = self.strip().len() < MAX_TABS;
+        if !room {
+            self.flash = Some(TAB_LIMIT.into());
+        }
+        room
+    }
+
+    /// The shown tab's place on the strip.
+    pub fn shown_place(&self) -> usize {
+        let strip = self.strip();
+        strip
+            .iter()
+            .position(|&index| index == self.tab)
+            .unwrap_or(0)
+    }
+
+    /// What a tab key, click or `/tab` asks for, once the limit and a working chat have
+    /// had their say.
+    pub fn tab_action(&mut self, step: TabMove) -> Action {
+        match step {
+            TabMove::Close => self.ask_close(self.shown_place()),
+            TabMove::CloseAt(place) => self.ask_close(place),
+            TabMove::New if !self.room_for_tab() => Action::None,
+            step => Action::Tab(step),
+        }
+    }
+
+    /// Closes the tab at `place`; one whose chat works asks for `y` first, as its tab
+    /// is all that shows the work going on.
+    fn ask_close(&mut self, place: usize) -> Action {
+        let Some(&index) = self.strip().get(place) else {
+            return Action::None;
+        };
+        let working = match index == self.tab {
+            true => self.working(),
+            false => self.tabs[index].working(),
+        };
+        if working && self.closing != Some(place) {
+            self.closing = Some(place);
+            self.flash = Some("this chat is working: press y to close its tab, it goes on".into());
+            return Action::None;
+        }
+        self.closing = None;
+        Action::Tab(TabMove::CloseAt(place))
+    }
+
+    /// The threads of the tabs on the strip to open again at the next start, and the
+    /// place of the shown one among them. New and temporary chats leave nothing to open.
+    pub fn saved_tabs(&self) -> (Vec<String>, usize) {
+        let mut threads = Vec::new();
+        let mut shown = 0;
+        for index in self.strip() {
+            let (thread_id, temporary) = match index == self.tab {
+                true => (&self.thread_id, self.temporary),
+                false => (&self.tabs[index].thread_id, self.tabs[index].temporary),
+            };
+            let Some(thread_id) = thread_id.as_ref().filter(|_| !temporary) else {
+                continue;
+            };
+            if index == self.tab {
+                shown = threads.len();
+            }
+            threads.push(thread_id.clone());
+        }
+        (threads, shown)
     }
 
     /// A tab for a new thread, its pictures read from the core's store.
@@ -270,7 +350,9 @@ impl App {
         self.trade_tab(index);
         self.tab = index;
         self.tabs[index].unseen = false;
+        self.tabs[index].failed = false;
         self.tabs[index].closed = false;
+        self.closing = None;
         self.jobs_stale = true;
         self.forget_overview();
         // What the last frame drew belongs to the thread shown before.
@@ -392,6 +474,131 @@ pub(crate) mod tests {
         assert_eq!(app.forget_closed(), ["a"]);
         assert_eq!(app.tab_of("a"), None);
         assert_eq!(app.thread_id.as_deref(), Some("b"));
+    }
+
+    /// Five tabs fit; a sixth is refused with the reason, from the key and the `+` alike.
+    #[test]
+    fn a_sixth_tab_is_refused() {
+        let mut app = app();
+        for _ in 1..MAX_TABS {
+            assert!(app.new_tab());
+        }
+        assert_eq!(app.strip().len(), MAX_TABS);
+        assert!(!app.new_tab());
+        assert_eq!(app.flash.as_deref(), Some(TAB_LIMIT));
+        app.flash = None;
+        assert!(matches!(app.tab_action(TabMove::New), Action::None));
+        assert_eq!(app.flash.as_deref(), Some(TAB_LIMIT));
+        assert_eq!(app.strip().len(), MAX_TABS);
+
+        app.close_tab(false);
+        assert!(matches!(
+            app.tab_action(TabMove::New),
+            Action::Tab(TabMove::New)
+        ));
+    }
+
+    /// Each tab keeps its draft, scroll and panel while another shows.
+    #[test]
+    fn a_tab_keeps_its_draft_scroll_and_panel() {
+        let mut app = app();
+        app.input.set("half a thought".into());
+        app.scroll = 7;
+        app.panel = Some(Panel::Help);
+        app.new_tab();
+        assert!(app.input.is_empty());
+        assert_eq!(app.scroll, 0);
+        assert!(app.panel.is_none());
+        app.input.set("another".into());
+
+        app.go_tab(0);
+        assert_eq!(app.input.text, "half a thought");
+        assert_eq!(app.scroll, 7);
+        assert!(matches!(app.panel, Some(Panel::Help)));
+        app.step_tab(true);
+        assert_eq!(app.input.text, "another");
+    }
+
+    /// Closing a working chat's tab waits for `y`; any other key keeps it. An idle one
+    /// closes at once, and a click on another tab's close mark closes that one.
+    #[test]
+    fn closing_a_working_tab_asks_first() {
+        use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+        let mut app = app();
+        app.thread_id = Some("a".into());
+        app.new_tab();
+        app.thread_id = Some("b".into());
+        app.activity = Activity::Thinking;
+
+        assert!(matches!(app.tab_action(TabMove::Close), Action::None));
+        assert_eq!(app.closing, Some(1));
+        let key = |code, modifiers| crossterm::event::KeyEvent::new(code, modifiers);
+        assert!(matches!(
+            app.key(key(KeyCode::Char('n'), KeyModifiers::NONE)),
+            Action::None
+        ));
+        assert_eq!(app.closing, None);
+        assert!(app.input.is_empty(), "the answer is not typed");
+
+        assert!(matches!(
+            app.key(key(KeyCode::Char('w'), KeyModifiers::CONTROL)),
+            Action::None
+        ));
+        assert!(matches!(
+            app.key(key(KeyCode::Char('y'), KeyModifiers::NONE)),
+            Action::Tab(TabMove::CloseAt(1))
+        ));
+
+        // The idle tab's close mark, drawn at its place on the strip.
+        app.tab_hits = Strip::new(0, 60, 2).hits(0);
+        let close_first = MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: 24,
+            row: 0,
+            modifiers: KeyModifiers::NONE,
+        };
+        assert_eq!(app.tab_at(24, 0), Some(TabTarget::Close(0)));
+        assert!(matches!(
+            app.handle(crossterm::event::Event::Mouse(close_first)),
+            Action::Tab(TabMove::CloseAt(0))
+        ));
+        let middle = MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Middle),
+            column: 2,
+            ..close_first
+        };
+        assert!(matches!(
+            app.tab_mouse(middle),
+            Some(Action::Tab(TabMove::CloseAt(0)))
+        ));
+        let plus = MouseEvent {
+            column: 57,
+            ..close_first
+        };
+        assert!(matches!(
+            app.tab_mouse(plus),
+            Some(Action::Tab(TabMove::New))
+        ));
+    }
+
+    /// The tabs to open next time: chats in strip order, never a new or temporary one,
+    /// with the shown one's place among them; a closed tab is not among them.
+    #[test]
+    fn the_saved_tabs_are_the_strip_s_chats() {
+        let mut app = app();
+        app.thread_id = Some("a".into());
+        app.new_tab();
+        app.new_tab();
+        app.thread_id = Some("t".into());
+        app.temporary = true;
+        app.new_tab();
+        app.thread_id = Some("c".into());
+        assert_eq!(app.saved_tabs(), (vec!["a".into(), "c".into()], 1));
+
+        app.go_tab(0);
+        app.activity = Activity::Thinking;
+        assert!(app.close_tab(true));
+        assert_eq!(app.saved_tabs(), (vec!["c".into()], 0));
     }
 
     #[test]
