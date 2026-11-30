@@ -3,6 +3,8 @@
 
 mod input;
 mod panels;
+mod sheet;
+mod threads;
 mod workshop;
 
 use super::{
@@ -67,6 +69,12 @@ impl App {
             Event::Paste(text) if matches!(self.panel, Some(Panel::Paste(_))) => {
                 self.editor_paste(&text.replace("\r\n", "\n").replace('\r', "\n"));
                 Action::None
+            }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Threads(_))) => {
+                self.threads_mouse(mouse)
+            }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Sheet(_))) => {
+                self.sheet_mouse(mouse)
             }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Agent(_))) => {
                 self.agent_window_mouse(mouse)

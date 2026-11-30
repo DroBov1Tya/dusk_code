@@ -5,11 +5,14 @@
 
 mod actions;
 mod answers;
+mod prefs;
 mod run;
+mod runs;
 mod saved_tabs;
 mod schedules;
 mod seen;
 mod tabs;
 mod thread;
+mod welcome;
 
 pub use run::{THREAD_SOURCE, run};

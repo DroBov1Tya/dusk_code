@@ -27,6 +27,10 @@ pub const KEYS: &[(&str, &str)] = &[
         "Up / Down",
         "over the empty box: the newest queued message back to edit, else earlier ones sent",
     ),
+    (
+        "Up",
+        "over the empty box: a message sent while compacting comes back from the core",
+    ),
     ("Tab", "switch the mode: main, plan, orchestrator, team"),
     ("Shift+Tab", "walk thinking, tools and summaries"),
     ("Enter / Space", "fold or unfold the selected one"),
@@ -44,6 +48,14 @@ pub const KEYS: &[(&str, &str)] = &[
     (
         "Ctrl+L",
         "threads, with a preview of each; t opens one in a new tab",
+    ),
+    (
+        "Ctrl+L, then",
+        "/ search, r rename, d delete, p pin to the top, a every project's chats",
+    ),
+    (
+        "Shift+Tab, then",
+        "f fork from the message, r run a shell block, s stop it, d skill diff, u undo",
     ),
     ("Ctrl+N", "new thread"),
     (

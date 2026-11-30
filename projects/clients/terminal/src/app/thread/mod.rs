@@ -5,8 +5,10 @@
 pub mod approval;
 pub mod goal;
 pub mod images;
+pub mod offers;
 pub mod poll;
 pub mod queue;
+pub mod requests;
 pub mod transcript;
 
 use super::*;

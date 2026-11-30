@@ -84,6 +84,15 @@ impl App {
                 self.input.mark(true);
                 self.input.vertical(key.code == KeyCode::Down);
             }
+            // A message the core holds while it compacts comes back the same way.
+            KeyCode::Up
+                if self.input.text.is_empty()
+                    && self.recall.is_none()
+                    && self.queued.is_empty()
+                    && self.transcript.holds() =>
+            {
+                return Action::Chats(crate::app::ChatAction::Unqueue);
+            }
             // Over the empty box, Up takes the newest queued message back to edit.
             KeyCode::Up
                 if self.input.text.is_empty()
@@ -168,6 +177,9 @@ impl App {
     }
 
     pub(super) fn browse_key(&mut self, key: KeyEvent, selected: usize) -> Action {
+        if let Some(action) = self.entry_key(key.code, selected) {
+            return action;
+        }
         let transcript = &self.transcript;
         let moved = match key.code {
             KeyCode::Up | KeyCode::Char('k') => transcript.next_foldable(selected, false),

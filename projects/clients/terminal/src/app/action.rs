@@ -190,6 +190,8 @@ pub enum Action {
     OpenAgent(String),
     /// Load the thread the threads panel points at, for its preview.
     Preview(String),
+    /// The chats list, the transcript's entries and the first run; see `thread::requests`.
+    Chats(super::ChatAction),
 }
 
 /// Every command the box offers, as the core lists them.

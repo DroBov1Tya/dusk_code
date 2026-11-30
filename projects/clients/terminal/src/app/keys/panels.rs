@@ -22,6 +22,12 @@ impl App {
         if matches!(self.panel, Some(Panel::Workshop(_))) {
             return self.workshop_key(key);
         }
+        if matches!(self.panel, Some(Panel::Threads(_))) {
+            return self.threads_key(key);
+        }
+        if matches!(self.panel, Some(Panel::Sheet(_))) {
+            return self.sheet_key(key);
+        }
         let busy = self.is_busy();
         let Some(panel) = &mut self.panel else {
             return Action::None;
@@ -620,49 +626,8 @@ impl App {
                     _ => {}
                 }
             }
-            Panel::Threads(list) => match key.code {
-                KeyCode::Char('y') => {
-                    return list
-                        .threads
-                        .get(list.selected)
-                        .map_or(Action::None, |thread| Action::Copy(thread.id.clone()));
-                }
-                _ if up || down => {
-                    step(&mut list.selected, list.threads.len(), down);
-                    let shown = list.preview.as_ref().map(|preview| &preview.thread_id);
-                    return match list.threads.get(list.selected) {
-                        Some(thread) if shown != Some(&thread.id) => {
-                            Action::Preview(thread.id.clone())
-                        }
-                        _ => Action::None,
-                    };
-                }
-                KeyCode::Enter => {
-                    let chosen = list
-                        .threads
-                        .get(list.selected)
-                        .map(|thread| thread.id.clone());
-                    self.panel = None;
-                    return chosen.map_or(Action::None, Action::OpenThread);
-                }
-                KeyCode::Char('t') => {
-                    let chosen = list
-                        .threads
-                        .get(list.selected)
-                        .map(|thread| thread.id.clone());
-                    if chosen.is_some() {
-                        self.panel = None;
-                    }
-                    return chosen.map_or(Action::None, Action::OpenInTab);
-                }
-                KeyCode::Char('n') => {
-                    self.panel = None;
-                    return Action::Command(Command::New);
-                }
-                KeyCode::Esc => self.panel = None,
-                _ => {}
-            },
             Panel::Settings(_) | Panel::Workshop(_) => {}
+            Panel::Threads(_) | Panel::Sheet(_) => {}
         }
         Action::None
     }

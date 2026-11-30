@@ -10,6 +10,7 @@
 //! - `browser`: pages opened in the system's browser.
 
 mod browser;
+mod chats;
 mod files;
 mod panels;
 mod settings;
@@ -175,6 +176,7 @@ pub async fn apply(
         Action::Preview(thread_id) => preview(client, app, thread_id).await,
         Action::OpenAgent(thread_id) => thread::open_agent(client, app, thread_id).await,
         Action::Copy(text) => copy(app, text),
+        Action::Chats(action) => chats::apply(client, app, open, action).await,
     }
     Ok(Flow::Go)
 }

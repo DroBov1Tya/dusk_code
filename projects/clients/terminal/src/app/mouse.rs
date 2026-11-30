@@ -185,6 +185,7 @@ impl App {
                     Some(Action::None)
                 }
             },
+            button => Some(self.entry_button(index, button)),
         }
     }
 

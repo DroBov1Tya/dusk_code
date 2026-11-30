@@ -27,10 +27,14 @@ impl OpenThread {
             .await?
             .into_iter()
             .find(|thread| thread.id == thread_id);
+        // A chat of another project, opened from every project's list, goes on in its own
+        // folder, not in the one this client started in.
+        let folder = listed.as_ref().and_then(|thread| thread.project.clone());
         let (title, branch, pulls) = listed.map_or((None, None, Vec::new()), |thread| {
             (thread.title, thread.branch, thread.pulls)
         });
-        let thread_id = threads.resume(thread_id, env::current_dir()?).await?;
+        let cwd = folder.map_or_else(env::current_dir, |folder| Ok(folder.into()))?;
+        let thread_id = threads.resume(thread_id, cwd).await?;
         app.open(Some(thread_id.clone()), title, &history);
         app.branch = branch;
         app.pulls = pulls;

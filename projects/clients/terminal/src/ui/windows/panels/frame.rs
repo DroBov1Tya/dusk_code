@@ -42,6 +42,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Some(Panel::Update { .. }) => return draw_update(frame, screen, app),
         Some(Panel::Agent(_)) => return agent_window::draw(frame, screen, app),
         Some(Panel::Settings(_)) => return settings::draw(frame, screen, app),
+        Some(Panel::Sheet(_)) => return super::sheet::draw(frame, screen, app),
         _ => {}
     }
     let Some(panel) = &app.panel else {
@@ -50,7 +51,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
     let mut connection_rows = Vec::new();
     let (title, hints, lines, selected) = match panel {
         Panel::Threads(list) => return draw_threads(frame, screen, app, list),
-        Panel::Settings(_) => return,
+        Panel::Settings(_) | Panel::Sheet(_) => return,
         Panel::Connect(form) => {
             let (lines, selected, rows) = connection(form, screen.width.saturating_sub(8) as usize);
             connection_rows = rows;

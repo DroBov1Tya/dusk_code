@@ -38,17 +38,10 @@ pub async fn answer(
             ), Tone::Info);
         }
         Ok(Answer::Threads(threads)) => {
-            let current = app.thread_id.as_deref();
-            let selected = threads
-                .iter()
-                .position(|thread| Some(thread.id.as_str()) == current)
-                .unwrap_or(0);
-            let first = threads.get(selected).map(|thread| thread.id.clone());
-            app.panel = Some(Panel::Threads(ThreadList {
-                threads,
-                selected,
-                preview: None,
-            }));
+            let pinned = super::prefs::Prefs::load().pinned;
+            let list = ThreadList::new(threads, app.thread_id.as_deref(), pinned);
+            let first = list.chosen();
+            app.panel = Some(Panel::Threads(list));
             if let Some(thread_id) = first {
                 preview(client, app, thread_id).await;
             }

@@ -2,6 +2,7 @@
 //! summaries fold into one line each and stack tightly, so the conversation stays in view.
 
 mod blocks;
+mod command;
 mod diagram;
 mod lines;
 mod proposal;
@@ -326,6 +327,14 @@ impl TranscriptView<'_> {
         if self.app.transcript.running_command_at(index).is_some() {
             let before_copy = offered.len().saturating_sub(1);
             offered.insert(before_copy, (Button::Background, " background ", TEXT_SOFT));
+        }
+        // Fork, run, stop, diff and undo come before copy too.
+        let before_copy = offered
+            .iter()
+            .position(|(button, ..)| *button == Button::Copy)
+            .unwrap_or(offered.len());
+        for (at, (button, label)) in self.app.entry_offers(index).into_iter().enumerate() {
+            offered.insert(before_copy + at, (button, label, TEXT_SOFT));
         }
         let Some(&(from, to)) = self.app.entry_lines.get(index) else {
             return;

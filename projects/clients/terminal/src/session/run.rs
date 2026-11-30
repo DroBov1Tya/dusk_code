@@ -84,6 +84,8 @@ pub async fn run(
             Tone::Info,
         );
     }
+    let mut greeting = super::welcome::Greeting::start(client, &mut app).await;
+    let mut runs_ended = super::runs::start(client);
     let mut keys = EventStream::new();
     let mut clock = tokio::time::interval(FRAME);
     // The clock sleeps while idle; missed frames must not play back in a burst.
@@ -223,6 +225,7 @@ pub async fn run(
         {
             send(client, &mut app, &mut open, text, false).await;
         }
+        greeting.resume(&mut app);
         tabs::tend(client, &mut app, &mut held).await;
         saved_tabs.keep(app.saved_tabs());
         seen.mark(client, app.thread_id.as_deref()).await;
@@ -305,6 +308,10 @@ pub async fn run(
                     tabs::route(&mut app, &mut open, &mut held, next);
                     event = client.events.try_recv().ok();
                 }
+                Action::None
+            }
+            Some(done) = runs_ended.recv() => {
+                super::runs::finish(&mut app, done);
                 Action::None
             }
             // The core changed something the screen shows, such as a model it found.

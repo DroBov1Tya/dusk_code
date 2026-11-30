@@ -244,10 +244,7 @@ fn a_skill_line_names_the_change_and_keeps_untrusted_text_plain() {
     shown.undone = false;
     shown.can_undo = true;
     shown.action = SkillSaveAction::Updated;
-    assert_eq!(
-        skill_line(&shown),
-        "Skill a?[2J?b improved: first line? (undo in the app)"
-    );
+    assert_eq!(skill_line(&shown), "Skill a?[2J?b improved: first line?");
     shown.action = SkillSaveAction::Deleted;
     shown.can_undo = false;
     assert_eq!(

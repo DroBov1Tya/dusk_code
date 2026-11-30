@@ -82,6 +82,8 @@ pub enum Panel {
     },
     /// One source open to read, opened from the list of sources.
     Source(Box<SourceReader>),
+    /// A skill diff, a shell block to run, what's new or the welcome; see `panels::sheet`.
+    Sheet(Box<super::sheet::Sheet>),
 }
 
 /// What the plans panel asks `y` for.
@@ -284,9 +286,12 @@ impl ModelList {
 
 pub struct ThreadList {
     pub threads: Vec<Thread>,
+    /// Among `rows()`.
     pub selected: usize,
     /// The selected thread at a glance, once loaded.
     pub preview: Option<Preview>,
+    /// Search, pins, the Recent view, rename and delete; see `panels::threads`.
+    pub view: super::threads::ListView,
 }
 
 /// What a thread is about without its whole history: how it began and how it stands.

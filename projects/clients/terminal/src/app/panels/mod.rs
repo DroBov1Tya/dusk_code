@@ -4,6 +4,8 @@
 pub mod agents;
 mod panel;
 pub mod settings;
+pub mod sheet;
+pub mod threads;
 mod workshop;
 
 pub use agents::{AgentWindow, SubagentView};

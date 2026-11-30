@@ -1,4 +1,5 @@
-//! /resume: the threads, with a preview of the chosen one.
+//! Ctrl+L: the chats, with a preview of the chosen one; `/` searches titles and what was
+//! said, pinned chats lead, `a` shows every project's chats.
 
 use ratatui::{
     Frame,
@@ -10,12 +11,15 @@ use ratatui::{
 use dusk_protocol::thread::MessageRole;
 
 use super::frame::{fit, selectable, window};
-use crate::app::{App, ThreadList, paste};
+use crate::app::{
+    App, ListRow, ThreadList, paste,
+    thread_list::{Drawn, SEARCH_CHARS},
+};
 use crate::ui::windows::{
     markdown,
     theme::{
-        ACCENT, DOT, DUSK, ELLIPSIS, GUTTER, HAIRLINE, SUN_GLYPH, TEXT, TEXT_MUTED, USER_BAR, bold,
-        dim, fg, thought,
+        ACCENT, DOT, DUSK, ELLIPSIS, GUTTER, HAIRLINE, NEGATIVE, SUN_GLYPH, TEXT, TEXT_MUTED,
+        USER_BAR, bold, dim, fg, thought,
     },
     wrap,
 };
@@ -23,6 +27,8 @@ use dusk_protocol::thread::{age_words, ago_words, labelled};
 
 /// What marks a chat with something unread.
 const UNREAD: char = '\u{2022}';
+/// What marks a chat pinned to the top of the list.
+const PIN: char = '\u{25B4}';
 /// What marks a chat's own pull requests, before their count.
 pub const PULL_MARK: char = '\u{2442}';
 /// Messages shown at the end of a preview, after the one the thread began with.
@@ -36,45 +42,81 @@ pub const PREVIEW_MIN_WIDTH: u16 = 70;
 /// glance on the right, how it began and how it stands, never its whole history.
 pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadList) {
     let area = window(screen, 150);
+    let view = &list.view;
+    let title = match view.all {
+        true => " recent chats \u{00B7} every project ",
+        false => " chats \u{00B7} this folder ",
+    };
+    let hints = if view.deleting {
+        " y delete for good  any other key keeps it "
+    } else if view.renaming.is_some() {
+        " enter save the title  esc cancel "
+    } else if view.typing {
+        " type to search  up/down choose  enter done  esc clear "
+    } else {
+        " enter open  t tab  / search  r rename  d delete  p pin  a all projects  y UID  n new  esc "
+    };
     let block = Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(fg(HAIRLINE))
-        .title(Line::from(Span::styled(" threads ", bold(DUSK))))
-        .title_bottom(
-            Line::from(Span::styled(
-                " up/down choose  enter open  t new tab  y copy UID  n new  esc close ",
-                dim(),
-            ))
-            .right_aligned(),
-        );
+        .title(Line::from(Span::styled(title, bold(DUSK))))
+        .title_bottom(Line::from(Span::styled(hints, dim())).right_aligned());
     let inner = block.inner(area);
     frame.render_widget(Clear, area);
     frame.render_widget(block, area);
-    // Keep the complete selected identifier visible even without the preview pane.
-    let uid: Vec<Line> = list
-        .threads
-        .get(list.selected)
-        .map(|thread| {
+    // The search, the rename or the delete question on the first line, then the UID.
+    let mut top: Vec<Line> = Vec::new();
+    if let Some(title) = &view.renaming {
+        top.push(Line::from(vec![
+            Span::styled(" rename: ", fg(ACCENT)),
+            Span::styled(format!("{title}\u{258F}"), bold(TEXT)),
+        ]));
+    } else if view.deleting {
+        let name = list
+            .chosen_thread()
+            .and_then(|thread| thread.title.clone())
+            .unwrap_or_else(|| "this chat".into());
+        let asked = format!(
+            "Delete \"{name}\"? Its messages, its agents' threads and its folder in the \
+             workspace are erased. This cannot be undone."
+        );
+        top.extend(
+            wrap::words(
+                vec![Span::styled(asked, fg(NEGATIVE))],
+                inner.width.saturating_sub(2) as usize,
+                0,
+            )
+            .into_iter()
+            .map(|spans| Line::from([vec![Span::raw(" ")], spans].concat())),
+        );
+    } else if let Some(query) = &view.query {
+        let cursor = if view.typing { "\u{258F}" } else { "" };
+        top.push(Line::from(vec![
+            Span::styled(" / ", fg(ACCENT)),
+            Span::styled(format!("{query}{cursor}"), bold(TEXT)),
+        ]));
+    }
+    if let Some(thread_id) = list.chosen() {
+        top.extend(
             wrap::chars(
-                &format!("UID (y copy): {}", thread.id),
+                &format!("UID (y copy): {thread_id}"),
                 inner.width.max(1) as usize,
             )
             .into_iter()
-            .map(|line| Line::from(Span::styled(line, dim())))
-            .collect()
-        })
-        .unwrap_or_default();
-    let uid_height = (uid.len() as u16).min(inner.height);
+            .map(|line| Line::from(Span::styled(line, dim()))),
+        );
+    }
+    let top_height = (top.len() as u16).min(inner.height);
     frame.render_widget(
-        Paragraph::new(uid),
+        Paragraph::new(fit(top, inner.width as usize)),
         Rect {
-            height: uid_height,
+            height: top_height,
             ..inner
         },
     );
     let inner = Rect {
-        y: inner.y + uid_height,
-        height: inner.height.saturating_sub(uid_height),
+        y: inner.y + top_height,
+        height: inner.height.saturating_sub(top_height),
         ..inner
     };
     let with_preview = inner.width >= PREVIEW_MIN_WIDTH;
@@ -87,9 +129,21 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
         width: list_width,
         ..inner
     };
-    let rows = fit(threads(list, app.thread_id.as_deref()), left.width as usize);
-    let skip = (list.selected + 1).saturating_sub(left.height as usize);
-    frame.render_widget(Paragraph::new(rows).scroll((skip as u16, 0)), left);
+    let (rows, row_of_line) = threads(list, app.thread_id.as_deref());
+    let selected_line = row_of_line
+        .iter()
+        .position(|row| *row == Some(list.selected))
+        .unwrap_or(0);
+    let skip = (selected_line + 1).saturating_sub(left.height as usize);
+    *view.drawn.borrow_mut() = Drawn {
+        area: left,
+        skip,
+        rows: row_of_line,
+    };
+    frame.render_widget(
+        Paragraph::new(fit(rows, left.width as usize)).scroll((skip as u16, 0)),
+        left,
+    );
     if !with_preview {
         return;
     }
@@ -110,7 +164,25 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
 }
 
 pub fn preview(list: &ThreadList, width: usize, height: usize) -> Vec<Line<'static>> {
-    let Some(thread) = list.threads.get(list.selected) else {
+    if let Some(ListRow::Found(index)) = list.chosen_row()
+        && let Some(found) = list.view.found.1.get(index)
+    {
+        let title = found.title.clone().unwrap_or_else(|| "New chat".into());
+        let mut lines = vec![
+            Line::from(Span::styled(wrap::clip(&title, width), bold(TEXT))),
+            Line::from(Span::styled("said in this chat:", dim())),
+            Line::default(),
+        ];
+        lines.extend(
+            wrap::words(vec![Span::raw(found.snippet.clone())], width, 0)
+                .into_iter()
+                .map(Line::from),
+        );
+        lines.push(Line::default());
+        lines.push(Line::from(Span::styled("enter opens the chat", dim())));
+        return lines;
+    }
+    let Some(thread) = list.chosen_thread() else {
         return Vec::new();
     };
     let now = dusk_protocol::system::now_ms();
@@ -193,35 +265,110 @@ pub fn message_lines((role, text): &(MessageRole, String), width: usize) -> Vec<
     lines
 }
 
-pub fn threads(list: &ThreadList, current: Option<&str>) -> Vec<Line<'static>> {
-    if list.threads.is_empty() {
-        return vec![Line::from(Span::styled(" no threads yet", thought()))];
+/// The rows as lines, and the row each line stands for: the chats, pinned ones first,
+/// then under a heading the messages found in what was said.
+pub fn threads(
+    list: &ThreadList,
+    current: Option<&str>,
+) -> (Vec<Line<'static>>, Vec<Option<usize>>) {
+    let view = &list.view;
+    let rows = list.rows();
+    let mut lines = Vec::new();
+    let mut row_of_line = Vec::new();
+    let found_from = rows
+        .iter()
+        .position(|row| matches!(row, ListRow::Found(_)))
+        .unwrap_or(rows.len());
+    if found_from == 0 {
+        let empty = match (view.query.is_some(), view.all) {
+            (true, _) => " no chat title matches",
+            (false, true) => " no chats yet",
+            (false, false) => " no chats in this folder yet; a shows every project's",
+        };
+        lines.push(Line::from(Span::styled(empty, thought())));
+        row_of_line.push(None);
     }
     let now = dusk_protocol::system::now_ms();
-    list.threads
-        .iter()
-        .enumerate()
-        .map(|(row, thread)| {
-            let mark = if current == Some(thread.id.as_str()) {
-                Span::styled(format!(" {SUN_GLYPH} "), fg(ACCENT))
-            } else if thread.unread {
-                Span::styled(format!(" {UNREAD} "), fg(ACCENT))
-            } else {
-                Span::raw("   ")
-            };
-            let title = match &thread.title {
-                Some(title) => Span::raw(title.clone()),
-                None => Span::styled("no messages", thought()),
-            };
-            let mut age = age_words(now - thread.active_at);
-            if !thread.pulls.is_empty() {
-                age = format!("{PULL_MARK}{} {DOT} {age}", thread.pulls.len());
+    for (place, row) in rows.iter().enumerate() {
+        let selected = place == list.selected;
+        let line = match *row {
+            ListRow::Chat(index) => {
+                let thread = &list.threads[index];
+                let mark = if current == Some(thread.id.as_str()) {
+                    Span::styled(format!(" {SUN_GLYPH} "), fg(ACCENT))
+                } else if thread.unread {
+                    Span::styled(format!(" {UNREAD} "), fg(ACCENT))
+                } else if view.is_pinned(&thread.id) {
+                    Span::styled(format!(" {PIN} "), fg(TEXT_MUTED))
+                } else {
+                    Span::raw("   ")
+                };
+                let title = match &thread.title {
+                    Some(title) => Span::raw(title.clone()),
+                    None => Span::styled("no messages", thought()),
+                };
+                let mut age = age_words(now - thread.active_at);
+                if !thread.pulls.is_empty() {
+                    age = format!("{PULL_MARK}{} {DOT} {age}", thread.pulls.len());
+                }
+                // Every project's list says where each chat belongs.
+                if view.all
+                    && let Some(folder) = thread.project.as_deref().and_then(folder_name)
+                {
+                    age = format!("{folder} {DOT} {age}");
+                }
+                selectable(vec![mark, title], Span::styled(age, dim()), selected)
             }
-            selectable(
-                vec![mark, title],
-                Span::styled(age, dim()),
-                row == list.selected,
-            )
-        })
-        .collect()
+            ListRow::Found(index) => {
+                if place == found_from {
+                    lines.push(Line::default());
+                    row_of_line.push(None);
+                    lines.push(Line::from(Span::styled(" in messages", bold(DUSK))));
+                    row_of_line.push(None);
+                }
+                let found = &view.found.1[index];
+                let title = found.title.clone().unwrap_or_else(|| "New chat".into());
+                selectable(
+                    vec![
+                        Span::raw("   "),
+                        Span::raw(found.snippet.replace('\n', " ")),
+                    ],
+                    Span::styled(title, dim()),
+                    selected,
+                )
+            }
+        };
+        lines.push(line);
+        row_of_line.push(Some(place));
+    }
+    // What was said is searched from three characters on.
+    if let Some(query) = view
+        .query
+        .as_deref()
+        .map(str::trim)
+        .filter(|query| !query.is_empty())
+        && !view.searched()
+    {
+        let said = match query.chars().count() < SEARCH_CHARS {
+            true => " type three characters to search what was said",
+            false => " searching what was said\u{2026}",
+        };
+        lines.push(Line::default());
+        row_of_line.push(None);
+        lines.push(Line::from(Span::styled(said, thought())));
+        row_of_line.push(None);
+    } else if view.searched() && view.found.1.is_empty() {
+        lines.push(Line::default());
+        row_of_line.push(None);
+        lines.push(Line::from(Span::styled(" nothing said matches", thought())));
+        row_of_line.push(None);
+    }
+    (lines, row_of_line)
+}
+
+/// The last part of a folder's path, as the list names a project.
+fn folder_name(path: &str) -> Option<String> {
+    std::path::Path::new(path)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
 }

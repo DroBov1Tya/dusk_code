@@ -164,6 +164,7 @@ pub(super) fn hidden_line(entry: &Entry, text: &str) -> Line<'static> {
         Entry::Suggestion(_) => "Workshop card",
         Entry::Proposal { .. } => "proposed session",
         Entry::Run { .. } => "run",
+        Entry::Command(_) => "command output",
     };
     let lines = text.lines().count().max(1);
     Line::from(vec![
@@ -270,6 +271,7 @@ pub(super) fn entry_lines(
             proposal, state, ..
         } => proposal::render(proposal, state, width),
         Entry::Run { card, seen } => run_line(card, *seen, width),
+        Entry::Command(run) => super::command::lines(run, width),
         Entry::Notice { text, tone, .. } | Entry::Skill { text, tone, .. } => {
             let (mark, style) = match tone {
                 Tone::Info => (DOT, dim()),
