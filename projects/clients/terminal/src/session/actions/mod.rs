@@ -4,6 +4,7 @@
 //! - `thread`: the thread on screen, its turns, agents and access mode;
 //! - `work`: what a thread works on: plan, changes, sources, jobs;
 //! - `settings`: providers, plugins and the values of the settings panel;
+//! - `settings_pages`: what the later settings pages ask: web access, secrets, sources;
 //! - `store`: the Workshop's list of the plugin store, installs and removals;
 //! - `files`: the files the app edits in place: @me, snippets, skills, agents, MCP servers;
 //! - `panels`: commands answered in a panel, and the update window;
@@ -13,11 +14,13 @@ mod browser;
 mod files;
 mod panels;
 mod settings;
+mod settings_pages;
 mod store;
 mod thread;
 mod work;
 
 pub use panels::set_update_note;
+pub use settings_pages::load_wanted;
 
 use anyhow::Result;
 use dusk_core::client::Client;
@@ -175,6 +178,7 @@ pub async fn apply(
         Action::Preview(thread_id) => preview(client, app, thread_id).await,
         Action::OpenAgent(thread_id) => thread::open_agent(client, app, thread_id).await,
         Action::Copy(text) => copy(app, text),
+        Action::Settings(ask) => settings_pages::apply(client, app, open, ask).await,
     }
     Ok(Flow::Go)
 }

@@ -82,21 +82,18 @@ async fn main() -> Result<()> {
         .with_extension("tui-tabs");
     let hub = dusk_core::app::start_hub(paths, state_db).await?;
     let mut client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
-    let web = match web {
-        Some(options) => {
-            let server = cli::web::start(Arc::clone(&hub), options).await?;
-            cli::web::wait_for_enter().await;
-            Some(server)
-        }
-        None => None,
-    };
+    // The settings start and stop the web server over this hub, as the desktop does.
+    session::web::own(Arc::clone(&hub));
+    if let Some(options) = web {
+        let server = cli::web::start(Arc::clone(&hub), options).await?;
+        cli::web::wait_for_enter().await;
+        session::web::keep(server);
+    }
     let terminal = host::terminal::enter()?;
     let result = session::run(&mut client, terminal, thread, tabs_file).await;
     host::terminal::leave();
     // Browsers go first, so none of them calls a core that has stopped.
-    if let Some(server) = web {
-        server.stop().await;
-    }
+    session::web::stop().await;
     client.shutdown().await;
     match &result {
         Ok(()) => info!("duskcode exits"),

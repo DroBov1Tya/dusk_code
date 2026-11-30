@@ -64,6 +64,10 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     ("Ctrl+O", "settings categories"),
     (
+        "x, Ctrl+D",
+        "in settings: x twice removes a secret, source or snippet; Ctrl+D resets the review prompt",
+    ),
+    (
         "F3, card click",
         "open a subagent: its chat, actions and numbers",
     ),

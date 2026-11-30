@@ -190,6 +190,8 @@ pub enum Action {
     OpenAgent(String),
     /// Load the thread the threads panel points at, for its preview.
     Preview(String),
+    /// What a later page of the settings asks of the core.
+    Settings(super::settings::SettingsAsk),
 }
 
 /// Every command the box offers, as the core lists them.
