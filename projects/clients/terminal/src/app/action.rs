@@ -112,6 +112,8 @@ pub enum Action {
     ProviderEnabled(String, bool),
     /// `/disconnect name`: forget a provider.
     Disconnect(String),
+    /// Check, reconnect or hide the models of a provider: `providers.rs`.
+    Provider(super::providers::ProviderAsk),
     /// The plan as the editor saved it; empty text removes it.
     SavePlan(String),
     /// `/pins`, `/pin` and `/unpin N`: the chat's pinned messages.

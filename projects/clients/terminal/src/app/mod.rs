@@ -25,6 +25,7 @@ pub use hits::{
 };
 pub use keys::EFFORTS;
 pub use panels::settings;
+pub use panels::providers;
 pub use panels::{
     AgentRow, AgentWindow, AtOnceEdit, Connection, DiffView, FileButton, FileEditor, HitTarget,
     JobsView, McpRow, ModelList, OverviewView, Panel, PlansAsk, PluginRow, Preset, Preview,

@@ -22,6 +22,9 @@ impl App {
         if matches!(self.panel, Some(Panel::Workshop(_))) {
             return self.workshop_key(key);
         }
+        if let Some(action) = self.providers_key(key) {
+            return action;
+        }
         let busy = self.is_busy();
         let Some(panel) = &mut self.panel else {
             return Action::None;

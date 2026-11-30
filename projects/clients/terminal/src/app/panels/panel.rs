@@ -189,6 +189,8 @@ pub struct ModelList {
     pub removing: Option<String>,
     /// What `/` typed to filter the list by model or provider name; `None` when not filtering.
     pub filter: Option<String>,
+    /// One provider's models, checks and a new key: `providers.rs`.
+    pub view: super::providers::ProvidersView,
 }
 
 /// A row of the model list: a provider, which can be checked again or removed, or one of
@@ -215,6 +217,7 @@ impl ModelList {
             selected: 0,
             removing: None,
             filter: None,
+            view: Default::default(),
         }
     }
 
@@ -225,6 +228,7 @@ impl ModelList {
             selected: 0,
             removing: None,
             filter: None,
+            view: Default::default(),
         };
         list.selected = list
             .rows()
@@ -447,6 +451,8 @@ pub struct Connection {
     pub error: Option<String>,
     /// Visible list or field rows on the last drawn frame.
     pub field_areas: [Option<Rect>; Connection::ROWS],
+    /// What the last check of the form found: `providers.rs`.
+    pub check: Option<super::providers::FormCheck>,
 }
 
 impl Connection {

@@ -68,6 +68,18 @@ pub const KEYS: &[(&str, &str)] = &[
         "in settings: x twice removes a secret, source or snippet; Ctrl+D resets the review prompt",
     ),
     (
+        "Enter, /model",
+        "on a provider: its models, each to hide or show (a, h: all)",
+    ),
+    (
+        "x / n, /model",
+        "check the provider; reconnect it with a new key, its chats stay",
+    ),
+    (
+        "Ctrl+K",
+        "in /connect: check the server, nothing saved; Enter checks, then saves",
+    ),
+    (
         "F3, card click",
         "open a subagent: its chat, actions and numbers",
     ),

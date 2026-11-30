@@ -15,7 +15,7 @@ use super::context::context;
 use super::diff;
 use super::help::help;
 use super::jobs::jobs;
-use super::models::models;
+use super::models::{model_hints, models};
 use super::overview::overview;
 use super::paste::draw_paste;
 use super::plugins::plugins;
@@ -48,6 +48,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         return;
     };
     let mut connection_rows = Vec::new();
+    let mut model_rows = Vec::new();
     let (title, hints, lines, selected) = match panel {
         Panel::Threads(list) => return draw_threads(frame, screen, app, list),
         Panel::Settings(_) => return,
@@ -57,9 +58,9 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             let hints = match form.preset {
                 None => "up/down choose  enter pick  esc cancel",
                 Some(preset) if preset.needs_key() => {
-                    "up/down/tab focus  enter next/save  ctrl+o key page  esc back"
+                    "up/down/tab focus  enter next/save  ctrl+k check  ctrl+o key  esc back"
                 }
-                Some(_) => "up/down/tab focus  enter next/save  esc back",
+                Some(_) => "up/down/tab focus  enter next/save  ctrl+k check  esc back",
             };
             ("connect provider", hints, lines, Some(selected))
         }
@@ -325,12 +326,9 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         }
         Panel::Models(list) => {
             let width = screen.width.saturating_sub(8).min(72) as usize;
-            let (lines, row) = models(list, &app.status.provider_health, width);
-            let hints = match list.filter {
-                Some(_) => "type to filter  enter choose  esc clear",
-                None => "enter choose  / filter  c connect  t on/off  d remove  r check  esc close",
-            };
-            ("model", hints, lines, Some(row))
+            let (lines, row, rows) = models(list, &app.status.provider_health, width);
+            model_rows = rows;
+            ("model", model_hints(list), lines, Some(row))
         }
         Panel::Paste(_) | Panel::Agent(_) | Panel::Update { .. } => return,
     };
@@ -378,6 +376,9 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 ));
             }
         }
+    }
+    if let Some(Panel::Models(list)) = &mut app.panel {
+        list.view.place(area, skip, inner, model_rows);
     }
     let block = Block::bordered()
         .border_type(BorderType::Rounded)

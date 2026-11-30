@@ -3,6 +3,7 @@
 
 pub mod agents;
 mod panel;
+pub mod providers;
 pub mod settings;
 mod workshop;
 

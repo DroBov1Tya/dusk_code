@@ -3,6 +3,7 @@
 
 mod input;
 mod panels;
+mod providers;
 mod workshop;
 
 use super::{
@@ -122,6 +123,12 @@ impl App {
                 self.input
                     .paste(&text.replace("\r\n", "\n").replace('\r', "\n"));
                 Action::None
+            }
+            Event::Paste(text) if matches!(self.panel, Some(Panel::Models(_))) => {
+                self.models_paste(&text)
+            }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Models(_))) => {
+                self.models_mouse(mouse)
             }
             Event::Mouse(mouse) if self.panel.is_none() => self.mouse(mouse),
             _ => Action::None,

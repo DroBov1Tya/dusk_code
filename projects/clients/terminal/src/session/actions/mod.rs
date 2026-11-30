@@ -5,6 +5,7 @@
 //! - `work`: what a thread works on: plan, changes, sources, jobs;
 //! - `settings`: providers, plugins and the values of the settings panel;
 //! - `settings_pages`: what the later settings pages ask: web access, secrets, sources;
+//! - `providers`: one provider's check, new key and hidden models, and the connect form's check;
 //! - `store`: the Workshop's list of the plugin store, installs and removals;
 //! - `files`: the files the app edits in place: @me, snippets, skills, agents, MCP servers;
 //! - `panels`: commands answered in a panel, and the update window;
@@ -13,6 +14,7 @@
 mod browser;
 mod files;
 mod panels;
+mod providers;
 mod settings;
 mod settings_pages;
 mod store;
@@ -83,11 +85,12 @@ pub async fn apply(
             name,
             base_url,
             api_key,
-        } => settings::connect(client, app, open, terminal, kind, name, base_url, api_key).await?,
+        } => providers::connect(client, app, open, terminal, kind, name, base_url, api_key).await?,
         Action::SetContextPolicy(policy) => settings::set_context_policy(client, app, policy).await,
         Action::SetAgentLimit(limit) => settings::set_agent_limit(client, app, limit).await,
         Action::Schedule(action) => super::schedules::apply(client, app, action).await,
         Action::Disconnect(name) => settings::disconnect(client, app, open, terminal, name).await?,
+        Action::Provider(ask) => providers::apply(client, app, terminal, ask).await?,
         Action::ProviderEnabled(name, on) => {
             settings::provider_enabled(client, app, open, terminal, name, on).await?
         }
