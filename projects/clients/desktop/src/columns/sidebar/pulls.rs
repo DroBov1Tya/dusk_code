@@ -1,8 +1,9 @@
 //! The pull requests of a chat beside its title: an icon and their count, tinted by the
 //! worst checks of the open ones, and under the pointer a card that lists them, the last
-//! linked first, merged and closed ones too. Only the ones the core has read are shown:
-//! one not read yet has nothing to say. A row of the card opens the pull request's page.
-//! The core keeps the list (`Thread::pulls`); nothing is read here.
+//! linked first, merged and closed ones too. One the core has not read yet is counted and
+//! listed with its state unknown: a pull request seen made is never hidden for want of a
+//! forge. A row of the card opens the pull request's page. The core keeps the list
+//! (`Thread::pulls`); nothing is read here.
 
 use std::time::Duration;
 
@@ -29,15 +30,9 @@ const CARD_WIDTH: f32 = 340.;
 /// The fade over the bottom of a card that scrolls on.
 const FADE_HEIGHT: f32 = 28.;
 
-/// The icon and count when the chat has pull requests the core has read; else nothing.
+/// The icon and count when the chat has pull requests; else nothing.
 pub fn badge(thread: &Thread, prefix: &str, cx: &App) -> Option<AnyElement> {
-    let pulls: Vec<ThreadPull> = thread
-        .pulls
-        .iter()
-        .rev()
-        .filter(|kept| kept.pull.is_some())
-        .cloned()
-        .collect();
+    let pulls: Vec<ThreadPull> = thread.pulls.iter().rev().cloned().collect();
     if pulls.is_empty() {
         return None;
     }
@@ -107,11 +102,11 @@ fn card(id: &SharedString, pulls: &[ThreadPull], window: &mut Window, cx: &mut A
         .flex()
         .flex_col()
         .gap_0p5();
-    let read = pulls
-        .iter()
-        .filter_map(|kept| Some((&kept.repository, kept.pull.as_ref()?)));
-    for (index, (repository, pull)) in read.enumerate() {
-        list = list.child(row(index, repository, pull, cx));
+    for (index, kept) in pulls.iter().enumerate() {
+        list = list.child(match &kept.pull {
+            Some(pull) => row(index, &kept.repository, pull, cx),
+            None => unread_row(index, kept, cx),
+        });
     }
     div()
         .w(px(CARD_WIDTH))
@@ -185,6 +180,58 @@ fn row(index: usize, repository: &str, pull: &PullStatus, cx: &App) -> Stateful<
         .items_stretch()
         .gap_0p5()
         .child(div().child(pull.title.clone()).small().truncate())
+        .child(facts)
+        .when_none(&url, |row| row.cursor_default())
+        .when_some(url, |row, url| {
+            row.on_click(move |_, _, cx: &mut App| cx.open_url(&url))
+        })
+}
+
+/// One not read yet: its number and repository, its state unknown, its page when known.
+fn unread_row(index: usize, kept: &ThreadPull, cx: &App) -> Stateful<Div> {
+    let muted = cx.theme().muted_foreground;
+    let facts = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_1p5()
+        .meta()
+        .text_color(muted)
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .flex_none()
+                .items_center()
+                .gap_1()
+                .child(
+                    Icon::default()
+                        .path(crate::ui::icons::GIT_PULL)
+                        .size_3()
+                        .text_color(muted),
+                )
+                .child("State unknown"),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(format!("{} #{}", kept.repository, kept.number)),
+        );
+    let url = Some(kept.url.clone()).filter(|url| url.starts_with("https://"));
+    widgets::row(("chat-pull", index), false, cx)
+        .mx_0()
+        .h_auto()
+        .py_1p5()
+        .flex_col()
+        .items_stretch()
+        .gap_0p5()
+        .child(
+            div()
+                .child(format!("Pull request #{}", kept.number))
+                .small()
+                .truncate(),
+        )
         .child(facts)
         .when_none(&url, |row| row.cursor_default())
         .when_some(url, |row, url| {
