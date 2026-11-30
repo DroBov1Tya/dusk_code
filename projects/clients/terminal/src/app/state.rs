@@ -154,6 +154,8 @@ pub struct App {
     pub git: Option<dusk_protocol::project::GitSummary>,
     /// The branch the open thread works on in a worktree, when it branched off.
     pub branch: Option<dusk_protocol::project::ThreadBranch>,
+    /// The open chat's own pull requests, the first linked first (`ThreadEvent::Pulls`).
+    pub pulls: Vec<dusk_protocol::project::ThreadPull>,
     /// When Ctrl+C last cleared the box; another soon after quits.
     pub quit_armed: Option<Instant>,
     pub command_popup: Option<Rect>,
@@ -314,6 +316,7 @@ impl App {
             focused: None,
             git: None,
             branch: None,
+            pulls: Vec::new(),
             quit_armed: None,
             command_popup: None,
             jobs: Vec::new(),
@@ -377,6 +380,7 @@ impl App {
         self.thread_id = thread_id;
         self.title = title;
         self.branch = None;
+        self.pulls.clear();
         self.poll = None;
         self.questions.clear();
         self.local_unsent.clear();

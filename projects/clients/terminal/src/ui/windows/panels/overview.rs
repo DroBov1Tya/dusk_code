@@ -8,7 +8,9 @@ use dusk_protocol::thread::{
     LogKind, PlanCounts, Team, TeamMember, ThreadTokens, plural, role_name,
 };
 
-use super::context::context;
+use dusk_protocol::project::{PullState, ThreadPull};
+
+use super::{context::context, threads::PULL_MARK};
 use crate::app::{App, AtOnceEdit, OverviewView, compact_number};
 use crate::ui::text::format::printable;
 use crate::ui::windows::theme::{
@@ -56,6 +58,14 @@ pub fn overview(app: &App, view: &OverviewView) -> Vec<Line<'static>> {
     if app.tokens.model_calls > 0 {
         heading(&mut lines, "tokens", tokens_line(&app.tokens));
     }
+    if !app.pulls.is_empty() {
+        heading(
+            &mut lines,
+            "pull requests",
+            plural(app.pulls.len(), "pull request"),
+        );
+        lines.extend(app.pulls.iter().rev().map(pull_line));
+    }
     lines.push(Line::default());
     lines.extend(context(&view.context));
     let changes = &view.overview.changes;
@@ -97,6 +107,34 @@ pub fn overview(app: &App, view: &OverviewView) -> Vec<Line<'static>> {
         }
     }
     lines
+}
+
+/// `⑂ Merged  owner/repo #12  Fix the theme  +10 −3`; one not read yet says so.
+fn pull_line(kept: &ThreadPull) -> Line<'static> {
+    let place = format!("{} #{}", printable(&kept.repository), kept.number);
+    let Some(pull) = &kept.pull else {
+        return Line::from(vec![
+            Span::styled(format!("   {PULL_MARK} "), dim()),
+            Span::styled("state unknown  ", dim()),
+            Span::raw(place),
+            Span::raw("\t"),
+            Span::styled(format!("{}  ", printable(&kept.url)), dim()),
+        ]);
+    };
+    let (word, color) = match pull.state {
+        PullState::Open => ("open", POSITIVE),
+        PullState::Merged => ("merged", ACCENT),
+        PullState::Draft => ("draft", TEXT_MUTED),
+        PullState::Closed => ("closed", TEXT_MUTED),
+    };
+    Line::from(vec![
+        Span::styled(format!("   {PULL_MARK} "), fg(color)),
+        Span::styled(format!("{word}  "), fg(color)),
+        Span::raw(place),
+        Span::styled(format!("  {}", printable(&pull.title)), dim()),
+        Span::raw("\t"),
+        Span::styled(format!("+{} \u{2212}{}  ", pull.added, pull.removed), dim()),
+    ])
 }
 
 /// `plan 4/7 · ● 2 · ◆ 1`: done of all, at work, blocked.
