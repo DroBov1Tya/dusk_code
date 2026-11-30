@@ -59,6 +59,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     let room = (title_area.width as usize).saturating_sub(brand_width);
     app.tab_hits.clear();
+    app.pulls_mark = None;
     frame.render_widget(Paragraph::new(Line::from(brand)), title_area);
     let rest = Rect {
         x: title_area.x + brand_width as u16,
@@ -95,10 +96,17 @@ fn title(frame: &mut Frame, app: &mut App, area: Rect) {
     };
     let mut left = room.saturating_sub(title.width());
     spans.push(title);
-    // The chat's own pull requests: their count; /overview lists them.
+    // The chat's own pull requests: their count; a click lists them.
     if !app.pulls.is_empty() && left > 6 {
         let mark = format!("  \u{2442}{}", app.pulls.len());
         left = left.saturating_sub(mark.width());
+        let before: usize = spans.iter().map(Span::width).sum();
+        app.pulls_mark = Some(Rect::new(
+            area.x + before as u16 + 2,
+            area.y,
+            mark.width() as u16 - 2,
+            1,
+        ));
         spans.push(Span::styled(mark, fg(TEXT_MUTED)));
     }
     // The first pin, as plain text the core cut: `/pins` lists them all.

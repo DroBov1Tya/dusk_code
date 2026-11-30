@@ -77,6 +77,10 @@ pub const KEYS: &[(&str, &str)] = &[
         "in /team: confirm the task that waits for you, retry a failed one, open its chat",
     ),
     ("x", "in a finished subagent's window: take it off the list"),
+    (
+        "\u{2442} click",
+        "the pull request mark on the top line: the chat's pull requests",
+    ),
     ("Ctrl+C", "clear the box, or copy a selection; twice quits"),
 ];
 
