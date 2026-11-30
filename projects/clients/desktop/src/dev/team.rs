@@ -238,6 +238,7 @@ fn team(lead: &str, ended: bool, plan: &[Made]) -> Team {
         started_at: Some(now_ms() - if ended { 60 } else { 23 } * 60_000),
         ended_at: ended.then(|| now_ms() - 3 * 60_000),
         winding_since: None,
+        branch: None,
         goal: "Expired cache entries are gone on read and by the sweep; cargo test -p cache \
                passes"
             .into(),

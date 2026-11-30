@@ -138,6 +138,7 @@ mod tests {
             started_at: None,
             ended_at: None,
             winding_since: None,
+            branch: None,
             goal: String::new(),
             status: TeamStatus::Running,
             at_once: 3,

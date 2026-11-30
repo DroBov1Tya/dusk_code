@@ -191,6 +191,7 @@ impl State {
                 .filter(|_| run.status == TeamStatus::Running)
                 .map(|winding| winding.since),
             goal: run.goal,
+            branch: None,
         }))
     }
 

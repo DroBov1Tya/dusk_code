@@ -199,6 +199,9 @@ mod tests {
                 name: "agent/team-1".into(),
                 merge,
                 note: String::new(),
+                queue: None,
+                sync_attempts: 0,
+                gate_attempts: 0,
             }));
             assert_eq!(merge_pending(&task), pending, "{merge:?}");
         }

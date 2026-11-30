@@ -205,6 +205,9 @@ fn task_from(task: PlanTask, items: Vec<TaskItem>, owner: Option<TaskOwner>, use
                 name,
                 merge: task.merge,
                 note: task.merge_note,
+                queue: None,
+                sync_attempts: 0,
+                gate_attempts: 0,
             })
         }),
     }

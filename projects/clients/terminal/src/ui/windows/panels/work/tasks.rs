@@ -262,12 +262,18 @@ mod tests {
             name: "agent/team-aa".into(),
             merge: Some(TaskMerge::Merged),
             note: String::new(),
+            queue: None,
+            sync_attempts: 0,
+            gate_attempts: 0,
         }));
         let mut conflict = task("b", TaskStatus::Done, "Expire entries in get()");
         conflict.branch = Some(Box::new(TaskBranch {
             name: "agent/team-bb".into(),
             merge: Some(TaskMerge::Conflict),
             note: "src/cache.rs".into(),
+            queue: None,
+            sync_attempts: 0,
+            gate_attempts: 0,
         }));
         let mut waiting = task("c", TaskStatus::Review, "Check the release notes read well");
         waiting.gate = Some(GoalCheck::UserConfirmation);

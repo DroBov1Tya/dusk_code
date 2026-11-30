@@ -333,6 +333,7 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
         started_at: None,
         ended_at: None,
         winding_since: None,
+        branch: None,
         goal: String::new(),
         status: match ended {
             true => TeamStatus::Ended(TeamEnd::Stalled),

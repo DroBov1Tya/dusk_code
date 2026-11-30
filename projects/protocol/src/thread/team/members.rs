@@ -131,6 +131,7 @@ mod tests {
             started_at: None,
             ended_at: None,
             winding_since: None,
+            branch: None,
             goal: String::new(),
         };
         let rows = team.member_rows(&tasks);
@@ -164,6 +165,7 @@ mod tests {
             started_at: None,
             ended_at: None,
             winding_since: None,
+            branch: None,
             goal: String::new(),
         };
         let rows = team.member_rows(&[]);

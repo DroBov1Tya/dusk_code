@@ -481,6 +481,7 @@ mod tests {
             started_at: None,
             ended_at: None,
             winding_since: None,
+            branch: None,
             goal: String::new(),
             status,
             at_once: 8,
