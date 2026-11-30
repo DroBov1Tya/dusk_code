@@ -97,7 +97,7 @@ pub(super) async fn read_with(program: &str, dir: &Path, forges: &Forges) -> Rea
         plugin: PLUGIN.to_owned(),
         name: "GitHub".to_owned(),
         repository: remote.path.clone(),
-        pull_prefix: format!("https://github.com/{}/pull/", remote.path),
+        pull_prefix: remote.known_pull_prefix().unwrap_or_default(),
         pulls: Vec::new(),
         unavailable: None,
     };

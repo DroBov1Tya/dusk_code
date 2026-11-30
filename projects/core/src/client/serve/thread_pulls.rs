@@ -1,8 +1,10 @@
-//! The pull requests of each chat, kept up to date beside the loop. A project's chats are
-//! looked through for new links when its repository status was read and when one of them
-//! got a message; each kept pull request takes what that status says of it, or is read
+//! The pull requests of each chat, kept up to date beside the loop. A project's chats and
+//! their agents are looked through for new links when its repository status was read and
+//! when one of them got a message, and the pull requests of the branches they work on are
+//! kept for them; each kept pull request takes what that status says of it, or is read
 //! once from the forge until it is merged or closed. No reads of their own: they ride on
-//! the tracker's, and a link before the forge named its pulls waits for the next one.
+//! the tracker's. Before a forge answered, links to a github.com remote are still kept,
+//! their state unknown until it does.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -86,23 +88,36 @@ async fn try_sync(
     subscribers: &Subscribers,
     id: &str,
 ) -> Result<()> {
-    let Some(served) = tracker.served(id) else {
-        return Ok(());
-    };
     let project = project::find(runtime.state(), id).await?;
     let dir = project.dir.to_string_lossy().into_owned();
-    let (repository, prefix) = (&served.repository, &served.pull_prefix);
+    let served = tracker.served(id);
+    let (repository, prefix) = match &served {
+        Some(served) => (served.repository.clone(), served.pull_prefix.clone()),
+        // No forge answered yet, or none can be asked: links are kept all the same, and
+        // read once one answers.
+        None => match forge::Remote::of(&project.dir).await {
+            Some(remote) => match remote.known_pull_prefix() {
+                Some(prefix) => (remote.path, prefix),
+                None => return Ok(()),
+            },
+            None => return Ok(()),
+        },
+    };
+    let (repository, prefix) = (&repository, &prefix);
+    let listed: &[PullStatus] = served.as_ref().map_or(&[], |served| &served.pulls);
     // What each number came to in this pass, and whether the forge answered it has none.
     let mut read: HashMap<u64, (Option<PullStatus>, bool)> = HashMap::new();
     let mut reads = 0;
     for state in runtime.states() {
         let linked = state.find_pull_links(&dir, repository, prefix).await?;
         let mut changed: HashSet<String> = linked.into_iter().collect();
+        changed.extend(state.link_branch_pulls(&dir, repository, listed).await?);
         for kept in state.folder_pulls(&dir, repository).await? {
-            let listed = served.pulls.iter().find(|pull| pull.number == kept.number);
-            let now = match listed {
+            let known = listed.iter().find(|pull| pull.number == kept.number);
+            let now = match known {
                 Some(pull) => Some(pull.clone()),
-                None if kept.settled() => None,
+                // Nothing to read with before a forge answered.
+                None if kept.settled() || served.is_none() => None,
                 None => {
                     let (pull, missed) = match read.get(&kept.number) {
                         Some(answer) => answer.clone(),
@@ -153,8 +168,8 @@ async fn try_sync(
     Ok(())
 }
 
-/// A chat got a message: its project's chats are looked through when the forge has named
-/// the prefix of its pulls, else its status is read first where a client watches it.
+/// A chat, or an agent under it, got a message: its project's chats are looked through,
+/// and its status is read where the forge has not named the prefix of its pulls yet.
 pub(super) async fn chat_spoke(
     runtime: &Runtime,
     tracker: &forge::Tracker,
@@ -163,10 +178,13 @@ pub(super) async fn chat_spoke(
     thread_id: &str,
 ) {
     let state = runtime.state_of(thread_id).await;
-    let Ok(Some(thread)) = state.load_thread(thread_id).await else {
+    let Ok(chat) = state.root_thread(thread_id).await else {
         return;
     };
-    let Some(dir) = thread.project.filter(|_| thread.parent_thread_id.is_none()) else {
+    let Ok(Some(thread)) = state.load_thread(&chat).await else {
+        return;
+    };
+    let Some(dir) = thread.project else {
         return;
     };
     let projects = match runtime.state().list_projects().await {
@@ -184,7 +202,6 @@ pub(super) async fn chat_spoke(
     };
     if tracker.served(&project.id).is_none() {
         tracker.changed(&project.id);
-        return;
     }
     sync(runtime, tracker, subscribers, syncs, &project.id).await;
 }

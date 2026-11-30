@@ -190,15 +190,20 @@ pub struct PullSummary {
     pub checks: Option<CheckState>,
 }
 
-/// A pull request of a chat: one a message in it links. Kept once merged or closed.
+/// A pull request of a chat: one a message, a tool result or an agent of it links, or one
+/// made from the branch it works on. Kept once merged or closed.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ThreadPull {
     /// As the forge names it, such as `owner/repo`.
     pub repository: String,
     pub number: u64,
-    /// The pull request as the core last read it; `None` until the first read.
+    /// The pull request as the core last read it; `None` until the first read, when its
+    /// state is unknown: one the forge said it has no such is not listed.
     pub pull: Option<PullStatus>,
+    /// Its page, known before a read; empty when the core kept none (an older row).
+    #[serde(default)]
+    pub url: String,
 }
 
 /// The pull requests one text may link, at most: the first ones count, a pasted list no
