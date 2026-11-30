@@ -5,12 +5,14 @@
 
 use ratatui::text::{Line, Span};
 
-use dusk_protocol::thread::{Task, TaskStatus, task_card};
+use dusk_protocol::thread::{
+    DeliveryState, QueueStep, Task, TaskStatus, Team, TeamDelivery, task_card,
+};
 
 use super::{Keep, View, chip};
 use crate::app::{
     App, TaskAsk, TaskList,
-    work::{RETRY_NOTE, retryable, waits_for_user, work_tasks},
+    work::{RETRY_NOTE, delivery_asked, retryable, waits_for_user, work_tasks},
 };
 use crate::ui::text::format::printable;
 use crate::ui::windows::{
@@ -26,7 +28,7 @@ pub fn view(app: &App, list: &TaskList, width: usize) -> View {
     let tasks = work_tasks(&app.tasks);
     let selected = list.selected.min(tasks.len().saturating_sub(1));
     let chosen = tasks.get(selected).map(|(_, task)| *task);
-    let hints = hints(list, chosen);
+    let hints = hints(list, chosen, delivery_asked(app.team.as_ref()));
     if list.card
         && let Some(task) = chosen
     {
@@ -42,6 +44,7 @@ pub fn view(app: &App, list: &TaskList, width: usize) -> View {
         format!(" {}", summary(&tasks)),
         fg(TEXT_SOFT),
     ))];
+    lines.extend(queue(app.team.as_ref(), &app.tasks, width));
     lines.push(Line::default());
     let mut rows = Vec::new();
     let title_room = width.saturating_sub(34);
@@ -95,6 +98,9 @@ fn row(task: &Task, number: usize, room: usize, selected: bool) -> Line<'static>
     if let Some(branch) = &task.branch {
         left.push(Span::raw(" "));
         left.push(chip(branch.word(), tone_fg(branch.tone())));
+        if let Some(place) = branch.queue {
+            left.push(Span::styled(format!(" {place}."), dim()));
+        }
     }
     let word = match waits_for_user(task) {
         true => "needs you",
@@ -121,6 +127,71 @@ fn mark(task: &Task) -> (&'static str, ratatui::style::Color) {
         TaskStatus::Blocked => (TOOL, tone_fg(task.status.tone())),
         TaskStatus::Open | TaskStatus::Claimed => (DOT, TEXT_MUTED),
     }
+}
+
+/// The team branch and its merge queue in order, the head with its step; then the
+/// ended team's question, or what came of it. Nothing without a team branch.
+fn queue(team: Option<&Team>, tasks: &[Task], width: usize) -> Vec<Line<'static>> {
+    let Some(branch) = team.and_then(|team| team.branch.as_ref()) else {
+        return Vec::new();
+    };
+    let title = |id: &str| {
+        tasks
+            .iter()
+            .find(|task| task.task_id == id)
+            .map_or_else(|| id.to_owned(), |task| printable(&task.title()))
+    };
+    let mut spans = vec![
+        Span::styled(" merge queue ", fg(TEXT_SOFT)),
+        Span::styled(printable(&branch.name), fg(TEXT)),
+        Span::styled(format!(" from {}", printable(&branch.into)), dim()),
+    ];
+    if branch.queue.is_empty() {
+        spans.push(Span::styled(format!(" {DOT} empty"), dim()));
+    }
+    for entry in &branch.queue {
+        let color = match entry.step {
+            QueueStep::Held | QueueStep::Resolving => tone_fg(dusk_protocol::thread::Tone::Warning),
+            QueueStep::Waiting => TEXT_MUTED,
+            _ => ACCENT,
+        };
+        let place = branch
+            .position(&entry.task_id)
+            .map_or_else(String::new, |place| format!("{place}. "));
+        spans.push(Span::styled(format!(" {DOT} "), dim()));
+        spans.push(Span::raw(format!(
+            "{place}{} ",
+            wrap::clip(&title(&entry.task_id), 28)
+        )));
+        spans.push(Span::styled(entry.step.word(), fg(color)));
+    }
+    let mut lines = margin(spans, width, 2);
+    if let Some(delivery) = &branch.delivery {
+        let (head, color) = match delivery.state {
+            DeliveryState::PendingApproval => (
+                format!("{}? m to answer", TeamDelivery::question(branch)),
+                ACCENT,
+            ),
+            DeliveryState::Delivered => (format!("merged into {}", branch.into), POSITIVE),
+            DeliveryState::Kept => (format!("kept as {}", branch.name), TEXT_SOFT),
+        };
+        let spans = vec![
+            Span::styled(format!(" {}", printable(&head)), fg(color)),
+            Span::styled(format!(" {DOT} {}", delivery.summary()), dim()),
+        ];
+        lines.extend(margin(spans, width, 2));
+        if !delivery.note.trim().is_empty() {
+            lines.extend(margin(
+                vec![Span::styled(
+                    format!(" {}", printable(&delivery.note)),
+                    dim(),
+                )],
+                width,
+                2,
+            ));
+        }
+    }
+    lines
 }
 
 /// The task's card: its title and head, its whole text, then each field the plan holds,
@@ -210,8 +281,13 @@ fn margin(spans: Vec<Span<'static>>, width: usize, indent: usize) -> Vec<Line<'s
 
 /// The keys at the bottom: a question while one is asked, else what the chosen task
 /// allows.
-fn hints(list: &TaskList, chosen: Option<&Task>) -> String {
+fn hints(list: &TaskList, chosen: Option<&Task>, deliver: bool) -> String {
     match &list.asking {
+        Some(TaskAsk::Deliver) => {
+            return "merge the team branch into your branch? y merges  n keeps the branch  \
+                    any other key asks later"
+                .into();
+        }
         Some(TaskAsk::Confirm(_)) => {
             return "confirm this task? y confirms  any other key keeps it waiting".into();
         }
@@ -233,6 +309,9 @@ fn hints(list: &TaskList, chosen: Option<&Task>) -> String {
     }
     if chosen.is_some_and(|task| task.owner.is_some()) {
         keys.push("o its chat");
+    }
+    if deliver {
+        keys.push("m merge team branch");
     }
     keys.push("l log  p pulls");
     keys.push(if list.card { "esc list" } else { "esc close" });

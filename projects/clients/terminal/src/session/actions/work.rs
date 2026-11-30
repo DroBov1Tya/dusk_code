@@ -358,6 +358,25 @@ pub async fn apply(client: &Client, app: &mut App, action: WorkAction) {
         WorkAction::Confirm(task_id) => confirm_task(client, app, task_id).await,
         WorkAction::Log { before } => event_log(client, app, before).await,
         WorkAction::Pulls => read_pulls(client, app).await,
+        WorkAction::Deliver(approve) => deliver_team(client, app, approve).await,
+    }
+}
+
+/// Answers the ended team's question about its branch; the team's event says how it
+/// went, and the panel shows it.
+async fn deliver_team(client: &Client, app: &mut App, approve: bool) {
+    let Some(thread_id) = app.thread_id.clone() else {
+        return;
+    };
+    match client.work().deliver_team(&thread_id, approve).await {
+        Ok(()) => {
+            app.flash = Some(match approve {
+                true => "Asked to merge the team branch; see the team tasks".into(),
+                false => "The team branch is kept".into(),
+            });
+            app.overview_stale = true;
+        }
+        Err(error) => app.error(format!("cannot answer the team: {error:#}")),
     }
 }
 

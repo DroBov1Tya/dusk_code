@@ -142,6 +142,13 @@ pub async fn stop_team(thread_id: &str) -> Res<()> {
     done(work(WorkRequest::StopTeam { thread_id })).await
 }
 
+/// Answers the ended team's question: `approve` merges its team branch into the user's
+/// branch, else the branch is kept; the team's event says how it went.
+pub async fn deliver_team(thread_id: &str, approve: bool) -> Res<()> {
+    let thread_id = thread_id.to_owned();
+    done(work(WorkRequest::DeliverTeam { thread_id, approve })).await
+}
+
 /// Sets how many members of the chat's running team work at once, 1 to the setting's.
 pub async fn set_team_at_once(thread_id: &str, at_once: u32) -> Res<()> {
     let thread_id = thread_id.to_owned();
