@@ -5,6 +5,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use dusk_protocol::{
+    client::Secret,
     config::ProviderKind,
     model::{CheckFailure, Model, ProviderStatus},
 };
@@ -54,7 +55,8 @@ pub fn failure_headline(failure: Option<CheckFailure>) -> Option<&'static str> {
     }
 }
 
-/// What the provider panel asks of the core.
+/// What the provider panel asks of the core. A typed key goes as a [`Secret`], so a
+/// debug print of the ask does not show it.
 #[derive(Debug, PartialEq)]
 pub enum ProviderAsk {
     /// Ask one saved provider whether it answers.
@@ -63,12 +65,12 @@ pub enum ProviderAsk {
     CheckForm {
         kind: ProviderKind,
         base_url: String,
-        api_key: Option<String>,
+        api_key: Option<Secret>,
     },
     /// Build a saved provider's connection anew, with a new key when given. Its chats stay.
     Reconnect {
         name: String,
-        api_key: Option<String>,
+        api_key: Option<Secret>,
     },
     /// Hide models of a provider from the model list, or show them again.
     ModelsHidden {
@@ -291,7 +293,9 @@ impl Connection {
         if preset.needs_key() && self.fields[2].is_empty() {
             return Err(("This provider needs an API key", 2));
         }
-        let api_key = Some(self.fields[2].text.trim().to_owned()).filter(|key| !key.is_empty());
+        let api_key = Some(self.fields[2].text.trim().to_owned())
+            .filter(|key| !key.is_empty())
+            .map(Secret);
         Ok(ProviderAsk::CheckForm {
             kind: preset.kind(),
             base_url,

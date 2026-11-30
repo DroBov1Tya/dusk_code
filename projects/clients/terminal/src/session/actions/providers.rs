@@ -70,7 +70,7 @@ pub async fn connect(
             terminal,
             kind,
             base_url.clone(),
-            api_key.clone(),
+            api_key.clone().map(Secret),
         )
         .await?;
         if !matches!(found, Check::Done(Ok(_))) {
@@ -88,14 +88,14 @@ async fn check_form(
     terminal: &mut DefaultTerminal,
     kind: ProviderKind,
     base_url: String,
-    api_key: Option<String>,
+    api_key: Option<Secret>,
 ) -> Result<Check> {
     set_form_check(app, Check::Running);
     terminal.draw(|frame| ui::draw(frame, app))?;
     let target = ProviderTarget::New {
         kind,
         base_url,
-        api_key: api_key.map(Secret),
+        api_key,
     };
     let found = match client.settings().check_provider(target).await {
         Ok(status) => Check::of(&status),
@@ -153,13 +153,13 @@ async fn reconnect(
     app: &mut App,
     terminal: &mut DefaultTerminal,
     name: String,
-    api_key: Option<String>,
+    api_key: Option<Secret>,
 ) -> Result<()> {
     set_check(app, &name, Check::Running);
     terminal.draw(|frame| ui::draw(frame, app))?;
     let result = client
         .settings()
-        .reconnect_provider(&name, api_key.as_deref())
+        .reconnect_provider(&name, api_key.as_ref().map(|key| key.0.as_str()))
         .await;
     let Some(Panel::Models(list)) = &mut app.panel else {
         return Ok(());

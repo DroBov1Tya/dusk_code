@@ -2,7 +2,7 @@
 //! hide or show, checking a provider, a new key for a saved one, and checking the form.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use dusk_protocol::client::Command;
+use dusk_protocol::client::{Command, Secret};
 
 use crate::app::{
     Action, App, ModelList, Panel,
@@ -160,10 +160,13 @@ fn reconnect_key(list: &mut ModelList, key: KeyEvent, modified: bool) -> Action 
     match key.code {
         KeyCode::Esc => list.view.reconnect = None,
         KeyCode::Enter => {
-            let typed = entry.input.text.trim();
+            // The key leaves the box as it is sent: one that fails is typed again rather
+            // than kept in state next to the error.
+            let typed = std::mem::take(&mut entry.input).text;
+            let typed = typed.trim();
             return Action::Provider(ProviderAsk::Reconnect {
                 name: entry.provider.clone(),
-                api_key: (!typed.is_empty()).then(|| typed.to_owned()),
+                api_key: (!typed.is_empty()).then(|| Secret(typed.to_owned())),
             });
         }
         KeyCode::Char(c) if !modified => {
@@ -356,8 +359,17 @@ mod tests {
         }
         assert!(matches!(
             press(&mut app, KeyCode::Enter),
-            Action::Provider(ProviderAsk::Reconnect { name, api_key: Some(key) }) if name == "or" && key == "sk-new"
+            Action::Provider(ProviderAsk::Reconnect { name, api_key: Some(key) }) if name == "or" && key.0 == "sk-new"
         ));
+        let Some(Panel::Models(list)) = &app.panel else {
+            panic!("the list closed");
+        };
+        let entry = list
+            .view
+            .reconnect
+            .as_ref()
+            .expect("the key box stays open");
+        assert!(entry.input.text.is_empty(), "the sent key is not kept");
         press(&mut app, KeyCode::Esc);
         let Some(Panel::Models(list)) = &app.panel else {
             panic!("the list closed");
@@ -384,7 +396,7 @@ mod tests {
         form.fields[2].insert("sk-test");
         assert!(matches!(
             app.panel_key(check),
-            Action::Provider(ProviderAsk::CheckForm { api_key: Some(key), .. }) if key == "sk-test"
+            Action::Provider(ProviderAsk::CheckForm { api_key: Some(key), .. }) if key.0 == "sk-test"
         ));
     }
 }
