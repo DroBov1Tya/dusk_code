@@ -33,6 +33,7 @@ impl Workspace {
                 let alive = this.update(cx, |this, cx| {
                     // A sign-in that just ended brought a provider: show it.
                     let signed = this.status.chatgpt != next.chatgpt;
+                    crate::ui::theme::follow(&next.theme, cx);
                     this.status = next;
                     this.prune_plugin_parts(cx);
                     if signed {

@@ -118,6 +118,7 @@ impl Workspace {
         cx.observe_window_activation(window, |_, _, cx| cx.notify())
             .detach();
         let first = status.borrow().clone();
+        crate::ui::theme::follow(&first.theme, cx);
         let mut workspace = Self {
             core,
             home,

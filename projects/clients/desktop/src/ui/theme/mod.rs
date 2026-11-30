@@ -1,8 +1,8 @@
-//! Applies a palette and the chosen fonts to every component. The choice is kept in
-//! `gui.json` next to the config: it is how this window looks, not a core setting.
+//! Applies a theme and the chosen fonts to every component. The theme is the core's
+//! `appearance.theme`, shared by every client; the fonts and the rest are kept in
+//! `gui.json` next to the config: they are how this window looks, not a core setting.
 
 mod code_pad;
-mod palettes;
 
 use std::{fs, path::PathBuf, rc::Rc};
 
@@ -13,7 +13,8 @@ use gpui_kit::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-pub use palettes::{PALETTES, Palette};
+use dusk_protocol::theme::{self as themes, Rgb};
+pub use dusk_protocol::theme::{THEMES, Theme as Palette};
 
 pub const FONT_SIZES: &[f32] = &[13., 14., 15., 16., 17., 18.];
 pub const MONO_SIZES: &[f32] = &[12., 13., 14., 15., 16.];
@@ -21,6 +22,8 @@ pub const MONO_SIZES: &[f32] = &[12., 13., 14., 15., 16.];
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
+    /// The id of the theme last shown: the window opens in it before the core answers,
+    /// then follows the core's `appearance.theme`.
     pub theme: String,
     /// `None` is the system font.
     pub font: Option<String>,
@@ -64,7 +67,7 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
-            theme: palettes::DEFAULT.to_owned(),
+            theme: themes::DEFAULT.to_owned(),
             font: None,
             font_size: 16.,
             mono_font: None,
@@ -135,9 +138,19 @@ pub fn font_families(cx: &App) -> Vec<String> {
     names
 }
 
+/// Wears the theme the core names, when it is not the one shown; an empty id is a status
+/// that does not reach the settings, and changes nothing.
+pub fn follow(id: &str, cx: &mut App) {
+    if id.is_empty() || prefs(cx).theme == id {
+        return;
+    }
+    let id = id.to_owned();
+    change(cx, move |prefs| prefs.theme = id);
+}
+
 fn apply(cx: &mut App) {
     let prefs = prefs(cx).clone();
-    let palette = palettes::find(&prefs.theme);
+    let palette = themes::find(&prefs.theme);
     let config: ThemeConfig = match serde_json::from_value(config(palette, &prefs)) {
         Ok(config) => config,
         Err(error) => {
@@ -153,14 +166,9 @@ fn apply(cx: &mut App) {
     cx.refresh_windows();
 }
 
-/// The one hue the palettes share for names of functions: a calm blue for each mode.
-pub fn function_color(dark: bool) -> &'static str {
-    if dark { "#8fb4f5" } else { "#1d4ed8" }
-}
-
 /// The palette in use.
 pub fn palette(cx: &App) -> &'static Palette {
-    palettes::find(&prefs(cx).theme)
+    themes::find(&prefs(cx).theme)
 }
 
 /// How much of the accent lies over selected text in a field or a message, as two hex
@@ -195,7 +203,7 @@ pub fn terminal(cx: &App) -> ([Hsla; 16], Hsla) {
 /// own background. The library's default is a light theme's, which left names dark blue
 /// on a dark page.
 fn highlight(p: &Palette) -> Value {
-    let function = function_color(p.dark);
+    let s = p.syntax;
     let color = |value: &str| json!({ "color": value });
     json!({
         "editor.background": p.background,
@@ -204,31 +212,60 @@ fn highlight(p: &Palette) -> Value {
         "editor.active_line_number": p.foreground,
         "editor.active_line.background": format!("{}80", p.raised),
         "syntax": {
-            "keyword": color(p.accent),
-            "title": color(p.accent),
-            "tag": color(p.accent),
-            "function": color(function),
-            "type": color(p.warning),
-            "constructor": color(p.warning),
-            "attribute": color(p.warning),
-            "string": color(p.success),
-            "string.escape": color(p.warning),
-            "string.regex": color(p.warning),
-            "number": color(p.danger),
-            "boolean": color(p.danger),
-            "constant": color(p.danger),
-            "comment": { "color": p.muted, "font_style": "italic" },
-            "comment.doc": { "color": p.muted, "font_style": "italic" },
+            "keyword": color(s.keyword),
+            "title": color(s.keyword),
+            "tag": color(s.keyword),
+            "function": color(s.function),
+            "type": color(s.type_name),
+            "constructor": color(s.type_name),
+            "attribute": color(s.type_name),
+            "string": color(s.string),
+            "string.escape": color(s.type_name),
+            "string.regex": color(s.type_name),
+            "number": color(s.number),
+            "boolean": color(s.number),
+            "constant": color(s.number),
+            "comment": { "color": s.comment, "font_style": "italic" },
+            "comment.doc": { "color": s.comment, "font_style": "italic" },
             "property": color(p.foreground),
             "variable": color(p.foreground),
-            "variable.special": color(p.secondary),
-            "operator": color(p.secondary),
+            "variable.special": color(s.operator),
+            "operator": color(s.operator),
             "punctuation": color(p.secondary),
             "punctuation.bracket": color(p.secondary),
             "punctuation.delimiter": color(p.secondary),
             "embedded": color(p.foreground),
         },
     })
+}
+
+/// The `button.danger.*` colors: a solid fill for the final step of a destructive action,
+/// the label on it, and the fill under the pointer and when pressed. Hover and press move
+/// the fill away from the label, toward white on a dark theme and black on a light one,
+/// so the label's contrast only grows.
+fn danger_button(p: &Palette) -> [(&'static str, String); 4] {
+    let danger = Palette::rgb(p.danger);
+    let away = if p.dark {
+        Rgb {
+            r: 255,
+            g: 255,
+            b: 255,
+        }
+    } else {
+        Rgb::default()
+    };
+    [
+        ("button.danger.background", danger.hex()),
+        ("button.danger.foreground", p.on_accent.to_owned()),
+        (
+            "button.danger.hover.background",
+            danger.mix(away, 0.12).hex(),
+        ),
+        (
+            "button.danger.active.background",
+            danger.mix(away, 0.22).hex(),
+        ),
+    ]
 }
 
 /// Spreads the palette's few colors over the component library's many.
@@ -310,16 +347,8 @@ fn config(p: &Palette, prefs: &Prefs) -> Value {
     )])
     .collect();
     let mut colors = colors;
-    // Absent keys leave the kit's own fallback, the pale tint of `danger`.
-    if let Some(solid) = &p.danger_button {
-        for (key, value) in [
-            ("button.danger.background", solid.background),
-            ("button.danger.foreground", solid.foreground),
-            ("button.danger.hover.background", solid.hover),
-            ("button.danger.active.background", solid.active),
-        ] {
-            colors.insert(key.to_owned(), Value::String(value.to_owned()));
-        }
+    for (key, value) in danger_button(p) {
+        colors.insert(key.to_owned(), Value::String(value));
     }
     let mut config = json!({
         "name": p.name,
@@ -344,9 +373,7 @@ fn config(p: &Palette, prefs: &Prefs) -> Value {
 #[cfg(test)]
 mod tests {
     // Not `super::*`: the window's prelude brings a `test` of its own.
-    use super::{
-        Palette, Prefs, Rgba, SELECTED_TEXT, ThemeConfig, config, palettes, palettes::DangerButton,
-    };
+    use super::{Prefs, Rgba, SELECTED_TEXT, THEMES, ThemeConfig, config, themes};
 
     /// WCAG relative luminance.
     fn luminance(color: Rgba) -> f32 {
@@ -361,15 +388,17 @@ mod tests {
     }
 
     #[test]
-    fn palette_colors_read_and_selected_text_stands_out_of_every_surface() {
+    fn every_theme_loads_and_selected_text_stands_out_of_every_surface() {
         let alpha = f32::from(u8::from_str_radix(SELECTED_TEXT, 16).unwrap()) / 255.;
-        for p in palettes::PALETTES {
-            let read = |value: &str| {
-                Rgba::try_from(value).unwrap_or_else(|_| panic!("{}: {value}", p.name))
-            };
-            for value in p.terminal.iter().chain([&p.band]) {
-                read(value);
-            }
+        for p in THEMES {
+            let config = config(p, &Prefs::default());
+            assert!(
+                serde_json::from_value::<ThemeConfig>(config).is_ok(),
+                "{}",
+                p.id
+            );
+            let read =
+                |value: &str| Rgba::try_from(value).unwrap_or_else(|_| panic!("{}: {value}", p.id));
             let accent = read(p.accent);
             for surface in [p.background, p.panel, p.surface] {
                 let under = read(surface);
@@ -383,40 +412,18 @@ mod tests {
                 let (a, b) = (luminance(selected), luminance(under));
                 let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
                 // Not text on a fill but a fill beside its page: 1.3 is seen at a glance.
-                assert!(ratio >= 1.3, "{} on {surface}: {ratio:.2}", p.name);
+                assert!(ratio >= 1.3, "{} on {surface}: {ratio:.2}", p.id);
             }
         }
     }
 
-    fn palette(danger_button: Option<DangerButton>) -> Palette {
-        Palette {
-            danger_button,
-            ..*palettes::find(palettes::DEFAULT)
-        }
-    }
-
     #[test]
-    fn a_palette_without_the_solid_danger_keeps_the_kits_tint() {
-        let config = config(&palette(None), &Prefs::default());
-        let colors = config["colors"].as_object().unwrap();
-        assert!(!colors.keys().any(|key| key.starts_with("button.danger")));
-        assert!(serde_json::from_value::<ThemeConfig>(config).is_ok());
-    }
-
-    #[test]
-    fn a_palette_with_it_sets_the_button_colors() {
-        let solid = DangerButton {
-            background: "#112233",
-            foreground: "#ffffff",
-            hover: "#223344",
-            active: "#334455",
-        };
-        let config = config(&palette(Some(solid)), &Prefs::default());
+    fn the_default_keeps_its_solid_danger_button() {
+        let config = config(themes::find(themes::DEFAULT), &Prefs::default());
         let colors = &config["colors"];
-        assert_eq!(colors["button.danger.background"], "#112233");
-        assert_eq!(colors["button.danger.foreground"], "#ffffff");
-        assert_eq!(colors["button.danger.hover.background"], "#223344");
-        assert_eq!(colors["button.danger.active.background"], "#334455");
-        assert!(serde_json::from_value::<ThemeConfig>(config).is_ok());
+        assert_eq!(colors["button.danger.background"], "#f27a96");
+        assert_eq!(colors["button.danger.foreground"], "#13121d");
+        assert_eq!(colors["button.danger.hover.background"], "#f48aa3");
+        assert_eq!(colors["button.danger.active.background"], "#f597ad");
     }
 }
