@@ -107,6 +107,8 @@ pub struct SourceReader {
     pub next: Option<u64>,
     /// The line kept in view while scrolling.
     pub row: usize,
+    /// A picture source, as read and decoded; none for text or while it is read.
+    pub picture: Option<std::sync::Arc<image::RgbaImage>>,
 }
 
 impl SourceReader {

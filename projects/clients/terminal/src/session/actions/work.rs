@@ -1,7 +1,9 @@
 //! Actions on what a thread works on: its plan, changes, sources and jobs.
 
 use dusk_core::client::Client;
-use dusk_protocol::client::Command;
+use std::sync::Arc;
+
+use dusk_protocol::{client::Command, thread::SourceKind};
 
 use crate::app::{
     App, DiffView, OverviewView, Panel, PasteEditor, SourceReader, WorkAction, WorkPanel,
@@ -268,6 +270,30 @@ pub async fn read_source(client: &Client, app: &mut App, id: String, offset: u64
         Ok(chunk) => chunk,
         Err(error) => return app.error(format!("cannot read the source: {error:#}")),
     };
+    // A picture comes as its bytes, decoded here within bounds; one that does not decode
+    // is named, as a binary file is.
+    let name = match &app.panel {
+        Some(Panel::Sources { sources, .. }) => sources
+            .iter()
+            .find(|source| source.source_id == id)
+            .map(|source| source.name.clone()),
+        _ => None,
+    }
+    .unwrap_or_default();
+    let picture = match chunk.kind {
+        SourceKind::Picture => match client
+            .work()
+            .source_picture(&thread_id, &name, Some(&id))
+            .await
+        {
+            Ok(bytes) => decode_picture(&bytes).map(Arc::new),
+            Err(error) => {
+                app.error(format!("cannot read the picture: {error:#}"));
+                None
+            }
+        },
+        _ => None,
+    };
     match app.panel.take() {
         Some(Panel::Sources {
             sources, selected, ..
@@ -292,6 +318,7 @@ pub async fn read_source(client: &Client, app: &mut App, id: String, offset: u64
                 text: chunk.text,
                 next: chunk.next,
                 row: 0,
+                picture,
             })));
         }
         Some(Panel::Source(mut reader)) if reader.source.source_id == id => {
@@ -331,6 +358,38 @@ pub async fn stop_job(client: &Client, app: &mut App, job_id: String) {
         }
         app.jobs_stale = true;
     }
+}
+
+/// The most a picture source may take decoded, and its longest edge; the core keeps
+/// pictures well under both.
+const PICTURE_ALLOC: u64 = 64 * 1024 * 1024;
+const PICTURE_EDGE: u32 = 8192;
+/// The edge it is kept at once read: more than the reader's half blocks need.
+const PICTURE_KEPT: u32 = 512;
+
+/// A PNG or JPEG from the core, decoded within bounds and made small; `None` when it is
+/// anything else or broken. The bytes are untrusted.
+fn decode_picture(bytes: &[u8]) -> Option<image::RgbaImage> {
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(PICTURE_EDGE);
+    limits.max_image_height = Some(PICTURE_EDGE);
+    limits.max_alloc = Some(PICTURE_ALLOC);
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    if !matches!(
+        reader.format(),
+        Some(image::ImageFormat::Png | image::ImageFormat::Jpeg)
+    ) {
+        return None;
+    }
+    reader.limits(limits);
+    let image = reader.decode().ok()?;
+    let image = match image.width().max(image.height()) > PICTURE_KEPT {
+        true => image.thumbnail(PICTURE_KEPT, PICTURE_KEPT),
+        false => image,
+    };
+    Some(image.to_rgba8())
 }
 
 /// What the team's panels ask of the core.
@@ -425,4 +484,24 @@ async fn this_project(client: &Client) -> anyhow::Result<Option<String>> {
         .into_iter()
         .find(|project| here.starts_with(&project.dir))
         .map(|project| project.id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_picture;
+
+    /// A picture source is untrusted bytes: a broken or foreign one is refused, a small
+    /// PNG decodes.
+    #[test]
+    fn only_a_sound_png_or_jpeg_decodes() {
+        assert!(decode_picture(b"").is_none());
+        assert!(decode_picture(b"\x89PNG\r\n\x1a\nbroken").is_none());
+        assert!(decode_picture(b"GIF89a\x01\x00\x01\x00").is_none());
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(3, 2, image::Rgba([200, 10, 10, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .expect("png");
+        let image = decode_picture(&png).expect("decodes");
+        assert_eq!((image.width(), image.height()), (3, 2));
+    }
 }
