@@ -29,6 +29,7 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         R::MemorySize => (C::Personalize, 1),
         R::WorkHistory => (C::Personalize, 2),
         R::WorkHistorySize => (C::Personalize, 3),
+        R::SkillNudges => (C::Personalize, 4),
         R::BranchPrefix => (C::VersionControl, 0),
         R::IdleMinutes => (C::Appearance, 0),
         R::Notifications => (C::Notifications, 0),

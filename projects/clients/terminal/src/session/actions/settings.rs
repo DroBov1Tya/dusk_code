@@ -378,6 +378,7 @@ pub async fn switch(
         SwitchKind::Mcp => Switch::Mcp(name),
         SwitchKind::Memory => Switch::Memory,
         SwitchKind::WorkHistory => Switch::WorkHistory,
+        SwitchKind::SkillNudges => Switch::SkillNudges,
         SwitchKind::DevChannel => Switch::DevChannel,
         SwitchKind::Approvals(policy) => Switch::Approvals(policy),
         SwitchKind::Logging => Switch::Logging,

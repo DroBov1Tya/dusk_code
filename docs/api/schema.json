@@ -8501,6 +8501,11 @@
           "description": "Commands can run confined on this machine.",
           "type": "boolean"
         },
+        "skill_nudges": {
+          "default": true,
+          "description": "Whether the agent is asked, once per skill and chat, to propose a fix to a skill\nin use after the user corrected it (`limits.skill_nudges`).",
+          "type": "boolean"
+        },
         "skills": {
           "items": {
             "$ref": "#/$defs/SkillInfo"
@@ -10277,6 +10282,11 @@
         {
           "const": "RecordChanges",
           "description": "Whether the files a command changes are recorded.",
+          "type": "string"
+        },
+        {
+          "const": "SkillNudges",
+          "description": "Whether the agent is asked to propose a fix to a skill the user corrected it on.",
           "type": "string"
         },
         {

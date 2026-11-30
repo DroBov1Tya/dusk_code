@@ -177,6 +177,10 @@ impl Config {
         self.limits.wait_for_provider = on;
     }
 
+    pub fn set_skill_nudges(&mut self, on: bool) {
+        self.limits.skill_nudges = on;
+    }
+
     pub fn set_record_changes(&mut self, on: bool) {
         self.limits.record_changes = on;
     }

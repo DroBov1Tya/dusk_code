@@ -48,6 +48,7 @@ pub async fn run(runtime: &Runtime) -> Result<Settings> {
             .map(|traces| traces.endpoint.clone()),
         record_reasoning: config.thread().record.records_reasoning(),
         record_changes: config.limits().record_changes,
+        skill_nudges: config.limits().skill_nudges,
         team_at_once: config.limits().team_at_once as u32,
         teams: config.limits().plan_graph,
         resume_within_seconds: config.limits().resume_within_seconds,

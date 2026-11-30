@@ -86,6 +86,8 @@ pub enum SwitchKind {
     Mcp,
     Memory,
     WorkHistory,
+    /// Off, the agent is not asked to propose fixes to skills.
+    SkillNudges,
     /// On is the dev channel, off the stable one.
     DevChannel,
     /// On sets this approval policy.

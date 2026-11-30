@@ -56,6 +56,10 @@ pub struct Settings {
     /// Whether the files a command changes in the project are recorded, with their diffs.
     #[serde(default = "crate::config::yes")]
     pub record_changes: bool,
+    /// Whether the agent is asked, once per skill and chat, to propose a fix to a skill
+    /// in use after the user corrected it (`limits.skill_nudges`).
+    #[serde(default = "crate::config::yes")]
+    pub skill_nudges: bool,
     /// Members of one team at work at once, within `bounds::MIN_TEAM_AT_ONCE` and
     /// `bounds::MAX_TEAM_AT_ONCE`, and never above `max_agents_at_work`.
     #[serde(default = "team_at_once")]

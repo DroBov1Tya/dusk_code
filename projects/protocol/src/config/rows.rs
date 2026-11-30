@@ -33,6 +33,7 @@ pub enum SettingRow {
     MemorySize,
     WorkHistory,
     WorkHistorySize,
+    SkillNudges,
     BranchPrefix,
     Theme,
     Sky,
@@ -53,7 +54,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 43] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -80,6 +81,7 @@ impl SettingRow {
         Self::MemorySize,
         Self::WorkHistory,
         Self::WorkHistorySize,
+        Self::SkillNudges,
         Self::BranchPrefix,
         Self::Theme,
         Self::Sky,
@@ -118,9 +120,11 @@ impl SettingRow {
             | Self::Attempts
             | Self::WaitForProvider
             | Self::ResumeWithin => P::Limits,
-            Self::Memory | Self::MemorySize | Self::WorkHistory | Self::WorkHistorySize => {
-                P::Memory
-            }
+            Self::Memory
+            | Self::MemorySize
+            | Self::WorkHistory
+            | Self::WorkHistorySize
+            | Self::SkillNudges => P::Memory,
             Self::BranchPrefix => P::VersionControl,
             Self::Theme
             | Self::Sky
@@ -167,6 +171,7 @@ impl SettingRow {
             Self::MemorySize => "Memory size",
             Self::WorkHistory => "Work history",
             Self::WorkHistorySize => "Work history size",
+            Self::SkillNudges => "Skill fixes",
             Self::BranchPrefix => "Branch prefix",
             Self::Theme => "Theme",
             Self::Sky => "Sky",
@@ -227,6 +232,9 @@ impl SettingRow {
             Self::MemorySize => "Characters kept; every request carries them",
             Self::WorkHistory => "A summary of past work in each project",
             Self::WorkHistorySize => "Characters kept for each project",
+            Self::SkillNudges => {
+                "After you correct the agent, it may propose a small fix to the skill it used"
+            }
             Self::BranchPrefix => "The start of the branch names the agents create, such as dusk/",
             Self::Theme => "Light, dark and the colors between",
             Self::Sky => "While the agent works, the header glows and fills with stars",
@@ -280,6 +288,7 @@ impl SettingRow {
             Self::MemorySize => "memory.max_chars",
             Self::WorkHistory => "work_history.enabled",
             Self::WorkHistorySize => "work_history.max_chars",
+            Self::SkillNudges => "limits.skill_nudges",
             Self::BranchPrefix => "version_control.branch_prefix",
             Self::IdleMinutes => "appearance.idle_screen_minutes",
             Self::Notifications => "notifications",
