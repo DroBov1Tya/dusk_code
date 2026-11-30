@@ -9950,6 +9950,11 @@
         "sound_notifications": {
           "type": "boolean"
         },
+        "theme": {
+          "default": "",
+          "description": "The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.",
+          "type": "string"
+        },
         "updated_builtin": {
           "description": "Shipped files this start brought to the build's version.",
           "items": {

@@ -13,7 +13,7 @@ pub use panel::{
 };
 pub use settings::{
     AgentRow, FileButton, FileEditor, HitTarget, McpRow, SettingCategory, SettingsHit,
-    SettingsView, SwitchKind,
+    SettingsView, SwitchKind, THEME_ROWS,
 };
 pub use workshop::{
     Choice, Confirm, PackPage, Reviewed, Row, Step, Workshop, choices, order_word, reviewed_first,

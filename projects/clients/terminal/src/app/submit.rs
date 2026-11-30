@@ -99,6 +99,25 @@ impl App {
                 }
             };
         }
+        if trimmed == "/theme" || trimmed.starts_with("/theme ") {
+            let name = trimmed["/theme".len()..].trim();
+            if name.is_empty() {
+                // The settings open at the theme row and its list.
+                self.settings_query = Some("theme".to_owned());
+                return Action::Command(dusk_protocol::client::Command::Settings);
+            }
+            let plain = |text: &str| text.to_lowercase().replace([' ', '-'], "");
+            return match dusk_protocol::theme::THEMES
+                .iter()
+                .find(|theme| plain(theme.id) == plain(name) || plain(theme.name) == plain(name))
+            {
+                Some(theme) => Action::SetTheme(theme.id.to_owned()),
+                None => {
+                    self.flash = Some(format!("No theme {name}; /theme lists them"));
+                    Action::None
+                }
+            };
+        }
         if let Some(query) = trimmed.strip_prefix("/settings ") {
             // Opened at the first hit once the settings arrive.
             self.settings_query = Some(query.trim().to_owned());

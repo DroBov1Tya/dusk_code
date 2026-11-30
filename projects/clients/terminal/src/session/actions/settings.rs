@@ -260,6 +260,21 @@ pub async fn set_idle_minutes(client: &Client, app: &mut App, minutes: u32) {
     }
 }
 
+/// Wears the theme at once and keeps it in the core's config, which every client follows.
+pub async fn set_theme(client: &Client, app: &mut App, id: String) {
+    match client.settings().config("appearance.theme", &id).await {
+        Ok(_) => {
+            let theme = dusk_protocol::theme::find(&id);
+            app.status.theme = theme.id.to_owned();
+            if let Some(Panel::Settings(list)) = &mut app.panel {
+                list.theme = theme.id.to_owned();
+            }
+            app.flash = Some(format!("Theme: {}", theme.name));
+        }
+        Err(error) => app.error(format!("cannot save the theme: {error:#}")),
+    }
+}
+
 pub async fn set_team_at_once(client: &Client, app: &mut App, at_once: u32) {
     match client.settings().team_at_once(at_once).await {
         Ok(saved) => {

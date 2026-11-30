@@ -102,7 +102,7 @@ fn colors(tone: Tone, cx: &App) -> (Hsla, Hsla) {
     };
     let hue = match tone {
         Tone::Neutral => return (hex(palette.secondary), hex(palette.raised)),
-        Tone::Info => hex(theme::function_color(palette.dark)),
+        Tone::Info => hex(palette.info),
         Tone::Success => hex(palette.success),
         Tone::Warning => hex(palette.warning),
         Tone::Danger => hex(palette.danger),

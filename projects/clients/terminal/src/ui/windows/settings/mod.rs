@@ -10,7 +10,7 @@ use super::{
     panels::window,
     theme::{DUSK, HAIRLINE, RAISED, bold, dim, fg},
 };
-use crate::app::{App, HitTarget, Panel, SettingCategory, SettingsHit, SettingsView};
+use crate::app::{App, HitTarget, Panel, SettingCategory, SettingsHit, SettingsView, THEME_ROWS};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -82,6 +82,9 @@ impl SettingsWindow<'_> {
                 " up/down choose  space/click switch or check  esc back "
             }
             (Some(SettingCategory::System), _) => " read every 2 s while open  esc back ",
+            (Some(SettingCategory::Appearance), _) if self.view.selected >= THEME_ROWS => {
+                " up/down choose  enter/click wear  esc back "
+            }
             (Some(SettingCategory::Limits | SettingCategory::Appearance), _) => {
                 " up/down choose  left/right change  esc back "
             }

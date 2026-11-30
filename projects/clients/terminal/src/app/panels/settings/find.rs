@@ -38,6 +38,7 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         R::SkillNudges => (C::Personalize, 4),
         R::BranchPrefix => (C::VersionControl, 0),
         R::IdleMinutes => (C::Appearance, 0),
+        R::Theme => (C::Appearance, 1),
         R::Notifications => (C::Notifications, 0),
         R::Sound => (C::Notifications, 1),
         R::DevBuilds => (C::Updates, 0),

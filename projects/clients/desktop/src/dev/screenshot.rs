@@ -1333,7 +1333,7 @@ fn act(
             }
             cx.notify();
         }
-        "theme" => crate::ui::theme::change(cx, |prefs| prefs.theme = value.to_owned()),
+        "theme" => ws.wear_theme(value, cx),
         "sidebar" => {
             use crate::columns::sidebar::Order;
             let order = if value == "recent" {

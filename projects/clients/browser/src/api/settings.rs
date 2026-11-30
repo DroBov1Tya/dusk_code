@@ -36,6 +36,12 @@ pub async fn provider_chats(name: String) -> Res<Vec<String>> {
     ask!(settings(SettingsRequest::ProviderChats { name }), Response::Names(n) => n)
 }
 
+/// Sets one key of `config.yml`; answers with the value saved.
+pub async fn config(key: &str, value: &str) -> Res<String> {
+    let (key, value) = (key.to_owned(), value.to_owned());
+    ask!(settings(SettingsRequest::Config { key, value }), Response::Text(t) => t)
+}
+
 pub async fn connect_provider(call: SettingsRequest) -> Res<String> {
     ask!(settings(call), Response::Text(t) => t)
 }

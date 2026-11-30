@@ -147,6 +147,7 @@ pub async fn run(
             view.effort = app.effort;
             view.approvals = status.approvals;
             view.idle_screen_minutes = status.idle_screen_minutes;
+            view.theme = status.theme.clone();
             view.notifications = status.notifications;
             view.sound_notifications = status.sound_notifications;
         }

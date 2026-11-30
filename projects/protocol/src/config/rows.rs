@@ -282,7 +282,7 @@ impl SettingRow {
                 "After you correct the agent, it may propose a small fix to the skill it used"
             }
             Self::BranchPrefix => "The start of the branch names the agents create, such as dusk/",
-            Self::Theme => "Light, dark and the colors between",
+            Self::Theme => "The colors of every client: Dusk, GitHub, Dracula, Catppuccin and more",
             Self::Sky => "While the agent works, the header glows and fills with stars",
             Self::Mist => "Rises at the foot of the window left alone; a click clears it",
             Self::IdleMinutes => {
@@ -342,6 +342,7 @@ impl SettingRow {
             Self::WorkHistorySize => "work_history.max_chars",
             Self::SkillNudges => "limits.skill_nudges",
             Self::BranchPrefix => "version_control.branch_prefix",
+            Self::Theme => "appearance.theme",
             Self::IdleMinutes => "appearance.idle_screen_minutes",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",
@@ -356,7 +357,6 @@ impl SettingRow {
             | Self::ModelByName
             | Self::ServeChats
             | Self::OtherDevices
-            | Self::Theme
             | Self::Sky
             | Self::Mist
             | Self::Fireflies

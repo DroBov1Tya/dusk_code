@@ -1,13 +1,14 @@
 //! What the keys, the paste and the mouse do in the settings panel.
 
 use super::types::{FileButton, HitTarget, McpRow, SettingCategory};
-use super::view::{LIMIT_ROWS, PAGE, WHEEL};
+use super::view::{LIMIT_ROWS, PAGE, THEME_ROWS, WHEEL};
 use crate::app::panels::{Panel, step};
 use crate::app::{Action, App, Input};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use dusk_protocol::{
     client::Command,
     config::{ContextPolicy, bounds::MAX_IDLE_SCREEN_MINUTES},
+    theme::THEMES,
 };
 
 impl App {
@@ -182,6 +183,7 @@ impl App {
                 if !(key.code == KeyCode::Left
                     && (category == SettingCategory::Limits
                         || category == SettingCategory::Appearance
+                            && view.selected < THEME_ROWS
                         || category == SettingCategory::Agents && view.selected < LIMIT_ROWS
                         || category == SettingCategory::Personalize
                             && matches!(view.selected, 1 | 3))) =>
@@ -203,7 +205,23 @@ impl App {
             (
                 Some(SettingCategory::Appearance),
                 KeyCode::Left | KeyCode::Right | KeyCode::Char('-' | '+'),
-            ) => {
+            ) if view.selected == 1 => {
+                let more = matches!(key.code, KeyCode::Right | KeyCode::Char('+'));
+                let at = THEMES
+                    .iter()
+                    .position(|theme| theme.id == view.theme)
+                    .unwrap_or(0);
+                let next = if more {
+                    (at + 1) % THEMES.len()
+                } else {
+                    (at + THEMES.len() - 1) % THEMES.len()
+                };
+                return Action::SetTheme(THEMES[next].id.to_owned());
+            }
+            (
+                Some(SettingCategory::Appearance),
+                KeyCode::Left | KeyCode::Right | KeyCode::Char('-' | '+'),
+            ) if view.selected == 0 => {
                 let minutes = if matches!(key.code, KeyCode::Right | KeyCode::Char('+')) {
                     (view.idle_screen_minutes + 1).min(MAX_IDLE_SCREEN_MINUTES)
                 } else {

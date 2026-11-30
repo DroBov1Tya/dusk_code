@@ -608,20 +608,30 @@ pub struct Traces {
 }
 
 /// How the client looks and behaves on screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Appearance {
     /// Minutes with no input and no work before the idle screen plays; 0 never.
     #[serde(default = "default_idle_screen_minutes")]
     pub idle_screen_minutes: u32,
+    /// The id of the theme every client wears, from `dusk_protocol::theme`. An unknown
+    /// one is kept as written and shown as the default, so a newer build's choice
+    /// survives an older one.
+    #[serde(default = "default_theme")]
+    pub theme: String,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
             idle_screen_minutes: default_idle_screen_minutes(),
+            theme: default_theme(),
         }
     }
+}
+
+fn default_theme() -> String {
+    dusk_protocol::theme::DEFAULT.to_owned()
 }
 
 impl Appearance {

@@ -21,9 +21,14 @@ use dusk_protocol::{
     model::Effort,
     release::Channel,
     system::SystemReport,
+    theme::THEMES,
     thread::{MAX_AUTO_COMPACT_PERCENT, MIN_AUTO_COMPACT_PERCENT},
 };
 use std::{collections::BTreeSet, time::Instant};
+
+/// The rows of the appearance page before its list of themes: the idle screen, and the
+/// theme worn, changed with left and right.
+pub const THEME_ROWS: usize = 2;
 
 /// The last row of the models page: the providers, to connect, check or remove.
 pub const PROVIDERS_ROW: usize = 7;
@@ -49,6 +54,8 @@ pub struct SettingsView {
     pub auto_compact_percent: u64,
     /// 0 never starts the idle screen. From the status, as `approvals`.
     pub idle_screen_minutes: u32,
+    /// The id of the theme worn, from the status.
+    pub theme: String,
     pub memory: Memory,
     pub work_history: WorkHistory,
     pub skill_nudges: bool,
@@ -142,6 +149,7 @@ impl SettingsView {
             auto_compact: settings.auto_compact,
             auto_compact_percent: settings.auto_compact_percent,
             idle_screen_minutes: status.idle_screen_minutes,
+            theme: status.theme.clone(),
             mode: settings.mode,
             memory: settings.memory,
             work_history: settings.work_history,
@@ -216,7 +224,7 @@ impl SettingsView {
             Some(SettingCategory::Tools) => self.tools.len(),
             Some(SettingCategory::Personalize) => 5,
             Some(SettingCategory::Limits) => 9 + ECONOMY.len(),
-            Some(SettingCategory::Appearance) => 1,
+            Some(SettingCategory::Appearance) => THEME_ROWS + THEMES.len(),
             Some(SettingCategory::Notifications) => 2,
             Some(SettingCategory::Updates) => 2,
             Some(SettingCategory::Access) => ApprovalPolicy::ALL.len(),
@@ -473,11 +481,15 @@ impl SettingsView {
                 "waiting for the provider".into(),
                 self.wait_for_provider,
             ),
+            SettingCategory::Appearance => {
+                let theme = THEMES.get(row.checked_sub(THEME_ROWS)?)?;
+                return Some(Action::SetTheme(theme.id.to_owned()));
+            }
             SettingCategory::Limits => match self.saver(row) {
                 Some((saver, on)) => (SwitchKind::Saver(saver), saver_name(saver).into(), on),
                 None => return None,
             },
-            SettingCategory::Appearance | SettingCategory::VersionControl => return None,
+            SettingCategory::VersionControl => return None,
             SettingCategory::Notifications if row == 0 => (
                 SwitchKind::Notifications,
                 "notifications".into(),
@@ -583,6 +595,10 @@ impl SettingsView {
                 self.category = SettingCategory::ALL.get(row).copied();
                 self.selected = 0;
                 self.top = 0;
+            }
+            Some(SettingCategory::Appearance) if row >= THEME_ROWS => {
+                self.selected = row;
+                return self.switch(row).unwrap_or(Action::None);
             }
             Some(SettingCategory::VersionControl) => {
                 self.selected = row;
