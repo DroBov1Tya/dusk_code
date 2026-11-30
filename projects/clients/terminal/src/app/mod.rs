@@ -35,6 +35,7 @@ pub use panels::{
 pub use panels::{
     Choice, Confirm, PackPage, Reviewed, Row, Step, Workshop, choices, order_word, reviewed_first,
 };
+pub use panels::{sheet, threads as thread_list, threads::ListRow};
 pub use state::{App, OwnModel, compact_number};
 #[cfg(test)]
 pub(crate) use tabs::tests::app as test_app;
@@ -43,6 +44,9 @@ pub use tabs::{MAX_TABS, PLUS, Strip, Tab, TabHit, TabMove, TabTarget};
 pub(crate) use thread::approval::tests::batch as approval_batch;
 pub use thread::approval::{ApprovalHit, Asked};
 pub use thread::goal::{GoalButton, GoalHit, buttons as goal_buttons};
+pub use thread::offers::allow_runs;
 pub use thread::poll::{Poll, PollHit, PollTarget};
 pub use thread::queue::{QueueButton, QueueHit};
+pub use thread::requests::ChatAction;
+pub use thread::transcript::{CommandRun, skill_line};
 pub use thread::transcript::{Entry, ImageSpot, Layout, ShownPreview, Tone, Transcript};

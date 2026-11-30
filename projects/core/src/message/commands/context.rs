@@ -113,6 +113,9 @@ pub async fn report(
         sections.push(section);
     }
     let estimated = sections.iter().map(|section| section.tokens).sum();
+    let saved_tokens = conversation
+        .as_ref()
+        .map_or(0, |conversation| conversation.saved_tokens());
     let total = conversation.map_or(estimated, |conversation| conversation.tokens(specs));
     let sources = source_totals(&sections);
     let compactions = match thread_id {
@@ -125,6 +128,7 @@ pub async fn report(
         sections,
         sources,
         compactions,
+        saved_tokens,
     })
 }
 

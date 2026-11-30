@@ -12,6 +12,7 @@
 //! - `browser`: pages opened in the system's browser.
 
 mod browser;
+mod chats;
 mod files;
 mod panels;
 mod providers;
@@ -182,6 +183,7 @@ pub async fn apply(
         Action::OpenAgent(thread_id) => thread::open_agent(client, app, thread_id).await,
         Action::Copy(text) => copy(app, text),
         Action::Settings(ask) => settings_pages::apply(client, app, open, ask).await,
+        Action::Chats(action) => chats::apply(client, app, open, action).await,
     }
     Ok(Flow::Go)
 }

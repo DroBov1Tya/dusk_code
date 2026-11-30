@@ -55,6 +55,12 @@ pub enum Button {
     Edit,
     /// Sends the running command to the background; the agent goes on.
     Background,
+    /// Fork, run, stop, diff and undo; see `thread::offers`.
+    Fork,
+    Run,
+    Stop,
+    Diff,
+    Undo,
 }
 
 /// A paste chip in the message box on the last drawn frame.

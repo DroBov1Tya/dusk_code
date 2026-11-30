@@ -193,6 +193,19 @@ impl Conversation {
             .saturating_sub(self.saved_since(through))
     }
 
+    /// Tokens each request carries less for the results sent as stubs or shaped, over
+    /// the messages it holds.
+    pub fn saved_tokens(&self) -> u64 {
+        self.messages
+            .iter()
+            .map(|message| match (self.stub(message), self.shaped(message)) {
+                (Some(stub), _) => stub.saved_tokens,
+                (None, Some(shaped)) => shaped.saved_tokens,
+                (None, None) => 0,
+            })
+            .sum()
+    }
+
     /// The estimated size of a message as the request carries it: a stubbed result by
     /// its stub, a shaped one by its shaped text.
     pub fn sent_tokens(&self, message: &Message) -> u64 {

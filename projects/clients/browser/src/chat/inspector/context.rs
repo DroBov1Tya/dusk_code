@@ -6,8 +6,10 @@ use dusk_protocol::thread::ContextReport;
 use leptos::prelude::*;
 
 pub fn report_view(report: ContextReport) -> impl IntoView {
+    let saved = report.saved_line();
     view! {
         <p>{format!("{} of {} tokens", compact(report.total), compact(report.limit))}</p>
+        {saved.map(|saved| view! { <p class="muted">{saved}</p> })}
         {report.sections.into_iter().map(|section| view! {
             <details class="section-row">
                 <summary><span>{section.name}</span><span class="muted">{compact(section.tokens)}</span></summary>

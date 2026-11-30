@@ -194,6 +194,8 @@ pub enum Action {
     Preview(String),
     /// What a later page of the settings asks of the core.
     Settings(super::settings::SettingsAsk),
+    /// The chats list, the transcript's entries and the first run; see `thread::requests`.
+    Chats(super::ChatAction),
 }
 
 /// Every command the box offers, as the core lists them.
