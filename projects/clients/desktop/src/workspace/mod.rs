@@ -177,6 +177,10 @@ pub struct Workspace {
     pub right_moves: usize,
     /// Where the right column's list is scrolled, kept while a screen covers it.
     pub right_scroll: ScrollHandle,
+    /// Where the sidebar's chats are scrolled.
+    pub chats_scroll: ScrollHandle,
+    /// A project just added, which the sidebar scrolls to on the next frame.
+    pub reveal: Option<(String, ScrollAnchor)>,
     /// The right column's modules top to bottom, every one once.
     pub right_order: Vec<Right>,
     /// While a module's header is dragged: the module under the pointer, and whether the

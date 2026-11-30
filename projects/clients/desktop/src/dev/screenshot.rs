@@ -574,6 +574,16 @@ fn act(
         }
         // The removal window at a step or phase; `removed` closes the app as a removal would.
         "uninstall" => ws.dev_uninstall(value, window, cx),
+        // Fills the open project form with a name and a folder (`NAME:DIR`) and saves it.
+        "add-project" => {
+            let (name, dir) = value.split_once(':').unwrap_or((value, value));
+            if let Some(Modal::Project(form)) = &ws.modal {
+                let (name_field, dir_field) = (form.name.clone(), form.dir.clone());
+                name_field.update(cx, |state, cx| state.set_value(name.to_owned(), window, cx));
+                dir_field.update(cx, |state, cx| state.set_value(dir.to_owned(), window, cx));
+                ws.save_form(cx);
+            }
+        }
         "type" => {
             ws.edit_draft(
                 ws.shown.clone(),
@@ -1309,7 +1319,7 @@ fn act(
             } else {
                 Order::Project
             };
-            crate::ui::theme::change(cx, |prefs| prefs.chats_by = order);
+            ws.list_chats_by(order, cx);
         }
         "welcome" => {
             use crate::pages::welcome::Page;

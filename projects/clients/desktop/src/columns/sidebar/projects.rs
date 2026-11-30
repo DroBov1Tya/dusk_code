@@ -92,6 +92,12 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         }
                     })),
             )
+            .anchor_scroll(
+                ws.reveal
+                    .as_ref()
+                    .filter(|(revealed, _)| *revealed == project.id)
+                    .map(|(_, anchor)| anchor.clone()),
+            )
             .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_project(&id, cx)));
         list = list.child(header);
         if open {

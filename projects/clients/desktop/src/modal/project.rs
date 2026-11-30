@@ -257,21 +257,27 @@ impl Workspace {
         .detach();
     }
 
-    fn save_form(&mut self, cx: &mut Context<Self>) {
+    pub fn save_form(&mut self, cx: &mut Context<Self>) {
         let Some(Modal::Project(form)) = &self.modal else {
             return;
         };
         let id = form.id.clone();
+        let added = id.is_none();
         let name = form.name.read(cx).value().to_string();
         let description = form.description.read(cx).value().to_string();
         let dir = dusk_core::app::expand_home(form.dir.read(cx).value().trim());
         self.core.call(
             cx,
             move |client| async move { client.projects().save(id, name, description, dir).await },
-            |ws, result, cx| match result {
+            move |ws, result, cx| match result {
                 Ok(project) => {
                     ws.modal = None;
                     ws.project = None;
+                    // A new project may sort below the rows in sight: the sidebar shows it.
+                    if added {
+                        let anchor = ScrollAnchor::for_handle(ws.chats_scroll.clone());
+                        ws.reveal = Some((project.id.clone(), anchor));
+                    }
                     ws.select_project(Some(&project.id), cx);
                     ws.reload_projects(cx);
                 }

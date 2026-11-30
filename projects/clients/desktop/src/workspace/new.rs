@@ -147,6 +147,8 @@ impl Workspace {
             right_screen: None,
             right_moves: 0,
             right_scroll: ScrollHandle::new(),
+            chats_scroll: ScrollHandle::new(),
+            reveal: None,
             modal: None,
             settings_page: SettingsPage::Models,
             settings_find,
