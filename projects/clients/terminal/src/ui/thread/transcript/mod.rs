@@ -5,6 +5,7 @@ mod blocks;
 mod diagram;
 mod lines;
 mod proposal;
+pub mod pull_links;
 mod shown;
 mod suggested;
 
@@ -43,6 +44,7 @@ fn signature(transcript: &crate::app::Transcript, index: usize, browsed: Option<
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     let entries = &transcript.entries;
     transcript.stamp(index).hash(&mut hash);
+    pull_links::stamp().hash(&mut hash);
     transcript.is_hidden(index).hash(&mut hash);
     transcript.is_folded_away(index).hash(&mut hash);
     (browsed == Some(index)).hash(&mut hash);
@@ -148,6 +150,7 @@ impl TranscriptView<'_> {
             return;
         }
         self.app.transcript.set_live(self.live_step());
+        pull_links::set(&self.app.pulls);
         let width = area.width as usize;
         let browsed = match self.app.focus {
             Focus::Browse(index) => Some(index),
