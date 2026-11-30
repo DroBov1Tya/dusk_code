@@ -153,7 +153,7 @@ impl SettingsPage {
             Self::Secrets => "Keys and tokens, kept in the system keychain.",
             Self::Limits => "How many agents run at once, and how long a model call may take.",
             Self::Memory => {
-                "What is remembered between chats, and the work history of each project."
+                "What is remembered between chats, the work history of each project, and fixes to skills."
             }
             Self::AboutMe => "What the agents know about you, and snippets for @names.",
             Self::VersionControl => "Branches the agents create, and how they are named.",
