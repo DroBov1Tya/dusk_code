@@ -120,7 +120,7 @@ impl Render for Workspace {
                 .border_l_1()
                 .border_color(theme_border)
         });
-        div()
+        let page = div()
             .relative()
             .size_full()
             .flex()
@@ -208,6 +208,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_next_pin))
             .on_action(cx.listener(Self::run_code))
             .on_action(cx.listener(Self::stop_code))
-            .capture_key_down(cx.listener(Self::menu_keys))
+            .capture_key_down(cx.listener(Self::menu_keys));
+        self.reveal_project(window);
+        page
     }
 }

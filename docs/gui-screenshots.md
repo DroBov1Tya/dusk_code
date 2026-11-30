@@ -56,6 +56,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `press=X,Y` | `down` with no `up`: the pressed look of what is under the pointer |
 | `select=ROW:FROM-TO` | selects cells of a row of the shown terminal |
 | `sidebar=project\|recent` | lists the chats under their projects, or all by last activity |
+| `add-project=NAME:DIR` | after `modal=project`: fills the form with a name and a folder and saves it, as Save does |
 | `size=WxH` | resizes the window, as a drag of its edge would |
 | `shot=NAME` | saves `$DUSK_SHOT_DIR/NAME.png`, drawn at the window's scale (2x on a Retina screen) |
 | `fake=agentchat-N` | a subagent of the shown chat at work, whose chat window opens with N steps, each after a thought and an answer (`chat` first) |
