@@ -15,7 +15,7 @@ use super::{
     saved_tabs::Tabs,
     thread::{OpenThread, close, send},
 };
-use crate::app::{Action, App, TabMove};
+use crate::app::{Action, App, MAX_TABS, TabMove};
 
 /// The open threads of the tabs not on screen, by thread id; the shown one is `open`.
 pub type Held = HashMap<String, OpenThread>;
@@ -43,6 +43,7 @@ pub async fn take(
         }),
         Action::OpenInTab(thread_id) if app.thread_id.as_deref() == Some(&thread_id) => {}
         Action::OpenInTab(thread_id) => match app.tab_of(&thread_id) {
+            Some(index) if app.tabs[index].closed && !app.room_for_tab() => {}
             Some(index) => switch(app, open, held, |app| {
                 app.tabs[index].closed = false;
                 app.select_tab(index);
@@ -57,6 +58,7 @@ pub async fn take(
         },
         Action::OpenThread(thread_id) if app.thread_id.as_deref() != Some(&thread_id) => {
             match app.tab_of(&thread_id) {
+                Some(index) if app.tabs[index].closed && !app.room_for_tab() => {}
                 Some(index) => switch(app, open, held, |app| {
                     app.tabs[index].closed = false;
                     app.select_tab(index);
@@ -96,14 +98,18 @@ pub fn route(app: &mut App, open: &mut Option<OpenThread>, held: &mut Held, even
         Some(ThreadEvent::Approval(_) | ThreadEvent::Question(_))
     );
     app.in_tab(index, |app| show(app, thread, event));
+    let room = app.strip().len() < MAX_TABS;
     let tab = &mut app.tabs[index];
     tab.unseen |= finished;
     tab.failed |= failed;
-    // Its agent cannot go on without the user: the closed tab comes back.
+    // Its agent cannot go on without the user: the closed tab comes back, when it fits.
     if asks && tab.closed {
-        tab.closed = false;
+        tab.closed = !room;
         let title = tab.title.as_deref().unwrap_or("a closed tab");
-        let note = format!("{title} asks you something; its tab is back");
+        let note = match room {
+            true => format!("{title} asks you something; its tab is back"),
+            false => format!("{title} asks you something; close a tab to see it"),
+        };
         app.flash = Some(note);
     }
 }

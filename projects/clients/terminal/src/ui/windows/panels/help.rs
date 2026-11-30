@@ -52,7 +52,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "Ctrl+W, Alt+W",
-        "close this tab; its thread goes on, y confirms while it works",
+        "close this tab, the chat goes on; y confirms if it works",
     ),
     (
         "Ctrl+PgUp/PgDn",
@@ -60,7 +60,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "Alt+1..5",
-        "a tab by number; a click shows it, x or a middle click closes it",
+        "a tab by number; a click shows one, \u{00D7} or a middle click closes",
     ),
     ("Ctrl+O", "settings categories"),
     (
