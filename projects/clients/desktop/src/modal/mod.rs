@@ -79,6 +79,11 @@ pub enum Modal {
         thread_id: String,
         title: String,
     },
+    /// Deleting a project with its chats; asks first, saying what goes.
+    RemoveProject {
+        id: String,
+        removal: dusk_protocol::project::ProjectRemoval,
+    },
     /// One background job of the shown chat: its whole command, how long it runs, what
     /// it printed, and a way to cancel it.
     Job {
@@ -183,6 +188,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         Modal::Delete { title, .. } => {
             ("Delete chat".to_owned(), 480., chat_menu::delete(title, cx))
         }
+        Modal::RemoveProject { removal, .. } => (
+            "Delete project".to_owned(),
+            520.,
+            project::remove(removal, cx),
+        ),
         Modal::TaskCard { task_id } => (
             task_card::title(ws, task_id).unwrap_or_else(|| "Task".to_owned()),
             560.,

@@ -2,7 +2,7 @@
 //! or picked with the system's own folder dialog.
 
 use crate::ui::Type;
-use dusk_protocol::project::Project;
+use dusk_protocol::project::{Project, ProjectRemoval};
 use gpui_kit::{
     component::{
         ActiveTheme, IconName, Sizable,
@@ -23,9 +23,9 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
         actions = actions.child(
             Button::new("project-remove")
                 .ghost()
-                .label("Remove project")
-                .tooltip("Its chats and files stay")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.remove_project(&id, cx))),
+                .label("Delete project")
+                .tooltip("Deletes its chats; the folder stays")
+                .on_click(cx.listener(move |ws, _, _, cx| ws.ask_remove_project(&id, cx))),
         );
         actions = actions.child(div().flex_1());
     }
@@ -71,6 +71,48 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
         .child(Textarea::new(&form.description).h(px(120.)))
         .children(form.id.is_some().then(|| variables(form, cx)))
         .child(actions)
+}
+
+/// The yes deleting a project asks for: how many chats go, the branches with work that
+/// stay, and that the folder stays.
+pub fn remove(removal: &ProjectRemoval, cx: &mut Context<Workspace>) -> Div {
+    let muted = cx.theme().muted_foreground;
+    let question = removal.question();
+    let mut lines = question.lines();
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .p_5()
+        .child(lines.next().unwrap_or_default().to_owned())
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .small()
+                .text_color(muted)
+                .children(lines.map(|line| div().child(line.to_owned()))),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .justify_end()
+                .gap_2()
+                .child(
+                    Button::new("project-keep")
+                        .ghost()
+                        .label("Keep it")
+                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                )
+                .child(
+                    Button::new("project-delete")
+                        .danger()
+                        .label("Delete for good")
+                        .on_click(cx.listener(|ws, _, _, cx| ws.remove_project(cx))),
+                ),
+        )
 }
 
 /// The names of the variables the project's commands run with, and a pair of boxes to
@@ -280,14 +322,48 @@ impl Workspace {
         );
     }
 
-    fn remove_project(&mut self, id: &str, cx: &mut Context<Self>) {
-        let (id, removed) = (id.to_owned(), id.to_owned());
+    /// Asks the core what deleting the project takes, then asks the user.
+    fn ask_remove_project(&mut self, id: &str, cx: &mut Context<Self>) {
+        let id = id.to_owned();
+        self.core.call(
+            cx,
+            {
+                let id = id.clone();
+                move |client| async move { client.projects().removal(&id).await }
+            },
+            move |ws, result, cx| match result {
+                Ok(removal) => {
+                    ws.modal = Some(Modal::RemoveProject { id, removal });
+                    cx.notify();
+                }
+                Err(error) => ws.fail(error, cx),
+            },
+        );
+    }
+
+    fn remove_project(&mut self, cx: &mut Context<Self>) {
+        let Some(Modal::RemoveProject { id, .. }) = &self.modal else {
+            return;
+        };
+        let (id, removed) = (id.clone(), id.clone());
+        // The chats the window shows of the project, to drop once they are gone.
+        let dir = (self.projects.iter())
+            .find(|project| project.id == id)
+            .map(|project| project.dir.to_string_lossy().into_owned());
+        let chats: Vec<String> = (self.threads.iter())
+            .filter(|thread| dir.is_some() && thread.project == dir)
+            .map(|thread| thread.id.clone())
+            .collect();
         self.core.call(
             cx,
             move |client| async move { client.projects().remove(&id).await },
             move |ws, result, cx| match result {
                 Ok(()) => {
                     ws.modal = None;
+                    for chat in &chats {
+                        ws.forget_chat(chat, cx);
+                    }
+                    ws.reload_threads(cx);
                     // Files, git and the inspector still show the removed project otherwise.
                     if ws.project.as_deref() == Some(removed.as_str()) {
                         ws.select_project(None, cx);
