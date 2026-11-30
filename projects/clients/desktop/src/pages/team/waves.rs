@@ -362,30 +362,41 @@ fn task_block(
     let open = view.folds.task_open(chat_id, &task.task_id);
     let run = run_of(task, agents);
     let review = task.review_word(tasks);
+    // A tone as a word: on a light theme the bare tone can sit under 3:1 on its page, so
+    // it is mixed into the text as the chips of a message have it; a dark theme keeps it.
+    let (foreground, light) = (theme.foreground, !theme.mode.is_dark());
+    let word = move |tone: Hsla| {
+        if light {
+            foreground.blend(tone.opacity(0.65))
+        } else {
+            tone
+        }
+    };
     // Only what needs a look carries a word, in its colour; the rest a time or nothing.
     // A task the lead gave up says so, quietly; a review in work or asking for a fix
     // shows as a chip beside the task it checks.
     let right = match task.status {
         _ if task.skipped => Some(("skipped".to_owned(), muted)),
-        TaskStatus::Failed => Some(("failed".to_owned(), theme.danger)),
-        TaskStatus::Blocked => Some(("blocked".to_owned(), theme.warning)),
-        _ if for_user(task) => Some(("confirm".to_owned(), theme.primary)),
+        TaskStatus::Failed => Some(("failed".to_owned(), word(theme.danger))),
+        TaskStatus::Blocked => Some(("blocked".to_owned(), word(theme.warning))),
+        _ if for_user(task) => Some(("confirm".to_owned(), word(theme.primary))),
         _ => None,
     };
-    let chip = review.filter(|_| right.is_none()).map(|word| {
-        let color = match word.starts_with("reviewed") {
+    let chip = review.filter(|_| right.is_none()).map(|said| {
+        let color = match said.starts_with("reviewed") {
             true => muted,
-            false if word.starts_with("reviewing") => theme.primary,
+            false if said.starts_with("reviewing") => theme.primary,
             false => theme.warning,
         };
+        let text = if color == muted { muted } else { word(color) };
         div()
             .flex_none()
             .px_1p5()
             .rounded_sm()
             .bg(color.opacity(0.12))
-            .text_color(color)
+            .text_color(text)
             .meta()
-            .child(word)
+            .child(said)
     });
     let branch = task
         .branch
