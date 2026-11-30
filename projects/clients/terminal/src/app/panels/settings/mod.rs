@@ -26,6 +26,8 @@ pub use types::{
     AgentRow, EditTarget, FileButton, HitTarget, McpRow, SettingCategory, SettingsHit, SwitchKind,
 };
 pub use view::{ARBITER_MODEL_ROW, SettingsView, THEME_ROWS};
+#[cfg(test)]
+pub use view::ARBITER_PROMPT_ROW;
 
 #[cfg(test)]
 pub(crate) mod tests {

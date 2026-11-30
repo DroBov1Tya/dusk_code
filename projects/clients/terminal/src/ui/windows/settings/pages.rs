@@ -732,6 +732,9 @@ impl SettingsWindow<'_> {
     /// The hints while a later page's picker, box or removal is open, before the rest.
     pub(super) fn page_hints(&self) -> Option<String> {
         let view = &self.view;
+        if view.search.is_some() {
+            return None;
+        }
         if view.picker.is_some() {
             return Some(" type to narrow  up/down choose  enter pick  esc close ".into());
         }

@@ -123,4 +123,25 @@ fn the_later_pages_draw() {
         assert!(shown.contains(&category.name()), "{shown}");
         println!("=== {}\n{shown}\n", category.name());
     }
+    // What the rows open: the mode picker, the danger zone's word, the review prompt.
+    view.category = Some(SettingCategory::Chat);
+    view.selected = 0;
+    let _ = view.click_row(0);
+    let shown = render(&mut view, 100, 20);
+    assert!(shown.contains("Plans first."), "{shown}");
+    println!("=== mode picker\n{shown}\n");
+    view.picker = None;
+    view.category = Some(SettingCategory::Advanced);
+    view.selected = crate::app::settings::REMOVE_PROVIDERS_ROW;
+    let _ = view.click_row(crate::app::settings::REMOVE_PROVIDERS_ROW);
+    let shown = render(&mut view, 100, 26);
+    assert!(shown.contains("Type REMOVE"), "{shown}");
+    println!("=== remove all providers\n{shown}\n");
+    view.line = None;
+    view.category = Some(SettingCategory::Access);
+    view.selected = crate::app::settings::ARBITER_PROMPT_ROW;
+    let _ = view.click_row(crate::app::settings::ARBITER_PROMPT_ROW);
+    let shown = render(&mut view, 120, 30);
+    assert!(shown.contains("Judge the call."), "{shown}");
+    println!("=== review prompt\n{shown}\n");
 }

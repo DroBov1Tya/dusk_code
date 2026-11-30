@@ -9,7 +9,10 @@ use super::editor::FileEditor;
 use super::input::edit_line;
 use super::pages::{LineEdit, LineTarget, PickFor, PickOption, Picker, REMOVE_WORD};
 use super::types::{EditTarget, SettingCategory};
-use super::view::{ARBITER_MODEL_ROW, BY_NAME_ROW, EFFORT_ROW, MODEL_ROW, SettingsView, TIER_ROW};
+use super::view::{
+    ARBITER_MODEL_ROW, ARBITER_PROMPT_ROW, BY_NAME_ROW, EFFORT_ROW, MODEL_ROW, SettingsView,
+    TIER_ROW,
+};
 use crate::app::panels::step as panel_step;
 use crate::app::{Action, EFFORTS};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -150,7 +153,7 @@ impl SettingsView {
                     || (TIER_ROW..TIER_ROW + 3).contains(&row)
             }
             Some(SettingCategory::Chat) => row == MODE_ROW,
-            Some(SettingCategory::Access) => row == ARBITER_MODEL_ROW,
+            Some(SettingCategory::Access) => row >= ARBITER_MODEL_ROW,
             Some(
                 SettingCategory::WebAccess
                 | SettingCategory::Secrets
@@ -180,6 +183,14 @@ impl SettingsView {
                     })
                     .collect();
                 self.picker = Some(Picker::new(PickFor::Mode, options));
+                Action::None
+            }
+            Some(SettingCategory::Access) if row == ARBITER_PROMPT_ROW => {
+                let unsaved = self.editor.as_ref().is_some_and(FileEditor::changed);
+                match self.editor.as_mut().filter(|_| unsaved) {
+                    Some(editor) => editor.error = Some("save or revert this one first".into()),
+                    None => self.open_arbiter_prompt(),
+                }
                 Action::None
             }
             Some(SettingCategory::Access) => {
