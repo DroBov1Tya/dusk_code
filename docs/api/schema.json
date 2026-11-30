@@ -8265,6 +8265,36 @@
         }
       ]
     },
+    "Saver": {
+      "description": "A switch that keeps the context a chat sends small, each a key of `limits`.",
+      "oneOf": [
+        {
+          "const": "DropOldOutputs",
+          "description": "`drop_old_outputs`: earlier turns' tool outputs go as stubs once the user writes.",
+          "type": "string"
+        },
+        {
+          "const": "StubResults",
+          "description": "`stub_results`: old long results go as stubs when that pays for the cache.",
+          "type": "string"
+        },
+        {
+          "const": "ShapeOutput",
+          "description": "`shape_output`: known commands' output is sent without passing tests and progress.",
+          "type": "string"
+        },
+        {
+          "const": "CompactEarly",
+          "description": "`compact_early`: compacts between turns past 60% of the input limit.",
+          "type": "string"
+        },
+        {
+          "const": "StablePrefix",
+          "description": "`stable_prefix`: tool descriptions stay fixed until the next compaction.",
+          "type": "string"
+        }
+      ]
+    },
     "Schedule": {
       "properties": {
         "enabled": {
@@ -8510,6 +8540,23 @@
           },
           "type": "array"
         },
+        "compact_early": {
+          "default": true,
+          "description": "Whether the context is also compacted between turns (`limits.compact_early`).",
+          "type": "boolean"
+        },
+        "drop_keep_turns": {
+          "default": 1,
+          "description": "Turns whose outputs that keeps whole, within `bounds::MIN_DROP_KEEP_TURNS` and\n`bounds::MAX_DROP_KEEP_TURNS`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "drop_old_outputs": {
+          "default": false,
+          "description": "Whether earlier turns' tool outputs go to the model as stubs once the user writes\n(`limits.drop_old_outputs`).",
+          "type": "boolean"
+        },
         "idle_screen_minutes": {
           "description": "A copy of `Status.idle_screen_minutes` for clients of protocol 40 and older; read\nthe status, which is sent again whenever it changes.",
           "format": "uint32",
@@ -8582,6 +8629,11 @@
           "description": "Commands can run confined on this machine.",
           "type": "boolean"
         },
+        "shape_output": {
+          "default": true,
+          "description": "Whether known commands' output is sent shaped (`limits.shape_output`).",
+          "type": "boolean"
+        },
         "skills": {
           "items": {
             "$ref": "#/$defs/SkillInfo"
@@ -8590,6 +8642,16 @@
         },
         "sound_notifications": {
           "description": "Whether notifications ring the terminal bell; off stays silent. A copy of\n`Status.sound_notifications` for clients of protocol 40 and older; read the status.",
+          "type": "boolean"
+        },
+        "stable_prefix": {
+          "default": true,
+          "description": "Whether tool descriptions stay fixed until the next compaction\n(`limits.stable_prefix`).",
+          "type": "boolean"
+        },
+        "stub_results": {
+          "default": true,
+          "description": "Whether old long results go as stubs when that pays (`limits.stub_results`).",
           "type": "boolean"
         },
         "team_at_once": {
@@ -8807,6 +8869,21 @@
           },
           "required": [
             "ResumeWithinSeconds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Turns whose tool outputs stay whole while old ones are dropped\n(`limits.drop_keep_turns`). Answers with the number saved, after the bounds.",
+          "properties": {
+            "DropKeepTurns": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "DropKeepTurns"
           ],
           "type": "object"
         },
@@ -10369,6 +10446,19 @@
           "const": "RecordReasoning",
           "description": "Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One of the switches that keep a chat's context small.",
+          "properties": {
+            "Saver": {
+              "$ref": "#/$defs/Saver"
+            }
+          },
+          "required": [
+            "Saver"
+          ],
+          "type": "object"
         }
       ]
     },

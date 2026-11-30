@@ -17,6 +17,12 @@ pub enum SettingRow {
     Mode,
     AutoCompact,
     CompactAt,
+    DropOldOutputs,
+    DropKeepTurns,
+    StubResults,
+    ShapeOutput,
+    CompactEarly,
+    StablePrefix,
     Approvals,
     ArbiterModel,
     ArbiterPrompt,
@@ -53,7 +59,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 48] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -64,6 +70,12 @@ impl SettingRow {
         Self::Mode,
         Self::AutoCompact,
         Self::CompactAt,
+        Self::DropOldOutputs,
+        Self::DropKeepTurns,
+        Self::StubResults,
+        Self::ShapeOutput,
+        Self::CompactEarly,
+        Self::StablePrefix,
         Self::Approvals,
         Self::ArbiterModel,
         Self::ArbiterPrompt,
@@ -108,7 +120,15 @@ impl SettingRow {
             | Self::StrongModel
             | Self::DefaultModel
             | Self::WeakModel => P::Models,
-            Self::Mode | Self::AutoCompact | Self::CompactAt => P::Chat,
+            Self::Mode
+            | Self::AutoCompact
+            | Self::CompactAt
+            | Self::DropOldOutputs
+            | Self::DropKeepTurns
+            | Self::StubResults
+            | Self::ShapeOutput
+            | Self::CompactEarly
+            | Self::StablePrefix => P::Chat,
             Self::Approvals | Self::ArbiterModel | Self::ArbiterPrompt => P::Approvals,
             Self::ServeChats | Self::OtherDevices => P::WebAccess,
             Self::AgentsAtOnce
@@ -151,6 +171,12 @@ impl SettingRow {
             Self::Mode => "Mode",
             Self::AutoCompact => "Auto-compaction",
             Self::CompactAt => "Compact at",
+            Self::DropOldOutputs => "Drop old tool outputs",
+            Self::DropKeepTurns => "Keep outputs of the last turns",
+            Self::StubResults => "Put away long results",
+            Self::ShapeOutput => "Trim command output",
+            Self::CompactEarly => "Compact between turns",
+            Self::StablePrefix => "Keep tool descriptions fixed",
             Self::Approvals => "Approval mode",
             Self::ArbiterModel => "Arbiter model",
             Self::ArbiterPrompt => "Review prompt",
@@ -199,6 +225,26 @@ impl SettingRow {
             Self::Mode => "What the chat may do and how it is told",
             Self::AutoCompact => "Summarize older messages when the context fills up",
             Self::CompactAt => "How full the context gets before it is summarized",
+            Self::DropOldOutputs => {
+                "When you send a message, earlier turns' tool outputs reach the model as one \
+                 line each. The chat still shows them; the agent may have to read one again"
+            }
+            Self::DropKeepTurns => "Turns whose tool outputs stay whole, the new one included",
+            Self::StubResults => {
+                "Long results from older steps reach the model as one line, when that saves \
+                 more than it costs the provider's cache"
+            }
+            Self::ShapeOutput => {
+                "Passing tests, progress and repeats are left out of cargo, pytest, npm and git \
+                 output"
+            }
+            Self::CompactEarly => {
+                "Past 60% full, the summary is written in the pause, not in the middle of a turn"
+            }
+            Self::StablePrefix => {
+                "Changes to memory and skills reach the tools after the next compaction, so the \
+                 provider's cache keeps working"
+            }
             Self::Approvals => "Ask, Sandbox, Auto or Full access",
             Self::ArbiterModel => "Judges the approvals in Auto mode; empty uses the chat's",
             Self::ArbiterPrompt => "How the arbiter judges in Auto mode",
@@ -266,6 +312,12 @@ impl SettingRow {
             Self::Mode => "mode",
             Self::AutoCompact => "limits.auto_compact",
             Self::CompactAt => "limits.auto_compact_percent",
+            Self::DropOldOutputs => "limits.drop_old_outputs",
+            Self::DropKeepTurns => "limits.drop_keep_turns",
+            Self::StubResults => "limits.stub_results",
+            Self::ShapeOutput => "limits.shape_output",
+            Self::CompactEarly => "limits.compact_early",
+            Self::StablePrefix => "limits.stable_prefix",
             Self::Approvals => "approvals",
             Self::ArbiterModel => "arbiter.model",
             Self::ArbiterPrompt => "arbiter.prompt",

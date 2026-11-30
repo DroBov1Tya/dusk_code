@@ -53,6 +53,11 @@ impl Server {
                 let saved = runtime.config().current().limits().resume_within_seconds;
                 return Ok(Response::Number(saved.into()));
             }
+            SettingsRequest::DropKeepTurns(turns) => {
+                self.save(|config| config.set_drop_keep_turns(turns))?;
+                let saved = runtime.config().current().limits().drop_keep_turns;
+                return Ok(Response::Number(saved.into()));
+            }
             SettingsRequest::TracesEndpoint(endpoint) => {
                 runtime.set_traces_endpoint(endpoint.as_deref())?
             }
@@ -163,6 +168,7 @@ impl Server {
                     false => RecordMode::Answer,
                 })
             }),
+            Switch::Saver(saver) => self.save(|config| config.set_saver(saver, on)),
         }
     }
 

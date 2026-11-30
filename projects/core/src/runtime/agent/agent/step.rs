@@ -46,7 +46,7 @@ impl Agent {
         let config = self.config_now().await;
         // A team's member steps only while it holds its task and the team runs.
         crate::runtime::team::may_step(&self.state, &config, &self.thread_id, self.depth).await?;
-        let stub_results = config.limits().stub_results;
+        let stub_results = config.limits().sends_stubs();
         let mut conversation = Loaded::take(loaded, self, stub_results).await?;
         self.put_away_old_results(&mut conversation, &config).await;
         // Messages that joined between steps are answered by this turn, not a next one.

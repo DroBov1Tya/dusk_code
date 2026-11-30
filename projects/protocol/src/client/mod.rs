@@ -23,8 +23,8 @@ pub use hello::{
 pub use hello::{nonce, try_nonce};
 pub use request::{
     CatalogRequest, GitRequest, MAX_PICTURE_UPLOAD, MAX_TERMINAL_INPUT, MAX_TERMINAL_SIDE,
-    MAX_TERMINALS, PluginRequest, ProjectRequest, ProviderTarget, Request, SettingsRequest, Switch,
-    TerminalRequest, ThreadRequest, VoiceRequest, WorkRequest, wav,
+    MAX_TERMINALS, PluginRequest, ProjectRequest, ProviderTarget, Request, Saver, SettingsRequest,
+    Switch, TerminalRequest, ThreadRequest, VoiceRequest, WorkRequest, wav,
 };
 pub use response::Response;
 pub use secret::Secret;

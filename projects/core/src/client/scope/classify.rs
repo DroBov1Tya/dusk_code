@@ -230,6 +230,7 @@ fn settings(request: &Settings) -> Area {
         | Settings::WorkHistoryChars(_)
         | Settings::TeamAtOnce(_)
         | Settings::ResumeWithinSeconds(_)
+        | Settings::DropKeepTurns(_)
         | Settings::TracesEndpoint(_)
         | Settings::ClearLogs
         | Settings::Reset(_)

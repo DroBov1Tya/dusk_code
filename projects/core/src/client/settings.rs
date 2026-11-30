@@ -62,6 +62,12 @@ impl Settings<'_> {
             .await
     }
 
+    /// Turns whose tool outputs stay whole while old ones are dropped; returns the number
+    /// saved.
+    pub async fn drop_keep_turns(&self, turns: u32) -> Result<u64> {
+        self.number(SettingsRequest::DropKeepTurns(turns)).await
+    }
+
     /// The collector traces go to, from the next start; `None` sends none.
     pub async fn traces_endpoint(&self, endpoint: Option<&str>) -> Result<()> {
         self.done(SettingsRequest::TracesEndpoint(endpoint.map(str::to_owned)))

@@ -283,7 +283,7 @@ impl Tool for RunCommand {
             " Set background=true with a name (2-6 words saying what it does, such as \"Run the test suite\") to start a long command and continue immediately. Returns job_id after spawn; the result joins this agent automatically at a safe boundary, even after this turn ends. Jobs survive turn cancellation; use jobs(action=cancel) to stop one. At most 8 jobs per thread and 64 per runtime; commands are limited to 16 KiB. Incomplete jobs are never restarted after application restart."
         } else {
             ""
-        } + if context.config.limits().stub_results {
+        } + if context.config.limits().sends_stubs() {
             STUB_SENTENCE
         } else {
             ""

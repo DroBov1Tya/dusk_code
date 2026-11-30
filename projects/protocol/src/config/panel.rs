@@ -71,6 +71,27 @@ pub struct Settings {
     /// Whether a turn whose provider cannot serve it now waits and goes on by itself.
     #[serde(default = "crate::config::yes")]
     pub wait_for_provider: bool,
+    /// Whether earlier turns' tool outputs go to the model as stubs once the user writes
+    /// (`limits.drop_old_outputs`).
+    #[serde(default)]
+    pub drop_old_outputs: bool,
+    /// Turns whose outputs that keeps whole, within `bounds::MIN_DROP_KEEP_TURNS` and
+    /// `bounds::MAX_DROP_KEEP_TURNS`.
+    #[serde(default = "drop_keep_turns")]
+    pub drop_keep_turns: u32,
+    /// Whether old long results go as stubs when that pays (`limits.stub_results`).
+    #[serde(default = "crate::config::yes")]
+    pub stub_results: bool,
+    /// Whether known commands' output is sent shaped (`limits.shape_output`).
+    #[serde(default = "crate::config::yes")]
+    pub shape_output: bool,
+    /// Whether the context is also compacted between turns (`limits.compact_early`).
+    #[serde(default = "crate::config::yes")]
+    pub compact_early: bool,
+    /// Whether tool descriptions stay fixed until the next compaction
+    /// (`limits.stable_prefix`).
+    #[serde(default = "crate::config::yes")]
+    pub stable_prefix: bool,
     /// The keys of `SettingRow`s whose value differs from the default, for a client to
     /// mark them and offer a reset.
     #[serde(default)]
@@ -93,6 +114,10 @@ fn auto_compact_percent() -> u64 {
 
 fn team_at_once() -> u32 {
     crate::config::bounds::DEFAULT_TEAM_AT_ONCE
+}
+
+fn drop_keep_turns() -> u32 {
+    crate::config::bounds::DEFAULT_DROP_KEEP_TURNS
 }
 
 fn resume_within_seconds() -> u32 {

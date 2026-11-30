@@ -264,6 +264,28 @@ fn stubs_are_on_and_their_limits_stay_inside_their_bounds() {
 }
 
 #[test]
+fn dropping_old_outputs_is_off_and_keeps_one_to_five_turns() {
+    let plain = parse(PROVIDERS).unwrap().limits();
+    assert!(!plain.drop_old_outputs && plain.stub_results && plain.sends_stubs());
+    assert_eq!(plain.drop_keep_turns, 1);
+    let set =
+        parse("limits:\n  stub_results: false\n  drop_old_outputs: true\n  drop_keep_turns: 5\n")
+            .unwrap()
+            .limits();
+    assert!(set.drop_old_outputs && set.sends_stubs());
+    assert_eq!(set.drop_keep_turns, 5);
+    let off = parse("limits:\n  stub_results: false\n").unwrap().limits();
+    assert!(!off.sends_stubs());
+    for bad in [
+        "limits:\n  drop_old_outputs: 1\n",
+        "limits:\n  drop_keep_turns: 0\n",
+        "limits:\n  drop_keep_turns: 6\n",
+    ] {
+        assert!(parse(bad).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
 fn the_rerun_hint_is_on_until_unset() {
     assert!(parse(PROVIDERS).unwrap().limits().rerun_hint);
     let set = parse("limits:\n  rerun_hint: false\n").unwrap().limits();

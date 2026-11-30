@@ -113,7 +113,7 @@ impl Runtime {
             skills,
             mcp,
             memory,
-            stub_results: config.limits().stub_results,
+            stub_results: config.limits().sends_stubs(),
         }
     }
 }

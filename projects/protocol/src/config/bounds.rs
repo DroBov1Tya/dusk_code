@@ -56,6 +56,12 @@ pub const MAX_STUB_KEEP_STEPS: u32 = 50;
 pub const MIN_STUB_MIN_TOKENS: u64 = 50;
 pub const MAX_STUB_MIN_TOKENS: u64 = 4000;
 
+/// Turns whose tool outputs stay whole when old ones are dropped, the newest included:
+/// the turn in hand always keeps its own; past five there is little left to drop.
+pub const MIN_DROP_KEEP_TURNS: u32 = 1;
+pub const MAX_DROP_KEEP_TURNS: u32 = 5;
+pub const DEFAULT_DROP_KEEP_TURNS: u32 = 1;
+
 /// Below 2,000 tokens a kept tail holds about one step; above 64,000 it is most of a
 /// window.
 pub const MIN_COMPACT_TAIL_TOKENS: u64 = 2_000;
