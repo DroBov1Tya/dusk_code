@@ -4,12 +4,16 @@
 
 mod editor;
 mod lines;
+mod pages;
 mod rows;
+#[cfg(test)]
+mod tests;
 
 use super::{
     panels::window,
     theme::{DUSK, HAIRLINE, RAISED, bold, dim, fg},
 };
+use crate::app::settings::ARBITER_MODEL_ROW;
 use crate::app::{App, HitTarget, Panel, SettingCategory, SettingsHit, SettingsView, THEME_ROWS};
 use ratatui::{
     Frame,
@@ -81,7 +85,29 @@ impl SettingsWindow<'_> {
             (Some(SettingCategory::Updates), _) => {
                 " up/down choose  space/click switch or check  esc back "
             }
-            (Some(SettingCategory::System), _) => " read every 2 s while open  esc back ",
+            (Some(SettingCategory::System), _) => {
+                " enter on clear logs empties them  read every 2 s  esc back "
+            }
+            (Some(SettingCategory::Chat), _)
+                if self.view.selected == crate::app::settings::MODE_ROW =>
+            {
+                " up/down choose  enter pick a mode  esc back "
+            }
+            (Some(SettingCategory::Chat), _) => {
+                " up/down choose  left/right change  space/click switch  esc back "
+            }
+            (Some(SettingCategory::WebAccess), _) => {
+                " up/down choose  enter/click switch or edit  enter on the address copies it  esc back "
+            }
+            (Some(SettingCategory::Secrets), _) => {
+                " up/down choose  enter set  x clear  r read again  esc back "
+            }
+            (Some(SettingCategory::AboutMe), _) => {
+                " up/down choose  enter open or switch send  x delete a snippet  r read again  esc back "
+            }
+            (Some(SettingCategory::StoreSources), _) => {
+                " up/down choose  enter edit, check or add  x remove  r read again  esc back "
+            }
             (Some(SettingCategory::Appearance), _) if self.view.selected >= THEME_ROWS => {
                 " up/down choose  enter/click wear  esc back "
             }
@@ -89,12 +115,15 @@ impl SettingsWindow<'_> {
                 " up/down choose  left/right change  esc back "
             }
             (Some(SettingCategory::Models), _) => {
-                " up/down choose  enter/click apply  manual opens token count  esc back "
+                " up/down choose  enter/click pick or apply  manual opens token count  esc back "
             }
             (Some(SettingCategory::Personalize), _) => {
                 " up/down choose  space/click switch  left/right or click +/- size  esc back "
             }
-            (Some(SettingCategory::Access), _) => " up/down choose  space/click pick  esc back ",
+            (Some(SettingCategory::Access), None) if self.view.selected >= ARBITER_MODEL_ROW => {
+                " up/down choose  enter edit  esc back "
+            }
+            (Some(SettingCategory::Access), None) => " up/down choose  space/click pick  esc back ",
             (Some(SettingCategory::Tools | SettingCategory::Notifications), _) => {
                 " up/down choose  space/click switch  esc back "
             }
@@ -212,20 +241,29 @@ impl SettingsWindow<'_> {
             }
             (None, Some(category)) => format!(" settings / {} ", category.name()),
         };
+        let hints = self.page_hints().unwrap_or_else(|| self.hints().to_owned());
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(fg(HAIRLINE))
             .title(Line::from(Span::styled(title, bold(DUSK))))
-            .title_bottom(Line::from(Span::styled(self.hints(), dim())).right_aligned());
+            .title_bottom(Line::from(Span::styled(hints, dim())).right_aligned());
         let inner = block.inner(area);
         frame.render_widget(Clear, area);
         frame.render_widget(block, area);
         if inner.width < 10 || inner.height < 3 {
             return;
         }
+        if self.view.picker.is_some() {
+            return self.picker(frame, inner);
+        }
         let editable = matches!(
             self.view.category,
-            Some(SettingCategory::Agents | SettingCategory::Skills | SettingCategory::Mcp)
+            Some(
+                SettingCategory::Agents
+                    | SettingCategory::Skills
+                    | SettingCategory::Mcp
+                    | SettingCategory::Access
+            )
         );
         if self.view.editor.is_none() || !editable {
             return self.list(frame, inner);

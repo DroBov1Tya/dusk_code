@@ -4,33 +4,51 @@
 use super::types::SettingCategory;
 use super::view::SettingsView;
 use crate::app::{Action, Input};
-use dusk_protocol::config::{SearchHit, SettingRow, search};
+use dusk_protocol::config::{ApprovalPolicy, SearchHit, SettingRow, search};
 
-/// Where a shared row stands here: its category and its index in the list. Rows this app
-/// has elsewhere, such as the subagent models under `/tier`, stand nowhere.
+/// Where a shared row stands here: its category and its index in the list.
+///
+/// Rows that cannot apply to a terminal stand nowhere, so search leaves them out: the
+/// sky and the mist (the header glow and the rising mist are the desktop's; the idle
+/// screen is this app's), the fireflies over the message box, and the interface size,
+/// code size and interface font (a terminal's text is the terminal's own).
 pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
+    use super::chat::{AUTO_COMPACT_ROW, COMPACT_AT_ROW, ECONOMY_START, MODE_ROW};
+    use super::view::{
+        ARBITER_MODEL_ROW, ARBITER_PROMPT_ROW, BY_NAME_ROW, CONTEXT_ROW, EFFORT_ROW, MODEL_ROW,
+        TIER_ROW,
+    };
     use SettingCategory as C;
     use SettingRow as R;
     Some(match row {
-        R::ContextWindow => (C::Models, 0),
-        R::Effort => (C::Models, 6),
-        R::Model => (C::Models, 7),
+        R::Model => (C::Models, MODEL_ROW),
+        R::Effort => (C::Models, EFFORT_ROW),
+        R::ContextWindow => (C::Models, CONTEXT_ROW),
+        R::ModelByName => (C::Models, BY_NAME_ROW),
+        R::StrongModel => (C::Models, TIER_ROW),
+        R::DefaultModel => (C::Models, TIER_ROW + 1),
+        R::WeakModel => (C::Models, TIER_ROW + 2),
+        R::Mode => (C::Chat, MODE_ROW),
+        R::AutoCompact => (C::Chat, AUTO_COMPACT_ROW),
+        R::CompactAt => (C::Chat, COMPACT_AT_ROW),
+        R::DropOldOutputs => (C::Chat, ECONOMY_START),
+        R::DropKeepTurns => (C::Chat, ECONOMY_START + 1),
+        R::StubResults => (C::Chat, ECONOMY_START + 2),
+        R::ShapeOutput => (C::Chat, ECONOMY_START + 3),
+        R::CompactEarly => (C::Chat, ECONOMY_START + 4),
+        R::StablePrefix => (C::Chat, ECONOMY_START + 5),
         R::Approvals => (C::Access, 0),
+        R::ArbiterModel => (C::Access, ARBITER_MODEL_ROW),
+        R::ArbiterPrompt => (C::Access, ARBITER_PROMPT_ROW),
+        R::ServeChats => (C::WebAccess, 0),
+        R::OtherDevices => (C::WebAccess, 1),
         R::AgentsAtOnce => (C::Limits, 0),
         R::ModelTimeout => (C::Limits, 1),
         R::Attempts => (C::Limits, 2),
-        R::AutoCompact => (C::Limits, 3),
-        R::CompactAt => (C::Limits, 4),
-        R::Teams => (C::Limits, 5),
-        R::TeamAtOnce => (C::Limits, 6),
-        R::WaitForProvider => (C::Limits, 7),
-        R::ResumeWithin => (C::Limits, 8),
-        R::DropOldOutputs => (C::Limits, 9),
-        R::DropKeepTurns => (C::Limits, 10),
-        R::StubResults => (C::Limits, 11),
-        R::ShapeOutput => (C::Limits, 12),
-        R::CompactEarly => (C::Limits, 13),
-        R::StablePrefix => (C::Limits, 14),
+        R::Teams => (C::Limits, 3),
+        R::TeamAtOnce => (C::Limits, 4),
+        R::WaitForProvider => (C::Limits, 5),
+        R::ResumeWithin => (C::Limits, 6),
         R::Memory => (C::Personalize, 0),
         R::MemorySize => (C::Personalize, 1),
         R::WorkHistory => (C::Personalize, 2),
@@ -46,14 +64,16 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         R::Traces => (C::Advanced, 1),
         R::KeepReasoning => (C::Advanced, 2),
         R::RecordChanges => (C::Advanced, 3),
-        _ => return None,
+        R::Sky | R::Mist | R::Fireflies | R::InterfaceSize | R::CodeSize | R::InterfaceFont => {
+            return None;
+        }
     })
 }
 
 /// The row a reset on this line of a list removes. The approval modes are one setting
 /// over four lines, so none of them is marked; the category resets it.
 pub fn row_at(category: SettingCategory, index: usize) -> Option<SettingRow> {
-    if category == SettingCategory::Access {
+    if category == SettingCategory::Access && index < ApprovalPolicy::ALL.len() {
         return None;
     }
     SettingRow::ALL
@@ -157,5 +177,39 @@ impl SettingsView {
             .filter_map(SettingRow::key)
             .map(str::to_owned)
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every row that applies to a terminal is placed, on the page the protocol puts it,
+    /// and no two rows share a line.
+    #[test]
+    fn every_terminal_row_has_its_place() {
+        let mut seen = Vec::new();
+        for row in SettingRow::ALL {
+            let Some((category, index)) = place(row) else {
+                continue;
+            };
+            assert_eq!(category.page(), row.page(), "{row:?}");
+            assert!(!seen.contains(&(category, index)), "{row:?}");
+            seen.push((category, index));
+        }
+        let unplaced = SettingRow::ALL
+            .into_iter()
+            .filter(|row| place(*row).is_none())
+            .count();
+        assert_eq!(unplaced, 6);
+    }
+
+    /// The chat page's rows are found by search and open on their line.
+    #[test]
+    fn chat_hits_open_the_chat_page() {
+        let mut view = crate::app::panels::settings::tests::view();
+        view.find("compact between");
+        assert_eq!(view.category, Some(SettingCategory::Chat));
+        assert_eq!(view.selected, place(SettingRow::CompactEarly).unwrap().1);
     }
 }

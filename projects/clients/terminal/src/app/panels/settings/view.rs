@@ -1,28 +1,28 @@
 //! The settings view: its rows, selection and the actions a row gives.
 
 use super::editor::{FileEditor, flatten};
+use super::pages::{LineEdit, PageData, Picker};
 use super::types::{
     AgentRow, EditTarget, FileButton, McpRow, SettingCategory, SettingsHit, SwitchKind,
 };
 use crate::app::{Action, Input};
 use dusk_protocol::{
     catalog::{AgentTree, Problem, SkillInfo},
-    client::{Command, Saver, Status},
+    client::{Command, Status},
     config::{
-        ApprovalPolicy, ContextPolicy, ContextPreset, McpInfo, McpState, Memory, Settings,
-        ToolInfo, WorkHistory,
+        ApprovalPolicy, Arbiter, ContextPolicy, ContextPreset, McpInfo, McpState, Memory, ModeInfo,
+        Settings, TierStates, ToolInfo, WorkHistory,
         bounds::{
-            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_DROP_KEEP_TURNS, MAX_MEMORY_CHARS,
-            MAX_MODEL_TIMEOUT_SECONDS, MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE,
-            MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_DROP_KEEP_TURNS, MIN_MEMORY_CHARS,
-            MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS, MIN_TEAM_AT_ONCE,
+            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS,
+            MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK, MIN_ATTEMPTS,
+            MIN_MEMORY_CHARS, MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS,
+            MIN_TEAM_AT_ONCE,
         },
     },
     model::Effort,
     release::Channel,
     system::SystemReport,
     theme::THEMES,
-    thread::{MAX_AUTO_COMPACT_PERCENT, MIN_AUTO_COMPACT_PERCENT},
 };
 use std::{collections::BTreeSet, time::Instant};
 
@@ -30,8 +30,23 @@ use std::{collections::BTreeSet, time::Instant};
 /// theme worn, changed with left and right.
 pub const THEME_ROWS: usize = 2;
 
-/// The last row of the models page: the providers, to connect, check or remove.
-pub const PROVIDERS_ROW: usize = 7;
+/// The rows of the models page: the model and effort of new chats, the context window
+/// of that model (five presets and a typed count), a model typed by name, the three
+/// subagent tiers, and last the providers, to connect, check or remove.
+pub const MODEL_ROW: usize = 0;
+pub const EFFORT_ROW: usize = 1;
+pub const CONTEXT_ROW: usize = 2;
+pub const MANUAL_ROW: usize = CONTEXT_ROW + 5;
+pub const BY_NAME_ROW: usize = MANUAL_ROW + 1;
+pub const TIER_ROW: usize = BY_NAME_ROW + 1;
+pub const PROVIDERS_ROW: usize = TIER_ROW + 3;
+
+/// The rows of the access page after the approval modes: Auto mode's arbiter.
+pub const ARBITER_MODEL_ROW: usize = ApprovalPolicy::ALL.len();
+pub const ARBITER_PROMPT_ROW: usize = ARBITER_MODEL_ROW + 1;
+
+/// The rows of the limits page.
+pub(super) const LIMIT_COUNT: usize = 7;
 
 pub struct SettingsView {
     pub selected_model: Option<String>,
@@ -111,6 +126,19 @@ pub struct SettingsView {
     pub changed: Vec<String>,
     /// The category's reset waits for a second `D`.
     pub confirm_reset: bool,
+    /// Every mode, in the order Tab walks them.
+    pub modes: Vec<ModeInfo>,
+    pub arbiter: Arbiter,
+    /// The built-in review prompt, shown and reset to.
+    pub arbiter_default: String,
+    /// The subagent tiers' models, from the status.
+    pub tiers: TierStates,
+    /// What the later pages read from the core.
+    pub pages: PageData,
+    /// The one-line box of a later page, while one is open.
+    pub line: Option<LineEdit>,
+    /// The list open over the page, while one is.
+    pub picker: Option<Picker>,
 }
 
 /// The agent limit takes the first row of the agents list.
@@ -189,6 +217,13 @@ impl SettingsView {
             search: None,
             changed: settings.changed,
             confirm_reset: false,
+            modes: settings.modes,
+            arbiter: settings.arbiter,
+            arbiter_default: settings.arbiter_default_prompt,
+            tiers: status.model_tiers.clone(),
+            pages: PageData::default(),
+            line: None,
+            picker: None,
         }
     }
 
@@ -210,6 +245,9 @@ impl SettingsView {
         next.mcp_open = std::mem::take(&mut self.mcp_open);
         next.top = self.top;
         next.search = self.search.take();
+        next.pages = std::mem::take(&mut self.pages);
+        next.line = self.line.take();
+        next.picker = self.picker.take();
         *self = next;
     }
 
@@ -219,20 +257,27 @@ impl SettingsView {
         }
         match self.category {
             None => SettingCategory::ALL.len(),
-            Some(SettingCategory::Models) => 8,
+            Some(SettingCategory::Models) => PROVIDERS_ROW + 1,
+            Some(SettingCategory::Chat) => super::chat::CHAT_ROWS,
             Some(SettingCategory::Agents) => LIMIT_ROWS + self.agents.len(),
             Some(SettingCategory::Tools) => self.tools.len(),
             Some(SettingCategory::Personalize) => 5,
-            Some(SettingCategory::Limits) => 9 + ECONOMY.len(),
+            Some(SettingCategory::Limits) => LIMIT_COUNT,
             Some(SettingCategory::Appearance) => THEME_ROWS + THEMES.len(),
             Some(SettingCategory::Notifications) => 2,
             Some(SettingCategory::Updates) => 2,
-            Some(SettingCategory::Access) => ApprovalPolicy::ALL.len(),
-            Some(SettingCategory::Advanced) => 4,
+            Some(SettingCategory::Access) => ARBITER_PROMPT_ROW + 1,
+            Some(SettingCategory::Advanced) => super::page_keys::ADVANCED_ROWS,
             Some(SettingCategory::VersionControl) => 1,
             Some(SettingCategory::System) => 1,
             Some(SettingCategory::Skills) => self.skills.len(),
             Some(SettingCategory::Mcp) => self.mcp_rows().len(),
+            Some(
+                category @ (SettingCategory::WebAccess
+                | SettingCategory::Secrets
+                | SettingCategory::AboutMe
+                | SettingCategory::StoreSources),
+            ) => self.page_len(category),
         }
     }
 
@@ -279,15 +324,11 @@ impl SettingsView {
             }));
         }
         self.selected_model.as_ref()?;
-        match row {
+        match row.checked_sub(CONTEXT_ROW)? {
             0 => Some(Action::SetContextPolicy(ContextPolicy::Auto)),
-            1..=4 => Some(Action::SetContextPolicy(ContextPolicy::Fixed(
-                ContextPreset::ALL[row - 1],
+            preset @ 1..=4 => Some(Action::SetContextPolicy(ContextPolicy::Fixed(
+                ContextPreset::ALL[preset - 1],
             ))),
-            6 => Some(Action::Command(Command::Effort {
-                level: None,
-                thread_id: None,
-            })),
             _ => None,
         }
     }
@@ -353,62 +394,25 @@ impl SettingsView {
             )),
             2 => Action::SetMaxAttempts(step(self.max_attempts, MIN_ATTEMPTS, MAX_ATTEMPTS)),
             // Right turns a switch on, left off.
-            3 => turn(
-                SwitchKind::AutoCompact,
-                "auto-compaction",
-                self.auto_compact,
-                more,
-            ),
-            // The share means nothing while auto-compaction is off.
-            4 if !self.auto_compact => Action::None,
-            4 => {
-                let (min, max) = (
-                    MIN_AUTO_COMPACT_PERCENT as u32,
-                    MAX_AUTO_COMPACT_PERCENT as u32,
-                );
-                let percent = step(self.auto_compact_percent as u32, min, max);
-                Action::SetAutoCompactPercent(percent.into())
-            }
-            5 => turn(SwitchKind::Teams, "teams", self.teams, more),
-            6 => Action::SetDefaultTeamAtOnce(step(
+            3 => turn(SwitchKind::Teams, "teams", self.teams, more),
+            4 => Action::SetDefaultTeamAtOnce(step(
                 self.team_at_once,
                 MIN_TEAM_AT_ONCE,
                 MAX_TEAM_AT_ONCE,
             )),
-            7 => turn(
+            5 => turn(
                 SwitchKind::WaitForProvider,
                 "waiting for the provider",
                 self.wait_for_provider,
                 more,
             ),
-            8 => Action::SetResumeMinutes(step(
+            6 => Action::SetResumeMinutes(step(
                 self.resume_within_seconds / 60,
                 MIN_RESUME_WITHIN_SECONDS / 60,
                 MAX_RESUME_WITHIN_SECONDS / 60,
             )),
-            ECONOMY_TURNS => Action::SetDropKeepTurns(step(
-                self.drop_keep_turns,
-                MIN_DROP_KEEP_TURNS,
-                MAX_DROP_KEEP_TURNS,
-            )),
-            row => match self.saver(row) {
-                Some((saver, on)) => turn(SwitchKind::Saver(saver), saver_name(saver), on, more),
-                None => Action::None,
-            },
+            _ => Action::None,
         }
-    }
-
-    /// The saver switch on a row of the limits list, and whether it is on.
-    fn saver(&self, row: usize) -> Option<(Saver, bool)> {
-        let saver = *ECONOMY.get(row.checked_sub(ECONOMY_START)?)?.as_ref()?;
-        let on = match saver {
-            Saver::DropOldOutputs => self.drop_old_outputs,
-            Saver::StubResults => self.stub_results,
-            Saver::ShapeOutput => self.shape_output,
-            Saver::CompactEarly => self.compact_early,
-            Saver::StablePrefix => self.stable_prefix,
-        };
-        Some((saver, on))
     }
 
     /// A size changes nothing while its feature is off.
@@ -470,13 +474,9 @@ impl SettingsView {
                 self.skill_nudges,
             ),
             SettingCategory::Personalize if row != 0 => return None,
-            SettingCategory::Limits if row == 3 => (
-                SwitchKind::AutoCompact,
-                "auto-compaction".into(),
-                self.auto_compact,
-            ),
-            SettingCategory::Limits if row == 5 => (SwitchKind::Teams, "teams".into(), self.teams),
-            SettingCategory::Limits if row == 7 => (
+            SettingCategory::Chat => return self.chat_switch(row),
+            SettingCategory::Limits if row == 3 => (SwitchKind::Teams, "teams".into(), self.teams),
+            SettingCategory::Limits if row == 5 => (
                 SwitchKind::WaitForProvider,
                 "waiting for the provider".into(),
                 self.wait_for_provider,
@@ -485,10 +485,7 @@ impl SettingsView {
                 let theme = THEMES.get(row.checked_sub(THEME_ROWS)?)?;
                 return Some(Action::SetTheme(theme.id.to_owned()));
             }
-            SettingCategory::Limits => match self.saver(row) {
-                Some((saver, on)) => (SwitchKind::Saver(saver), saver_name(saver).into(), on),
-                None => return None,
-            },
+            SettingCategory::Limits => return None,
             SettingCategory::VersionControl => return None,
             SettingCategory::Notifications if row == 0 => (
                 SwitchKind::Notifications,
@@ -520,6 +517,10 @@ impl SettingsView {
                 (SwitchKind::Approvals(policy), policy.name().into(), false)
             }
             SettingCategory::Access => return None,
+            SettingCategory::WebAccess
+            | SettingCategory::Secrets
+            | SettingCategory::AboutMe
+            | SettingCategory::StoreSources => return None,
             SettingCategory::Advanced if row == 0 => {
                 (SwitchKind::Logging, "logs".into(), self.logging)
             }
@@ -544,32 +545,8 @@ impl SettingsView {
     }
 }
 
-/// The rows of the limits list from here on keep a chat's context small, in this order;
-/// the one without a switch is the turns kept whole.
-pub(super) const ECONOMY_START: usize = 9;
-const ECONOMY: [Option<Saver>; 6] = [
-    Some(Saver::DropOldOutputs),
-    None,
-    Some(Saver::StubResults),
-    Some(Saver::ShapeOutput),
-    Some(Saver::CompactEarly),
-    Some(Saver::StablePrefix),
-];
-const ECONOMY_TURNS: usize = ECONOMY_START + 1;
-
-/// What a saver is called where it is switched.
-fn saver_name(saver: Saver) -> &'static str {
-    match saver {
-        Saver::DropOldOutputs => "dropping old tool outputs",
-        Saver::StubResults => "putting away long results",
-        Saver::ShapeOutput => "trimming command output",
-        Saver::CompactEarly => "compacting between turns",
-        Saver::StablePrefix => "fixed tool descriptions",
-    }
-}
-
 /// What left or right asks of a switch row: right turns it on, left off.
-fn turn(kind: SwitchKind, name: &str, on: bool, more: bool) -> Action {
+pub(super) fn turn(kind: SwitchKind, name: &str, on: bool, more: bool) -> Action {
     match more != on {
         true => Action::Switch {
             kind,
@@ -590,9 +567,13 @@ impl SettingsView {
             }
             return Action::None;
         }
+        if let Some(action) = self.page_click(row) {
+            return action;
+        }
         match self.category {
             None => {
                 self.category = SettingCategory::ALL.get(row).copied();
+                self.pages.problem = None;
                 self.selected = 0;
                 self.top = 0;
             }
@@ -614,7 +595,7 @@ impl SettingsView {
             }
             Some(SettingCategory::Models) => {
                 self.selected = row;
-                if row == 5 {
+                if row == MANUAL_ROW {
                     if self.manual_context.is_none() {
                         self.edit_manual_context();
                     }
@@ -631,6 +612,10 @@ impl SettingsView {
                     return Action::None;
                 }
                 return match category {
+                    SettingCategory::Access => {
+                        self.open_arbiter_prompt();
+                        None
+                    }
                     SettingCategory::Agents => self.agent_file(row).map(Action::OpenAgentFile),
                     SettingCategory::Skills => self
                         .skills
@@ -654,14 +639,19 @@ impl SettingsView {
             SettingCategory::Agents => self.agent_file(row).is_some(),
             SettingCategory::Skills => true,
             SettingCategory::Mcp => matches!(self.mcp_rows().get(row), Some(McpRow::Server(_))),
+            SettingCategory::Access => row == ARBITER_PROMPT_ROW,
             SettingCategory::Models
+            | SettingCategory::Chat
+            | SettingCategory::WebAccess
+            | SettingCategory::Secrets
+            | SettingCategory::AboutMe
+            | SettingCategory::StoreSources
             | SettingCategory::Tools
             | SettingCategory::Personalize
             | SettingCategory::Limits
             | SettingCategory::Appearance
             | SettingCategory::Notifications
             | SettingCategory::Updates
-            | SettingCategory::Access
             | SettingCategory::VersionControl
             | SettingCategory::System
             | SettingCategory::Advanced => false,
@@ -690,6 +680,19 @@ impl SettingsView {
             (FileButton::Revert, EditTarget::Skill(name)) => Action::OpenSkill(name.clone()),
             (FileButton::Revert, EditTarget::Agent(name)) => Action::OpenAgentFile(name.clone()),
             (FileButton::Revert, EditTarget::Mcp(name)) => Action::OpenMcp(name.clone()),
+            (FileButton::Save, EditTarget::ArbiterPrompt) => {
+                let prompt = text.trim().to_owned();
+                let prompt = (prompt != self.arbiter_default.trim()).then_some(prompt);
+                Action::Settings(super::SettingsAsk::Arbiter {
+                    model: self.arbiter.model.clone(),
+                    prompt,
+                })
+            }
+            (FileButton::Revert, EditTarget::ArbiterPrompt) => {
+                let original = editor.original.clone();
+                editor.text = Input::holding(original);
+                Action::None
+            }
             (FileButton::Close, _) if editor.changed() => {
                 editor.error = Some("unsaved: save with Ctrl+S or revert with Ctrl+R".into());
                 Action::None

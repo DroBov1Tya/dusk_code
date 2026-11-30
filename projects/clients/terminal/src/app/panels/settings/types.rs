@@ -12,6 +12,8 @@ pub enum McpRow<'a> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SettingCategory {
     Models,
+    /// The mode a chat takes, when it compacts and how it saves context.
+    Chat,
     Agents,
     Tools,
     Skills,
@@ -20,8 +22,16 @@ pub enum SettingCategory {
     Personalize,
     Limits,
     /// The approval mode: whether tools ask before leaving their folders and before
-    /// commands.
+    /// commands; and Auto mode's arbiter.
     Access,
+    /// The chats served to a browser by this process.
+    WebAccess,
+    /// Which secrets the keychain holds, never their values.
+    Secrets,
+    /// What the agents know about the user, and the snippets for @names.
+    AboutMe,
+    /// The repositories of skills and plugins added beside the store.
+    StoreSources,
     /// The prefix of the branch names the tool creates.
     VersionControl,
     /// How the app looks and behaves on screen.
@@ -36,16 +46,21 @@ pub enum SettingCategory {
 
 impl SettingCategory {
     /// In the protocol's order, so the list reads as the other apps' menus do.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 19] = [
         Self::Models,
+        Self::Chat,
         Self::Agents,
         Self::Skills,
         Self::Tools,
         Self::Mcp,
         Self::Access,
+        Self::WebAccess,
+        Self::Secrets,
         Self::Limits,
         Self::Personalize,
+        Self::AboutMe,
         Self::VersionControl,
+        Self::StoreSources,
         Self::Appearance,
         Self::Notifications,
         Self::Updates,
@@ -57,6 +72,11 @@ impl SettingCategory {
     pub fn page(self) -> SettingsPage {
         match self {
             Self::Models => SettingsPage::Models,
+            Self::Chat => SettingsPage::Chat,
+            Self::WebAccess => SettingsPage::WebAccess,
+            Self::Secrets => SettingsPage::Secrets,
+            Self::AboutMe => SettingsPage::AboutMe,
+            Self::StoreSources => SettingsPage::StoreSources,
             Self::Agents => SettingsPage::Agents,
             Self::Tools => SettingsPage::Tools,
             Self::Skills => SettingsPage::Skills,
@@ -132,6 +152,8 @@ pub enum EditTarget {
     Agent(String),
     /// `None` for a server not saved yet.
     Mcp(Option<String>),
+    /// Auto mode's review prompt.
+    ArbiterPrompt,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -152,6 +174,8 @@ pub enum HitTarget {
         row: usize,
         more: bool,
     },
+    /// A choice of the open picker, by its index among those shown.
+    Pick(usize),
 }
 
 pub struct SettingsHit {

@@ -147,7 +147,8 @@ pub async fn run(
             view.selected_model = status.model.clone();
             view.context_policy = status.context_policy;
             view.effective_limit = status.input_limit;
-            view.effort = app.effort;
+            // What new chats start with, not the open chat's own.
+            view.effort = status.effort;
             view.approvals = status.approvals;
             view.idle_screen_minutes = status.idle_screen_minutes;
             view.theme = status.theme.clone();
@@ -235,6 +236,7 @@ pub async fn run(
         app.refresh_paths();
         app.update_available = app.status.available_update.clone();
         refresh_system(client, &mut app).await;
+        super::actions::load_wanted(client, &mut app).await;
         refresh_jobs(client, &mut app).await;
         refresh_overview(client, &mut app).await;
         terminal.draw(|frame| ui::draw(frame, &mut app))?;

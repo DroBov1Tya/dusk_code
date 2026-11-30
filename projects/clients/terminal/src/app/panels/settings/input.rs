@@ -1,7 +1,8 @@
 //! What the keys, the paste and the mouse do in the settings panel.
 
+use super::chat::MODE_ROW;
 use super::types::{FileButton, HitTarget, McpRow, SettingCategory};
-use super::view::{LIMIT_ROWS, PAGE, THEME_ROWS, WHEEL};
+use super::view::{LIMIT_ROWS, MANUAL_ROW, PAGE, THEME_ROWS, WHEEL};
 use crate::app::panels::{Panel, step};
 use crate::app::{Action, App, Input};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -17,6 +18,10 @@ impl App {
             return Action::None;
         };
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        // The picker or the one-line box of a later page takes every key while open.
+        if let Some(action) = view.overlay_key(key) {
+            return action;
+        }
         // One line of text: the branch prefix, or where traces go.
         if view.branch_input.is_some() || view.traces_input.is_some() {
             let traces = view.traces_input.is_some();
@@ -83,6 +88,13 @@ impl App {
             }
             return Action::None;
         }
+        if view.editor.is_some()
+            && ctrl
+            && key.code == KeyCode::Char('d')
+            && let Some(action) = view.arbiter_default_action()
+        {
+            return action;
+        }
         if let Some(editor) = &mut view.editor {
             let text = &mut editor.text;
             match key.code {
@@ -143,6 +155,10 @@ impl App {
             }
             return Action::None;
         }
+        if let Some(action) = view.page_key(key) {
+            view.confirm_reset = false;
+            return action;
+        }
         // A second D resets the category; any other key forgets the first.
         let confirmed = std::mem::take(&mut view.confirm_reset);
         match (view.category, key.code) {
@@ -160,7 +176,7 @@ impl App {
                 step(&mut view.selected, count, down);
             }
             (Some(SettingCategory::Models), KeyCode::Enter | KeyCode::Char(' '))
-                if view.selected == 5 =>
+                if view.selected == MANUAL_ROW =>
             {
                 view.edit_manual_context()
             }
@@ -176,12 +192,14 @@ impl App {
             (None, KeyCode::Esc) => self.panel = None,
             (None, KeyCode::Enter | KeyCode::Right) => {
                 view.category = SettingCategory::ALL.get(view.selected).copied();
+                view.pages.problem = None;
                 view.selected = 0;
                 view.top = 0;
             }
             (Some(category), KeyCode::Esc | KeyCode::Left | KeyCode::Backspace)
                 if !(key.code == KeyCode::Left
                     && (category == SettingCategory::Limits
+                        || category == SettingCategory::Chat && view.selected != MODE_ROW
                         || category == SettingCategory::Appearance
                             && view.selected < THEME_ROWS
                         || category == SettingCategory::Agents && view.selected < LIMIT_ROWS
@@ -193,6 +211,7 @@ impl App {
                     .position(|item| *item == category)
                     .unwrap_or(0);
                 view.category = None;
+                view.pages.problem = None;
                 view.top = 0;
             }
             (
@@ -235,6 +254,13 @@ impl App {
             ) => {
                 let more = matches!(key.code, KeyCode::Right | KeyCode::Char('+'));
                 return view.limit_action(more);
+            }
+            (
+                Some(SettingCategory::Chat),
+                KeyCode::Left | KeyCode::Right | KeyCode::Char('-' | '+'),
+            ) => {
+                let more = matches!(key.code, KeyCode::Right | KeyCode::Char('+'));
+                return view.chat_action(more);
             }
             (
                 Some(SettingCategory::Personalize),
@@ -293,6 +319,14 @@ impl App {
 
     pub fn settings_paste(&mut self, pasted: &str) {
         if let Some(Panel::Settings(view)) = &mut self.panel
+            && let Some(line) = &mut view.line
+        {
+            let text: String = pasted.chars().filter(char::is_ascii_graphic).collect();
+            line.input.insert(&text);
+            line.error = None;
+            return;
+        }
+        if let Some(Panel::Settings(view)) = &mut self.panel
             && let Some(input) = view.traces_input.as_mut().or(view.branch_input.as_mut())
         {
             input.insert(
@@ -327,6 +361,15 @@ impl App {
         };
         let (x, y) = (mouse.column, mouse.row);
         match mouse.kind {
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if view.picker.is_some() => {
+                if let Some(picker) = &mut view.picker {
+                    let count = picker.shown().len();
+                    let down = mouse.kind == MouseEventKind::ScrollDown;
+                    for _ in 0..WHEEL {
+                        step(&mut picker.selected, count, down);
+                    }
+                }
+            }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 if view.manual_context.is_some() {
                     return Action::None;
@@ -349,12 +392,18 @@ impl App {
                     .find(|hit| y == hit.row && x >= hit.left && x < hit.right)
                     .map(|hit| hit.target);
                 match hit {
+                    Some(HitTarget::Pick(index)) => return view.pick(Some(index)),
+                    // A click beside an open picker closes it.
+                    _ if view.picker.is_some() => view.picker = None,
                     Some(HitTarget::Button(button)) => return view.press(button),
                     Some(HitTarget::MemorySize { row, more }) => {
                         view.selected = row;
                         return view.memory_size_action(row, more);
                     }
                     Some(HitTarget::Switch(row)) => {
+                        if let Some(action) = view.page_switch(row) {
+                            return action;
+                        }
                         view.selected = row;
                         return view.switch(row).unwrap_or(Action::None);
                     }
@@ -369,7 +418,7 @@ impl App {
 }
 
 /// What a key does in a one-line box of printable ASCII.
-fn edit_line(input: &mut Input, code: KeyCode, ctrl: bool) {
+pub(super) fn edit_line(input: &mut Input, code: KeyCode, ctrl: bool) {
     match code {
         KeyCode::Char('a') if ctrl => input.select_all(),
         KeyCode::Char(c) if !ctrl && c.is_ascii_graphic() => {
