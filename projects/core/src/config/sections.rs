@@ -214,6 +214,10 @@ pub struct Limits {
     /// at the end of its answer, stored with the episode.
     #[serde(default = "yes")]
     pub episode_lesson: bool,
+    /// Whether the agent is asked, once per skill and chat, to propose a fix to a skill
+    /// in use when the user corrected it, stated a rule, or the same error came back.
+    #[serde(default = "yes")]
+    pub skill_nudges: bool,
     /// The kill switch of teams. On, a chat in TEAM mode gets the plan form of `tasks`
     /// (tasks that depend on each other, and `run`, which has the core start the team).
     /// Off, TEAM mode has the board like any other mode and no team runs.
@@ -307,6 +311,7 @@ impl Default for Limits {
             project_graph: true,
             episodes: true,
             episode_lesson: true,
+            skill_nudges: true,
             plan_graph: true,
             task_packets: None,
             member_worktrees: None,

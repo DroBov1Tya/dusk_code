@@ -101,6 +101,10 @@ impl Agent {
         if let Some(goal) = standing {
             messages.push(ChatMessage::System(goal::reminder(&goal)?));
         }
+        // Said last with the goal, so it stays in view until the task is done.
+        if let Some(note) = self.skill_note(&turn.turn_id) {
+            messages.push(ChatMessage::System(note));
+        }
         if let Some(note) = missing_tools(&messages, &tools) {
             messages.push(ChatMessage::System(note));
         }

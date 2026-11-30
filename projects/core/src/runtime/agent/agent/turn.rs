@@ -56,6 +56,7 @@ impl Agent {
         let turn = self.state.start_turn(&self.thread_id).await?;
         if let Some(turn) = &turn {
             info!("thread {} turn {} starts", self.thread_id, turn.turn_id);
+            self.begin_skill_check(&conversation, &turn.turn_id).await;
             *self.pace.lock() = Pace::Plan;
             self.emit(ThreadEvent::TurnStarted(turn.clone()));
             self.hook_notes(HookEvent::TurnStart, json!({})).await?;

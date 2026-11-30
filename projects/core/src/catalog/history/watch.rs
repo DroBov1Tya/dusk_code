@@ -114,6 +114,11 @@ impl Watch {
         }
     }
 
+    /// The skills folder watched, if any.
+    pub fn skills_dir(&self) -> Option<&std::path::Path> {
+        self.skills.as_deref()
+    }
+
     /// The files now with their texts, to compare a call's end against.
     pub async fn before(&self) -> Option<Baseline> {
         let folder = self.skills.clone()?;

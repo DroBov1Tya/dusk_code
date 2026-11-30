@@ -480,6 +480,7 @@ mod retries;
 mod shaped;
 mod shrink;
 mod simulator;
+mod skill_nudge;
 mod skills;
 mod sources;
 mod stubs;

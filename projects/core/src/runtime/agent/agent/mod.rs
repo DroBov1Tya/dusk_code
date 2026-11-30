@@ -12,6 +12,7 @@ mod report;
 mod resume;
 mod retry;
 mod shaped;
+mod skill_nudge;
 mod step;
 mod stubs;
 #[cfg(test)]
@@ -106,6 +107,8 @@ pub struct Agent {
     /// Where those changes are kept: the main state, also for a temporary chat, because
     /// a skill's history belongs to the skill and not to the thread.
     pub skill_state: Arc<crate::state::State>,
+    /// The skill check: which skills are in use and the note due, if one is.
+    pub skill_nudge: Mutex<crate::runtime::agent::skill_nudge::Nudges>,
 }
 
 /// How one step ended.

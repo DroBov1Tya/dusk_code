@@ -156,6 +156,13 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                         (false, settings.work_history.enabled),
                         cx,
                     ),
+                    switch_line(
+                        ws,
+                        SettingRow::SkillNudges,
+                        settings.skill_nudges,
+                        CoreSwitch::SkillNudges,
+                        cx,
+                    ),
                 ],
                 cx,
             )),

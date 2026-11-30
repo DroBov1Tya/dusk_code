@@ -131,6 +131,16 @@ impl SettingsWindow<'_> {
                         self.view.work_history.enabled,
                         width,
                     ),
+                    described(
+                        switch_row(
+                            vec![Span::raw("  skill fixes")],
+                            self.view.skill_nudges,
+                            width,
+                        ),
+                        "    after you correct the agent, it may propose a small fix to the skill \
+                         it used",
+                        width,
+                    ),
                 ]
             }
             Some(SettingCategory::Limits) => self.limit_rows(width),

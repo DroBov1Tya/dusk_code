@@ -111,6 +111,7 @@ impl ThreadRunner {
             health: setup.health,
             skill_watch: setup.skill_watch,
             skill_state: setup.skill_state,
+            skill_nudge: Mutex::default(),
         };
         let runner = Self {
             agent,

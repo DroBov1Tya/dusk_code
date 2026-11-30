@@ -164,6 +164,8 @@ pub enum Switch {
     WaitForProvider,
     /// Whether the files a command changes are recorded.
     RecordChanges,
+    /// Whether the agent is asked to propose a fix to a skill the user corrected it on.
+    SkillNudges,
     /// Whether teams run at all.
     Teams,
     /// Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.
