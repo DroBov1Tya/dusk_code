@@ -112,6 +112,7 @@ per_thread! {
     task_scroll: usize,
     agent_scroll: usize,
     goal: Option<Goal>,
+    pulls: Vec<dusk_protocol::project::ThreadPull>,
     turn_started_at: Option<i64>,
     last_turn_duration_ms: Option<i64>,
     turn_spend: Option<dusk_protocol::thread::TurnSpend>,
