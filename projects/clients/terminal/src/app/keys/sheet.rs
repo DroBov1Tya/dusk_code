@@ -119,7 +119,7 @@ impl App {
             return Action::None;
         }
         if self.transcript.running(&command).is_some() {
-            self.flash = Some("it runs already; s on its row stops it".into());
+            self.flash = Some("it runs already; s then y on its row stops it".into());
             return Action::None;
         }
         self.scroll = 0;

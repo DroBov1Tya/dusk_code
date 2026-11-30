@@ -119,6 +119,8 @@ impl App {
             KeyCode::Tab if self.accept_suggestion() => {}
             KeyCode::Tab => return Action::NextMode,
             KeyCode::BackTab => {
+                // A key left waiting for `y` does not wait across browsing again.
+                self.transcript.disarm();
                 if let Some(last) = self.transcript.last_foldable() {
                     self.focus = Focus::Browse(last);
                 }
@@ -177,7 +179,7 @@ impl App {
     }
 
     pub(super) fn browse_key(&mut self, key: KeyEvent, selected: usize) -> Action {
-        if let Some(action) = self.entry_key(key.code, selected) {
+        if let Some(action) = self.entry_key(key, selected) {
             return action;
         }
         let transcript = &self.transcript;

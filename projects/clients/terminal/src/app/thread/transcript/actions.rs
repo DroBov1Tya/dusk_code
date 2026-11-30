@@ -8,7 +8,15 @@ use dusk_protocol::{
     thread::{ThreadEvent, transcript::Item},
 };
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use super::{Entry, Local, Tone, Transcript};
+use crate::app::Button;
+
+/// The number of the last run started in this process. The core knows a run by its
+/// number in its chat, and a chat opened again starts a new transcript while an earlier
+/// run of it may still go on: a count per transcript would hand out a number in use.
+static LAST_RUN: AtomicU64 = AtomicU64::new(0);
 
 /// The fence languages that run in a shell, as the desktop's.
 pub const SHELLS: [&str; 6] = ["sh", "bash", "zsh", "shell", "console", "fish"];
@@ -26,8 +34,9 @@ pub struct CommandRun {
 /// The state of a chat this client keeps beside its log.
 #[derive(Default)]
 pub struct Own {
-    /// The number of the last run started.
-    next_run: u64,
+    /// An entry's key that waits for `y`: the entry, what it does, and the letter that
+    /// asked, which goes to the box if the next key is not a yes.
+    armed: Option<(usize, Button, char)>,
     /// Sent messages the core holds until its compaction is done, newest last.
     held: usize,
     compacting: bool,
@@ -145,9 +154,9 @@ impl Transcript {
 
     /// Starts a run of `command` at the chat's end; its number names it to the core.
     pub fn start_run(&mut self, command: String) -> u64 {
-        self.own.next_run += 1;
+        let id = LAST_RUN.fetch_add(1, Ordering::Relaxed) + 1;
         let run = CommandRun {
-            id: self.own.next_run,
+            id,
             command,
             started: now_ms(),
             result: None,
@@ -160,7 +169,17 @@ impl Transcript {
         };
         self.log.push(Item::Local(local), now_ms());
         self.sync();
-        self.own.next_run
+        id
+    }
+
+    /// Keeps an entry's key until `y` confirms it.
+    pub fn arm(&mut self, index: usize, button: Button, letter: char) {
+        self.own.armed = Some((index, button, letter));
+    }
+
+    /// The entry's key that waited for `y`, if any; it waits no more.
+    pub fn disarm(&mut self) -> Option<(usize, Button, char)> {
+        self.own.armed.take()
     }
 
     /// Run `id` ended with this output, or failed or was stopped with this error.

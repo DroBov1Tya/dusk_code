@@ -42,6 +42,7 @@ pub use tabs::{MAX_TABS, PLUS, Strip, Tab, TabHit, TabMove, TabTarget};
 pub(crate) use thread::approval::tests::batch as approval_batch;
 pub use thread::approval::{ApprovalHit, Asked};
 pub use thread::goal::{GoalButton, GoalHit, buttons as goal_buttons};
+pub use thread::offers::allow_runs;
 pub use thread::poll::{Poll, PollHit, PollTarget};
 pub use thread::queue::{QueueButton, QueueHit};
 pub use thread::requests::ChatAction;

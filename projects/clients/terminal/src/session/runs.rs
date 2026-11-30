@@ -41,6 +41,7 @@ pub fn start(client: &Client) -> mpsc::UnboundedReceiver<Done> {
             if RUNNER.set(runner).is_err() {
                 tracing::warn!("the runs' client was attached already");
             }
+            crate::app::allow_runs();
         }
         Err(error) => tracing::warn!("no client for runs: {error:#}"),
     }

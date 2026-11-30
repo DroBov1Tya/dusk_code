@@ -55,7 +55,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "Shift+Tab, then",
-        "f fork from the message, r run a shell block, s stop it, d skill diff, u undo",
+        "f fork from the message, r run a shell block, s stop it, d skill diff, u undo; y confirms",
     ),
     ("Ctrl+N", "new thread"),
     (
