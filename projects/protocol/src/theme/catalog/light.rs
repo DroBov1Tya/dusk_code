@@ -28,7 +28,7 @@ pub const GITHUB_LIGHT: Theme = Theme {
         type_name: "#953800",
         string: "#0a3069",
         number: "#0550ae",
-        comment: "#57606a",
+        comment: "#6e7781",
         operator: "#24292f",
     },
     terminal: [
