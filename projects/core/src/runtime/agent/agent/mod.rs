@@ -24,7 +24,10 @@ pub(crate) use turn::Admit;
 
 use super::Stop;
 use crate::plugins::Hooks;
-use crate::runtime::{ThreadEvent, model_choice::ModelChoice};
+use crate::runtime::{
+    ThreadEvent,
+    model_choice::{Choice, ModelChoice},
+};
 use crate::state::artifacts::ArtifactStore;
 use crate::{
     config::live::LiveConfig,
@@ -148,6 +151,27 @@ pub(super) fn insert_project(messages: &mut Vec<ChatMessage>, project: &str) {
         .position(|message| !matches!(message, ChatMessage::System(_)))
         .unwrap_or(messages.len());
     messages.insert(after_prompt, ChatMessage::System(project.to_owned()));
+}
+
+/// Says which model the thread runs on; without it a model guesses, often the vendor
+/// it learned the most about. It goes after the prompt and the project text: only a
+/// model switch changes it, and that drops the provider's cache anyway.
+pub(super) fn insert_identity(messages: &mut Vec<ChatMessage>, choice: &Choice) {
+    let after_prompt = messages
+        .iter()
+        .position(|message| !matches!(message, ChatMessage::System(_)))
+        .unwrap_or(messages.len());
+    messages.insert(after_prompt, ChatMessage::System(identity(choice)));
+}
+
+/// The line `insert_identity` sends.
+fn identity(choice: &Choice) -> String {
+    format!(
+        "You run on the model {} served by {}. Do not claim \
+         to be another model or to come from another vendor. When asked which model you \
+         are, answer from this line.",
+        choice.model.id, choice.provider_name
+    )
 }
 
 fn missing_tools(messages: &[ChatMessage], tools: &[ToolSpec]) -> Option<String> {

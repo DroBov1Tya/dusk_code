@@ -89,6 +89,12 @@ async fn choosing_a_model_in_one_chat_leaves_another_and_its_agents_on_theirs() 
         None,
         "the agent thinks from its own chat's effort"
     );
+    let asked = qwen.requests.lock().unwrap().concat();
+    assert!(
+        asked.iter().any(|message| matches!(message,
+            ChatMessage::System(text) if text.contains("the model fake served by qwen"))),
+        "the agent is told the model it runs on"
+    );
 
     // A chat started now takes the last chosen, and the first keeps Qwen all along.
     let third = runtime.new_thread("test", &cwd).await.unwrap();
