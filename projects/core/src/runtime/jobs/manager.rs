@@ -372,6 +372,22 @@ impl JobManager {
 
     pub async fn shutdown(&self) {
         let jobs: Vec<_> = self.live.lock().await.values().cloned().collect();
+        self.stop_and_wait(jobs).await;
+    }
+
+    /// Stops the jobs of the threads `owners`, before the threads are deleted, and waits
+    /// a while for them to end.
+    pub async fn stop_owned(&self, owners: &[String]) {
+        let live = self.live.lock().await;
+        let jobs: Vec<_> = (live.values())
+            .filter(|job| owners.contains(&job.owner))
+            .cloned()
+            .collect();
+        drop(live);
+        self.stop_and_wait(jobs).await;
+    }
+
+    async fn stop_and_wait(&self, jobs: Vec<Arc<RunningJob>>) {
         for job in &jobs {
             job.cancel.send_replace(true);
         }
@@ -391,7 +407,7 @@ impl JobManager {
             .await
             .is_err()
         {
-            warn!("background jobs did not finish saving during shutdown");
+            warn!("background jobs did not finish saving as they were stopped");
         }
     }
 }

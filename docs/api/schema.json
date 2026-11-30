@@ -3646,6 +3646,27 @@
       ],
       "type": "object"
     },
+    "KeptBranch": {
+      "description": "A worktree of a chat that is kept, since removing it would lose work.",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "dir": {
+          "type": "string"
+        },
+        "why": {
+          "description": "Why it stays, such as \"2 uncommitted files\" or \"3 commits not merged\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch",
+        "dir",
+        "why"
+      ],
+      "type": "object"
+    },
     "Kind": {
       "oneOf": [
         {
@@ -5335,6 +5356,27 @@
       ],
       "type": "object"
     },
+    "ProjectRemoval": {
+      "description": "What goes when a project is removed: its chats, with everything they hold. A branch\nwith work on it is kept, with its worktree, and named here.",
+      "properties": {
+        "chats": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kept": {
+          "items": {
+            "$ref": "#/$defs/KeptBranch"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chats",
+        "kept"
+      ],
+      "type": "object"
+    },
     "ProjectRequest": {
       "description": "Projects, and the git state and files of one. Git and files are read only inside\na saved project's folder.",
       "oneOf": [
@@ -5381,6 +5423,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "What removing the project would delete, for the client to ask about first.",
+          "properties": {
+            "Removal": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Removal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Deletes the project with its chats and everything they hold; a branch with work\non it is kept. The project's folder and repository are not touched.",
           "properties": {
             "Remove": {
               "properties": {
@@ -7654,6 +7718,18 @@
           },
           "required": [
             "Project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ProjectRemoval": {
+              "$ref": "#/$defs/ProjectRemoval"
+            }
+          },
+          "required": [
+            "ProjectRemoval"
           ],
           "type": "object"
         },

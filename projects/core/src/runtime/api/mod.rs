@@ -7,6 +7,7 @@ mod context;
 mod mcp;
 mod model;
 mod plugins;
+mod projects;
 mod providers;
 mod secrets;
 mod settings;

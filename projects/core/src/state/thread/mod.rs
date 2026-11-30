@@ -25,6 +25,7 @@ pub use conversation::{
 };
 pub use goal::{Goal, GoalCheck, GoalEvaluation, GoalStatus, GoalVerdict};
 pub use pulls::slim_pull;
+pub(crate) use threads::erase_chat;
 pub use threads::{MEMBER_SOURCE, Thread};
 pub use work::{
     BackgroundJob, CHECK_NOTE, CUT_OFF, CallPurpose, JobSummary, LastPrompt, ModelCall,

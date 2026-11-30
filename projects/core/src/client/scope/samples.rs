@@ -341,6 +341,7 @@ fn projects() -> Vec<P> {
             description: word(),
             dir: "/".into(),
         },
+        P::Removal { id: word() },
         P::Remove { id: word() },
         P::Git { id: word() },
         P::Diff {

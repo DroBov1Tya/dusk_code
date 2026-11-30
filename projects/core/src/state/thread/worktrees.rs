@@ -87,6 +87,24 @@ impl State {
             .collect()
     }
 
+    /// The worktrees the threads `ids` work in or made.
+    pub async fn worktrees_of(&self, ids: &[String]) -> Result<Vec<ThreadWorktree>> {
+        let ids = serde_json::to_string(ids).context("list the threads")?;
+        sqlx::query(
+            "SELECT * FROM thread_worktrees
+             WHERE thread_id IN (SELECT value FROM json_each(?1))
+                OR made_by IN (SELECT value FROM json_each(?1))
+             ORDER BY created_at, dir",
+        )
+        .bind(ids)
+        .fetch_all(&self.pool)
+        .await
+        .context("read the threads' worktrees")?
+        .into_iter()
+        .map(decode)
+        .collect()
+    }
+
     /// The worktree at `dir` goes to `thread_id`, as when a team task that has one is
     /// given to its next member; it counts as made by that thread.
     pub async fn move_thread_worktree(&self, dir: &str, thread_id: &str) -> Result<()> {
