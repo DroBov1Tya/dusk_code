@@ -1769,6 +1769,8 @@ fn fake_jobs(ws: &mut Workspace, open: bool, cx: &mut Context<Workspace>) {
             true,
         ),
     ];
+    // A home without a provider would show the welcome over the chat.
+    ws.welcome.page = None;
     ws.job_open = open.then(|| {
         (
             "job-2".to_owned(),
