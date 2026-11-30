@@ -209,43 +209,59 @@ fn roles(theme: &Theme) -> [Color; 15] {
     ]
 }
 
-/// The terminal shows 24-bit colour, as it says in `COLORTERM`; read once.
+/// The terminal shows 24-bit colour; read once. `DUSKCODE_COLORS` decides by hand
+/// (`truecolor` or `24bit`, or `256`); else `COLORTERM` says so, or a `TERM` such as
+/// `xterm-direct` or `xterm-truecolor`.
 fn truecolor() -> bool {
     static TRUECOLOR: OnceLock<bool> = OnceLock::new();
     *TRUECOLOR.get_or_init(|| {
-        std::env::var("COLORTERM")
-            .is_ok_and(|value| matches!(value.as_str(), "truecolor" | "24bit"))
+        let var = |name: &str| std::env::var(name).ok();
+        says_truecolor(
+            var("DUSKCODE_COLORS").as_deref(),
+            var("COLORTERM").as_deref(),
+            var("TERM").as_deref(),
+        )
     })
 }
 
+fn says_truecolor(chosen: Option<&str>, colorterm: Option<&str>, term: Option<&str>) -> bool {
+    let full = |value: &str| matches!(value, "truecolor" | "24bit");
+    if let Some(chosen) = chosen.filter(|value| !value.is_empty()) {
+        return full(chosen);
+    }
+    colorterm.is_some_and(full)
+        || term.is_some_and(|term| {
+            ["truecolor", "24bit", "direct"]
+                .iter()
+                .any(|word| term.contains(word))
+        })
+}
+
 /// Puts the theme `id` on a drawn frame, and brings its colours to the 256 of the xterm
-/// palette on a terminal without 24-bit colour. The default theme is the look above, so
-/// it changes nothing on a terminal that has it. With `NO_COLOR` nothing is painted.
+/// palette on a terminal without 24-bit colour. The default theme is the look above and
+/// is left as it is, whatever the terminal says it shows: many that show 24-bit colour do
+/// not say so, over ssh or in tmux. With `NO_COLOR` nothing is painted.
 pub fn recolor(buffer: &mut Buffer, id: &str) {
     if no_color() {
         return;
     }
     let theme = themes::find(id);
-    let worn = (theme.id != themes::DEFAULT).then(|| (roles(theme), theme));
-    let full = truecolor();
-    if worn.is_none() && full {
+    if theme.id == themes::DEFAULT {
         return;
     }
-    let shade = |color: Color, own: Option<Color>| -> Color {
-        let color = match (&worn, color) {
-            (Some(_), Color::Reset) => own.unwrap_or(color),
-            (Some((roles, _)), color) => ROLES
+    let roles = roles(theme);
+    let full = truecolor();
+    let shade = |color: Color, own: Color| -> Color {
+        let color = match color {
+            Color::Reset => own,
+            color => ROLES
                 .iter()
                 .position(|role| *role == color)
                 .map_or(color, |at| roles[at]),
-            (None, color) => color,
         };
         if full { color } else { indexed(color) }
     };
-    let (text, page) = match &worn {
-        Some((_, theme)) => (Some(rgb(theme.foreground)), Some(rgb(theme.background))),
-        None => (None, None),
-    };
+    let (text, page) = (rgb(theme.foreground), rgb(theme.background));
     for cell in &mut buffer.content {
         cell.fg = shade(cell.fg, text);
         cell.bg = shade(cell.bg, page);
@@ -299,6 +315,27 @@ mod tests {
         assert!(same(buffer.content[0].fg, expect(github.accent)));
         assert!(same(buffer.content[1].fg, expect(github.foreground)));
         assert!(same(buffer.content[0].bg, expect(github.background)));
+    }
+
+    #[test]
+    fn the_default_is_left_as_drawn() {
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buffer.content[0].fg = ACCENT;
+        recolor(&mut buffer, dusk_protocol::theme::DEFAULT);
+        assert_eq!(buffer.content[0].fg, ACCENT);
+        assert_eq!(buffer.content[0].bg, Color::Reset);
+    }
+
+    #[test]
+    fn truecolor_is_told_by_hand_or_by_the_terminal() {
+        use super::says_truecolor as says;
+        assert!(says(None, Some("truecolor"), None));
+        assert!(says(None, Some("24bit"), Some("xterm-256color")));
+        assert!(says(None, None, Some("xterm-direct")));
+        assert!(says(Some("truecolor"), None, Some("screen")));
+        assert!(!says(Some("256"), Some("truecolor"), None));
+        assert!(!says(None, None, Some("xterm-256color")));
+        assert!(!says(None, None, None));
     }
 
     #[test]
