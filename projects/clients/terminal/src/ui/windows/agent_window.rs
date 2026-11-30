@@ -62,7 +62,10 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         ]))
         .title_bottom(
             Line::from(Span::styled(
-                " drag copies  Ctrl+C copy  wheel/PgUp/PgDn scroll  click opens  Ctrl+R thinking  s stop  esc close ",
+                match card.is_some_and(|card| !card.is_working()) {
+                    true => " drag copies  Ctrl+C copy  wheel/PgUp/PgDn scroll  click opens  Ctrl+R thinking  x clear  esc close ",
+                    false => " drag copies  Ctrl+C copy  wheel/PgUp/PgDn scroll  click opens  Ctrl+R thinking  s stop  esc close ",
+                },
                 fg(TEXT_SOFT),
             ))
             .right_aligned(),

@@ -226,6 +226,43 @@ mod tests {
         app.work_key(KeyEvent::from(code))
     }
 
+    /// `x` clears only the finished agent whose window is open, and closes it; one at
+    /// work stays.
+    #[test]
+    fn x_clears_one_finished_agent() {
+        use crate::app::{AgentWindow, Transcript};
+        let mut app = test_app();
+        for id in ["a", "b", "c"] {
+            app.start_subagent(
+                id.into(),
+                "coder".into(),
+                "work".into(),
+                (None, None),
+                None,
+                None,
+            );
+        }
+        app.subagents[0].finished_at = Some(1);
+        app.subagents[2].finished_at = Some(1);
+        let open = |app: &mut crate::app::App, id: &str| {
+            let window = AgentWindow::new(id.into(), None, Transcript::default());
+            app.panel = Some(Panel::Agent(window));
+            app.agent_window_key(KeyEvent::from(KeyCode::Char('x')))
+        };
+        assert!(matches!(open(&mut app, "b"), Action::None));
+        let Action::ClearAgents(gone) = open(&mut app, "a") else {
+            panic!("x clears a finished agent");
+        };
+        assert_eq!(gone, ["a"]);
+        assert!(app.panel.is_none());
+        let left: Vec<_> = app
+            .subagents
+            .iter()
+            .map(|view| view.thread_id.as_str())
+            .collect();
+        assert_eq!(left, ["b", "c"]);
+    }
+
     /// Confirm and retry act on the chosen task only, and only after `y`; any other key
     /// answers no.
     #[test]
