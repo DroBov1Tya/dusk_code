@@ -692,6 +692,7 @@ fn act(
             cx.notify();
         }
         "fake" if value == "pulls" => fake_pulls(ws, cx),
+        "fake" if value == "chat-pulls" => fake_chat_pulls(ws, cx),
         "fake" if value == "unread" => fake_unread(ws, cx),
         // The shown chat works on a branch of its own in a worktree.
         "fake" if value == "branch" => {
@@ -1420,6 +1421,88 @@ fn fake_unread(ws: &mut Workspace, cx: &mut Context<Workspace>) {
     cx.notify();
 }
 
+/// `fake=chat-pulls`: a chat of the chosen project, first in its list, with the three pull
+/// requests its agent made, one merged, one open and one closed, and a fourth seen made
+/// whose state no forge told yet (`hover=` on the icon shows their card).
+fn fake_chat_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
+    use dusk_protocol::project::{Checks, PullState, PullStatus, ThreadPull};
+    let Some(project) = ws.selected_project().cloned() else {
+        eprintln!("fake=chat-pulls needs a project: project=N first");
+        return;
+    };
+    let repository = "example/repo";
+    let url = |number: u64| format!("https://github.com/{repository}/pull/{number}");
+    let kept = |number: u64, title: &str, state, added, removed| ThreadPull {
+        repository: repository.to_owned(),
+        number,
+        url: url(number),
+        pull: Some(PullStatus {
+            number,
+            title: title.to_owned(),
+            state,
+            branch: "agent/chat-pulls".to_owned(),
+            author: "octo-dev".to_owned(),
+            created: None,
+            updated: None,
+            added,
+            removed,
+            files: Some(4),
+            url: url(number),
+            checks_url: String::new(),
+            checks: Checks::default(),
+        }),
+    };
+    let pulls = vec![
+        kept(
+            31,
+            "Keep pull requests an agent made for its chat",
+            PullState::Merged,
+            412,
+            37,
+        ),
+        kept(
+            34,
+            "Show the state of a pull request not read yet",
+            PullState::Open,
+            128,
+            9,
+        ),
+        kept(
+            33,
+            "Try a forge client in the core",
+            PullState::Closed,
+            905,
+            0,
+        ),
+        ThreadPull {
+            repository: repository.to_owned(),
+            number: 36,
+            pull: None,
+            url: url(36),
+        },
+    ];
+    ws.threads.insert(
+        0,
+        dusk_protocol::thread::Thread {
+            id: "fake-chat-pulls".to_owned(),
+            source: "gui".to_owned(),
+            created_at: 0,
+            title: Some("Detect the pull requests of a chat".to_owned()),
+            active_at: 0,
+            parent_thread_id: None,
+            agent: None,
+            name: None,
+            project: Some(project.dir.to_string_lossy().into_owned()),
+            temporary: false,
+            owner: None,
+            unread: false,
+            pulls,
+            branch: None,
+        },
+    );
+    cx.notify();
+}
+
 fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
     use dusk_protocol::project::{
         Check, CheckStage, CheckState, Checks, DiffStat, PullState, PullStatus, RepositoryStatus,
@@ -1519,6 +1602,7 @@ fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
         repository: "example/repo".to_owned(),
         number,
         pull: Some(pull(number, title, state, checks)),
+        url: format!("https://github.com/example/repo/pull/{number}"),
     };
     let chat_pulls = vec![
         kept(7, "Bump parking_lot", PullState::Closed, Checks::default()),
@@ -1562,6 +1646,7 @@ fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
             repository: "example/repo".to_owned(),
             number: 23,
             pull: None,
+            url: "https://github.com/example/repo/pull/23".to_owned(),
         },
     ];
     ws.repository = Some(RepositoryStatus {

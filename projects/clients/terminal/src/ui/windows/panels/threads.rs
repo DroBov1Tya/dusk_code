@@ -23,6 +23,8 @@ use dusk_protocol::thread::{age_words, ago_words, labelled};
 
 /// What marks a chat with something unread.
 const UNREAD: char = '\u{2022}';
+/// What marks a chat's own pull requests, before their count.
+pub const PULL_MARK: char = '\u{2442}';
 /// Messages shown at the end of a preview, after the one the thread began with.
 pub const PREVIEW_LAST: usize = 4;
 pub const PREVIEW_USER_LINES: usize = 3;
@@ -211,8 +213,15 @@ pub fn threads(list: &ThreadList, current: Option<&str>) -> Vec<Line<'static>> {
                 Some(title) => Span::raw(title.clone()),
                 None => Span::styled("no messages", thought()),
             };
-            let age = Span::styled(age_words(now - thread.active_at), dim());
-            selectable(vec![mark, title], age, row == list.selected)
+            let mut age = age_words(now - thread.active_at);
+            if !thread.pulls.is_empty() {
+                age = format!("{PULL_MARK}{} {DOT} {age}", thread.pulls.len());
+            }
+            selectable(
+                vec![mark, title],
+                Span::styled(age, dim()),
+                row == list.selected,
+            )
         })
         .collect()
 }

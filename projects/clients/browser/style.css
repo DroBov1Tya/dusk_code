@@ -1191,6 +1191,20 @@ a.pr-chip:hover { background: color-mix(in srgb, var(--accent) 12%, var(--raised
 .pr-card { display: none; position: absolute; left: 0; top: calc(100% + 6px); width: 300px; padding: var(--s3); flex-direction: column; gap: var(--s1); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); font-size: 13px; line-height: 1.4; z-index: 5; white-space: normal; }
 a.pr-chip:hover .pr-card, a.pr-chip:focus-visible .pr-card { display: flex; animation: rise var(--t-open) var(--ease); }
 
+/* A chat's own pull requests beside its title: a count, its card on hover. */
+.chat-pulls { position: relative; display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 0 4px; color: var(--muted); font-size: 12px; cursor: default; }
+.chat-pulls .glyph { width: 12px; height: 12px; }
+.chat-pulls-card { position: fixed; z-index: 20; width: 320px; max-height: 360px; overflow-y: auto; padding: var(--s2); display: flex; flex-direction: column; gap: var(--s1); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); font-size: 13px; line-height: 1.4; animation: rise var(--t-open) var(--ease); }
+.chat-pulls-card > .muted { padding: 0 6px; font-size: 12px; }
+.chat-pulls-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.chat-pulls-card a { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 6px; color: var(--fg); text-decoration: none; }
+.chat-pulls-card a[href]:hover { background: var(--raised); }
+.chat-pull-facts { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
+.chat-pull-facts .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-pull-facts .add { color: var(--good); } .chat-pull-facts .del { color: var(--bad); }
+.chat-pull-state { flex: none; font-weight: 500; color: var(--muted); }
+.chat-pull-state.open { color: var(--good); } .chat-pull-state.merged { color: var(--accent); }
+
 /* A skill an agent changed: one row under its step, with the diff and Undo. */
 .skill-change { padding: 4px 12px 6px 20px; border-top: 1px solid var(--line); font-size: 13px; }
 .skill-change-head { display: flex; gap: 10px; align-items: center; }

@@ -12327,7 +12327,7 @@
       ]
     },
     "ThreadPull": {
-      "description": "A pull request of a chat: one a message in it links. Kept once merged or closed.",
+      "description": "A pull request of a chat: one a message, a tool result or an agent of it links, or one\nmade from the branch it works on. Kept once merged or closed.",
       "properties": {
         "number": {
           "format": "uint64",
@@ -12343,10 +12343,15 @@
               "type": "null"
             }
           ],
-          "description": "The pull request as the core last read it; `None` until the first read."
+          "description": "The pull request as the core last read it; `None` until the first read, when its\nstate is unknown: one the forge said it has no such is not listed."
         },
         "repository": {
           "description": "As the forge names it, such as `owner/repo`.",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "description": "Its page, known before a read; empty when the core kept none (an older row).",
           "type": "string"
         }
       },

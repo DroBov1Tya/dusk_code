@@ -181,6 +181,7 @@ fn ChatRow(thread: Thread) -> impl IntoView {
                 on:click=move |_| app.open_chat(open_id.clone())>
                 {title}
             </button>
+            <super::chat_pulls::ChatPulls id=thread.id.clone() />
             <Show when=working><span class="spinner" title="working"></span></Show>
             <Show when=lit><span class="unread-dot" title="unread"></span></Show>
             <button class="icon hover" title="Delete chat" aria-label="Delete chat" on:click=move |_| {

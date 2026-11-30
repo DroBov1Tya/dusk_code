@@ -138,6 +138,7 @@ impl App {
             ThreadEvent::Pins(pins) => self.pins = pins,
             ThreadEvent::AgentsCleared(agents) => self.agents_cleared(agents),
             ThreadEvent::Branch(branch) => self.branch = branch,
+            ThreadEvent::Pulls(pulls) => self.pulls = pulls,
             ThreadEvent::CompactionStarted => {
                 self.compacting = true;
                 self.activity = Activity::Compacting;

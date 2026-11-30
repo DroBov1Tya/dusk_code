@@ -54,8 +54,14 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             Some(title) => Span::styled(wrap::clip(title, room), ratatui::style::Style::new()),
             None => Span::styled(wrap::clip("new thread", room), thought()),
         };
-        let left = room.saturating_sub(title.width());
+        let mut left = room.saturating_sub(title.width());
         spans.push(title);
+        // The chat's own pull requests: their count; /overview lists them.
+        if !app.pulls.is_empty() && left > 6 {
+            let mark = format!("  \u{2442}{}", app.pulls.len());
+            left = left.saturating_sub(mark.width());
+            spans.push(Span::styled(mark, fg(TEXT_MUTED)));
+        }
         // The first pin, as plain text the core cut: `/pins` lists them all.
         if let Some(first) = app.pins.first().filter(|_| left > 16) {
             let pinned = format!("  pinned {}  {}", app.pins.len(), first.excerpt);
