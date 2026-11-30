@@ -7,8 +7,8 @@ use dusk_protocol::{
     thread::{GoalCheck, LogEntry, Task, TaskDuty, TaskMerge, TaskStatus},
 };
 
-/// Log entries one page holds.
-pub const LOG_PAGE: u32 = 50;
+/// Log entries one page holds: the protocol's page, as the desktop reads it.
+pub const LOG_PAGE: u32 = dusk_protocol::thread::EVENTS_PAGE;
 
 pub enum WorkPanel {
     Tasks(TaskList),

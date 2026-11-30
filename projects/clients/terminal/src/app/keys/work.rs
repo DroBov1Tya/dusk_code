@@ -64,6 +64,8 @@ impl App {
         match &mut **panel {
             WorkPanel::Tasks(list) => {
                 let tasks = work_tasks(&self.tasks);
+                // The plan may have shrunk under events; the chosen row is the last.
+                list.selected = list.selected.min(tasks.len().saturating_sub(1));
                 let chosen = tasks.get(list.selected).map(|(_, task)| *task);
                 // A question takes the next key: `y` does it, anything else answers no.
                 if let Some(asked) = list.asking.take() {
@@ -118,6 +120,7 @@ impl App {
             },
             WorkPanel::Pulls(list) => {
                 let pulls = listed(&self.pulls);
+                list.selected = list.selected.min(pulls.len().saturating_sub(1));
                 let chosen = pulls.get(list.selected).copied();
                 match key.code {
                     KeyCode::Esc | KeyCode::Char('q') => self.panel = None,
@@ -292,6 +295,14 @@ mod tests {
         press(&mut app, KeyCode::Char('r'));
         let Action::RetryTasks(ids) = press(&mut app, KeyCode::Char('y')) else {
             panic!("y retries");
+        };
+        assert_eq!(ids, ["b"]);
+        // The plan shrank under the chosen row: the last row is the one keys act on.
+        press(&mut app, KeyCode::Down);
+        app.tasks.truncate(2);
+        press(&mut app, KeyCode::Char('r'));
+        let Action::RetryTasks(ids) = press(&mut app, KeyCode::Char('y')) else {
+            panic!("the last row is chosen");
         };
         assert_eq!(ids, ["b"]);
     }
