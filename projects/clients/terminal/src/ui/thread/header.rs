@@ -3,7 +3,7 @@
 
 use super::{
     theme::{
-        ACCENT, BULLET, DOT, DUSK, FAILED, HAIRLINE, NEGATIVE, POSITIVE, RAISED, SUN_GLYPH,
+        ACCENT, BULLET, DOT, DUSK, FAILED, HAIRLINE, NEGATIVE, POSITIVE, SELECTED, SUN_GLYPH,
         SURFACE, TEXT, TEXT_MUTED, TEXT_SOFT, WARNING, bold, fg, thought,
     },
     wrap,
@@ -40,14 +40,15 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         )
     };
     let mut brand_width: usize = brand.iter().map(|span| span.content.as_ref().width()).sum();
-    // Tabs keep the line: the name goes first, then the effort, when they would not fit.
+    // Tabs keep the line: the name goes first when it would leave them no titles, then
+    // the effort when they would not fit at all.
     if count > 1 {
-        let need = Strip::least(count) as usize;
-        if (area.width as usize) < need + effort.width() + brand_width {
+        let titled = Strip::titled_width(count) as usize;
+        if (area.width as usize) < titled + effort.width() + brand_width {
             brand.clear();
             brand_width = 0;
         }
-        if (area.width as usize) < need + effort.width() {
+        if (area.width as usize) < Strip::least(count) as usize + effort.width() {
             effort.clear();
         }
     }
@@ -163,7 +164,7 @@ fn tabs(frame: &mut Frame, app: &mut App, area: Rect) {
             spans.push(Span::raw(" ".repeat(width - 6)));
         }
         spans.push(Span::styled(format!(" {CLOSE_MARK} "), close));
-        let background = if shown { RAISED } else { SURFACE };
+        let background = if shown { SELECTED } else { SURFACE };
         let line = Line::from(spans).style(Style::new().bg(background));
         let cell = Rect {
             x: left,
@@ -188,4 +189,121 @@ fn draw_plus(frame: &mut Frame, left: u16, row: u16, open: bool) {
         height: 1,
     };
     frame.render_widget(Paragraph::new(Span::styled(" + ", style)), area);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::{Activity, TabTarget, test_app};
+    use ratatui::{Terminal, backend::TestBackend};
+
+    /// The top line drawn `width` columns wide, with the app's hits from that frame.
+    fn top_line(app: &mut App, width: u16) -> String {
+        drawn(app, width)
+            .iter()
+            .map(|cell| cell.symbol().to_owned())
+            .collect()
+    }
+
+    fn drawn(app: &mut App, width: u16) -> Vec<ratatui::buffer::Cell> {
+        let mut terminal = Terminal::new(TestBackend::new(width, 1)).expect("a test terminal");
+        terminal
+            .draw(|frame| draw(frame, frame.area(), app))
+            .expect("drawn");
+        terminal.backend().buffer().content().to_vec()
+    }
+
+    /// The line as HTML with its colours, to look at in a browser.
+    fn html(app: &mut App, width: u16) -> String {
+        let color = |color: ratatui::style::Color, default: &str| match color {
+            ratatui::style::Color::Rgb(r, g, b) => format!("#{r:02x}{g:02x}{b:02x}"),
+            _ => default.to_owned(),
+        };
+        let mut line = String::from("<div>");
+        for cell in drawn(app, width) {
+            line.push_str(&format!(
+                "<span style=\"color:{};background:{}\">{}</span>",
+                color(cell.fg, "#e6e8ee"),
+                color(cell.bg, "#0b0d12"),
+                cell.symbol().replace(' ', "&nbsp;")
+            ));
+        }
+        line + "</div>"
+    }
+
+    fn three_tabs() -> App {
+        let mut app = test_app();
+        app.sidebar_visible = true;
+        app.title = Some("fix the login form".into());
+        app.thread_id = Some("a".into());
+        app.new_tab();
+        app.title = Some("a very long name for a chat about the release".into());
+        app.thread_id = Some("b".into());
+        app.activity = Activity::Thinking;
+        app.new_tab();
+        app
+    }
+
+    /// Each close mark the strip draws is where a click closes that tab, and the `+` is
+    /// where a click opens one.
+    #[test]
+    fn the_close_marks_and_plus_are_drawn_where_clicks_reach_them() {
+        let mut app = three_tabs();
+        let line = top_line(&mut app, 100);
+        let columns: Vec<&str> = (0..100)
+            .map(|x| &line[line.char_indices().nth(x).map_or(0, |(at, _)| at)..])
+            .collect();
+        let glyph = |x: u16| columns[x as usize].chars().next();
+        let closes: Vec<u16> = (0..100).filter(|&x| glyph(x) == Some('\u{00D7}')).collect();
+        assert_eq!(closes.len(), 3, "{line}");
+        for (place, &x) in closes.iter().enumerate() {
+            assert_eq!(app.tab_at(x, 0), Some(TabTarget::Close(place)), "{line}");
+        }
+        let plus = (0..100).find(|&x| glyph(x) == Some('+')).expect("a +");
+        assert_eq!(app.tab_at(plus, 0), Some(TabTarget::New));
+        assert!(line.contains("1   fix the login form"), "{line}");
+        assert!(line.contains("3   new thread"), "{line}");
+
+        // Narrow, the tabs keep their number and close mark only.
+        let line = top_line(&mut app, 30);
+        assert_eq!(line.matches('\u{00D7}').count(), 3, "{line}");
+        assert!(!line.contains("login"), "{line}");
+    }
+
+    /// The strip as it looks, for the screenshots: `DUSK_TAB_SHOTS=dir cargo test`.
+    #[test]
+    fn shots() {
+        let Some(dir) = std::env::var_os("DUSK_TAB_SHOTS") else {
+            return;
+        };
+        let dir = std::path::PathBuf::from(dir);
+        let mut app = three_tabs();
+        app.tabs[0].unseen = true;
+        let mut text = String::new();
+        let mut page = String::from("<body style=\"background:#0b0d12;font:14px monospace\">");
+        let mut shot = |app: &mut App, width: u16, what: &str| {
+            text.push_str(&format!(
+                "{width} columns, {what}\n{}\n\n",
+                top_line(app, width)
+            ));
+            page.push_str(&format!(
+                "<p style=\"color:#888\">{width} columns, {what}</p>"
+            ));
+            page.push_str(&html(app, width));
+        };
+        for width in [120, 80, 50, 34] {
+            shot(&mut app, width, "3 tabs, the third shown");
+        }
+        app.new_tab();
+        app.new_tab();
+        app.go_tab(1);
+        for width in [120, 60, 40] {
+            shot(&mut app, width, "5 tabs, the second shown");
+        }
+        let mut single = test_app();
+        single.title = Some("one chat".into());
+        shot(&mut single, 100, "a single tab");
+        std::fs::write(dir.join("top-line.txt"), text).expect("written");
+        std::fs::write(dir.join("top-line.html"), page).expect("written");
+    }
 }

@@ -47,6 +47,11 @@ impl Strip {
         count as u16 * (NARROWEST + GAP) + PLUS
     }
 
+    /// The columns `count` tabs and the `+` need to show their titles.
+    pub fn titled_width(count: usize) -> u16 {
+        count as u16 * (NARROW + GAP) + PLUS
+    }
+
     /// `count` tabs from column `left` in `room` columns. A tab that does not fit whole
     /// is left off; the keys still reach it.
     pub fn new(left: u16, room: u16, count: usize) -> Self {
