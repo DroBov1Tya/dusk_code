@@ -14,7 +14,7 @@ use dusk_protocol::{
 };
 use tracing::warn;
 
-use super::{allow, branch, critic, dispatch, events, gate, lead_lines};
+use super::{allow, branch, critic, delivery, dispatch, events, gate, lead_lines};
 use crate::{
     runtime::{Launcher, agent::Input},
     state::{
@@ -73,7 +73,9 @@ async fn end_for(
     for task in &returned {
         events::task(launcher, lead, task).await;
     }
-    let kept = branch::wind_down(launcher, lead).await;
+    let mut kept = branch::wind_down(launcher, lead).await;
+    // The team branch is offered to the user once, with where its work is.
+    kept.push_str(&delivery::offer(launcher, lead).await);
     events::team(launcher, lead, now, true).await;
     tell(launcher, &run, why, kind, &kept, now).await;
     Ok(returned)

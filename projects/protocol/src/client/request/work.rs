@@ -143,4 +143,11 @@ pub enum WorkRequest {
         thread_id: String,
         at_once: u32,
     },
+    /// Answers the ended team's one question: `approve` merges its team branch into the
+    /// user's branch, else the branch is kept as it is. Answers with `Response::Done`;
+    /// the team's event says how it went.
+    DeliverTeam {
+        thread_id: String,
+        approve: bool,
+    },
 }

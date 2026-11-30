@@ -18,6 +18,7 @@ mod error;
 mod files;
 mod graph;
 mod plan;
+mod queue;
 mod view;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -32,13 +33,14 @@ pub use dusk_protocol::thread::Task;
 pub use duties::Duty;
 pub use error::{PlanError, Unclaimable, short_task_id};
 pub use files::{TaskFiles, overlaps};
-pub(super) use graph::root_of;
+pub(super) use graph::{plan_of, root_of};
 pub use plan::{
     BlockedOn, LEASE_MS, MAX_ATTEMPTS, MAX_DEPENDENCIES, MAX_FILES, MAX_GOAL, MAX_NOTE,
     MAX_OPEN_TASKS, MAX_RESULT, MAX_REWORKS, MAX_TASKS_AN_ADD, NewTask, PlanStatus, PlanTask,
     TaskEdit, WaitsOn,
 };
 use plan::{decode, select_tasks};
+pub use queue::{QueueStep, SentBack, queued};
 
 /// What an ID the agent gave turned out to be.
 enum Found {

@@ -21,8 +21,10 @@ pub use tasks::{
     PlanError, PlanStatus, PlanTask, Task, TaskEdit, TaskFiles, Unclaimable, WaitsOn, current_wave,
     overlaps, short_task_id, waves,
 };
+pub use tasks::{QueueStep, SentBack, queued};
 pub use teams::{
-    TeamAsk, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding, member_summary,
+    TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
+    member_summary,
 };
 pub use tokens::{CallPurpose, LastPrompt, ModelCall};
 pub use turns::{Turn, TurnAnswer, TurnOutcome, TurnStatus};

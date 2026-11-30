@@ -607,16 +607,17 @@ impl State {
             && found.merge != Some(TaskMerge::Merged)
             && by != PassedBy::Merge;
         let update = match unmerged {
+            // It enters the team's merge queue at the back.
             true => {
                 "UPDATE tasks SET waits_on = 'merge', merge = 'waiting', merge_note = '',
-                     updated_at = ?
-                 WHERE task_id = ? AND thread_id = ? AND status = 'review'"
+                     queue_step = NULL, updated_at = ?1, queued_at = ?1
+                 WHERE task_id = ?2 AND thread_id = ?3 AND status = 'review'"
             }
             false => {
                 "UPDATE tasks SET status = 'done', done = 1, waits_on = NULL,
                      merge = CASE WHEN branch IS NULL THEN merge ELSE 'merged' END,
-                     merge_note = '', updated_at = ?
-                 WHERE task_id = ? AND thread_id = ? AND status = 'review'"
+                     merge_note = '', queue_step = NULL, queue_gate = 0, updated_at = ?1
+                 WHERE task_id = ?2 AND thread_id = ?3 AND status = 'review'"
             }
         };
         let moved = sqlx::query(update)
@@ -648,7 +649,8 @@ impl State {
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
-            "UPDATE tasks SET waits_on = 'lead', merge = ?, merge_note = ?, updated_at = ?
+            "UPDATE tasks SET waits_on = 'lead', merge = ?, merge_note = ?, queue_step = NULL,
+                 updated_at = ?
              WHERE task_id = ? AND thread_id = ? AND status = 'review' AND waits_on = 'merge'",
         )
         .bind(merge.name())
@@ -868,7 +870,11 @@ async fn release(
 }
 
 /// Commits and answers with the task as it is now.
-async fn finish(mut transaction: Tx<'_>, root: &str, task_id: &str) -> Result<PlanTask, PlanError> {
+pub(super) async fn finish(
+    mut transaction: Tx<'_>,
+    root: &str,
+    task_id: &str,
+) -> Result<PlanTask, PlanError> {
     let task = load(&mut transaction, root, task_id).await?;
     transaction.commit().await?;
     Ok(task)
@@ -889,7 +895,7 @@ async fn finish_all(
 
 /// Why a move matched no row: the task is another thread's, or its status has no such
 /// move. The transaction is dropped by the caller, so nothing it wrote stays.
-async fn refusal(
+pub(super) async fn refusal(
     transaction: &mut Tx<'_>,
     root: &str,
     task_id: &str,

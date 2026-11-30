@@ -168,7 +168,8 @@ fn work(request: &Work) -> Access<'_> {
         | Work::RemoveOldPlans { thread_id }
         | Work::ConfirmTask { thread_id, .. }
         | Work::RetryTask { thread_id, .. }
-        | Work::StopTeam { thread_id } => of(Area::ThreadWrite, thread_id),
+        | Work::StopTeam { thread_id }
+        | Work::DeliverTeam { thread_id, .. } => of(Area::ThreadWrite, thread_id),
         // How many members work at once, a setting of the team, so it sits with the approval
         // mode.
         Work::SetTeamAtOnce { thread_id, .. } => of(Area::ThreadApprovals, thread_id),

@@ -18,8 +18,7 @@ use super::{
 pub async fn add(project: &Project, branch: &str, base: Option<&str>) -> Result<GitOutcome> {
     let branch = check::branch(branch)?;
     let base = base.map(check::branch).transpose()?;
-    let top = git(&project.dir, &["rev-parse", "--show-toplevel"]).await?;
-    let path = place(Path::new(top.trim()), branch)?;
+    let path = place(&main_top(&project.dir).await?, branch)?;
     ensure!(!path.exists(), "{} is already there", path.display());
     let path = path.to_str().context("the folder is not valid UTF-8")?;
     let exists = info(project).await?.branches.iter().any(|b| b == branch);
@@ -85,6 +84,24 @@ pub async fn remove(project: &Project, path: &Path) -> Result<GitOutcome> {
         message: output.message(),
         conflicts: Vec::new(),
     })
+}
+
+/// The top of the repository's main checkout, also when `dir` is in another worktree,
+/// so every worktree goes beside the repository and none inside the place of another.
+async fn main_top(dir: &Path) -> Result<PathBuf> {
+    let common = git(
+        dir,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )
+    .await?;
+    let common = Path::new(common.trim());
+    if common.file_name().is_some_and(|name| name == ".git")
+        && let Some(top) = common.parent()
+    {
+        return Ok(top.to_owned());
+    }
+    let top = git(dir, &["rev-parse", "--show-toplevel"]).await?;
+    Ok(PathBuf::from(top.trim()))
 }
 
 /// `<parent>/<name>-worktrees/<branch with / as ->`: beside the repository, never in it.

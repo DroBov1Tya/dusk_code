@@ -326,7 +326,7 @@ async fn ready_for_merge(origin: &Path, base: &str) -> Result<()> {
 
 /// The error of a merge into `origin` that did not finish, with whether the folder is
 /// left mid-merge: one is aborted when it can be, and said plainly when it cannot.
-pub(crate) async fn merge_failed(origin: &Path, error: anyhow::Error) -> anyhow::Error {
+async fn merge_failed(origin: &Path, error: anyhow::Error) -> anyhow::Error {
     if !git::merging(origin).await {
         return error.context(format!(
             "the merge failed; {} is not mid-merge",

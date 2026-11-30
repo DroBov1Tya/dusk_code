@@ -227,9 +227,13 @@ pub(super) async fn blocked(launcher: &Launcher, lead: &str, member: &Thread, ta
 }
 
 pub(super) fn merge_line(folded: &str, task: &PlanTask, who: &str, why: &str) -> String {
-    let head = format!("{folded}{} passed but is not merged: ", named(task, who));
-    let tail = ". Accept it with tasks review to merge again, reject it with text to have \
-                it resolve the conflict, or fail and skip it to keep its branch unmerged.";
+    let head = format!(
+        "{folded}{} passed but did not land on the team branch: ",
+        named(task, who)
+    );
+    let tail = ". Accept it with tasks review to put it back in the merge queue, reject it \
+                with text to have its member resolve it, or fail and skip it to keep its \
+                branch unmerged.";
     line(&head, &quoted(why, MAX_QUOTED), tail)
 }
 

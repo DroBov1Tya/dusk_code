@@ -138,3 +138,74 @@ pub async fn names(dir: &Path) -> Result<Vec<String>> {
     .await?;
     Ok(names.lines().map(str::to_owned).collect())
 }
+
+/// Whether `branch` merges into `base` without a conflict, worked out in the object store
+/// only: no checkout, index or file is touched. `None` when this git cannot tell
+/// (`merge-tree --write-tree` came with git 2.38).
+pub async fn merges_cleanly(dir: &Path, base: &str, branch: &str) -> Result<Option<bool>> {
+    let base = check::branch(base)?;
+    let branch = check::branch(branch)?;
+    let output = run(
+        dir,
+        &[
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            "--end-of-options",
+            base,
+            branch,
+        ],
+        LOCAL,
+    )
+    .await?;
+    Ok(match output.code {
+        Some(0) => Some(true),
+        Some(1) => Some(false),
+        _ => None,
+    })
+}
+
+/// The subjects of the merge commits `branch` has on its own line since `base`, newest
+/// first; with `paths`, only those that changed one of them against the commit before
+/// on that line. (A path-limited log drops a merge that matches one of its parents, so
+/// each merge is compared on its own.)
+pub async fn merges_between(
+    dir: &Path,
+    base: &str,
+    branch: &str,
+    paths: &[String],
+) -> Result<Vec<String>> {
+    let range = format!("{}..{}", check::branch(base)?, check::branch(branch)?);
+    let text = git(
+        dir,
+        &[
+            "log",
+            "--first-parent",
+            "--merges",
+            "--format=%H %s",
+            "--end-of-options",
+            &range,
+        ],
+    )
+    .await?;
+    let mut subjects = Vec::new();
+    for line in text.lines() {
+        let Some((commit, subject)) = line.split_once(' ') else {
+            continue;
+        };
+        if !commit.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        if !paths.is_empty() {
+            let before = format!("{commit}^1");
+            let mut args = vec!["diff", "--name-only", "--no-renames", &before, commit, "--"];
+            args.extend(paths.iter().map(String::as_str));
+            if git(dir, &args).await?.trim().is_empty() {
+                continue;
+            }
+        }
+        subjects.push(subject.to_owned());
+    }
+    Ok(subjects)
+}

@@ -1,6 +1,7 @@
 //! The words of a plan: a task's status, its row as the store keeps it, what a lead
 //! writes into one, and the caps.
 
+use super::queue::QueueStep;
 use dusk_protocol::{
     config::ModelTier,
     model::Effort,
@@ -187,6 +188,15 @@ pub struct PlanTask {
     pub merge: Option<TaskMerge>,
     /// Why its merge waits for the lead.
     pub merge_note: String,
+    /// Since when it waits in the team's merge queue; the oldest is the head.
+    pub queued_at: Option<i64>,
+    /// What the merge queue does with it now, or that it went back to its member.
+    pub queue_step: Option<QueueStep>,
+    /// Times the queue sent it back to resolve a conflict, and to fix its gate.
+    pub sync_attempts: u32,
+    pub gate_attempts: u32,
+    /// Its gate must run again on what the queue brought into its branch.
+    pub queue_gate: bool,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -246,7 +256,8 @@ macro_rules! select_tasks {
              t.retries, t.retried_at, t.waits_on, t.note, t.gate_job, t.checkpoint, t.model, \
              t.tier, t.effort, t.result, \
              t.duty, t.review_of, t.skipped, t.isolated, t.branch, t.worktree, t.merge, \
-             t.merge_note, t.created_at, t.updated_at FROM tasks t ",
+             t.merge_note, t.queued_at, t.queue_step, t.sync_attempts, t.gate_attempts, \
+             t.queue_gate, t.created_at, t.updated_at FROM tasks t ",
             $rest
         )
     };
@@ -276,6 +287,8 @@ pub(super) fn decode(row: &SqliteRow) -> Result<PlanTask, PlanError> {
     let skipped: i64 = row.try_get("skipped")?;
     let isolated: Option<i64> = row.try_get("isolated")?;
     let merge: Option<String> = row.try_get("merge")?;
+    let queue_step: Option<String> = row.try_get("queue_step")?;
+    let queue_gate: i64 = row.try_get("queue_gate")?;
     let count = |name: &str| -> Result<u32, PlanError> {
         let value: i64 = row.try_get(name)?;
         u32::try_from(value).map_err(|error| PlanError::Store(error.into()))
@@ -316,6 +329,11 @@ pub(super) fn decode(row: &SqliteRow) -> Result<PlanTask, PlanError> {
         worktree: row.try_get("worktree")?,
         merge: merge.as_deref().and_then(TaskMerge::parse),
         merge_note: row.try_get("merge_note")?,
+        queued_at: row.try_get("queued_at")?,
+        queue_step: queue_step.as_deref().and_then(QueueStep::parse),
+        sync_attempts: count("sync_attempts")?,
+        gate_attempts: count("gate_attempts")?,
+        queue_gate: queue_gate == 1,
         created_at: row.try_get("created_at")?,
         updated_at: row.try_get("updated_at")?,
     })

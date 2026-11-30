@@ -123,6 +123,11 @@ impl Server {
                 self.announce(&team.thread_id.clone(), ThreadEvent::Team(team));
                 Response::Done
             }
+            WorkRequest::DeliverTeam { thread_id, approve } => {
+                let team = runtime.deliver_team(&thread_id, approve).await?;
+                self.announce(&team.thread_id.clone(), ThreadEvent::Team(team));
+                Response::Done
+            }
         })
     }
 

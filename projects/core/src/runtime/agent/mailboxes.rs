@@ -105,15 +105,6 @@ impl Mailbox {
             .is_some_and(|sender| sender.send(input).is_ok())
     }
 
-    /// What the core asks the thread's clients through, outside any tool call: an
-    /// approval the team needs, under `call_id`. `None` once the runner has ended.
-    pub fn progress(&self, call_id: &str) -> Option<crate::tools::Progress> {
-        Some(crate::tools::Progress {
-            call_id: call_id.to_owned(),
-            events: self.events.upgrade()?,
-        })
-    }
-
     pub fn emit(&self, event: ThreadEvent) {
         if let Some(events) = self.events.upgrade() {
             // A client that stopped listening does not stop the sender.

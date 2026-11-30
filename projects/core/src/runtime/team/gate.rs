@@ -182,6 +182,34 @@ fn run(
     })
 }
 
+/// Runs the command gate of `task` again in its worktree for the merge queue, on what
+/// the team branch brought into it, and waits for it: `None` when it passed, else the
+/// note its member reads. An error is why it could not run, which holds the task.
+pub(super) async fn recheck(
+    launcher: &Launcher,
+    lead: &str,
+    task: &PlanTask,
+    command: &str,
+) -> Result<Option<String>> {
+    let context = approved(launcher, lead, task, command).await?;
+    let limits = context.config.limits();
+    anyhow::ensure!(
+        count_run(launcher, lead, limits.team_max_gate_runs),
+        "the team ran its {} gates",
+        limits.team_max_gate_runs
+    );
+    Ok(
+        match run_check(command, &context, limits.team_gate_seconds).await {
+            Ok(result) if result.exit_code == Some(0) => None,
+            Ok(result) => Some(failure(&result)),
+            Err(error) => Some(format!(
+                "{FAILED}: {}",
+                lead_lines::quoted(&format!("{error:#}"), 300)
+            )),
+        },
+    )
+}
+
 /// Starts the gate of every task of the plan that waits for one and has none running:
 /// what a stop of the core, or a team that ended meanwhile, left in review.
 pub(super) async fn resume(launcher: &Launcher, lead: &str) -> Result<()> {

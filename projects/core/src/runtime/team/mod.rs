@@ -11,8 +11,10 @@
 //! its files, `gate` is where a command gate starts, `review` has a fresh member check a
 //! task that changed files, `critic` checks the results against the request at the end,
 //! `lead_lines` is what the lead is told, `end` ends a team, `settle` recovers one after
-//! a restart, `events` tells the clients. `branch` gives an isolated task a worktree of
-//! its own, and `merge` merges its branch back once it passed.
+//! a restart, `events` tells the clients. `integration` keeps the team branch isolated
+//! tasks land on, `branch` gives an isolated task a worktree of its own cut from it,
+//! `queue` lands its branch on the team branch once it passed, one task at a time, and
+//! `delivery` asks the user once at the end to take the team branch into theirs.
 //!
 //! The store gives out one wave at a time (`state::current_wave`): a wave starts when
 //! the one before is all done or skipped by the lead.
@@ -24,17 +26,19 @@ mod branch;
 mod card;
 mod clean;
 mod critic;
+mod delivery;
 mod dispatch;
 mod end;
 mod events;
 mod footer;
 mod gate;
 mod hand_in;
+mod integration;
 mod lead_lines;
 mod lease;
 mod member;
-mod merge;
 mod outside;
+mod queue;
 mod review;
 mod settle;
 #[cfg(test)]
@@ -95,9 +99,9 @@ pub struct Teams {
     /// Each task's turns lost to the provider or the runner, uncounted so far. After a
     /// restart it counts again from nothing.
     task_infra_losses: parking_lot::Mutex<HashMap<String, u32>>,
-    /// The teams, by lead, whose merge of a task's branch runs now: one at a time each.
-    /// After a restart it is empty, and a pass starts the merge that waits again.
-    merges: parking_lot::Mutex<HashSet<String>>,
+    /// The teams, by lead, whose merge queue works on its head now: one at a time each.
+    /// After a restart it is empty, and a pass starts the head again.
+    queues: parking_lot::Mutex<HashSet<String>>,
 }
 
 /// The team behind a chat's `tasks`: what its `run`, `stop` and `show` reach.
@@ -194,6 +198,11 @@ impl TeamRunner for Runner {
                     .state
                     .set_team_worktrees(lead, isolate)
                     .await?;
+            }
+            // Isolated tasks branch from the team branch, made from where the user's
+            // branch is now.
+            if let Err(error) = integration::prepare(&self.launcher, lead).await {
+                warn!("team of thread {lead}: no team branch: {error:#}");
             }
             events::team(&self.launcher, lead, now, true).await;
             let given = dispatch::pass(&self.launcher, lead, now).await?;

@@ -110,6 +110,23 @@ impl Runtime {
         Ok((team, tasks))
     }
 
+    /// The user's answer to the ended team's question about its branch: `approve`
+    /// merges it into their branch, else it is kept. Answers with the team, whose
+    /// delivery says what was done.
+    pub async fn deliver_team(&self, thread_id: &str, approve: bool) -> Result<Team> {
+        let state = self.state_of(thread_id).await;
+        let chat = state.root_thread(thread_id).await?;
+        self.of(thread_id)
+            .await
+            .team_deliver(&chat, approve)
+            .await?;
+        state
+            .team(thread_id, timestamp_ms()?)
+            .await
+            .map_err(team_refusal)?
+            .ok_or_else(|| anyhow!("no team has run in this chat"))
+    }
+
     /// Sets how many members of the running team work at once, 1 to the setting's.
     pub async fn set_team_at_once(&self, thread_id: &str, at_once: u32) -> Result<Team> {
         let state = self.state_of(thread_id).await;

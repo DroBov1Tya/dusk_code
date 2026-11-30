@@ -173,6 +173,18 @@ impl Work<'_> {
             .await
     }
 
+    /// Answers the ended team's question: `approve` merges its team branch into the
+    /// user's branch, else the branch is kept.
+    pub async fn deliver_team(&self, thread_id: &str, approve: bool) -> Result<()> {
+        let thread_id = thread_id.to_owned();
+        self.0
+            .done(Request::Work(WorkRequest::DeliverTeam {
+                thread_id,
+                approve,
+            }))
+            .await
+    }
+
     /// Every plan of the chat, newest written first.
     pub async fn plans(&self, thread_id: &str) -> Result<Vec<PlanFile>> {
         let thread_id = thread_id.to_owned();

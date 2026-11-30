@@ -15541,6 +15541,31 @@
             "SetTeamAtOnce"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Answers the ended team's one question: `approve` merges its team branch into the\nuser's branch, else the branch is kept as it is. Answers with `Response::Done`;\nthe team's event says how it went.",
+          "properties": {
+            "DeliverTeam": {
+              "properties": {
+                "approve": {
+                  "type": "boolean"
+                },
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id",
+                "approve"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DeliverTeam"
+          ],
+          "type": "object"
         }
       ]
     },

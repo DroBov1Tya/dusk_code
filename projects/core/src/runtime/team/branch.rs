@@ -1,10 +1,11 @@
 //! The branch of an isolated task: a worktree beside the repository where its member
-//! works, so members whose files overlap do not write over each other. It is made when
-//! the task is given out, goes with the task to its next member, and is removed once the
-//! branch is merged (`merge`) or, when the team ends, if nothing is left uncommitted in
-//! it. A worktree with work in it is never removed; a branch with commits is never
-//! deleted. The record in `thread_worktrees` moves the member's tools there, across a
-//! restart too (`tools::git::scope_for`).
+//! works, so members whose files overlap do not write over each other. It is cut from the
+//! tip of the team branch (`integration`) when the task is given out, goes with the task
+//! to its next member, and its worktree is removed once the merge queue landed it
+//! (`queue`) or, when the team ends, if nothing is left uncommitted in it. The branch
+//! itself stays until the team branch is delivered. A worktree with work in it is never
+//! removed; a branch with commits is never deleted. The record in `thread_worktrees`
+//! moves the member's tools there, across a restart too (`tools::git::scope_for`).
 
 use std::path::{Path, PathBuf};
 
@@ -12,7 +13,7 @@ use anyhow::{Context, Result, bail};
 use dusk_protocol::thread::{TaskDuty, TaskMerge};
 use tracing::warn;
 
-use super::{dispatch, events};
+use super::{dispatch, events, integration};
 use crate::{
     project::git,
     runtime::Launcher,
@@ -28,8 +29,8 @@ pub(super) fn isolated(task: &PlanTask, run: &TeamRun) -> bool {
 
 /// The worktree of `task`, ready for `member`: the one it has, moved to `member` when
 /// another held it; else one for its branch, made again when the team removed it; else a
-/// new branch from the one checked out in the team's folder. Run again, it changes
-/// nothing. Answers why it cannot, for a task that then fails.
+/// new branch from the tip of the team branch. Run again, it changes nothing. Answers why
+/// it cannot, for a task that then fails.
 pub(super) async fn prepare(
     launcher: &Launcher,
     lead: &str,
@@ -66,10 +67,9 @@ async fn make(launcher: &Launcher, lead: &str, task: &PlanTask, member: &str) ->
     let repository = git::repository(&team)
         .await
         .context("the team's folder is not in a git repository")?;
-    let base = repository.branch.clone().context(
-        "the team's folder has no branch checked out (a detached HEAD): nothing to merge into",
-    )?;
-    let names = git::names(&team).await?;
+    let trunk = integration::ensure(launcher, lead).await?;
+    let base = trunk.name.clone();
+    let names = git::names(&trunk.dir).await?;
     let branch = match &task.branch {
         Some(branch) => branch.clone(),
         None => {
@@ -77,9 +77,10 @@ async fn make(launcher: &Launcher, lead: &str, task: &PlanTask, member: &str) ->
             free_name(Some(&name), &task.task_id, &names)?
         }
     };
-    // A branch git has is checked out as it is; a new one starts from `base`.
-    git::add_worktree(&folder(&team), &branch, Some(&base)).await?;
-    let made = git::info(&folder(&team))
+    // A branch git has is checked out as it is; a new one starts from the team branch's
+    // tip. Git runs in the queue's worktree, never in the user's checkout.
+    git::add_worktree(&folder(&trunk.dir), &branch, Some(&base)).await?;
+    let made = git::info(&folder(&trunk.dir))
         .await?
         .worktrees
         .into_iter()
@@ -107,7 +108,7 @@ async fn make(launcher: &Launcher, lead: &str, task: &PlanTask, member: &str) ->
     };
     if let Err(error) = state.add_thread_worktree(&record).await {
         // Nothing is in the new checkout yet, so it goes again without a trace.
-        let _ = git::remove_worktree(&folder(&team), &top).await;
+        let _ = git::remove_worktree(&folder(&trunk.dir), &top).await;
         return Err(error);
     }
     state
@@ -133,10 +134,10 @@ pub(super) fn review_folder(row: &PlanTask, plan: &[PlanTask]) -> Option<PathBuf
     reviewed.worktree.as_deref().map(PathBuf::from)
 }
 
-/// The words a member sent back to resolve a merge conflict reads after the lead's: the
-/// branch the task merges into comes into its worktree first, and the files left in
-/// conflict are named. Done once, before the rework note `uid` is delivered; a merge
-/// already waiting there is left as it is.
+/// The words a member sent back to resolve a merge conflict reads after the note: the
+/// team branch comes into its worktree first, and the files left in conflict are named.
+/// Done once, before the rework note `uid` is delivered; a merge already waiting there
+/// is left as it is.
 pub(super) async fn resolve(launcher: &Launcher, task: &PlanTask, uid: &str) -> Result<String> {
     if task.merge != Some(TaskMerge::Conflict) {
         return Ok(String::new());
@@ -157,27 +158,31 @@ pub(super) async fn resolve(launcher: &Launcher, task: &PlanTask, uid: &str) -> 
         .await
         .context("the worktree is no repository")?
         .top;
+    // The team branch it lands on now; an older task's record names the user's branch.
+    let base = match integration::current(launcher, &task.plan).await? {
+        Some(trunk) => trunk.name,
+        None => record.base.clone(),
+    };
     let conflicts = match git::merging(dir).await {
         true => crate::tools::git::conflicts(dir).await?,
-        false => git::merge(&folder(&top), &record.base).await?.conflicts,
+        false => git::merge(&folder(&top), &base).await?.conflicts,
     };
     Ok(match conflicts.is_empty() {
-        true => format!(
-            "\n{} merges into your branch cleanly now; check the work and hand in.",
-            record.base
-        ),
+        true => {
+            format!("\n{base} merges into your branch cleanly now; check the work and hand in.")
+        }
         false => format!(
-            "\nMerging {} into your branch left conflicts in {}. Resolve every conflict \
+            "\nMerging {base} into your branch left conflicts in {}. Resolve every conflict \
              marker there, keeping what both sides meant; the core commits it when you hand \
              in.",
-            record.base,
             listed(&conflicts)
         ),
     })
 }
 
-/// After its branch was merged: the worktree, its record and the merged branch go.
-/// Whatever cannot go is a warning; the merge stands.
+/// After the queue landed its branch: the worktree and its record go. The branch stays
+/// until the team branch is delivered (`delivery`). Whatever cannot go is a warning; the
+/// merge stands.
 pub(super) async fn finish(launcher: &Launcher, lead: &str, task: &PlanTask) {
     let Some(dir) = &task.worktree else { return };
     let state = &launcher.state;
@@ -188,10 +193,6 @@ pub(super) async fn finish(launcher: &Launcher, lead: &str, task: &PlanTask) {
     };
     if let Err(error) = remove(launcher, lead, task, &record).await {
         warn!("task {}: the worktree {dir} stays: {error:#}", task.task_id);
-    }
-    let origin = Path::new(&record.worktree_of);
-    if let Err(error) = git::remove_merged(origin, &record.branch).await {
-        warn!("task {}: the branch stays: {error:#}", task.task_id);
     }
 }
 
