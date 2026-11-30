@@ -1,9 +1,13 @@
 //! Actions on what a thread works on: its plan, changes, sources and jobs.
 
 use dusk_core::client::Client;
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
-use dusk_protocol::{client::Command, thread::SourceKind};
+use dusk_protocol::{
+    client::Command,
+    project::{PullStatus, PullSummary, ThreadPull},
+    thread::SourceKind,
+};
 
 use crate::app::{
     App, DiffView, OverviewView, Panel, PasteEditor, SourceReader, WorkAction, WorkPanel,
@@ -437,32 +441,48 @@ async fn event_log(client: &Client, app: &mut App, before: Option<i64>) {
     }
 }
 
-/// Reads the chat's pull requests again from the forge, with their checks, through the
-/// project of this folder; one of another repository keeps what the chat holds.
+/// How long a read of the chat's pull requests may hold the screen. The core goes on
+/// with a forge slower than this and keeps what it finds, so `r` shows it later.
+const PULL_WAIT: Duration = Duration::from_millis(400);
+
+/// Reads the chat's pull requests again with their checks. What the core holds of the
+/// projects' repositories comes at once and without the forge; only the rest is asked
+/// of the forge, all at once and for `PULL_WAIT` at most, since this runs in the loop
+/// that draws the screen. One not read keeps what the chat holds.
 async fn read_pulls(client: &Client, app: &mut App) {
     let wanted: Vec<_> = app.pulls.clone();
-    let mut read = Vec::new();
     let mut note = None;
-    match this_project(client).await {
-        Ok(Some(project)) => {
-            // Keeps the core reading the projects' repositories, so the chat's list
-            // stays fresh after this.
-            if let Err(error) = client.projects().pull_summaries().await {
-                note = Some(format!("cannot ask the forge: {error:#}"));
-            }
-            for kept in &wanted {
-                match client.projects().pull_status(&project, kept.number).await {
-                    Ok(Some(pull)) if same_page(&pull.url, &kept.url) => read.push(pull),
-                    Ok(_) => {}
-                    Err(error) => {
-                        note = Some(format!("cannot ask the forge: {error:#}"));
-                        break;
+    let held = match client.projects().pull_summaries().await {
+        Ok(held) => held,
+        Err(error) => {
+            note = Some(format!("cannot read the pull requests: {error:#}"));
+            Vec::new()
+        }
+    };
+    let (mut read, missing) = held_pulls(&held, &wanted);
+    if !missing.is_empty() {
+        let here = this_project(client).await.ok().flatten();
+        let asks = missing.iter().filter_map(|kept| {
+            let project = project_of(&held, kept).or_else(|| here.clone())?;
+            Some(async move {
+                let answer = client.projects().pull_status(&project, kept.number).await;
+                (*kept, answer)
+            })
+        });
+        match tokio::time::timeout(PULL_WAIT, futures::future::join_all(asks)).await {
+            Ok(answers) => {
+                for (kept, answer) in answers {
+                    match answer {
+                        Ok(Some(pull)) if same_page(&pull.url, &kept.url) => read.push(pull),
+                        Ok(_) => {}
+                        Err(error) => note = Some(format!("cannot ask the forge: {error:#}")),
                     }
                 }
             }
+            Err(_) => {
+                note = Some("The forge is slow to answer; shown as last read, r reads again".into())
+            }
         }
-        Ok(None) => note = Some("This folder is not a saved project; shown as last read".into()),
-        Err(error) => note = Some(format!("cannot list the projects: {error:#}")),
     }
     let Some(Panel::Work(panel)) = &mut app.panel else {
         return;
@@ -474,7 +494,47 @@ async fn read_pulls(client: &Client, app: &mut App) {
     }
 }
 
-/// The saved project this folder is in, if any.
+/// The chat's pull requests the core holds in full, and the ones it does not.
+fn held_pulls<'a>(
+    held: &[PullSummary],
+    wanted: &'a [ThreadPull],
+) -> (Vec<PullStatus>, Vec<&'a ThreadPull>) {
+    let mut read = Vec::new();
+    let mut missing = Vec::new();
+    for kept in wanted {
+        let found = held
+            .iter()
+            .flat_map(|summary| &summary.pulls)
+            .find(|pull| pull.number == kept.number && same_page(&pull.url, &kept.url));
+        match found {
+            Some(pull) => read.push(pull.clone()),
+            None => missing.push(kept),
+        }
+    }
+    (read, missing)
+}
+
+/// The project whose repository a pull request belongs to: the one holding another pull
+/// request whose page starts as this one's does.
+fn project_of(held: &[PullSummary], kept: &ThreadPull) -> Option<String> {
+    let prefix = |url: &str| -> Option<String> {
+        let url = url.trim_end_matches('/');
+        let at = url.rfind('/')?;
+        Some(url[..=at].to_ascii_lowercase())
+    };
+    let wanted = prefix(&kept.url)?;
+    held.iter()
+        .find(|summary| {
+            summary
+                .pulls
+                .iter()
+                .any(|pull| prefix(&pull.url).as_deref() == Some(wanted.as_str()))
+        })
+        .map(|summary| summary.project_id.clone())
+}
+
+/// The saved project this folder is in, if any: the last guess for a pull request no
+/// held one names.
 async fn this_project(client: &Client) -> anyhow::Result<Option<String>> {
     let here = std::env::current_dir()?.canonicalize()?;
     Ok(client
@@ -488,7 +548,60 @@ async fn this_project(client: &Client) -> anyhow::Result<Option<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::decode_picture;
+    use super::{PullStatus, PullSummary, ThreadPull, decode_picture, held_pulls, project_of};
+
+    /// A pull request the core holds is taken as held, without the forge; another
+    /// repository's of the same number is not, and the one left is asked of the project
+    /// holding its repository's pull requests.
+    #[test]
+    fn held_pulls_skip_the_forge_and_name_their_project() {
+        let status = |number: u64, url: &str| PullStatus {
+            number,
+            title: String::new(),
+            state: dusk_protocol::project::PullState::Open,
+            branch: String::new(),
+            author: String::new(),
+            created: None,
+            updated: None,
+            added: 0,
+            removed: 0,
+            files: None,
+            url: url.into(),
+            checks_url: String::new(),
+            checks: Default::default(),
+        };
+        let kept = |number: u64, url: &str| ThreadPull {
+            repository: String::new(),
+            number,
+            pull: None,
+            url: url.into(),
+        };
+        let held = vec![
+            PullSummary {
+                project_id: "x".into(),
+                pulls: vec![status(7, "https://github.com/x/r/pull/7")],
+                checks: None,
+            },
+            PullSummary {
+                project_id: "o".into(),
+                pulls: vec![status(5, "https://github.com/o/r/pull/5")],
+                checks: None,
+            },
+        ];
+        let wanted = vec![
+            kept(5, "https://github.com/o/r/pull/5"),
+            kept(7, "https://github.com/o/r/pull/7"),
+        ];
+        let (read, missing) = held_pulls(&held, &wanted);
+        assert_eq!(read.len(), 1);
+        assert_eq!(read[0].url, "https://github.com/o/r/pull/5");
+        assert_eq!(missing.len(), 1);
+        assert_eq!(project_of(&held, missing[0]).as_deref(), Some("o"));
+        assert_eq!(
+            project_of(&held, &kept(1, "https://gitlab.com/o/r/-/1")),
+            None
+        );
+    }
 
     /// A picture source is untrusted bytes: a broken or foreign one is refused, a small
     /// PNG decodes.
