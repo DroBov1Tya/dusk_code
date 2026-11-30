@@ -8,6 +8,8 @@ mod pulls;
 mod recent;
 mod threads;
 
+pub use projects::Reveal;
+
 use gpui_kit::{
     component::{
         ActiveTheme, Icon, IconName, Sizable,

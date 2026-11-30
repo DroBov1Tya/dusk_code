@@ -7,11 +7,50 @@ use gpui_kit::{
         ActiveTheme, IconName, Sizable,
         button::{Button, ButtonVariants},
     },
+    prelude::FluentBuilder,
     *,
 };
 
+use std::{cell::Cell, rc::Rc};
+
 use super::threads;
 use crate::{ui::widgets, workspace::Workspace};
+
+/// A project just added, which the sidebar brings into sight once its row is drawn.
+pub struct Reveal {
+    pub id: String,
+    /// Where the row was last drawn, in window coordinates.
+    row: Rc<Cell<Option<Bounds<Pixels>>>>,
+}
+
+impl Reveal {
+    pub fn new(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            row: Rc::default(),
+        }
+    }
+
+    /// An empty layer over the row that notes where it is drawn.
+    fn marker(&self) -> impl IntoElement {
+        let row = self.row.clone();
+        canvas(move |bounds, _, _| row.set(Some(bounds)), |_, _, _, _| {})
+            .absolute()
+            .inset_0()
+    }
+}
+
+/// How far to move a list so a row lies inside its viewport: zero when it already does,
+/// else the least move that brings it in, upward or down.
+fn nudge(row: Bounds<Pixels>, viewport: Bounds<Pixels>) -> Pixels {
+    if row.top() < viewport.top() {
+        viewport.top() - row.top()
+    } else if row.bottom() > viewport.bottom() {
+        (viewport.bottom() - row.bottom()).max(viewport.top() - row.top())
+    } else {
+        px(0.)
+    }
+}
 
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
@@ -92,11 +131,9 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         }
                     })),
             )
-            .anchor_scroll(
-                ws.reveal
-                    .as_ref()
-                    .filter(|(revealed, _)| *revealed == project.id)
-                    .map(|(_, anchor)| anchor.clone()),
+            .when_some(
+                ws.reveal.as_ref().filter(|reveal| reveal.id == project.id),
+                |header, reveal| header.relative().child(reveal.marker()),
             )
             .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_project(&id, cx)));
         list = list.child(header);
@@ -116,6 +153,34 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 }
 
 impl Workspace {
+    /// Scrolls the sidebar just enough to show a project just added. This frame draws its
+    /// row; the next places the list by where it fell, then draws again, since moving the
+    /// offset alone leaves the window clean and would wait for some other redraw.
+    pub fn reveal_project(&mut self, window: &mut Window) {
+        if !self
+            .reveal
+            .as_ref()
+            .is_some_and(|reveal| self.projects.iter().any(|project| project.id == reveal.id))
+        {
+            return;
+        }
+        let Some(reveal) = self.reveal.take() else {
+            return;
+        };
+        let scroll = self.chats_scroll.clone();
+        window.on_next_frame(move |window, _| {
+            let Some(row) = reveal.row.get() else {
+                return;
+            };
+            let shift = nudge(row, scroll.bounds());
+            if shift != px(0.) {
+                let offset = scroll.offset();
+                scroll.set_offset(point(offset.x, offset.y + shift));
+                window.refresh();
+            }
+        });
+    }
+
     pub fn reload_projects(&mut self, cx: &mut Context<Self>) {
         self.core.call(
             cx,
@@ -123,6 +188,12 @@ impl Workspace {
             |ws, result, cx| match result {
                 Ok(projects) => {
                     ws.projects = projects;
+                    // A project to bring into sight that the list no longer has never will be.
+                    if ws.reveal.as_ref().is_some_and(|reveal| {
+                        !ws.projects.iter().any(|project| project.id == reveal.id)
+                    }) {
+                        ws.reveal = None;
+                    }
                     ws.load_pull_summaries(cx);
                     cx.notify();
                 }
@@ -170,5 +241,36 @@ impl Workspace {
         self.git = None;
         self.repository = None;
         self.refresh_inspector(cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Not `super::*`: the window's prelude brings a `test` of its own.
+    use super::nudge;
+    use gpui_kit::{Bounds, Pixels, point, px, size};
+
+    fn rows(top: f32, height: f32) -> Bounds<Pixels> {
+        Bounds::new(point(px(0.), px(top)), size(px(100.), px(height)))
+    }
+
+    #[test]
+    fn a_row_in_sight_stays_put() {
+        assert_eq!(nudge(rows(140., 32.), rows(100., 400.)), px(0.));
+    }
+
+    #[test]
+    fn a_row_below_rises_to_the_bottom_edge() {
+        assert_eq!(nudge(rows(600., 32.), rows(100., 400.)), px(-132.));
+    }
+
+    #[test]
+    fn a_row_above_comes_down_to_the_top_edge() {
+        assert_eq!(nudge(rows(40., 32.), rows(100., 400.)), px(60.));
+    }
+
+    #[test]
+    fn a_row_taller_than_the_list_shows_its_top() {
+        assert_eq!(nudge(rows(600., 500.), rows(100., 400.)), px(-500.));
     }
 }

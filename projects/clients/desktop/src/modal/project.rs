@@ -273,10 +273,9 @@ impl Workspace {
                 Ok(project) => {
                     ws.modal = None;
                     ws.project = None;
-                    // A new project may sort below the rows in sight: the sidebar shows it.
+                    // A new project may sort out of sight: the sidebar shows it.
                     if added {
-                        let anchor = ScrollAnchor::for_handle(ws.chats_scroll.clone());
-                        ws.reveal = Some((project.id.clone(), anchor));
+                        ws.reveal = Some(crate::columns::sidebar::Reveal::new(&project.id));
                     }
                     ws.select_project(Some(&project.id), cx);
                     ws.reload_projects(cx);

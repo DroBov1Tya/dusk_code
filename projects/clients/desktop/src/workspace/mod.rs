@@ -180,7 +180,7 @@ pub struct Workspace {
     /// Where the sidebar's chats are scrolled.
     pub chats_scroll: ScrollHandle,
     /// A project just added, which the sidebar scrolls to on the next frame.
-    pub reveal: Option<(String, ScrollAnchor)>,
+    pub reveal: Option<crate::columns::sidebar::Reveal>,
     /// The right column's modules top to bottom, every one once.
     pub right_order: Vec<Right>,
     /// While a module's header is dragged: the module under the pointer, and whether the

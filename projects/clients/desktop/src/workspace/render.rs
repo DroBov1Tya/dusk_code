@@ -209,16 +209,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::run_code))
             .on_action(cx.listener(Self::stop_code))
             .capture_key_down(cx.listener(Self::menu_keys));
-        // A project just added is scrolled to once its row is drawn: this frame places
-        // the row, and the anchor moves the list on the next.
-        if self
-            .reveal
-            .as_ref()
-            .is_some_and(|(id, _)| self.projects.iter().any(|project| project.id == *id))
-            && let Some((_, anchor)) = self.reveal.take()
-        {
-            anchor.scroll_to(window, cx);
-        }
+        self.reveal_project(window);
         page
     }
 }
