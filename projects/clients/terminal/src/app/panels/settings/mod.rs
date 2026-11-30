@@ -13,4 +13,4 @@ pub use editor::FileEditor;
 pub use types::{
     AgentRow, FileButton, HitTarget, McpRow, SettingCategory, SettingsHit, SwitchKind,
 };
-pub use view::SettingsView;
+pub use view::{SettingsView, THEME_ROWS};

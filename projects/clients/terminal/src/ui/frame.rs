@@ -112,9 +112,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     // Over everything, pictures too: the terminal would paint those above the window.
     if let Some(playing) = &app.screensaver {
         playing.draw(frame);
-        return;
+    } else {
+        pictures(frame, app);
     }
-    pictures(frame, app);
+    super::theme::recolor(frame.buffer_mut(), &app.status.theme);
 }
 
 /// The button just clicked, a shade darker, so the click is felt.

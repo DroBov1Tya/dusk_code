@@ -109,6 +109,7 @@ pub async fn apply(
         Action::ClearAgents(agents) => thread::clear_agents(client, app, agents).await,
         Action::SetBranchPrefix(prefix) => settings::set_branch_prefix(client, app, prefix).await,
         Action::SetIdleMinutes(minutes) => settings::set_idle_minutes(client, app, minutes).await,
+        Action::SetTheme(id) => settings::set_theme(client, app, id).await,
         Action::SetDefaultTeamAtOnce(at_once) => {
             settings::set_team_at_once(client, app, at_once).await
         }

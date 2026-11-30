@@ -5,11 +5,21 @@
 //! say done and failed. Colour beyond that is kept for the moments that are content:
 //! the agents' figures, code, the context gauge and the idle screen. Main text keeps
 //! the terminal's own colour, so light and dark terminals both read well.
+//!
+//! Another theme of the catalogue is put on at the end of each frame: every cell drawn in
+//! one of the colours below takes that theme's colour of the same role, and the terminal's
+//! own background and text take the theme's. The views keep naming the roles here.
 
 use std::sync::OnceLock;
 
-use dusk_protocol::thread::Tone;
-use ratatui::style::{Color, Modifier, Style};
+use dusk_protocol::{
+    theme::{self as themes, Theme},
+    thread::Tone,
+};
+use ratatui::{
+    buffer::Buffer,
+    style::{Color, Modifier, Style},
+};
 
 /// The rail and status bar, the deepest surface.
 pub const DEEP: Color = Color::Rgb(17, 20, 27);
@@ -38,6 +48,8 @@ pub const NEGATIVE: Color = Color::Rgb(229, 72, 77);
 pub const INFO: Color = Color::Rgb(110, 168, 236);
 /// A label that warns: the Dark palette's yellow, lighter than the accent's amber.
 pub const WARNING: Color = Color::Rgb(224, 176, 80);
+/// The lines of a fenced block.
+pub const CODE: Color = Color::Rgb(206, 196, 240);
 
 // Glyphs, written as escapes to keep the sources ASCII.
 pub const SUN_GLYPH: &str = "\u{25D2}";
@@ -154,5 +166,146 @@ pub fn tone_fg(tone: Tone) -> Color {
         Tone::Warning => WARNING,
         Tone::Danger => NEGATIVE,
         Tone::Accent => ACCENT,
+    }
+}
+
+/// The roles a theme recolours, in the order of `roles`.
+const ROLES: [Color; 15] = [
+    DEEP, SURFACE, RAISED, HAIRLINE, SELECTED, TEXT, TEXT_SOFT, TEXT_MUTED, ACCENT, DUSK, POSITIVE,
+    NEGATIVE, INFO, WARNING, CODE,
+];
+
+/// A colour of the catalogue as the terminal draws it.
+pub fn rgb(value: &str) -> Color {
+    let color = Theme::rgb(value);
+    Color::Rgb(color.r, color.g, color.b)
+}
+
+/// The theme's colour for each of `ROLES`. The names and headings take the theme's own
+/// magenta, the colour beside its accent; code its colour of names; hairlines and the marked text are its text
+/// mixed into its page, as each theme leaves them open.
+fn roles(theme: &Theme) -> [Color; 15] {
+    let page = Theme::rgb(theme.background);
+    let mixed = |value: &str, amount: f32| {
+        let color = page.mix(Theme::rgb(value), amount);
+        Color::Rgb(color.r, color.g, color.b)
+    };
+    [
+        rgb(theme.panel),
+        rgb(theme.surface),
+        rgb(theme.raised),
+        mixed(theme.foreground, 0.2),
+        mixed(theme.accent, 0.3),
+        rgb(theme.foreground),
+        rgb(theme.secondary),
+        rgb(theme.muted),
+        rgb(theme.accent),
+        rgb(theme.terminal[5]),
+        rgb(theme.success),
+        rgb(theme.danger),
+        rgb(theme.info),
+        rgb(theme.warning),
+        rgb(theme.syntax.function),
+    ]
+}
+
+/// The terminal shows 24-bit colour, as it says in `COLORTERM`; read once.
+fn truecolor() -> bool {
+    static TRUECOLOR: OnceLock<bool> = OnceLock::new();
+    *TRUECOLOR.get_or_init(|| {
+        std::env::var("COLORTERM")
+            .is_ok_and(|value| matches!(value.as_str(), "truecolor" | "24bit"))
+    })
+}
+
+/// Puts the theme `id` on a drawn frame, and brings its colours to the 256 of the xterm
+/// palette on a terminal without 24-bit colour. The default theme is the look above, so
+/// it changes nothing on a terminal that has it. With `NO_COLOR` nothing is painted.
+pub fn recolor(buffer: &mut Buffer, id: &str) {
+    if no_color() {
+        return;
+    }
+    let theme = themes::find(id);
+    let worn = (theme.id != themes::DEFAULT).then(|| (roles(theme), theme));
+    let full = truecolor();
+    if worn.is_none() && full {
+        return;
+    }
+    let shade = |color: Color, own: Option<Color>| -> Color {
+        let color = match (&worn, color) {
+            (Some(_), Color::Reset) => own.unwrap_or(color),
+            (Some((roles, _)), color) => ROLES
+                .iter()
+                .position(|role| *role == color)
+                .map_or(color, |at| roles[at]),
+            (None, color) => color,
+        };
+        if full { color } else { indexed(color) }
+    };
+    let (text, page) = match &worn {
+        Some((_, theme)) => (Some(rgb(theme.foreground)), Some(rgb(theme.background))),
+        None => (None, None),
+    };
+    for cell in &mut buffer.content {
+        cell.fg = shade(cell.fg, text);
+        cell.bg = shade(cell.bg, page);
+    }
+}
+
+/// The nearest of the xterm palette's 256 colours: its 6x6x6 cube or its grey ramp.
+fn indexed(color: Color) -> Color {
+    let Color::Rgb(r, g, b) = color else {
+        return color;
+    };
+    const LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
+    let step = |c: u8| {
+        LEVELS
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, level)| (i32::from(**level) - i32::from(c)).abs())
+            .map_or(0, |(at, _)| at)
+    };
+    let (ri, gi, bi) = (step(r), step(g), step(b));
+    let distance = |x: (u8, u8, u8)| {
+        let d = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
+        d(x.0, r) + d(x.1, g) + d(x.2, b)
+    };
+    let cube = (LEVELS[ri], LEVELS[gi], LEVELS[bi]);
+    let average = (u32::from(r) + u32::from(g) + u32::from(b)) / 3;
+    let grey_at = (average.saturating_sub(3) / 10).min(23) as u8;
+    let grey = 8 + 10 * grey_at;
+    if distance((grey, grey, grey)) < distance(cube) {
+        Color::Indexed(232 + grey_at)
+    } else {
+        Color::Indexed(16 + 36 * ri as u8 + 6 * gi as u8 + bi as u8)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ACCENT, Buffer, Color, TEXT, indexed, recolor};
+    use ratatui::layout::Rect;
+
+    #[test]
+    fn a_theme_takes_every_role_and_the_terminals_own_colours() {
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 2, 1));
+        buffer.content[0].fg = ACCENT;
+        buffer.content[1].fg = TEXT;
+        recolor(&mut buffer, "github-light");
+        let github = dusk_protocol::theme::find("github-light");
+        let expect = |value: &str| super::rgb(value);
+        // Indexed on a test machine without COLORTERM, so compare after the same step.
+        let same = |a: Color, b: Color| a == b || a == indexed(b);
+        assert!(same(buffer.content[0].fg, expect(github.accent)));
+        assert!(same(buffer.content[1].fg, expect(github.foreground)));
+        assert!(same(buffer.content[0].bg, expect(github.background)));
+    }
+
+    #[test]
+    fn the_xterm_palette_holds_its_own_colours() {
+        assert_eq!(indexed(Color::Rgb(0, 0, 0)), Color::Indexed(16));
+        assert_eq!(indexed(Color::Rgb(255, 255, 255)), Color::Indexed(231));
+        assert_eq!(indexed(Color::Rgb(95, 135, 175)), Color::Indexed(67));
+        assert_eq!(indexed(Color::Rgb(128, 128, 128)), Color::Indexed(244));
     }
 }

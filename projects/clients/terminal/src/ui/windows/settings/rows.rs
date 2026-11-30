@@ -9,12 +9,14 @@ use crate::app::{McpRow, SettingCategory};
 use crate::ui::windows::{
     theme::{
         ACCENT, DUSK, FAILED, HAIRLINE, NEGATIVE, OFF, ON, TEXT, TEXT_SOFT, WARNING, bold, dim, fg,
+        rgb,
     },
     wrap,
 };
 use dusk_protocol::{
     config::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, SearchHit},
     release::Channel,
+    theme::THEMES,
     thread::short_size,
 };
 use ratatui::{
@@ -23,6 +25,55 @@ use ratatui::{
 };
 
 impl SettingsWindow<'_> {
+    /// The theme worn, changed with left and right.
+    fn theme_row(&self, width: usize) -> Row {
+        let worn = dusk_protocol::theme::find(&self.view.theme);
+        let line = right(
+            vec![Span::raw("  theme")],
+            Span::styled(format!("\u{2212} {} +  ", worn.name), fg(TEXT)),
+            width,
+        );
+        let about = "    every client wears it; enter on one below, or left and right here";
+        described(
+            Row {
+                lines: vec![line],
+                switch: None,
+                lead: 0,
+            },
+            about,
+            width,
+        )
+    }
+
+    /// A theme of the list: a strip of its colours and its name, the one worn marked.
+    fn theme_choice(&self, theme: &dusk_protocol::theme::Theme) -> Row {
+        let worn = dusk_protocol::theme::find(&self.view.theme).id == theme.id;
+        let (mark, name) = if worn {
+            (
+                Span::styled(ON, fg(ACCENT)),
+                Span::styled(theme.name, bold(TEXT)),
+            )
+        } else {
+            (
+                Span::styled(OFF, dim()),
+                Span::styled(theme.name, fg(TEXT_SOFT)),
+            )
+        };
+        let mut spans = vec![Span::raw("    "), mark, Span::raw(" ")];
+        spans.extend(
+            theme
+                .swatches()
+                .into_iter()
+                .map(|color| Span::styled("\u{2588}\u{2588}", fg(rgb(color)))),
+        );
+        spans.extend([Span::raw("  "), name]);
+        Row {
+            lines: vec![Line::from(spans)],
+            switch: None,
+            lead: 0,
+        }
+    }
+
     /// The rows of the list: the search's hits while it is open, else the category's,
     /// a changed one with a dot before its name.
     pub(super) fn rows(&self, width: usize) -> Vec<Row> {
@@ -172,7 +223,9 @@ impl SettingsWindow<'_> {
                     lead: 0,
                 };
                 let about = "    an animation after this long with no input and no work; 0 is off";
-                vec![described(row, about, width)]
+                let mut rows = vec![described(row, about, width), self.theme_row(width)];
+                rows.extend(THEMES.iter().map(|theme| self.theme_choice(theme)));
+                rows
             }
             Some(SettingCategory::System) => self.system_rows(width),
             Some(SettingCategory::Access) => ApprovalPolicy::ALL

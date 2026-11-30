@@ -62,6 +62,8 @@ pub enum Action {
     SetMaxAttempts(u32),
     SetAutoCompactPercent(u64),
     SetIdleMinutes(u32),
+    /// Wears the theme of this id in every client.
+    SetTheme(String),
     SetBranchPrefix(String),
     /// Members of one team at work at once, for teams that start from now.
     SetDefaultTeamAtOnce(u32),
@@ -251,6 +253,10 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/config",
             "set a key of config.yml: /config limits.max_attempts=3",
+        ),
+        (
+            "/theme",
+            "the themes, to wear one in every client; /theme <name> wears it",
         ),
     ];
     COMMANDS.iter().chain(LOCAL.iter())
