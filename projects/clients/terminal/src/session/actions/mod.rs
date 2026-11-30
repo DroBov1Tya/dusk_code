@@ -175,6 +175,7 @@ pub async fn apply(
         Action::Preview(thread_id) => preview(client, app, thread_id).await,
         Action::OpenAgent(thread_id) => thread::open_agent(client, app, thread_id).await,
         Action::Copy(text) => copy(app, text),
+        Action::Work(action) => work::apply(client, app, action).await,
     }
     Ok(Flow::Go)
 }

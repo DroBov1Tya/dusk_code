@@ -22,6 +22,9 @@ impl App {
         if matches!(self.panel, Some(Panel::Workshop(_))) {
             return self.workshop_key(key);
         }
+        if matches!(self.panel, Some(Panel::Work(_))) {
+            return self.work_key(key);
+        }
         let busy = self.is_busy();
         let Some(panel) = &mut self.panel else {
             return Action::None;
@@ -610,6 +613,9 @@ impl App {
                     _ if stopping || retrying => {}
                     (KeyCode::Char('r'), _) if !failed.is_empty() => view.retrying = true,
                     (KeyCode::Char('s'), Some(_)) => view.stopping = true,
+                    (KeyCode::Char('t'), _) => return self.open_work("/team"),
+                    (KeyCode::Char('l'), _) => return self.open_work("/log"),
+                    (KeyCode::Char('p'), _) => return self.open_work("/pulls"),
                     (KeyCode::Char('a'), Some(team)) => {
                         view.at_once = Some(AtOnceEdit {
                             at_once: team.at_once,
@@ -662,7 +668,7 @@ impl App {
                 KeyCode::Esc => self.panel = None,
                 _ => {}
             },
-            Panel::Settings(_) | Panel::Workshop(_) => {}
+            Panel::Settings(_) | Panel::Workshop(_) | Panel::Work(_) => {}
         }
         Action::None
     }

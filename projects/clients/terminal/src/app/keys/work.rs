@@ -1,0 +1,261 @@
+//! Keys and clicks of the team's panels: the plan's tasks and their cards, the activity
+//! log and the pull requests. A confirm or a retry asks `y` first; any other key keeps
+//! the task as it is.
+
+use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+
+use crate::app::{
+    Action, App, Panel,
+    panels::{
+        EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel, step,
+        work::{listed, page, retryable, waits_for_user, work_tasks},
+    },
+};
+
+/// Lines PgUp and PgDn move a card or the log.
+const PAGE: usize = 10;
+
+impl App {
+    /// `/team`, `/log` or `/pulls`, and their keys in /overview: opens the panel, and
+    /// says why when there is nothing to show.
+    pub fn open_work(&mut self, command: &str) -> Action {
+        match command {
+            "/team" if work_tasks(&self.tasks).is_empty() => {
+                self.flash = Some("No plan yet; the team's tasks show here once it has one".into());
+                Action::None
+            }
+            "/team" => {
+                self.panel = Some(Panel::Work(Box::new(WorkPanel::Tasks(TaskList::default()))));
+                Action::None
+            }
+            _ if self.thread_id.is_none() => {
+                self.flash = Some("Send a message first; this belongs to a chat".into());
+                Action::None
+            }
+            "/log" => {
+                let log = EventLog {
+                    reading: true,
+                    ..EventLog::default()
+                };
+                self.panel = Some(Panel::Work(Box::new(WorkPanel::Log(log))));
+                Action::Work(WorkAction::Log { before: None })
+            }
+            _ if self.pulls.is_empty() => {
+                self.flash = Some("No pull requests in this chat yet".into());
+                Action::None
+            }
+            _ => {
+                let list = PullList {
+                    reading: true,
+                    ..PullList::default()
+                };
+                self.panel = Some(Panel::Work(Box::new(WorkPanel::Pulls(list))));
+                Action::Work(WorkAction::Pulls)
+            }
+        }
+    }
+
+    pub(super) fn work_key(&mut self, key: KeyEvent) -> Action {
+        let Some(Panel::Work(panel)) = &mut self.panel else {
+            return Action::None;
+        };
+        let down = matches!(key.code, KeyCode::Down | KeyCode::Char('j'));
+        let up = matches!(key.code, KeyCode::Up | KeyCode::Char('k'));
+        match &mut **panel {
+            WorkPanel::Tasks(list) => {
+                let tasks = work_tasks(&self.tasks);
+                let chosen = tasks.get(list.selected).map(|(_, task)| *task);
+                // A question takes the next key: `y` does it, anything else answers no.
+                if let Some(asked) = list.asking.take() {
+                    return match (key.code, asked) {
+                        (KeyCode::Char('y'), TaskAsk::Confirm(id)) => {
+                            Action::Work(WorkAction::Confirm(id))
+                        }
+                        (KeyCode::Char('y'), TaskAsk::Retry(id)) => Action::RetryTasks(vec![id]),
+                        _ => Action::None,
+                    };
+                }
+                match key.code {
+                    KeyCode::Esc if list.card => list.card = false,
+                    KeyCode::Esc | KeyCode::Char('q') => self.panel = None,
+                    KeyCode::Enter => {
+                        list.card = !list.card;
+                        list.row = 0;
+                    }
+                    KeyCode::Char('c') if chosen.is_some_and(waits_for_user) => {
+                        list.asking = chosen.map(|task| TaskAsk::Confirm(task.task_id.clone()));
+                    }
+                    KeyCode::Char('r') if chosen.is_some_and(retryable) => {
+                        list.asking = chosen.map(|task| TaskAsk::Retry(task.task_id.clone()));
+                    }
+                    KeyCode::Char('o') => {
+                        if let Some(owner) = chosen.and_then(|task| task.owner.as_ref()) {
+                            return Action::OpenAgent(owner.thread_id.clone());
+                        }
+                    }
+                    KeyCode::Char('l') => return self.open_work("/log"),
+                    KeyCode::Char('p') => return self.open_work("/pulls"),
+                    _ if list.card => scroll(&mut list.row, key.code),
+                    _ if up || down => step(&mut list.selected, tasks.len(), down),
+                    _ => {}
+                }
+            }
+            WorkPanel::Log(log) => match key.code {
+                KeyCode::Esc | KeyCode::Char('q') => self.panel = None,
+                KeyCode::Char('m') if log.more && !log.reading => {
+                    log.reading = true;
+                    return Action::Work(WorkAction::Log {
+                        before: log.before(),
+                    });
+                }
+                KeyCode::Char('r') if !log.reading => {
+                    log.reading = true;
+                    return Action::Work(WorkAction::Log { before: None });
+                }
+                KeyCode::Char('t') => return self.open_work("/team"),
+                KeyCode::Char('p') => return self.open_work("/pulls"),
+                code => scroll(&mut log.row, code),
+            },
+            WorkPanel::Pulls(list) => {
+                let pulls = listed(&self.pulls);
+                let chosen = pulls.get(list.selected).copied();
+                match key.code {
+                    KeyCode::Esc | KeyCode::Char('q') => self.panel = None,
+                    KeyCode::Enter => {
+                        if let Some(url) = chosen.and_then(|kept| page(list.status(kept), kept)) {
+                            return Action::OpenLink(url);
+                        }
+                        self.flash = Some("This pull request has no page to open".into());
+                    }
+                    KeyCode::Char('c') => {
+                        let checks = chosen
+                            .and_then(|kept| list.status(kept))
+                            .map(|pull| pull.checks_url.clone())
+                            .filter(|url| url.starts_with("https://"));
+                        if let Some(url) = checks {
+                            return Action::OpenLink(url);
+                        }
+                        self.flash = Some("No page of its checks to open".into());
+                    }
+                    KeyCode::Char('r') if !list.reading => {
+                        list.reading = true;
+                        return Action::Work(WorkAction::Pulls);
+                    }
+                    KeyCode::Char('t') => return self.open_work("/team"),
+                    KeyCode::Char('l') => return self.open_work("/log"),
+                    _ if up || down => step(&mut list.selected, pulls.len(), down),
+                    _ => {}
+                }
+            }
+        }
+        Action::None
+    }
+
+    /// The wheel scrolls or chooses; a click chooses a row, and on the chosen one does
+    /// what enter does.
+    pub(super) fn work_mouse(&mut self, mouse: MouseEvent) -> Action {
+        let Some(Panel::Work(panel)) = &mut self.panel else {
+            return Action::None;
+        };
+        let wheel = match mouse.kind {
+            MouseEventKind::ScrollUp => Some(KeyCode::Up),
+            MouseEventKind::ScrollDown => Some(KeyCode::Down),
+            _ => None,
+        };
+        if let Some(code) = wheel {
+            return self.work_key(KeyEvent::from(code));
+        }
+        if mouse.kind != MouseEventKind::Down(MouseButton::Left) {
+            return Action::None;
+        }
+        let row = mouse.row;
+        let enter = match &mut **panel {
+            WorkPanel::Tasks(list) if !list.card => choose(&list.hits, &mut list.selected, row),
+            WorkPanel::Pulls(list) => choose(&list.hits, &mut list.selected, row),
+            _ => false,
+        };
+        match enter {
+            true => self.work_key(KeyEvent::from(KeyCode::Enter)),
+            false => Action::None,
+        }
+    }
+}
+
+/// Chooses the row clicked; true when it was the chosen one already.
+fn choose(hits: &[(u16, usize)], selected: &mut usize, row: u16) -> bool {
+    match hits.iter().find(|(at, _)| *at == row) {
+        Some(&(_, index)) if index == *selected => true,
+        Some(&(_, index)) => {
+            *selected = index;
+            false
+        }
+        None => false,
+    }
+}
+
+/// Moves the line kept in view; the frame holds it to the text.
+fn scroll(row: &mut usize, code: KeyCode) {
+    match code {
+        KeyCode::Down | KeyCode::Char('j') => *row += 1,
+        KeyCode::Up | KeyCode::Char('k') => *row = row.saturating_sub(1),
+        KeyCode::PageDown => *row += PAGE,
+        KeyCode::PageUp => *row = row.saturating_sub(PAGE),
+        KeyCode::Home => *row = 0,
+        KeyCode::End => *row = usize::MAX / 2,
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crossterm::event::{KeyCode, KeyEvent};
+    use dusk_protocol::thread::{GoalCheck, Task, TaskStatus};
+
+    use crate::app::{Action, Panel, TaskList, WorkAction, WorkPanel, test_app};
+
+    fn task(id: &str, status: TaskStatus) -> Task {
+        Task {
+            task_id: id.into(),
+            description: format!("do {id}"),
+            status,
+            ..Task::default()
+        }
+    }
+
+    fn press(app: &mut crate::app::App, code: KeyCode) -> Action {
+        app.work_key(KeyEvent::from(code))
+    }
+
+    /// Confirm and retry act on the chosen task only, and only after `y`; any other key
+    /// answers no.
+    #[test]
+    fn confirm_and_retry_ask_first_and_take_one_task() {
+        let mut app = test_app();
+        let mut waiting = task("a", TaskStatus::Review);
+        waiting.gate = Some(GoalCheck::UserConfirmation);
+        app.tasks = vec![
+            waiting,
+            task("b", TaskStatus::Failed),
+            task("c", TaskStatus::Failed),
+        ];
+        app.panel = Some(Panel::Work(Box::new(WorkPanel::Tasks(TaskList::default()))));
+        // The failed task cannot be confirmed, the waiting one not retried.
+        assert!(matches!(press(&mut app, KeyCode::Char('r')), Action::None));
+        assert!(matches!(press(&mut app, KeyCode::Char('y')), Action::None));
+        press(&mut app, KeyCode::Char('c'));
+        assert!(matches!(press(&mut app, KeyCode::Char('n')), Action::None));
+        press(&mut app, KeyCode::Char('c'));
+        let Action::Work(WorkAction::Confirm(id)) = press(&mut app, KeyCode::Char('y')) else {
+            panic!("y confirms");
+        };
+        assert_eq!(id, "a");
+        press(&mut app, KeyCode::Down);
+        press(&mut app, KeyCode::Char('c'));
+        assert!(matches!(press(&mut app, KeyCode::Char('y')), Action::None));
+        press(&mut app, KeyCode::Char('r'));
+        let Action::RetryTasks(ids) = press(&mut app, KeyCode::Char('y')) else {
+            panic!("y retries");
+        };
+        assert_eq!(ids, ["b"]);
+    }
+}

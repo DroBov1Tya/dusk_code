@@ -82,6 +82,8 @@ pub enum Panel {
     },
     /// One source open to read, opened from the list of sources.
     Source(Box<SourceReader>),
+    /// The team's tasks, the activity log or the pull requests.
+    Work(Box<super::work::WorkPanel>),
 }
 
 /// What the plans panel asks `y` for.

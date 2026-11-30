@@ -190,6 +190,8 @@ pub enum Action {
     OpenAgent(String),
     /// Load the thread the threads panel points at, for its preview.
     Preview(String),
+    /// What the team's panels ask: confirm a task, read the log or the pull requests.
+    Work(super::WorkAction),
 }
 
 /// Every command the box offers, as the core lists them.
@@ -224,6 +226,18 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/overview",
             "how the chat's work stands: plan, tokens, changes, activity, log",
+        ),
+        (
+            "/team",
+            "the plan's tasks: a card each, confirm one that waits for you, retry a failed one",
+        ),
+        (
+            "/log",
+            "the chat's activity log, newest first, older pages on demand",
+        ),
+        (
+            "/pulls",
+            "the chat's pull requests with their checks; enter opens one in the browser",
         ),
         ("/pins", "this chat's pinned messages, numbered"),
         (

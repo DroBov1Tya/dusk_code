@@ -3,7 +3,10 @@
 use dusk_core::client::Client;
 use dusk_protocol::client::Command;
 
-use crate::app::{App, DiffView, OverviewView, Panel, PasteEditor, SourceReader};
+use crate::app::{
+    App, DiffView, OverviewView, Panel, PasteEditor, SourceReader, WorkAction, WorkPanel,
+    work::{LOG_PAGE, same_page},
+};
 use crate::session::{
     answers::answer,
     thread::{OpenThread, ensure_open},
@@ -328,4 +331,98 @@ pub async fn stop_job(client: &Client, app: &mut App, job_id: String) {
         }
         app.jobs_stale = true;
     }
+}
+
+/// What the team's panels ask of the core.
+pub async fn apply(client: &Client, app: &mut App, action: WorkAction) {
+    match action {
+        WorkAction::Confirm(task_id) => confirm_task(client, app, task_id).await,
+        WorkAction::Log { before } => event_log(client, app, before).await,
+        WorkAction::Pulls => read_pulls(client, app).await,
+    }
+}
+
+/// Passes a task that waits at the user's confirmation; its events move the plan.
+async fn confirm_task(client: &Client, app: &mut App, task_id: String) {
+    let Some(thread_id) = app.thread_id.clone() else {
+        return;
+    };
+    match client.work().confirm_task(&thread_id, &task_id).await {
+        Ok(()) => {
+            app.flash = Some("Confirmed; the team goes on".into());
+            app.overview_stale = true;
+        }
+        Err(error) => app.error(format!("cannot confirm the task: {error:#}")),
+    }
+}
+
+/// A page of the activity log into its panel: the newest, or the one older than
+/// `before`. The panel may have closed or changed while it was read.
+async fn event_log(client: &Client, app: &mut App, before: Option<i64>) {
+    let Some(thread_id) = app.thread_id.clone() else {
+        return;
+    };
+    let page = client.work().events(&thread_id, before, LOG_PAGE).await;
+    let Some(Panel::Work(panel)) = &mut app.panel else {
+        return;
+    };
+    let WorkPanel::Log(log) = &mut **panel else {
+        return;
+    };
+    match page {
+        Ok(page) => log.add(page, before.is_none()),
+        Err(error) => {
+            log.reading = false;
+            app.error(format!("cannot read the log: {error:#}"));
+        }
+    }
+}
+
+/// Reads the chat's pull requests again from the forge, with their checks, through the
+/// project of this folder; one of another repository keeps what the chat holds.
+async fn read_pulls(client: &Client, app: &mut App) {
+    let wanted: Vec<_> = app.pulls.clone();
+    let mut read = Vec::new();
+    let mut note = None;
+    match this_project(client).await {
+        Ok(Some(project)) => {
+            // Keeps the core reading the projects' repositories, so the chat's list
+            // stays fresh after this.
+            if let Err(error) = client.projects().pull_summaries().await {
+                note = Some(format!("cannot ask the forge: {error:#}"));
+            }
+            for kept in &wanted {
+                match client.projects().pull_status(&project, kept.number).await {
+                    Ok(Some(pull)) if same_page(&pull.url, &kept.url) => read.push(pull),
+                    Ok(_) => {}
+                    Err(error) => {
+                        note = Some(format!("cannot ask the forge: {error:#}"));
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(None) => note = Some("This folder is not a saved project; shown as last read".into()),
+        Err(error) => note = Some(format!("cannot list the projects: {error:#}")),
+    }
+    let Some(Panel::Work(panel)) = &mut app.panel else {
+        return;
+    };
+    if let WorkPanel::Pulls(list) = &mut **panel {
+        list.read = read;
+        list.note = note;
+        list.reading = false;
+    }
+}
+
+/// The saved project this folder is in, if any.
+async fn this_project(client: &Client) -> anyhow::Result<Option<String>> {
+    let here = std::env::current_dir()?.canonicalize()?;
+    Ok(client
+        .projects()
+        .list()
+        .await?
+        .into_iter()
+        .find(|project| here.starts_with(&project.dir))
+        .map(|project| project.id))
 }

@@ -3,6 +3,7 @@
 
 mod input;
 mod panels;
+mod work;
 mod workshop;
 
 use super::{
@@ -70,6 +71,9 @@ impl App {
             }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Agent(_))) => {
                 self.agent_window_mouse(mouse)
+            }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Work(_))) => {
+                self.work_mouse(mouse)
             }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Settings(_))) => {
                 self.settings_mouse(mouse)

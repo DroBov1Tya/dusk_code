@@ -15,6 +15,7 @@ mod source;
 mod threads;
 mod unsent;
 mod update;
+mod work;
 mod workshop;
 
 pub use frame::{draw, fit, window};
