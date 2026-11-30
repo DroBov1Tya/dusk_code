@@ -79,11 +79,10 @@ pub enum Modal {
         thread_id: String,
         title: String,
     },
-    /// One background job of the shown chat: its whole command, how long it runs, what
-    /// it printed, and a way to cancel it.
-    Job {
-        job_id: String,
-        output: Option<String>,
+    /// Deleting a project with its chats; asks first, saying what goes.
+    RemoveProject {
+        id: String,
+        removal: dusk_protocol::project::ProjectRemoval,
     },
     /// What the update brought, once after it; `from` is the version left behind.
     WhatsNew {
@@ -183,6 +182,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         Modal::Delete { title, .. } => {
             ("Delete chat".to_owned(), 480., chat_menu::delete(title, cx))
         }
+        Modal::RemoveProject { removal, .. } => (
+            "Delete project".to_owned(),
+            520.,
+            project::remove(removal, cx),
+        ),
         Modal::TaskCard { task_id } => (
             task_card::title(ws, task_id).unwrap_or_else(|| "Task".to_owned()),
             560.,
@@ -286,11 +290,6 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 agents::render(ws, &thread_id, width >= 720., cx),
             )
         }
-        Modal::Job { job_id, output } => (
-            "Background job".to_owned(),
-            720.,
-            crate::columns::inspector::jobs::detail(ws, job_id, output.as_deref(), cx),
-        ),
         Modal::AgentChat { agent, name } => {
             let (agent, name) = (agent.clone(), name.clone());
             let width = (window.viewport_size().width.as_f32() - 32.).clamp(220., 760.);

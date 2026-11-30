@@ -264,7 +264,11 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             let width = screen.width.saturating_sub(8).min(72) as usize;
             (
                 "background jobs",
-                "up/down choose  x stop  r read again  esc close",
+                if view.open {
+                    "up/down choose  enter fold  x stop  r read again  esc close"
+                } else {
+                    "up/down choose  enter open  x stop  r read again  esc close"
+                },
                 jobs(view, width),
                 Some(view.selected),
             )

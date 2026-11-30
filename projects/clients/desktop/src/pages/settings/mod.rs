@@ -8,6 +8,7 @@ pub mod arbiter;
 mod behavior;
 pub mod compaction;
 mod default_model;
+mod economy;
 pub mod find;
 pub use behavior::LimitEdit;
 pub use find::SettingsFind;

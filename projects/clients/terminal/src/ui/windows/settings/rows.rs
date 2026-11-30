@@ -14,7 +14,7 @@ use crate::ui::windows::{
     wrap,
 };
 use dusk_protocol::{
-    config::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, SearchHit},
+    config::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, SearchHit, SettingRow},
     release::Channel,
     theme::THEMES,
     thread::short_size,
@@ -180,6 +180,16 @@ impl SettingsWindow<'_> {
                         "  work history size, characters",
                         self.view.work_history.max_chars,
                         self.view.work_history.enabled,
+                        width,
+                    ),
+                    described(
+                        switch_row(
+                            vec![Span::raw("  skill fixes")],
+                            self.view.skill_nudges,
+                            width,
+                        ),
+                        "    after you correct the agent, it may propose a small fix to the skill \
+                         it used",
                         width,
                     ),
                 ]
@@ -512,7 +522,7 @@ impl SettingsWindow<'_> {
             };
             described(row, about, width)
         };
-        vec![
+        let mut rows = vec![
             row(
                 "concurrent agents",
                 self.view.max_agents_at_work.to_string(),
@@ -561,7 +571,47 @@ impl SettingsWindow<'_> {
                 (self.view.resume_within_seconds / 60).to_string(),
                 "    a turn cut off by a restart goes on by itself if this recent; older asks",
             ),
-        ]
+        ];
+        rows.extend(self.economy_rows(width));
+        rows
+    }
+
+    /// The switches that keep a chat's context small, under a heading of their own; each
+    /// line under its name wraps, since it says what the switch costs.
+    fn economy_rows(&self, width: usize) -> Vec<Row> {
+        let view = &self.view;
+        let saved = [
+            (SettingRow::DropOldOutputs, on_off(view.drop_old_outputs)),
+            (SettingRow::DropKeepTurns, view.drop_keep_turns.to_string()),
+            (SettingRow::StubResults, on_off(view.stub_results)),
+            (SettingRow::ShapeOutput, on_off(view.shape_output)),
+            (SettingRow::CompactEarly, on_off(view.compact_early)),
+            (SettingRow::StablePrefix, on_off(view.stable_prefix)),
+        ];
+        let mut rows: Vec<Row> = saved
+            .into_iter()
+            .map(|(setting, value)| {
+                let mut lines = vec![right(
+                    vec![Span::raw(format!("  {}", setting.label().to_lowercase()))],
+                    Span::styled(format!("\u{2212} {value} +  "), fg(TEXT)),
+                    width,
+                )];
+                lines.extend(indented(setting.hint(), dim(), "    ", width));
+                Row {
+                    lines,
+                    switch: None,
+                    lead: 0,
+                }
+            })
+            .collect();
+        let mut heading = vec![
+            Line::default(),
+            Line::from(Span::styled("  economy", bold(TEXT))),
+        ];
+        rows[0].lead = heading.len();
+        heading.append(&mut rows[0].lines);
+        rows[0].lines = heading;
+        rows
     }
 
     /// The limit first, then the tree, then what is wrong with the agents folder.

@@ -17,6 +17,21 @@ use super::{State, timestamp_ms};
 pub use dusk_protocol::project::Project;
 pub use episodes::{Episode, EpisodeKind, NewEpisode, Recall};
 
+/// `$rest` over `chats(id)`: the chats of the project bound as `?1`, found as
+/// `project_threads` lists them, without the arbiter's.
+macro_rules! chats {
+    ($rest:literal) => {
+        concat!(
+            "WITH RECURSIVE chats(id) AS (SELECT threads.id FROM threads
+                JOIN thread_projects ON thread_projects.thread_id = threads.id
+                JOIN projects ON projects.dir = thread_projects.dir
+                WHERE projects.id = ?1 AND threads.parent_thread_id IS NULL
+                    AND threads.source != 'arbiter') ",
+            $rest
+        )
+    };
+}
+
 impl State {
     pub async fn list_projects(&self) -> Result<Vec<Project>> {
         sqlx::query("SELECT * FROM projects ORDER BY name COLLATE NOCASE")
@@ -101,14 +116,55 @@ impl State {
         Ok(true)
     }
 
-    pub async fn remove_project(&self, id: &str) -> Result<()> {
+    /// The project's chats: the threads a client lists in its folder. A chat older than
+    /// the record of folders is no project's and stays.
+    pub async fn project_chats(&self, id: &str) -> Result<Vec<String>> {
+        sqlx::query_scalar(chats!("SELECT id FROM chats ORDER BY id"))
+            .bind(id)
+            .fetch_all(&self.pool)
+            .await
+            .context("list the project's chats")
+    }
+
+    /// The project's chats and their agents' threads, at any depth.
+    pub async fn project_threads_all(&self, id: &str) -> Result<Vec<String>> {
+        sqlx::query_scalar(chats!(
+            ", family(id) AS (SELECT id FROM chats UNION SELECT threads.id FROM threads
+                JOIN family ON threads.parent_thread_id = family.id)
+             SELECT id FROM family ORDER BY id"
+        ))
+        .bind(id)
+        .fetch_all(&self.pool)
+        .await
+        .context("list the project's threads")
+    }
+
+    /// Deletes the project and its chats with all their records, in one transaction:
+    /// a crash leaves both or neither. Its variables, schedules, episodes and graph go
+    /// by their keys. Answers with the chats' files folders, for the caller to remove.
+    pub async fn remove_project(&self, id: &str) -> Result<Vec<String>> {
+        let mut transaction = self.pool.begin().await.context("begin the delete")?;
+        sqlx::query("PRAGMA defer_foreign_keys = ON")
+            .execute(&mut *transaction)
+            .await?;
+        let chats: Vec<String> = sqlx::query_scalar(chats!("SELECT id FROM chats"))
+            .bind(id)
+            .fetch_all(&mut *transaction)
+            .await
+            .context("list the project's chats")?;
+        let mut folders = Vec::new();
+        for chat in &chats {
+            folders.extend(super::thread::erase_chat(&mut transaction, chat).await?);
+        }
         sqlx::query("DELETE FROM projects WHERE id = ?")
             .bind(id)
-            .execute(&self.pool)
+            .execute(&mut *transaction)
             .await
             .context("remove the project")?;
+        transaction.commit().await.context("commit the delete")?;
         // Its episodes went with it.
-        self.load_episode_counts().await
+        self.load_episode_counts().await?;
+        Ok(folders)
     }
 }
 
@@ -220,5 +276,157 @@ mod tests {
         state.note_episode("/work/p");
         state.remove_project("p").await.unwrap();
         assert!(!state.has_episodes("/work/p"));
+    }
+
+    /// A removed project takes its chats with every record they own, the agents' threads
+    /// under them included; another project's chats, and a chat of no known folder, stay.
+    #[tokio::test]
+    async fn a_removed_project_takes_its_chats_and_nothing_else() {
+        let state = temp_state("project-remove-chats").await;
+        state.create_project("a", "A", "", "/work/a").await.unwrap();
+        state.create_project("b", "B", "", "/work/b").await.unwrap();
+        state.set_project_env("a", "KEY", "1").await.unwrap();
+        for (id, dir) in [
+            ("a1", Some("/work/a")),
+            ("a2", Some("/work/a")),
+            ("b1", Some("/work/b")),
+            ("old", None),
+        ] {
+            state.create_thread(id, "gui").await.unwrap();
+            if let Some(dir) = dir {
+                state.set_thread_project(id, dir).await.unwrap();
+            }
+            state
+                .set_thread_folder(id, &format!("2026-11/{id}"))
+                .await
+                .unwrap();
+            state
+                .add_user_message(id, &format!("r-{id}"), "hello")
+                .await
+                .unwrap();
+            state.add_local_unsent(id, "later").await.unwrap();
+            state.add_pending(id, "queued").await.unwrap();
+            state
+                .add_task(id, "work", &["one".to_owned()])
+                .await
+                .unwrap();
+            state
+                .create_job(id, &format!("job-{id}"), "sleep 1", "rt", "/lease")
+                .await
+                .unwrap();
+            let source = crate::state::Source {
+                source_id: format!("s-{id}"),
+                name: "notes.md".into(),
+                file: "notes.md".into(),
+                bytes: 1,
+                pinned: false,
+                delivered: false,
+                plan: false,
+            };
+            state.add_source(id, &source).await.unwrap();
+        }
+        state
+            .create_agent_thread("agent", "a1", "general", "Fable-1")
+            .await
+            .unwrap();
+        state
+            .set_thread_folder("agent", "2026-11/agent")
+            .await
+            .unwrap();
+        state
+            .add_user_message("agent", "r-agent", "hi")
+            .await
+            .unwrap();
+        let worktree = crate::state::ThreadWorktree {
+            thread_id: "agent".into(),
+            dir: "/work/a-worktrees/agent".into(),
+            worktree_of: "/work/a".into(),
+            project: "/work/a".into(),
+            branch: "agent/x".into(),
+            base: "main".into(),
+            made_by: "a1".into(),
+        };
+        state.add_thread_worktree(&worktree).await.unwrap();
+
+        assert_eq!(state.project_chats("a").await.unwrap(), ["a1", "a2"]);
+        assert_eq!(
+            state.project_threads_all("a").await.unwrap(),
+            ["a1", "a2", "agent"]
+        );
+        assert_eq!(state.worktrees_of(&["a1".into()]).await.unwrap().len(), 1);
+
+        let mut folders = state.remove_project("a").await.unwrap();
+        folders.sort();
+        assert_eq!(folders, ["2026-11/a1", "2026-11/a2", "2026-11/agent"]);
+        assert!(state.load_project("a").await.unwrap().is_none());
+        assert!(state.load_project("b").await.unwrap().is_some());
+        let left: Vec<String> = sqlx::query_scalar("SELECT id FROM threads ORDER BY id")
+            .fetch_all(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(left, ["b1", "old"]);
+        for table in [
+            "messages",
+            "local_unsent",
+            "pending_messages",
+            "sources",
+            "background_jobs",
+            "thread_folders",
+            "thread_projects",
+        ] {
+            let sql = format!("SELECT COUNT(DISTINCT thread_id) FROM {table}");
+            let threads: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+                .fetch_one(&state.pool)
+                .await
+                .unwrap();
+            let expected = if table == "thread_projects" { 1 } else { 2 };
+            assert_eq!(threads, expected, "{table}");
+        }
+        let worktrees: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM thread_worktrees")
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(worktrees, 0);
+        let env: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM project_env")
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(env, 0);
+        let dangling = sqlx::query("PRAGMA foreign_key_check")
+            .fetch_all(&state.pool)
+            .await
+            .unwrap();
+        assert!(dangling.is_empty());
+        assert!(state.remove_project("a").await.unwrap().is_empty());
+    }
+
+    /// A delete that fails partway leaves every chat as it was: one transaction.
+    #[tokio::test]
+    async fn a_failed_removal_leaves_every_chat() {
+        let state = temp_state("project-remove-atomic").await;
+        state.create_project("a", "A", "", "/work/a").await.unwrap();
+        for id in ["a1", "a2"] {
+            state.create_thread(id, "gui").await.unwrap();
+            state.set_thread_project(id, "/work/a").await.unwrap();
+            state
+                .add_user_message(id, &format!("r-{id}"), "hello")
+                .await
+                .unwrap();
+        }
+        // The last step, after both chats were erased, fails.
+        sqlx::query(
+            "CREATE TRIGGER fail_remove BEFORE DELETE ON projects
+             BEGIN SELECT RAISE(ABORT, 'crash'); END",
+        )
+        .execute(&state.pool)
+        .await
+        .unwrap();
+        assert!(state.remove_project("a").await.is_err());
+        assert_eq!(state.project_chats("a").await.unwrap(), ["a1", "a2"]);
+        let messages: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM messages")
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(messages, 2);
     }
 }

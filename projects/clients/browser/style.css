@@ -696,6 +696,18 @@ a { text-underline-offset: 3px; }
 .inspector .tab-body { padding: 8px 16px 20px; overflow-wrap: anywhere; }
 .inspector .empty { text-align: left; margin-top: 12px; font-size: 13px; line-height: 1.7; }
 .inspector .agent, .inspector .job { border-radius: 8px; }
+.inspector .job { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0; margin-bottom: 2px; background: none; }
+.inspector .job.open { background: var(--surface); }
+.job-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 8px; border: 0; border-radius: 8px; background: none; color: var(--fg); text-align: left; }
+.job-row:hover { background: var(--surface); }
+.job-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.job-dot.good { background: var(--good); } .job-dot.bad { background: var(--bad); }
+.job-dot.running { background: var(--accent); animation: breathe 1.4s ease-in-out infinite; }
+.job-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.job-state { flex: none; font-size: 12px; }
+.job-stop { padding: 2px 8px; font-size: 12px; }
+.job-detail { grid-column: 1 / -1; display: grid; gap: 4px; padding: 0 8px 8px; }
+.job-detail pre { max-height: 240px; overflow: auto; margin: 0; }
 .page {
   padding: var(--s6) clamp(var(--s4), 3.3cqi, 32px);
   margin-inline: auto; max-width: 1100px; min-width: 0; overflow-wrap: anywhere;
@@ -1162,6 +1174,20 @@ a.pr-chip:hover { background: color-mix(in srgb, var(--accent) 12%, var(--raised
 .pr-chip.open .pr-dot { background: var(--good); } .pr-chip.merged .pr-dot { background: var(--accent); } .pr-chip.closed .pr-dot { background: var(--bad); }
 .pr-card { display: none; position: absolute; left: 0; top: calc(100% + 6px); width: 300px; padding: var(--s3); flex-direction: column; gap: var(--s1); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); font-size: 13px; line-height: 1.4; z-index: 5; white-space: normal; }
 a.pr-chip:hover .pr-card, a.pr-chip:focus-visible .pr-card { display: flex; animation: rise var(--t-open) var(--ease); }
+
+/* A chat's own pull requests beside its title: a count, its card on hover. */
+.chat-pulls { position: relative; display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 0 4px; color: var(--muted); font-size: 12px; cursor: default; }
+.chat-pulls .glyph { width: 12px; height: 12px; }
+.chat-pulls-card { position: fixed; z-index: 20; width: 320px; max-height: 360px; overflow-y: auto; padding: var(--s2); display: flex; flex-direction: column; gap: var(--s1); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); font-size: 13px; line-height: 1.4; animation: rise var(--t-open) var(--ease); }
+.chat-pulls-card > .muted { padding: 0 6px; font-size: 12px; }
+.chat-pulls-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.chat-pulls-card a { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 6px; color: var(--fg); text-decoration: none; }
+.chat-pulls-card a[href]:hover { background: var(--raised); }
+.chat-pull-facts { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
+.chat-pull-facts .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-pull-facts .add { color: var(--good); } .chat-pull-facts .del { color: var(--bad); }
+.chat-pull-state { flex: none; font-weight: 500; color: var(--muted); }
+.chat-pull-state.open { color: var(--good); } .chat-pull-state.merged { color: var(--accent); }
 
 /* A skill an agent changed: one row under its step, with the diff and Undo. */
 .skill-change { padding: 4px 12px 6px 20px; border-top: 1px solid var(--line); font-size: 13px; }

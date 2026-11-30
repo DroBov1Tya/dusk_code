@@ -144,6 +144,9 @@ pub fn chat_row(
         mark.child(div().size_1p5().rounded_full().bg(muted.opacity(0.4)))
     };
     let row = widgets::row(SharedString::from(format!("{prefix}-{id}")), shown, cx)
+        // Off the main chat's edge as far as a project's row, so a lit row and a long
+        // title do not run into the page beside the sidebar.
+        .mr_2()
         .child(dot)
         .when(thread.temporary, |row| {
             row.child(
@@ -218,6 +221,7 @@ impl Workspace {
         self.center = Center::Chat;
         self.context = None;
         self.jobs.clear();
+        self.job_open = None;
         self.sources.clear();
         self.plan.text = None;
         self.plan.editing = false;
@@ -360,6 +364,7 @@ impl Workspace {
         self.center = Center::Chat;
         self.context = None;
         self.jobs.clear();
+        self.job_open = None;
         self.sources.clear();
         self.plan.text = None;
         self.plan.editing = false;

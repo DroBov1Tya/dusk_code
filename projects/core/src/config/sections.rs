@@ -163,6 +163,15 @@ pub struct Limits {
     /// stub would save little.
     #[serde(default = "default_stub_min_tokens")]
     pub stub_min_tokens: u64,
+    /// Whether, when the user sends a message, the outputs of tool calls from earlier
+    /// turns go to the model as stubs, whatever their size or the cache. The chat still
+    /// shows them whole, and the full text stays stored.
+    #[serde(default)]
+    pub drop_old_outputs: bool,
+    /// Turns, the one the message starts included, whose outputs `drop_old_outputs` keeps
+    /// whole.
+    #[serde(default = "default_drop_keep_turns")]
+    pub drop_keep_turns: u32,
     /// Whether a compaction summarizes only the older part of the context and keeps the
     /// newest messages word for word, so the step in hand is not retold from a summary.
     #[serde(default = "yes")]
@@ -205,6 +214,10 @@ pub struct Limits {
     /// at the end of its answer, stored with the episode.
     #[serde(default = "yes")]
     pub episode_lesson: bool,
+    /// Whether the agent is asked, once per skill and chat, to propose a fix to a skill
+    /// in use when the user corrected it, stated a rule, or the same error came back.
+    #[serde(default = "yes")]
+    pub skill_nudges: bool,
     /// The kill switch of teams. On, a chat in TEAM mode gets the plan form of `tasks`
     /// (tasks that depend on each other, and `run`, which has the core start the team).
     /// Off, TEAM mode has the board like any other mode and no team runs.
@@ -286,6 +299,8 @@ impl Default for Limits {
             stub_results: true,
             stub_keep_steps: default_stub_keep_steps(),
             stub_min_tokens: default_stub_min_tokens(),
+            drop_old_outputs: false,
+            drop_keep_turns: default_drop_keep_turns(),
             compact_tail: true,
             compact_tail_tokens: default_compact_tail_tokens(),
             auto_compact: true,
@@ -296,6 +311,7 @@ impl Default for Limits {
             project_graph: true,
             episodes: true,
             episode_lesson: true,
+            skill_nudges: true,
             plan_graph: true,
             task_packets: None,
             member_worktrees: None,
@@ -318,6 +334,12 @@ impl Limits {
     /// refused, so a config that allows two agents still loads with the default of three.
     pub fn team_members_at_once(&self) -> usize {
         self.team_at_once.min(self.max_agents_at_work)
+    }
+
+    /// Whether a context is loaded with the stubs the thread holds: either switch that
+    /// makes them puts them in what the model is sent.
+    pub fn sends_stubs(&self) -> bool {
+        self.stub_results || self.drop_old_outputs
     }
 }
 
@@ -411,6 +433,10 @@ fn default_stub_keep_steps() -> u32 {
 
 fn default_stub_min_tokens() -> u64 {
     200
+}
+
+fn default_drop_keep_turns() -> u32 {
+    dusk_protocol::config::bounds::DEFAULT_DROP_KEEP_TURNS
 }
 
 fn default_auto_compact_percent() -> u64 {

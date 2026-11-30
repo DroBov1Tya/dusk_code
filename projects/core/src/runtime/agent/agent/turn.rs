@@ -29,13 +29,20 @@ impl Agent {
         if self.model.current().is_none() {
             return Ok(None);
         }
-        let stub_results = self.config.current().limits().stub_results;
-        let conversation = Conversation::load(&self.state, &self.thread_id, stub_results).await?;
+        let stub_results = self.config.current().limits().sends_stubs();
+        let mut conversation =
+            Conversation::load(&self.state, &self.thread_id, stub_results).await?;
         if !conversation.has_queued() {
             return Ok(None);
         }
         self.take_up_mode(&conversation).await;
         let config = self.config_now().await;
+        // Before the size check: what it drops may be what lets the turn fit. Only over a
+        // context loaded with its stubs, so no result gets a second one.
+        if stub_results {
+            self.drop_old_outputs(&mut conversation, &config.limits())
+                .await;
+        }
         let specs = self.tools.specs(&self.working_scope(), &config);
         if self
             .context_too_large(&conversation, &specs, 0, false)
@@ -49,6 +56,7 @@ impl Agent {
         let turn = self.state.start_turn(&self.thread_id).await?;
         if let Some(turn) = &turn {
             info!("thread {} turn {} starts", self.thread_id, turn.turn_id);
+            self.begin_skill_check(&conversation, &turn.turn_id).await;
             *self.pace.lock() = Pace::Plan;
             self.emit(ThreadEvent::TurnStarted(turn.clone()));
             self.hook_notes(HookEvent::TurnStart, json!({})).await?;

@@ -3620,6 +3620,11 @@
         "job_id": {
           "type": "string"
         },
+        "name": {
+          "default": "",
+          "description": "What the job does, in a few words: the name the model gave it, or the start of\nits command for a job started without one.",
+          "type": "string"
+        },
         "running": {
           "type": "boolean"
         },
@@ -3643,6 +3648,27 @@
         "running",
         "stoppable",
         "started_at"
+      ],
+      "type": "object"
+    },
+    "KeptBranch": {
+      "description": "A worktree of a chat that is kept, since removing it would lose work.",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "dir": {
+          "type": "string"
+        },
+        "why": {
+          "description": "Why it stays, such as \"2 uncommitted files\" or \"3 commits not merged\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch",
+        "dir",
+        "why"
       ],
       "type": "object"
     },
@@ -5335,6 +5361,27 @@
       ],
       "type": "object"
     },
+    "ProjectRemoval": {
+      "description": "What goes when a project is removed: its chats, with everything they hold. A branch\nwith work on it is kept, with its worktree, and named here.",
+      "properties": {
+        "chats": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kept": {
+          "items": {
+            "$ref": "#/$defs/KeptBranch"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chats",
+        "kept"
+      ],
+      "type": "object"
+    },
     "ProjectRequest": {
       "description": "Projects, and the git state and files of one. Git and files are read only inside\na saved project's folder.",
       "oneOf": [
@@ -5381,6 +5428,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "What removing the project would delete, for the client to ask about first.",
+          "properties": {
+            "Removal": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Removal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Deletes the project with its chats and everything they hold; a branch with work\non it is kept. The project's folder and repository are not touched.",
           "properties": {
             "Remove": {
               "properties": {
@@ -7660,6 +7729,18 @@
         {
           "additionalProperties": false,
           "properties": {
+            "ProjectRemoval": {
+              "$ref": "#/$defs/ProjectRemoval"
+            }
+          },
+          "required": [
+            "ProjectRemoval"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "Git": {
               "$ref": "#/$defs/GitInfo"
             }
@@ -8184,6 +8265,36 @@
         }
       ]
     },
+    "Saver": {
+      "description": "A switch that keeps the context a chat sends small, each a key of `limits`.",
+      "oneOf": [
+        {
+          "const": "DropOldOutputs",
+          "description": "`drop_old_outputs`: earlier turns' tool outputs go as stubs once the user writes.",
+          "type": "string"
+        },
+        {
+          "const": "StubResults",
+          "description": "`stub_results`: old long results go as stubs when that pays for the cache.",
+          "type": "string"
+        },
+        {
+          "const": "ShapeOutput",
+          "description": "`shape_output`: known commands' output is sent without passing tests and progress.",
+          "type": "string"
+        },
+        {
+          "const": "CompactEarly",
+          "description": "`compact_early`: compacts between turns past 60% of the input limit.",
+          "type": "string"
+        },
+        {
+          "const": "StablePrefix",
+          "description": "`stable_prefix`: tool descriptions stay fixed until the next compaction.",
+          "type": "string"
+        }
+      ]
+    },
     "Schedule": {
       "properties": {
         "enabled": {
@@ -8429,6 +8540,23 @@
           },
           "type": "array"
         },
+        "compact_early": {
+          "default": true,
+          "description": "Whether the context is also compacted between turns (`limits.compact_early`).",
+          "type": "boolean"
+        },
+        "drop_keep_turns": {
+          "default": 1,
+          "description": "Turns whose outputs that keeps whole, within `bounds::MIN_DROP_KEEP_TURNS` and\n`bounds::MAX_DROP_KEEP_TURNS`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "drop_old_outputs": {
+          "default": false,
+          "description": "Whether earlier turns' tool outputs go to the model as stubs once the user writes\n(`limits.drop_old_outputs`).",
+          "type": "boolean"
+        },
         "idle_screen_minutes": {
           "description": "A copy of `Status.idle_screen_minutes` for clients of protocol 40 and older; read\nthe status, which is sent again whenever it changes.",
           "format": "uint32",
@@ -8501,6 +8629,16 @@
           "description": "Commands can run confined on this machine.",
           "type": "boolean"
         },
+        "shape_output": {
+          "default": true,
+          "description": "Whether known commands' output is sent shaped (`limits.shape_output`).",
+          "type": "boolean"
+        },
+        "skill_nudges": {
+          "default": true,
+          "description": "Whether the agent is asked, once per skill and chat, to propose a fix to a skill\nin use after the user corrected it (`limits.skill_nudges`).",
+          "type": "boolean"
+        },
         "skills": {
           "items": {
             "$ref": "#/$defs/SkillInfo"
@@ -8509,6 +8647,16 @@
         },
         "sound_notifications": {
           "description": "Whether notifications ring the terminal bell; off stays silent. A copy of\n`Status.sound_notifications` for clients of protocol 40 and older; read the status.",
+          "type": "boolean"
+        },
+        "stable_prefix": {
+          "default": true,
+          "description": "Whether tool descriptions stay fixed until the next compaction\n(`limits.stable_prefix`).",
+          "type": "boolean"
+        },
+        "stub_results": {
+          "default": true,
+          "description": "Whether old long results go as stubs when that pays (`limits.stub_results`).",
           "type": "boolean"
         },
         "team_at_once": {
@@ -8726,6 +8874,21 @@
           },
           "required": [
             "ResumeWithinSeconds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Turns whose tool outputs stay whole while old ones are dropped\n(`limits.drop_keep_turns`). Answers with the number saved, after the bounds.",
+          "properties": {
+            "DropKeepTurns": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "DropKeepTurns"
           ],
           "type": "object"
         },
@@ -10285,6 +10448,11 @@
           "type": "string"
         },
         {
+          "const": "SkillNudges",
+          "description": "Whether the agent is asked to propose a fix to a skill the user corrected it on.",
+          "type": "string"
+        },
+        {
           "const": "Teams",
           "description": "Whether teams run at all.",
           "type": "string"
@@ -10293,6 +10461,19 @@
           "const": "RecordReasoning",
           "description": "Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One of the switches that keep a chat's context small.",
+          "properties": {
+            "Saver": {
+              "$ref": "#/$defs/Saver"
+            }
+          },
+          "required": [
+            "Saver"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -12332,7 +12513,7 @@
       ]
     },
     "ThreadPull": {
-      "description": "A pull request of a chat: one a message in it links. Kept once merged or closed.",
+      "description": "A pull request of a chat: one a message, a tool result or an agent of it links, or one\nmade from the branch it works on. Kept once merged or closed.",
       "properties": {
         "number": {
           "format": "uint64",
@@ -12348,10 +12529,15 @@
               "type": "null"
             }
           ],
-          "description": "The pull request as the core last read it; `None` until the first read."
+          "description": "The pull request as the core last read it; `None` until the first read, when its\nstate is unknown: one the forge said it has no such is not listed."
         },
         "repository": {
           "description": "As the forge names it, such as `owner/repo`.",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "description": "Its page, known before a read; empty when the core kept none (an older row).",
           "type": "string"
         }
       },

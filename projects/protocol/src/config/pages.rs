@@ -141,7 +141,7 @@ impl SettingsPage {
     pub fn about(self) -> &'static str {
         match self {
             Self::Models => "What new chats start with, and the providers behind them.",
-            Self::Chat => "How a new chat starts: its mode and when it compacts.",
+            Self::Chat => "How a new chat starts, when it compacts, and how it saves context.",
             Self::Agents => "The agents, and which of them may ask which.",
             Self::Skills => "What the agents may load when a task needs it.",
             Self::Tools => "What the agents may use in each mode.",
@@ -153,7 +153,7 @@ impl SettingsPage {
             Self::Secrets => "Keys and tokens, kept in the system keychain.",
             Self::Limits => "How many agents run at once, and how long a model call may take.",
             Self::Memory => {
-                "What is remembered between chats, and the work history of each project."
+                "What is remembered between chats, the work history of each project, and fixes to skills."
             }
             Self::AboutMe => "What the agents know about you, and snippets for @names.",
             Self::VersionControl => "Branches the agents create, and how they are named.",

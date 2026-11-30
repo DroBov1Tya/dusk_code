@@ -25,10 +25,10 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
     let body = div().flex().flex_col().gap_6();
     match page {
         SettingsPage::Chat => {
-            let compaction = ws
-                .settings
-                .clone()
-                .map(|settings| super::compaction::render(ws, &settings, cx));
+            let compaction = ws.settings.clone().map(|settings| {
+                let economy = super::economy::render(ws, &settings, cx);
+                (super::compaction::render(ws, &settings, cx), economy)
+            });
             let body = body.child(list(
                 [setting(ws, SettingRow::Mode, cx).child(
                     div()
@@ -55,14 +55,16 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                 cx,
             ));
             match compaction {
-                Some((rows, warning)) => body.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .child(list(rows, cx))
-                        .children(warning),
-                ),
+                Some(((rows, warning), economy)) => body
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(list(rows, cx))
+                            .children(warning),
+                    )
+                    .child(economy),
                 None => body.child(loading(cx)),
             }
         }
@@ -152,6 +154,13 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                         SettingRow::WorkHistorySize,
                         settings.work_history.max_chars,
                         (false, settings.work_history.enabled),
+                        cx,
+                    ),
+                    switch_line(
+                        ws,
+                        SettingRow::SkillNudges,
+                        settings.skill_nudges,
+                        CoreSwitch::SkillNudges,
                         cx,
                     ),
                 ],
@@ -339,6 +348,7 @@ pub enum Limit {
     /// Kept in seconds, shown and typed in minutes.
     ResumeMinutes,
     IdleMinutes,
+    DropKeepTurns,
 }
 
 impl Limit {
@@ -351,6 +361,7 @@ impl Limit {
             Self::TeamAtOnce => "Team members at once",
             Self::ResumeMinutes => "Resume within",
             Self::IdleMinutes => "The mist",
+            Self::DropKeepTurns => "Turns kept whole",
         }
     }
 }
@@ -672,6 +683,7 @@ impl Workspace {
                         .resume_within_seconds(value as u32 * 60)
                         .await
                         .map(drop),
+                    Limit::DropKeepTurns => settings.drop_keep_turns(value as u32).await.map(drop),
                     // The status carries the minutes back.
                     Limit::IdleMinutes => {
                         settings.idle_screen_minutes(value as u32).await.map(drop)

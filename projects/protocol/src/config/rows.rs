@@ -17,6 +17,12 @@ pub enum SettingRow {
     Mode,
     AutoCompact,
     CompactAt,
+    DropOldOutputs,
+    DropKeepTurns,
+    StubResults,
+    ShapeOutput,
+    CompactEarly,
+    StablePrefix,
     Approvals,
     ArbiterModel,
     ArbiterPrompt,
@@ -33,6 +39,7 @@ pub enum SettingRow {
     MemorySize,
     WorkHistory,
     WorkHistorySize,
+    SkillNudges,
     BranchPrefix,
     Theme,
     Sky,
@@ -53,7 +60,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 49] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -64,6 +71,12 @@ impl SettingRow {
         Self::Mode,
         Self::AutoCompact,
         Self::CompactAt,
+        Self::DropOldOutputs,
+        Self::DropKeepTurns,
+        Self::StubResults,
+        Self::ShapeOutput,
+        Self::CompactEarly,
+        Self::StablePrefix,
         Self::Approvals,
         Self::ArbiterModel,
         Self::ArbiterPrompt,
@@ -80,6 +93,7 @@ impl SettingRow {
         Self::MemorySize,
         Self::WorkHistory,
         Self::WorkHistorySize,
+        Self::SkillNudges,
         Self::BranchPrefix,
         Self::Theme,
         Self::Sky,
@@ -108,7 +122,15 @@ impl SettingRow {
             | Self::StrongModel
             | Self::DefaultModel
             | Self::WeakModel => P::Models,
-            Self::Mode | Self::AutoCompact | Self::CompactAt => P::Chat,
+            Self::Mode
+            | Self::AutoCompact
+            | Self::CompactAt
+            | Self::DropOldOutputs
+            | Self::DropKeepTurns
+            | Self::StubResults
+            | Self::ShapeOutput
+            | Self::CompactEarly
+            | Self::StablePrefix => P::Chat,
             Self::Approvals | Self::ArbiterModel | Self::ArbiterPrompt => P::Approvals,
             Self::ServeChats | Self::OtherDevices => P::WebAccess,
             Self::AgentsAtOnce
@@ -118,9 +140,11 @@ impl SettingRow {
             | Self::Attempts
             | Self::WaitForProvider
             | Self::ResumeWithin => P::Limits,
-            Self::Memory | Self::MemorySize | Self::WorkHistory | Self::WorkHistorySize => {
-                P::Memory
-            }
+            Self::Memory
+            | Self::MemorySize
+            | Self::WorkHistory
+            | Self::WorkHistorySize
+            | Self::SkillNudges => P::Memory,
             Self::BranchPrefix => P::VersionControl,
             Self::Theme
             | Self::Sky
@@ -151,6 +175,12 @@ impl SettingRow {
             Self::Mode => "Mode",
             Self::AutoCompact => "Auto-compaction",
             Self::CompactAt => "Compact at",
+            Self::DropOldOutputs => "Drop old tool outputs",
+            Self::DropKeepTurns => "Keep outputs of the last turns",
+            Self::StubResults => "Put away long results",
+            Self::ShapeOutput => "Trim command output",
+            Self::CompactEarly => "Compact between turns",
+            Self::StablePrefix => "Keep tool descriptions fixed",
             Self::Approvals => "Approval mode",
             Self::ArbiterModel => "Arbiter model",
             Self::ArbiterPrompt => "Review prompt",
@@ -167,6 +197,7 @@ impl SettingRow {
             Self::MemorySize => "Memory size",
             Self::WorkHistory => "Work history",
             Self::WorkHistorySize => "Work history size",
+            Self::SkillNudges => "Skill fixes",
             Self::BranchPrefix => "Branch prefix",
             Self::Theme => "Theme",
             Self::Sky => "Sky",
@@ -199,6 +230,26 @@ impl SettingRow {
             Self::Mode => "What the chat may do and how it is told",
             Self::AutoCompact => "Summarize older messages when the context fills up",
             Self::CompactAt => "How full the context gets before it is summarized",
+            Self::DropOldOutputs => {
+                "When you send a message, earlier turns' tool outputs reach the model as one \
+                 line each. The chat still shows them; the agent may have to read one again"
+            }
+            Self::DropKeepTurns => "Turns whose tool outputs stay whole, the new one included",
+            Self::StubResults => {
+                "Long results from older steps reach the model as one line, when that saves \
+                 more than it costs the provider's cache"
+            }
+            Self::ShapeOutput => {
+                "Passing tests, progress and repeats are left out of cargo, pytest, npm and git \
+                 output"
+            }
+            Self::CompactEarly => {
+                "Past 60% full, the summary is written in the pause, not in the middle of a turn"
+            }
+            Self::StablePrefix => {
+                "Changes to memory and skills reach the tools after the next compaction, so the \
+                 provider's cache keeps working"
+            }
             Self::Approvals => "Ask, Sandbox, Auto or Full access",
             Self::ArbiterModel => "Judges the approvals in Auto mode; empty uses the chat's",
             Self::ArbiterPrompt => "How the arbiter judges in Auto mode",
@@ -227,6 +278,9 @@ impl SettingRow {
             Self::MemorySize => "Characters kept; every request carries them",
             Self::WorkHistory => "A summary of past work in each project",
             Self::WorkHistorySize => "Characters kept for each project",
+            Self::SkillNudges => {
+                "After you correct the agent, it may propose a small fix to the skill it used"
+            }
             Self::BranchPrefix => "The start of the branch names the agents create, such as dusk/",
             Self::Theme => "The colors of every client: Dusk, GitHub, Dracula, Catppuccin and more",
             Self::Sky => "While the agent works, the header glows and fills with stars",
@@ -266,6 +320,12 @@ impl SettingRow {
             Self::Mode => "mode",
             Self::AutoCompact => "limits.auto_compact",
             Self::CompactAt => "limits.auto_compact_percent",
+            Self::DropOldOutputs => "limits.drop_old_outputs",
+            Self::DropKeepTurns => "limits.drop_keep_turns",
+            Self::StubResults => "limits.stub_results",
+            Self::ShapeOutput => "limits.shape_output",
+            Self::CompactEarly => "limits.compact_early",
+            Self::StablePrefix => "limits.stable_prefix",
             Self::Approvals => "approvals",
             Self::ArbiterModel => "arbiter.model",
             Self::ArbiterPrompt => "arbiter.prompt",
@@ -280,6 +340,7 @@ impl SettingRow {
             Self::MemorySize => "memory.max_chars",
             Self::WorkHistory => "work_history.enabled",
             Self::WorkHistorySize => "work_history.max_chars",
+            Self::SkillNudges => "limits.skill_nudges",
             Self::BranchPrefix => "version_control.branch_prefix",
             Self::Theme => "appearance.theme",
             Self::IdleMinutes => "appearance.idle_screen_minutes",

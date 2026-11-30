@@ -22,6 +22,8 @@
 //! - `chat`: show an empty chat that exists only in the window; with `DUSK_METEOR=MS` in
 //!   the environment the sky holds a falling star that many milliseconds into its flight
 //!   (`DUSK_METEOR_SMALL`: a small one, `DUSK_METEOR_LEFT`: a great one from the left);
+//! - `fake=jobs`, `fake=jobs-open`: four background jobs in the Jobs module, the failed one
+//!   unfolded with `-open`;
 //! - `fake=sources`: five made-up sources in the side panel (after `right=all`);
 //!   `modal=source-md|code|long|picture|binary`: one of them opened to read;
 //! - `fake=agents`: eight subagents of different roles, one in each state of the mascot;
@@ -574,6 +576,16 @@ fn act(
         }
         // The removal window at a step or phase; `removed` closes the app as a removal would.
         "uninstall" => ws.dev_uninstall(value, window, cx),
+        // Fills the open project form with a name and a folder (`NAME:DIR`) and saves it.
+        "add-project" => {
+            let (name, dir) = value.split_once(':').unwrap_or((value, value));
+            if let Some(Modal::Project(form)) = &ws.modal {
+                let (name_field, dir_field) = (form.name.clone(), form.dir.clone());
+                name_field.update(cx, |state, cx| state.set_value(name.to_owned(), window, cx));
+                dir_field.update(cx, |state, cx| state.set_value(dir.to_owned(), window, cx));
+                ws.save_form(cx);
+            }
+        }
         "type" => {
             ws.edit_draft(
                 ws.shown.clone(),
@@ -590,6 +602,20 @@ fn act(
                     ws.modal = Some(Modal::Delete {
                         thread_id: id,
                         title: "Explain get() Function and Risk".into(),
+                    })
+                }
+                "remove-project" => {
+                    let kept = dusk_protocol::project::KeptBranch {
+                        branch: "agent/fix-login".into(),
+                        dir: "/Users/me/code/app-worktrees/agent-fix-login".into(),
+                        why: "2 uncommitted files, 1 commit not merged".into(),
+                    };
+                    ws.modal = Some(Modal::RemoveProject {
+                        id: String::new(),
+                        removal: dusk_protocol::project::ProjectRemoval {
+                            chats: 12,
+                            kept: vec![kept],
+                        },
                     })
                 }
                 "rename" => {
@@ -692,7 +718,13 @@ fn act(
             cx.notify();
         }
         "fake" if value == "pulls" => fake_pulls(ws, cx),
+        "fake" if value == "chat-pulls" => fake_chat_pulls(ws, cx),
         "fake" if value == "unread" => fake_unread(ws, cx),
+        // Four jobs of the shown chat in the Jobs module, one in each state; `-open`
+        // unfolds the failed one with its output.
+        "fake" if value == "jobs" || value == "jobs-open" => {
+            fake_jobs(ws, value == "jobs-open", cx)
+        }
         // The shown chat works on a branch of its own in a worktree.
         "fake" if value == "branch" => {
             // A fake chat not in the list (`fake=pulls` shows one) becomes the first listed.
@@ -1309,7 +1341,7 @@ fn act(
             } else {
                 Order::Project
             };
-            crate::ui::theme::change(cx, |prefs| prefs.chats_by = order);
+            ws.list_chats_by(order, cx);
         }
         "welcome" => {
             use crate::pages::welcome::Page;
@@ -1420,6 +1452,88 @@ fn fake_unread(ws: &mut Workspace, cx: &mut Context<Workspace>) {
     cx.notify();
 }
 
+/// `fake=chat-pulls`: a chat of the chosen project, first in its list, with the three pull
+/// requests its agent made, one merged, one open and one closed, and a fourth seen made
+/// whose state no forge told yet (`hover=` on the icon shows their card).
+fn fake_chat_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
+    use dusk_protocol::project::{Checks, PullState, PullStatus, ThreadPull};
+    let Some(project) = ws.selected_project().cloned() else {
+        eprintln!("fake=chat-pulls needs a project: project=N first");
+        return;
+    };
+    let repository = "example/repo";
+    let url = |number: u64| format!("https://github.com/{repository}/pull/{number}");
+    let kept = |number: u64, title: &str, state, added, removed| ThreadPull {
+        repository: repository.to_owned(),
+        number,
+        url: url(number),
+        pull: Some(PullStatus {
+            number,
+            title: title.to_owned(),
+            state,
+            branch: "agent/chat-pulls".to_owned(),
+            author: "octo-dev".to_owned(),
+            created: None,
+            updated: None,
+            added,
+            removed,
+            files: Some(4),
+            url: url(number),
+            checks_url: String::new(),
+            checks: Checks::default(),
+        }),
+    };
+    let pulls = vec![
+        kept(
+            31,
+            "Keep pull requests an agent made for its chat",
+            PullState::Merged,
+            412,
+            37,
+        ),
+        kept(
+            34,
+            "Show the state of a pull request not read yet",
+            PullState::Open,
+            128,
+            9,
+        ),
+        kept(
+            33,
+            "Try a forge client in the core",
+            PullState::Closed,
+            905,
+            0,
+        ),
+        ThreadPull {
+            repository: repository.to_owned(),
+            number: 36,
+            pull: None,
+            url: url(36),
+        },
+    ];
+    ws.threads.insert(
+        0,
+        dusk_protocol::thread::Thread {
+            id: "fake-chat-pulls".to_owned(),
+            source: "gui".to_owned(),
+            created_at: 0,
+            title: Some("Detect the pull requests of a chat".to_owned()),
+            active_at: 0,
+            parent_thread_id: None,
+            agent: None,
+            name: None,
+            project: Some(project.dir.to_string_lossy().into_owned()),
+            temporary: false,
+            owner: None,
+            unread: false,
+            pulls,
+            branch: None,
+        },
+    );
+    cx.notify();
+}
+
 fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
     use dusk_protocol::project::{
         Check, CheckStage, CheckState, Checks, DiffStat, PullState, PullStatus, RepositoryStatus,
@@ -1519,6 +1633,7 @@ fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
         repository: "example/repo".to_owned(),
         number,
         pull: Some(pull(number, title, state, checks)),
+        url: format!("https://github.com/example/repo/pull/{number}"),
     };
     let chat_pulls = vec![
         kept(7, "Bump parking_lot", PullState::Closed, Checks::default()),
@@ -1562,6 +1677,7 @@ fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
             repository: "example/repo".to_owned(),
             number: 23,
             pull: None,
+            url: "https://github.com/example/repo/pull/23".to_owned(),
         },
     ];
     ws.repository = Some(RepositoryStatus {
@@ -1710,6 +1826,70 @@ fn long_agent_chat(ws: &mut Workspace, count: &str, cx: &mut Context<Workspace>)
     ws.modal = Some(Modal::AgentChat {
         agent,
         name: "backend-engineer".into(),
+    });
+    cx.notify();
+}
+
+fn fake_jobs(ws: &mut Workspace, open: bool, cx: &mut Context<Workspace>) {
+    let now = dusk_protocol::system::now_ms();
+    let job = |id: &str, name: &str, command: &str, status: &str, ran: i64, done: bool| {
+        dusk_protocol::thread::JobInfo {
+            job_id: id.to_owned(),
+            name: name.to_owned(),
+            command: command.to_owned(),
+            status: status.to_owned(),
+            running: !done,
+            stoppable: !done,
+            started_at: now - ran,
+            finished_at: done.then_some(now - 5_000),
+        }
+    };
+    ws.jobs = vec![
+        job(
+            "job-1",
+            "Build the release binary",
+            "cargo build --release -p dusk_desktop",
+            "completed",
+            182_000,
+            true,
+        ),
+        job(
+            "job-2",
+            "Run the test suite",
+            "cargo test --workspace -- --test-threads 4 2>&1 | tail -40",
+            "failed",
+            95_000,
+            true,
+        ),
+        job(
+            "job-3",
+            "Watch the web client",
+            "cd projects/clients/browser && trunk watch --release",
+            "running",
+            41_000,
+            false,
+        ),
+        job(
+            "job-4",
+            "npm run lint",
+            "npm run lint",
+            "cancelled",
+            12_000,
+            true,
+        ),
+    ];
+    // A home without a provider would show the welcome over the chat.
+    ws.welcome.page = None;
+    ws.job_open = open.then(|| {
+        (
+            "job-2".to_owned(),
+            Some(
+                "exit code: 101\nstdout:\nrunning 214 tests\ntest thread::job::tests::a_job_name_is_one_short_line ... ok\n\
+                 test runtime::jobs::manager::tests::a_finished_job_is_announced_once ... FAILED\n\
+                 test result: FAILED. 213 passed; 1 failed\nstderr:\nerror: test failed, to rerun pass `-p dusk_core --lib`"
+                    .to_owned(),
+            ),
+        )
     });
     cx.notify();
 }

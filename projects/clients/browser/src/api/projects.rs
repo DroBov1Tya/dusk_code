@@ -5,8 +5,8 @@ use crate::link::request;
 use dusk_protocol::{
     client::{ProjectRequest, Response, Secret},
     project::{
-        FileDiff, FileEntry, GitInfo, OutputFile, Project, RepositoryStatus, Schedule,
-        ScheduleDraft,
+        FileDiff, FileEntry, GitInfo, OutputFile, Project, ProjectRemoval, RepositoryStatus,
+        Schedule, ScheduleDraft,
     },
 };
 
@@ -27,6 +27,12 @@ pub async fn save_project(
         project(ProjectRequest::Save { id, name, description, dir }),
         Response::Project(p) => p
     )
+}
+
+/// What removing the project would delete, to ask about first.
+pub async fn project_removal(id: &str) -> Res<ProjectRemoval> {
+    let id = id.to_owned();
+    ask!(project(ProjectRequest::Removal { id }), Response::ProjectRemoval(r) => r)
 }
 
 pub async fn remove_project(id: &str) -> Res<()> {

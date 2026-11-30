@@ -468,8 +468,10 @@ async fn transcript(state: &State) -> Vec<(MessageRole, String)> {
 mod auto_compact;
 mod chant;
 mod chat_model;
+mod dropped;
 mod episodes;
 mod goals;
+mod identity;
 mod judge;
 mod progress;
 mod repeats;
@@ -478,6 +480,7 @@ mod retries;
 mod shaped;
 mod shrink;
 mod simulator;
+mod skill_nudge;
 mod skills;
 mod sources;
 mod stubs;

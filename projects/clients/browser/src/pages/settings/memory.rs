@@ -1,4 +1,5 @@
-//! Settings > Memory: what is remembered between chats, and each project's work history.
+//! Settings > Memory: what is remembered between chats, each project's work history, and
+//! whether the agent proposes fixes to the skills it used.
 
 use super::Setting;
 use crate::ui::Switch;
@@ -22,7 +23,7 @@ pub fn Memory(
     // A size means nothing while its feature is off, so its row is off too.
     view! {
         {move || panel.get().map(|p| {
-            let (a, b, c, d) = (reload.clone(), reload.clone(), reload.clone(), reload.clone());
+            let (a, b, c, d, e) = (reload.clone(), reload.clone(), reload.clone(), reload.clone(), reload.clone());
             view! {
                 <Setting row=SettingRow::Memory>
                     <Switch on=p.memory.enabled change=move |on| flip(Flag::Memory, on, a.clone()) />
@@ -36,6 +37,9 @@ pub fn Memory(
                 <fieldset class="plain" disabled=!p.work_history.enabled>
                     {number_row(SettingRow::WorkHistorySize, p.work_history.max_chars, (MIN_MEMORY_CHARS, MAX_MEMORY_CHARS), SettingsRequest::WorkHistoryChars, d)}
                 </fieldset>
+                <Setting row=SettingRow::SkillNudges>
+                    <Switch on=p.skill_nudges change=move |on| flip(Flag::SkillNudges, on, e.clone()) />
+                </Setting>
             }
         })}
     }

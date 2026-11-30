@@ -2,7 +2,9 @@
 
 use super::calls::Called;
 use super::wait::waits_out;
-use super::{Agent, StepEnd, insert_project, interrupted, missing_tools, recorded_reasoning};
+use super::{
+    Agent, StepEnd, insert_identity, insert_project, interrupted, missing_tools, recorded_reasoning,
+};
 use crate::runtime::ThreadEvent;
 use crate::runtime::agent::{Inbox, Loaded, repeats};
 use crate::{
@@ -44,7 +46,7 @@ impl Agent {
         let config = self.config_now().await;
         // A team's member steps only while it holds its task and the team runs.
         crate::runtime::team::may_step(&self.state, &config, &self.thread_id, self.depth).await?;
-        let stub_results = config.limits().stub_results;
+        let stub_results = config.limits().sends_stubs();
         let mut conversation = Loaded::take(loaded, self, stub_results).await?;
         self.put_away_old_results(&mut conversation, &config).await;
         // Messages that joined between steps are answered by this turn, not a next one.
@@ -93,9 +95,15 @@ impl Agent {
             self.attach_tool_pictures(&conversation, &mut messages);
         }
         insert_project(&mut messages, &self.project);
+        let choice = self.model.current().context("provider is unavailable")?;
+        insert_identity(&mut messages, &choice);
         // The goal is said last, so it stays in view however long the context grows.
         if let Some(goal) = standing {
             messages.push(ChatMessage::System(goal::reminder(&goal)?));
+        }
+        // Said last with the goal, so it stays in view until the task is done.
+        if let Some(note) = self.skill_note(&turn.turn_id) {
+            messages.push(ChatMessage::System(note));
         }
         if let Some(note) = missing_tools(&messages, &tools) {
             messages.push(ChatMessage::System(note));
@@ -103,7 +111,6 @@ impl Agent {
         if let Some(note) = note {
             messages.push(ChatMessage::System(note));
         }
-        let choice = self.model.current().context("provider is unavailable")?;
         let limits = config.limits();
         let chant = (reads_text && limits.text_loops).then_some(limits.text_loop_repeats);
         let set = self.effort(&config).await;

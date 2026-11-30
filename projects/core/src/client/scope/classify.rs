@@ -230,6 +230,7 @@ fn settings(request: &Settings) -> Area {
         | Settings::WorkHistoryChars(_)
         | Settings::TeamAtOnce(_)
         | Settings::ResumeWithinSeconds(_)
+        | Settings::DropKeepTurns(_)
         | Settings::TracesEndpoint(_)
         | Settings::ClearLogs
         | Settings::Reset(_)
@@ -287,6 +288,7 @@ fn project(request: &Project) -> Area {
         Project::WriteFile { .. } => Area::FileWrite,
         Project::List
         | Project::Save { .. }
+        | Project::Removal { .. }
         | Project::Remove { .. }
         | Project::Git { .. }
         | Project::Diff { .. }

@@ -7,15 +7,15 @@ use super::types::{
 use crate::app::{Action, Input};
 use dusk_protocol::{
     catalog::{AgentTree, Problem, SkillInfo},
-    client::{Command, Status},
+    client::{Command, Saver, Status},
     config::{
         ApprovalPolicy, ContextPolicy, ContextPreset, McpInfo, McpState, Memory, Settings,
         ToolInfo, WorkHistory,
         bounds::{
-            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS,
-            MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK, MIN_ATTEMPTS,
-            MIN_MEMORY_CHARS, MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS,
-            MIN_TEAM_AT_ONCE,
+            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_DROP_KEEP_TURNS, MAX_MEMORY_CHARS,
+            MAX_MODEL_TIMEOUT_SECONDS, MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE,
+            MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_DROP_KEEP_TURNS, MIN_MEMORY_CHARS,
+            MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS, MIN_TEAM_AT_ONCE,
         },
     },
     model::Effort,
@@ -58,6 +58,7 @@ pub struct SettingsView {
     pub theme: String,
     pub memory: Memory,
     pub work_history: WorkHistory,
+    pub skill_nudges: bool,
     pub update_channel: Channel,
     pub approvals: ApprovalPolicy,
     pub sandbox: bool,
@@ -72,6 +73,12 @@ pub struct SettingsView {
     pub teams: bool,
     pub resume_within_seconds: u32,
     pub wait_for_provider: bool,
+    pub drop_old_outputs: bool,
+    pub drop_keep_turns: u32,
+    pub stub_results: bool,
+    pub shape_output: bool,
+    pub compact_early: bool,
+    pub stable_prefix: bool,
     /// From the status, as `approvals`.
     pub notifications: bool,
     pub sound_notifications: bool,
@@ -146,6 +153,7 @@ impl SettingsView {
             mode: settings.mode,
             memory: settings.memory,
             work_history: settings.work_history,
+            skill_nudges: settings.skill_nudges,
             update_channel: settings.update_channel,
             approvals: status.approvals,
             sandbox: settings.sandbox,
@@ -158,6 +166,12 @@ impl SettingsView {
             teams: settings.teams,
             resume_within_seconds: settings.resume_within_seconds,
             wait_for_provider: settings.wait_for_provider,
+            drop_old_outputs: settings.drop_old_outputs,
+            drop_keep_turns: settings.drop_keep_turns,
+            stub_results: settings.stub_results,
+            shape_output: settings.shape_output,
+            compact_early: settings.compact_early,
+            stable_prefix: settings.stable_prefix,
             notifications: status.notifications,
             sound_notifications: status.sound_notifications,
             tools: settings.tools,
@@ -208,8 +222,8 @@ impl SettingsView {
             Some(SettingCategory::Models) => 8,
             Some(SettingCategory::Agents) => LIMIT_ROWS + self.agents.len(),
             Some(SettingCategory::Tools) => self.tools.len(),
-            Some(SettingCategory::Personalize) => 4,
-            Some(SettingCategory::Limits) => 9,
+            Some(SettingCategory::Personalize) => 5,
+            Some(SettingCategory::Limits) => 9 + ECONOMY.len(),
             Some(SettingCategory::Appearance) => THEME_ROWS + THEMES.len(),
             Some(SettingCategory::Notifications) => 2,
             Some(SettingCategory::Updates) => 2,
@@ -367,12 +381,34 @@ impl SettingsView {
                 self.wait_for_provider,
                 more,
             ),
-            _ => Action::SetResumeMinutes(step(
+            8 => Action::SetResumeMinutes(step(
                 self.resume_within_seconds / 60,
                 MIN_RESUME_WITHIN_SECONDS / 60,
                 MAX_RESUME_WITHIN_SECONDS / 60,
             )),
+            ECONOMY_TURNS => Action::SetDropKeepTurns(step(
+                self.drop_keep_turns,
+                MIN_DROP_KEEP_TURNS,
+                MAX_DROP_KEEP_TURNS,
+            )),
+            row => match self.saver(row) {
+                Some((saver, on)) => turn(SwitchKind::Saver(saver), saver_name(saver), on, more),
+                None => Action::None,
+            },
         }
+    }
+
+    /// The saver switch on a row of the limits list, and whether it is on.
+    fn saver(&self, row: usize) -> Option<(Saver, bool)> {
+        let saver = *ECONOMY.get(row.checked_sub(ECONOMY_START)?)?.as_ref()?;
+        let on = match saver {
+            Saver::DropOldOutputs => self.drop_old_outputs,
+            Saver::StubResults => self.stub_results,
+            Saver::ShapeOutput => self.shape_output,
+            Saver::CompactEarly => self.compact_early,
+            Saver::StablePrefix => self.stable_prefix,
+        };
+        Some((saver, on))
     }
 
     /// A size changes nothing while its feature is off.
@@ -428,6 +464,11 @@ impl SettingsView {
                 "work history".into(),
                 self.work_history.enabled,
             ),
+            SettingCategory::Personalize if row == 4 => (
+                SwitchKind::SkillNudges,
+                "skill fixes".into(),
+                self.skill_nudges,
+            ),
             SettingCategory::Personalize if row != 0 => return None,
             SettingCategory::Limits if row == 3 => (
                 SwitchKind::AutoCompact,
@@ -444,7 +485,11 @@ impl SettingsView {
                 let theme = THEMES.get(row.checked_sub(THEME_ROWS)?)?;
                 return Some(Action::SetTheme(theme.id.to_owned()));
             }
-            SettingCategory::Limits | SettingCategory::VersionControl => return None,
+            SettingCategory::Limits => match self.saver(row) {
+                Some((saver, on)) => (SwitchKind::Saver(saver), saver_name(saver).into(), on),
+                None => return None,
+            },
+            SettingCategory::VersionControl => return None,
             SettingCategory::Notifications if row == 0 => (
                 SwitchKind::Notifications,
                 "notifications".into(),
@@ -496,6 +541,30 @@ impl SettingsView {
             name,
             on: !on,
         })
+    }
+}
+
+/// The rows of the limits list from here on keep a chat's context small, in this order;
+/// the one without a switch is the turns kept whole.
+pub(super) const ECONOMY_START: usize = 9;
+const ECONOMY: [Option<Saver>; 6] = [
+    Some(Saver::DropOldOutputs),
+    None,
+    Some(Saver::StubResults),
+    Some(Saver::ShapeOutput),
+    Some(Saver::CompactEarly),
+    Some(Saver::StablePrefix),
+];
+const ECONOMY_TURNS: usize = ECONOMY_START + 1;
+
+/// What a saver is called where it is switched.
+fn saver_name(saver: Saver) -> &'static str {
+    match saver {
+        Saver::DropOldOutputs => "dropping old tool outputs",
+        Saver::StubResults => "putting away long results",
+        Saver::ShapeOutput => "trimming command output",
+        Saver::CompactEarly => "compacting between turns",
+        Saver::StablePrefix => "fixed tool descriptions",
     }
 }
 

@@ -27,10 +27,13 @@ impl OpenThread {
             .await?
             .into_iter()
             .find(|thread| thread.id == thread_id);
-        let (title, branch) = listed.map_or((None, None), |thread| (thread.title, thread.branch));
+        let (title, branch, pulls) = listed.map_or((None, None, Vec::new()), |thread| {
+            (thread.title, thread.branch, thread.pulls)
+        });
         let thread_id = threads.resume(thread_id, env::current_dir()?).await?;
         app.open(Some(thread_id.clone()), title, &history);
         app.branch = branch;
+        app.pulls = pulls;
         show_skill_changes(client, app, &thread_id).await;
         app.tasks = threads.tasks(&thread_id).await?;
         app.pins = threads.pins(&thread_id).await?;

@@ -177,6 +177,10 @@ pub struct Workspace {
     pub right_moves: usize,
     /// Where the right column's list is scrolled, kept while a screen covers it.
     pub right_scroll: ScrollHandle,
+    /// Where the sidebar's chats are scrolled.
+    pub chats_scroll: ScrollHandle,
+    /// A project just added, which the sidebar scrolls to on the next frame.
+    pub reveal: Option<crate::columns::sidebar::Reveal>,
     /// The right column's modules top to bottom, every one once.
     pub right_order: Vec<Right>,
     /// While a module's header is dragged: the module under the pointer, and whether the
@@ -307,6 +311,8 @@ pub struct Workspace {
     /// The parts plugins add, and the docks they are open in.
     pub plugins: crate::plugins::Plugins,
     pub jobs: Vec<JobInfo>,
+    /// The job unfolded in the Jobs list, and what it printed as last read.
+    pub job_open: Option<(String, Option<String>)>,
     /// The shown chat's sources, as the core lists them.
     pub sources: Vec<dusk_protocol::thread::Source>,
     pub settings: Option<Settings>,

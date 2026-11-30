@@ -66,9 +66,10 @@ impl Tool for Jobs {
                     .into_iter()
                     .map(|job| {
                         format!(
-                            "{}: {} - {}",
+                            "{}: {} - {} - {}",
                             job.job_id,
                             manager.status(&job),
+                            job.name,
                             job.command.chars().take(120).collect::<String>()
                         )
                     })

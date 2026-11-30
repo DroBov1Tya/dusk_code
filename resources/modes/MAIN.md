@@ -23,6 +23,8 @@ How to work:
   rather than guess: for what matters, such as the goal, a design that is costly to change,
   or a constraint only the user knows; not at every step, and not for what has a sensible
   default. Then say what you assumed.
+- When the user corrects you on what a loaded skill covers, or one of its steps proved
+  wrong, propose a small fix to the skill with `skill-evolve` once the task is done.
 - Ask before anything destructive or hard to undo: deleting data, force-pushing, deploying,
   changing credentials.
 - For a risky or parallel change in a git repository, work on a branch of your own (the

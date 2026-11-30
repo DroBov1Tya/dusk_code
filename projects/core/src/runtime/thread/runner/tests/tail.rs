@@ -205,13 +205,14 @@ async fn a_kept_tail_follows_the_summary_word_for_word() {
     assert!(last_text(&requests[0]).contains(TAIL_NOTE));
     let kept = sent_after(&state, cut).await;
     assert!(!requests[0].iter().any(|message| kept.contains(message)));
-    // The next step: the prompt, the summary, then the tail and the new message as stored.
+    // The next step: the prompt, the model line, the summary, then the tail and the new
+    // message as stored.
     let step = &requests[1];
     assert_eq!(step[0], ChatMessage::System(MAIN_PROMPT.into()));
-    assert!(matches!(&step[1], ChatMessage::User(text) if text.ends_with("summary")));
+    assert!(matches!(&step[2], ChatMessage::User(text) if text.ends_with("summary")));
     let tail = &kept[..kept.len() - 1];
     assert_eq!(tail.last(), Some(&ChatMessage::User("next".into())));
-    assert_eq!(step[2..], tail[..]);
+    assert_eq!(step[3..], tail[..]);
     pairs_intact(tail);
 }
 
@@ -311,7 +312,11 @@ async fn the_second_compaction_of_a_step_too_large_keeps_no_tail() {
     let requests = requests(&provider);
     assert!(last_text(&requests[1]).contains(TAIL_NOTE));
     assert!(!last_text(&requests[3]).contains(TAIL_NOTE));
-    assert_eq!(requests[4].len(), 2, "the prompt and the summary");
+    assert_eq!(
+        requests[4].len(),
+        3,
+        "the prompt, the model line and the summary"
+    );
 }
 
 /// A summary request that is itself too large still falls back to the older half.
@@ -627,13 +632,14 @@ async fn with_every_switch_off_a_compaction_is_as_before() {
         let request = requests(&provider).remove(0);
         let all = sent_after(&state, 0).await;
         assert_eq!(request[0], ChatMessage::System(MAIN_PROMPT.into()));
-        assert_eq!(request[1..=all.len()], all[..]);
-        assert!(matches!(&request[all.len() + 1], ChatMessage::System(_)));
+        assert!(matches!(&request[1], ChatMessage::System(line) if line.contains("model fake")));
+        assert_eq!(request[2..=all.len() + 1], all[..]);
+        assert!(matches!(&request[all.len() + 2], ChatMessage::System(_)));
         let shipped = crate::release::resources::text("internal/COMPACT.md").unwrap();
         assert_eq!(shipped, COMPACT_ON_MAIN);
         let prompt = format!("{COMPACT_ON_MAIN}\n\nAnswer with text only; do not call tools.");
         assert_eq!(last_text(&request), prompt);
-        assert_eq!(request.len(), all.len() + 3);
+        assert_eq!(request.len(), all.len() + 4);
         sent.push(request);
     }
     assert_eq!(sent[0], sent[1]);

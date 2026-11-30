@@ -312,8 +312,8 @@ async fn a_growing_context_is_compacted_within_the_turn() {
     let requests = provider.requests.lock().unwrap();
     assert_eq!(
         requests[2].len(),
-        2,
-        "the mode's prompt and the summary are left"
+        3,
+        "the mode's prompt, the model line and the summary are left"
     );
     assert!(matches!(requests[2][0], ChatMessage::System(_)));
 }

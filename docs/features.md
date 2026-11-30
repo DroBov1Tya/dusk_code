@@ -32,6 +32,10 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
   `read_history {"result": N}` call returning them, when that pays for the cache it breaks.
   Results of the newest `limits.stub_keep_steps` (8) steps and results under
   `limits.stub_min_tokens` (200) stay whole. The full text stays stored.
+- **Dropped outputs.** `limits.drop_old_outputs` (off): when the user sends a message,
+  the outputs of commands, reads, searches and MCP tools from turns before the newest
+  `limits.drop_keep_turns` (1) go as the same stubs at once. Plans, questions, skills and
+  sources stay. The chat shows every output whole.
 - **Tail compaction.** `limits.compact_tail` (on): a summary covers the older part; the
   newest messages, up to `limits.compact_tail_tokens` (16,000), stay word for word.
   `limits.compact_early` (on) also compacts between turns past 60% of the input limit.

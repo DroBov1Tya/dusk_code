@@ -165,9 +165,9 @@ pub(super) async fn fetch(
     }
 }
 
-/// Keeps a pull request made from chat `thread_id` as one of its own, when it is a chat
-/// of the project the pull request was made in; the repository is the one the remote
-/// names, as a forge's status names it.
+/// Keeps a pull request made from thread `thread_id` as one of its chat's own (an agent's
+/// is its chat's), when that chat is of the project the pull request was made in; the
+/// repository is the one the remote names, as a forge's status names it.
 async fn keep_made(
     runtime: &Runtime,
     subscribers: &Subscribers,
@@ -180,18 +180,14 @@ async fn keep_made(
     };
     let state = runtime.state_of(&thread_id).await;
     let kept = async {
-        let chat = state.load_thread(&thread_id).await?;
-        let of_project = chat.is_some_and(|chat| {
-            chat.parent_thread_id.is_none()
-                && chat.project.as_deref() == Some(&*dir.to_string_lossy())
-        });
+        let chat_id = state.root_thread(&thread_id).await?;
+        let chat = state.load_thread(&chat_id).await?;
+        let of_project =
+            chat.is_some_and(|chat| chat.project.as_deref() == Some(&*dir.to_string_lossy()));
         anyhow::ensure!(of_project, "not a chat of the project");
-        if state
-            .add_thread_pull(&thread_id, &remote.path, pull)
-            .await?
-        {
-            let pulls = state.thread_pulls(&thread_id).await?;
-            thread_pulls::tell(subscribers, thread_id.clone(), pulls);
+        if state.add_thread_pull(&chat_id, &remote.path, pull).await? {
+            let pulls = state.thread_pulls(&chat_id).await?;
+            thread_pulls::tell(subscribers, chat_id, pulls);
         }
         anyhow::Ok(())
     };

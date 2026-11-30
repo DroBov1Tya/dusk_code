@@ -122,6 +122,7 @@ pub async fn answer(
         Ok(Answer::Jobs(jobs)) if !jobs.is_empty() => {
             app.panel = Some(Panel::Jobs(JobsView {
                 selected: jobs.len() - 1,
+                open: false,
                 jobs,
                 output: String::new(),
                 stale: true,
@@ -192,7 +193,7 @@ pub async fn refresh_jobs(client: &Client, app: &mut App) {
         view.jobs = app.jobs.clone();
         view.selected = view.selected.min(view.jobs.len().saturating_sub(1));
         view.stale = false;
-        view.output = match view.jobs.get(view.selected) {
+        view.output = match view.jobs.get(view.selected).filter(|_| view.open) {
             Some(job) => client
                 .work()
                 .job_output(&thread_id, &job.job_id)

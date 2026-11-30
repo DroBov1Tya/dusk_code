@@ -8,7 +8,7 @@ use crate::client::{Answer, AttachedClient};
 use crate::config::{ApprovalPolicy, McpInfo, Profile, SecretsInfo, Snippet, VoiceSettings};
 use crate::project::{
     Change, FileChange, FileDiff, FileEntry, FileStamp, FileText, GitInfo, GitOutcome, OutputFile,
-    Project, PullStatus, PullSummary, RepositoryStatus, Schedule,
+    Project, ProjectRemoval, PullStatus, PullSummary, RepositoryStatus, Schedule,
 };
 use crate::system::SystemReport;
 use crate::thread::{
@@ -76,6 +76,7 @@ pub enum Response {
     Projects(Vec<Project>),
     Schedules(Vec<Schedule>),
     Project(Project),
+    ProjectRemoval(ProjectRemoval),
     Git(GitInfo),
     /// What a change of a repository left.
     GitDone(GitOutcome),

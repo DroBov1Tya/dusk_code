@@ -28,7 +28,7 @@ summary word for word.\n\n";
 /// A context loaded to check its size and left as it was, for the next reader to take
 /// over when nothing was written in between, so a step costs one load and not two.
 pub(crate) struct Loaded {
-    /// The `limits.stub_results` switch it was loaded with.
+    /// Whether it was loaded with its stubs (`Limits::sends_stubs`).
     stub_results: bool,
     conversation: Conversation,
 }
@@ -83,7 +83,7 @@ fn tail_tokens(limits: &Limits, input_limit: u64) -> u64 {
 /// sees only then. Empty with both switches off.
 fn extra_sections(limits: &Limits) -> String {
     let decisions = limits.compact_tail.then_some(DECISIONS);
-    let stored = limits.stub_results.then_some(STORED_RESULTS);
+    let stored = limits.sends_stubs().then_some(STORED_RESULTS);
     let sections: String = decisions.into_iter().chain(stored).collect();
     match sections.is_empty() {
         true => sections,
@@ -131,7 +131,7 @@ impl Agent {
     ) -> Result<Option<Loaded>, Stop> {
         let limit = self.input_limit();
         let config = self.config_now().await;
-        let stub_results = config.limits().stub_results;
+        let stub_results = config.limits().sends_stubs();
         let conversation =
             match Conversation::load(&self.state, &self.thread_id, stub_results).await {
                 Ok(conversation) => conversation,
@@ -219,7 +219,7 @@ impl Agent {
             Err(stop) => return Ok(Err(stop)),
         };
         // The summary takes the place of the stubs it covers, so it says what they were.
-        if limits.stub_results {
+        if limits.sends_stubs() {
             let conversation = Conversation::load(&self.state, &self.thread_id, true).await?;
             let index = self.stored_results_index(&conversation, through, &limits);
             summary.push_str(&index.await?);
@@ -290,7 +290,7 @@ impl Agent {
         turn: Option<&Turn>,
         inbox: &mut Inbox,
     ) -> Result<Result<(String, u64), Stop>> {
-        let stub_results = self.config.current().limits().stub_results;
+        let stub_results = self.config.current().limits().sends_stubs();
         // The view the steps send, stubs and sources included, so the provider's cache of
         // them serves.
         let mut conversation =
@@ -318,12 +318,13 @@ impl Agent {
         };
         let mut messages = conversation.chat_messages_through(through);
         super::agent::insert_project(&mut messages, &self.project);
+        let choice = self.model.current().context("provider is unavailable")?;
+        super::agent::insert_identity(&mut messages, &choice);
         let attached = self.state.sources(&self.thread_id).await?;
         messages.push(ChatMessage::System(sources_note(&attached)));
         messages.push(ChatMessage::User(format!(
             "{prompt}\n\n{tail}Answer with text only; do not call tools."
         )));
-        let choice = self.model.current().context("provider is unavailable")?;
         let config = self.config_now().await;
         // Same tools, project text and key as the steps, so the provider's cache of the
         // thread serves this request too; without them the whole context is read cold.

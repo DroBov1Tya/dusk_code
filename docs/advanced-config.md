@@ -22,6 +22,8 @@ hand edit is kept and applies from then on.
 | `stub_results` | `true` | | Sends old tool results as short stubs that say how to get them back, instead of word for word on every request. The full text stays stored. |
 | `stub_keep_steps` | `8` | 2 to 50 | Steps, newest first, whose tool results are always sent whole. |
 | `stub_min_tokens` | `200` | 50 to 4000 | Tool results smaller than this, in estimated tokens, are always sent whole. |
+| `drop_old_outputs` | `false` | | When you send a message, the outputs of tool calls from earlier turns go to the model as stubs, whatever their size or the cache. The chat still shows them whole. |
+| `drop_keep_turns` | `1` | 1 to 5 | Turns, the new one included, whose outputs `drop_old_outputs` keeps whole. |
 
 ## Compaction
 

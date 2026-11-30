@@ -86,6 +86,8 @@ pub enum SwitchKind {
     Mcp,
     Memory,
     WorkHistory,
+    /// Off, the agent is not asked to propose fixes to skills.
+    SkillNudges,
     /// On is the dev channel, off the stable one.
     DevChannel,
     /// On sets this approval policy.
@@ -100,6 +102,8 @@ pub enum SwitchKind {
     Teams,
     /// Off, a chat keeps only the model's answers.
     RecordReasoning,
+    /// One of the switches that keep a chat's context small.
+    Saver(dusk_protocol::client::Saver),
     Notifications,
     SoundNotifications,
 }

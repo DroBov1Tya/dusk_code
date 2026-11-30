@@ -69,7 +69,7 @@ struct ReadHistoryArguments {
 /// stubs or shaped, since a stub or a shaped result's note is what names one to read.
 fn result_form_on(context: &ToolContext) -> bool {
     let limits = context.config.limits();
-    limits.stub_results || limits.shape_output
+    limits.sends_stubs() || limits.shape_output
 }
 
 impl ReadHistory {

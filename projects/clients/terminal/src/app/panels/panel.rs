@@ -169,6 +169,8 @@ pub struct DiffView {
 pub struct JobsView {
     pub jobs: Vec<JobInfo>,
     pub selected: usize,
+    /// The chosen job is unfolded to its command and output.
+    pub open: bool,
     /// What the chosen job printed, as read at the last refresh.
     pub output: String,
     /// The choice or the jobs changed: read again at once.

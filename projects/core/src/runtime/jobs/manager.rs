@@ -149,6 +149,7 @@ impl JobManager {
                 running: job.status == "running",
                 stoppable: live.contains_key(&job.job_id),
                 job_id: job.job_id,
+                name: job.name,
                 command: job.command,
                 started_at: job.created_at,
                 finished_at: job.finished_at,
@@ -186,16 +187,18 @@ impl JobManager {
             .any(|job| job.owner == thread_id)
     }
 
+    /// `name` says what the job does; an empty one is made from the command when read.
     pub async fn start(
         self: &Arc<Self>,
         owner: &str,
+        name: &str,
         command: &str,
         launch: Launch<'_>,
         timeout_seconds: u64,
         call_id: Option<&str>,
     ) -> Result<String> {
         let running = || Running::start(command, launch.cwd, launch.confinement, launch.env);
-        self.launch(owner, command, call_id, running, timeout_seconds)
+        self.launch(owner, name, command, call_id, running, timeout_seconds)
             .await
     }
 
@@ -203,6 +206,7 @@ impl JobManager {
     pub async fn adopt(
         self: &Arc<Self>,
         owner: &str,
+        name: &str,
         command: &str,
         call_id: Option<&str>,
         running: Running,
@@ -214,7 +218,7 @@ impl JobManager {
                 .take()
                 .ok_or_else(|| anyhow::anyhow!("command taken twice"))
         };
-        self.launch(owner, command, call_id, take, timeout_seconds)
+        self.launch(owner, name, command, call_id, take, timeout_seconds)
             .await
     }
 
@@ -257,6 +261,7 @@ impl JobManager {
     async fn launch(
         self: &Arc<Self>,
         owner: &str,
+        name: &str,
         command: &str,
         call_id: Option<&str>,
         process: impl FnOnce() -> Result<Running>,
@@ -265,6 +270,10 @@ impl JobManager {
         ensure!(
             command.len() <= MAX_COMMAND_BYTES,
             "background command exceeds 16 KiB"
+        );
+        ensure!(
+            name.chars().count() <= dusk_protocol::thread::MAX_JOB_NAME_CHARS,
+            "background job name is too long"
         );
         ensure!(!self.mailboxes.is_closed(), "the runtime is shutting down");
         let mut live = self.live.lock().await;
@@ -287,6 +296,7 @@ impl JobManager {
             .create_job_for_call(
                 owner,
                 &job_id,
+                name,
                 command,
                 &self.lease.id,
                 self.lease.stored_path()?,
@@ -372,6 +382,22 @@ impl JobManager {
 
     pub async fn shutdown(&self) {
         let jobs: Vec<_> = self.live.lock().await.values().cloned().collect();
+        self.stop_and_wait(jobs).await;
+    }
+
+    /// Stops the jobs of the threads `owners`, before the threads are deleted, and waits
+    /// a while for them to end.
+    pub async fn stop_owned(&self, owners: &[String]) {
+        let live = self.live.lock().await;
+        let jobs: Vec<_> = (live.values())
+            .filter(|job| owners.contains(&job.owner))
+            .cloned()
+            .collect();
+        drop(live);
+        self.stop_and_wait(jobs).await;
+    }
+
+    async fn stop_and_wait(&self, jobs: Vec<Arc<RunningJob>>) {
         for job in &jobs {
             job.cancel.send_replace(true);
         }
@@ -391,7 +417,7 @@ impl JobManager {
             .await
             .is_err()
         {
-            warn!("background jobs did not finish saving during shutdown");
+            warn!("background jobs did not finish saving as they were stopped");
         }
     }
 }
@@ -528,7 +554,7 @@ mod tests {
             .unwrap();
         request.wait_for(|asked| *asked).await.unwrap();
         let id = manager
-            .adopt("thread", command, None, running, 10)
+            .adopt("thread", "", command, None, running, 10)
             .await
             .unwrap();
         drop(handed);
@@ -544,12 +570,14 @@ mod tests {
         let (state, database) = open("job-once").await;
         let manager = manager(&state, &database).await;
         let id = manager
-            .start("thread", "echo hi", launch(), 10, None)
+            .start("thread", "", "echo hi", launch(), 10, None)
             .await
             .unwrap();
         let job = finished(&state, &id).await;
         assert_eq!(job.status, "completed");
         assert!(job.output.contains("hi"));
+        // A job started without a name is named from its command.
+        assert_eq!(job.name, "echo hi");
         // A replayed outcome changes nothing and queues nothing more.
         state
             .finish_job(&id, &manager.lease.id, "failed", "again")
@@ -564,7 +592,7 @@ mod tests {
         let (state, database) = open("job-exit").await;
         let manager = manager(&state, &database).await;
         let id = manager
-            .start("thread", "echo bad >&2; exit 3", launch(), 10, None)
+            .start("thread", "", "echo bad >&2; exit 3", launch(), 10, None)
             .await
             .unwrap();
         let job = finished(&state, &id).await;
@@ -577,7 +605,7 @@ mod tests {
         let (state, database) = open("job-cancel").await;
         let manager = manager(&state, &database).await;
         let id = manager
-            .start("thread", "sleep 30", launch(), 60, None)
+            .start("thread", "", "sleep 30", launch(), 60, None)
             .await
             .unwrap();
         manager.cancel("thread", &id).await.unwrap();
@@ -640,7 +668,14 @@ mod tests {
         let (state, database) = open("job-list").await;
         let manager = manager(&state, &database).await;
         let id = manager
-            .start("thread", "echo first; sleep 30", launch(), 60, None)
+            .start(
+                "thread",
+                "Print and wait",
+                "echo first; sleep 30",
+                launch(),
+                60,
+                None,
+            )
             .await
             .unwrap();
         let mut output = String::new();
@@ -655,6 +690,7 @@ mod tests {
         let jobs = manager.list("thread").await.unwrap();
         assert_eq!(jobs.len(), 1);
         assert!(jobs[0].running && jobs[0].stoppable && jobs[0].status == "running");
+        assert_eq!(jobs[0].name, "Print and wait");
         assert!(manager.list("other").await.unwrap().is_empty());
         manager.cancel("thread", &id).await.unwrap();
         finished(&state, &id).await;

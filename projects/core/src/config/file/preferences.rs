@@ -6,12 +6,13 @@ use crate::config::{
     Traces, VersionControl, WorkHistory,
 };
 use crate::release::update::Channel;
+use dusk_protocol::client::Saver;
 use dusk_protocol::config::VoiceSettings;
 use dusk_protocol::config::bounds::{
-    MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_IDLE_SCREEN_MINUTES, MAX_MEMORY_CHARS,
-    MAX_MODEL_TIMEOUT_SECONDS, MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK,
-    MIN_ATTEMPTS, MIN_MEMORY_CHARS, MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS,
-    MIN_TEAM_AT_ONCE,
+    MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_DROP_KEEP_TURNS, MAX_IDLE_SCREEN_MINUTES,
+    MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS, MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE,
+    MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_DROP_KEEP_TURNS, MIN_MEMORY_CHARS,
+    MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS, MIN_TEAM_AT_ONCE,
 };
 
 impl Config {
@@ -177,8 +178,29 @@ impl Config {
         self.limits.wait_for_provider = on;
     }
 
+    pub fn set_skill_nudges(&mut self, on: bool) {
+        self.limits.skill_nudges = on;
+    }
+
     pub fn set_record_changes(&mut self, on: bool) {
         self.limits.record_changes = on;
+    }
+
+    pub fn set_drop_keep_turns(&mut self, turns: u32) {
+        self.limits.drop_keep_turns = turns.clamp(MIN_DROP_KEEP_TURNS, MAX_DROP_KEEP_TURNS);
+    }
+
+    /// Sets one of the switches that keep a chat's context small.
+    pub fn set_saver(&mut self, saver: Saver, on: bool) {
+        let limits = &mut self.limits;
+        let switch = match saver {
+            Saver::DropOldOutputs => &mut limits.drop_old_outputs,
+            Saver::StubResults => &mut limits.stub_results,
+            Saver::ShapeOutput => &mut limits.shape_output,
+            Saver::CompactEarly => &mut limits.compact_early,
+            Saver::StablePrefix => &mut limits.stable_prefix,
+        };
+        *switch = on;
     }
 
     pub fn set_teams(&mut self, on: bool) {
