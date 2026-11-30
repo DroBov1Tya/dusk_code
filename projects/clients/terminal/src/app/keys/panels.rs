@@ -737,6 +737,7 @@ mod tests {
             sections: Vec::new(),
             sources: Vec::new(),
             compactions: 0,
+            saved_tokens: 0,
         };
         app.panel = Some(Panel::Overview(Box::new(OverviewView::new(
             Overview::default(),

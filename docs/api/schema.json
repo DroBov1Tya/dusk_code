@@ -2057,6 +2057,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "saved_tokens": {
+          "default": 0,
+          "description": "Estimated tokens each request carries less because old tool results are sent as\nstubs or command output shaped; zero when none was.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "sections": {
           "items": {
             "$ref": "#/$defs/ContextSection"

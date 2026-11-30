@@ -88,7 +88,12 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     widgets::short(report.limit)
                 ))),
         )
-        .child(bar);
+        .child(bar)
+        .children(
+            report
+                .saved_line()
+                .map(|saved| div().text_color(muted).child(saved)),
+        );
     for (index, section) in parts.iter().enumerate() {
         let name = section.name.clone();
         let open = ws.context_open.contains(&name);
