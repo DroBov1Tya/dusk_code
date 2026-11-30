@@ -28,7 +28,7 @@ change the result.
 - Calls that do not depend on each other go in one step: reads of several files, a
   search and a test run, several commands.
 - Chain dependent shell commands with `&&` in one call instead of one call each.
-- Start a long command with `background: true` and go on; its result arrives by itself.
+- Start a long command with `background: true` and a short `name`, and go on; its result arrives by itself.
   Never poll with `sleep`.
 
 ## Keep results short

@@ -43,10 +43,7 @@ impl Sidebar<'_> {
                 Line::from(vec![
                     Span::styled(format!("{ON} "), fg(ACCENT)),
                     Span::styled(
-                        fill(
-                            &one_line(&job.command),
-                            width.saturating_sub(time.len() + 3),
-                        ),
+                        fill(&one_line(&job.name), width.saturating_sub(time.len() + 3)),
                         fg(TEXT),
                     ),
                     Span::styled(format!(" {time}"), fg(ACCENT)),

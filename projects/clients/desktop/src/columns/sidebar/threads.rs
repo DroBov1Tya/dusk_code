@@ -221,6 +221,7 @@ impl Workspace {
         self.center = Center::Chat;
         self.context = None;
         self.jobs.clear();
+        self.job_open = None;
         self.sources.clear();
         self.plan.text = None;
         self.plan.editing = false;
@@ -363,6 +364,7 @@ impl Workspace {
         self.center = Center::Chat;
         self.context = None;
         self.jobs.clear();
+        self.job_open = None;
         self.sources.clear();
         self.plan.text = None;
         self.plan.editing = false;

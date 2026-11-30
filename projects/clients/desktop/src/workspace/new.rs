@@ -223,6 +223,7 @@ impl Workspace {
             terminal: crate::columns::terminal::Panel::new(cx),
             plugins: crate::plugins::Plugins::new(window, cx),
             jobs: Vec::new(),
+            job_open: None,
             sources: Vec::new(),
             settings: None,
             providers: Vec::new(),

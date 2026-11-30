@@ -3620,6 +3620,11 @@
         "job_id": {
           "type": "string"
         },
+        "name": {
+          "default": "",
+          "description": "What the job does, in a few words: the name the model gave it, or the start of\nits command for a job started without one.",
+          "type": "string"
+        },
         "running": {
           "type": "boolean"
         },

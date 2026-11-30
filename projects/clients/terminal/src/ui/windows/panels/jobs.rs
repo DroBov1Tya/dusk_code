@@ -6,7 +6,7 @@ use dusk_protocol::thread::{JobInfo, clock_words};
 
 use super::frame::selectable;
 use crate::app::JobsView;
-use crate::ui::text::format::{one_line, printable};
+use crate::ui::text::format::printable;
 use crate::ui::windows::{
     theme::{ACCENT, DONE, DOT, FAILED, NEGATIVE, ON, POSITIVE, TEXT, TEXT_MUTED, bold, dim, fg},
     wrap,
@@ -14,8 +14,11 @@ use crate::ui::windows::{
 
 /// Rows of the chosen job's output the window shows: the end, where a failure is.
 pub const JOB_OUTPUT_ROWS: usize = 12;
+/// Rows of the chosen job's command the window shows.
+const JOB_COMMAND_ROWS: usize = 4;
 
-/// The jobs, one row each, and under them what the chosen one printed.
+/// The jobs, one row each by name, and under the chosen one, when it is open, its
+/// command and what it printed.
 pub fn jobs(view: &JobsView, width: usize) -> Vec<Line<'static>> {
     let now = dusk_protocol::system::now_ms();
     let mut lines: Vec<Line<'static>> = view
@@ -24,32 +27,41 @@ pub fn jobs(view: &JobsView, width: usize) -> Vec<Line<'static>> {
         .enumerate()
         .map(|(index, job)| {
             let (mark, color) = job_mark(job);
-            let end = job.finished_at.unwrap_or(now);
-            let time = clock_words(end.saturating_sub(job.started_at));
+            let state = if job.running || job.status == "completed" {
+                let end = job.finished_at.unwrap_or(now);
+                clock_words(end.saturating_sub(job.started_at))
+            } else {
+                job.status.replace('_', " ")
+            };
+            let state = wrap::clip(&state, 12);
+            let name_width = width.saturating_sub(4 + 2 + 12);
             selectable(
                 vec![
                     Span::styled(format!(" {mark} "), fg(color)),
-                    Span::styled(format!("{:<8}", short_id(&job.job_id)), dim()),
-                    Span::styled(format!("{:<11}", wrap::clip(&job.status, 10)), fg(color)),
-                    Span::styled(format!("{time:>6}  "), dim()),
-                    Span::raw(wrap::clip(
-                        &one_line(&job.command),
-                        width.saturating_sub(32),
+                    Span::raw(format!(
+                        "{:<name_width$}  ",
+                        wrap::clip(&printable(&job.name), name_width)
                     )),
+                    Span::styled(format!("{state:>12}"), fg(color)),
                 ],
                 Span::raw(" "),
                 index == view.selected,
             )
         })
         .collect();
-    let Some(job) = view.jobs.get(view.selected) else {
+    let Some(job) = view.jobs.get(view.selected).filter(|_| view.open) else {
         return lines;
     };
     lines.push(Line::default());
-    lines.push(Line::from(Span::styled(
-        format!(" output of {}", short_id(&job.job_id)),
-        bold(TEXT),
-    )));
+    lines.push(Line::from(Span::styled(" command", bold(TEXT))));
+    for line in job.command.lines().take(JOB_COMMAND_ROWS) {
+        lines.push(Line::from(Span::styled(
+            format!(" {}", wrap::clip(&printable(line), width.saturating_sub(2))),
+            dim(),
+        )));
+    }
+    lines.push(Line::default());
+    lines.push(Line::from(Span::styled(" output", bold(TEXT))));
     // A finished job's exit code leads its output; it stays in view above the end.
     let (code, body) = match view.output.split_once('\n') {
         Some((first, rest)) if first.starts_with("exit code:") => (Some(first), rest),
@@ -79,12 +91,6 @@ pub fn jobs(view: &JobsView, width: usize) -> Vec<Line<'static>> {
         )))
     }));
     lines
-}
-
-/// The last characters of a job's ID, which differ between jobs started together; the
-/// first ones are a timestamp.
-pub fn short_id(id: &str) -> &str {
-    &id[id.len().saturating_sub(6)..]
 }
 
 pub fn job_mark(job: &JobInfo) -> (&'static str, ratatui::style::Color) {

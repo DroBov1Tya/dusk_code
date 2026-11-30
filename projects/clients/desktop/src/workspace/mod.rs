@@ -311,6 +311,8 @@ pub struct Workspace {
     /// The parts plugins add, and the docks they are open in.
     pub plugins: crate::plugins::Plugins,
     pub jobs: Vec<JobInfo>,
+    /// The job unfolded in the Jobs list, and what it printed as last read.
+    pub job_open: Option<(String, Option<String>)>,
     /// The shown chat's sources, as the core lists them.
     pub sources: Vec<dusk_protocol::thread::Source>,
     pub settings: Option<Settings>,

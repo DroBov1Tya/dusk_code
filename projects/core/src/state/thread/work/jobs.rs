@@ -8,6 +8,8 @@ use super::{State, timestamp_ms};
 #[derive(Debug, Clone)]
 pub struct BackgroundJob {
     pub job_id: String,
+    /// What it does; named from its command when it was stored without a name.
+    pub name: String,
     pub command: String,
     pub status: String,
     pub output: String,
@@ -19,6 +21,7 @@ pub struct BackgroundJob {
 #[derive(Debug, Clone)]
 pub struct JobSummary {
     pub job_id: String,
+    pub name: String,
     pub command: String,
     pub status: String,
     pub created_at: i64,
@@ -37,15 +40,17 @@ impl State {
         runtime_id: &str,
         lease_path: &str,
     ) -> Result<()> {
-        self.create_job_for_call(thread_id, job_id, command, runtime_id, lease_path, None)
+        self.create_job_for_call(thread_id, job_id, "", command, runtime_id, lease_path, None)
             .await
     }
 
     /// A launch by the model must match the call recorded for it, still running.
+    #[allow(clippy::too_many_arguments, reason = "one row's columns")]
     pub async fn create_job_for_call(
         &self,
         thread_id: &str,
         job_id: &str,
+        name: &str,
         command: &str,
         runtime_id: &str,
         lease_path: &str,
@@ -85,11 +90,12 @@ impl State {
         .execute(&mut *transaction)
         .await?;
         sqlx::query(
-            "INSERT INTO background_jobs (job_id, thread_id, command, status, created_at,
-                owner_runtime_id, owner_lease_path) VALUES (?, ?, ?, 'running', ?, ?, ?)",
+            "INSERT INTO background_jobs (job_id, thread_id, name, command, status, created_at,
+                owner_runtime_id, owner_lease_path) VALUES (?, ?, ?, ?, 'running', ?, ?, ?)",
         )
         .bind(job_id)
         .bind(thread_id)
+        .bind(name)
         .bind(command)
         .bind(timestamp_ms()?)
         .bind(runtime_id)
@@ -120,9 +126,10 @@ impl State {
         output: &str,
     ) -> Result<()> {
         let mut transaction = self.pool.begin().await.context("begin job completion")?;
-        let owner: Option<String> = sqlx::query_scalar(
+        let owner: Option<(String, String, String)> = sqlx::query_as(
             "UPDATE background_jobs SET status = ?, output = ?, finished_at = ?
-             WHERE job_id = ? AND owner_runtime_id = ? AND status = 'running' RETURNING thread_id",
+             WHERE job_id = ? AND owner_runtime_id = ? AND status = 'running'
+             RETURNING thread_id, name, command",
         )
         .bind(status)
         .bind(output)
@@ -132,8 +139,9 @@ impl State {
         .fetch_optional(&mut *transaction)
         .await
         .context("store job outcome")?;
-        if let Some(owner) = owner {
-            let content = dusk_protocol::thread::job_message(job_id, status, output);
+        if let Some((owner, name, command)) = owner {
+            let name = named(name, &command);
+            let content = dusk_protocol::thread::job_message(job_id, &name, status, output);
             sqlx::query(
                 "INSERT INTO pending_messages (thread_id, request_uid, content, created_at, from_job_id)
                  VALUES (?, ?, ?, ?, ?)",
@@ -186,13 +194,15 @@ impl State {
 
     pub async fn jobs(&self, thread_id: &str) -> Result<Vec<BackgroundJob>> {
         let rows = sqlx::query(
-            "SELECT job_id, command, status, output, owner_runtime_id, owner_lease_path FROM background_jobs WHERE thread_id = ? ORDER BY created_at, job_id",
+            "SELECT job_id, name, command, status, output, owner_runtime_id, owner_lease_path FROM background_jobs WHERE thread_id = ? ORDER BY created_at, job_id",
         ).bind(thread_id).fetch_all(&self.pool).await.context("list background jobs")?;
         rows.into_iter()
             .map(|row| {
+                let command: String = row.try_get("command")?;
                 Ok(BackgroundJob {
                     job_id: row.try_get("job_id")?,
-                    command: row.try_get("command")?,
+                    name: named(row.try_get("name")?, &command),
+                    command,
                     status: row.try_get("status")?,
                     output: row.try_get("output")?,
                     owner_runtime_id: row.try_get("owner_runtime_id")?,
@@ -204,7 +214,7 @@ impl State {
 
     pub async fn job_summaries(&self, thread_id: &str) -> Result<Vec<JobSummary>> {
         let rows = sqlx::query(
-            "SELECT job_id, command, status, created_at, finished_at, owner_runtime_id,
+            "SELECT job_id, name, command, status, created_at, finished_at, owner_runtime_id,
                 owner_lease_path FROM background_jobs WHERE thread_id = ?
              ORDER BY created_at, job_id",
         )
@@ -214,9 +224,11 @@ impl State {
         .context("list background jobs")?;
         rows.into_iter()
             .map(|row| {
+                let command: String = row.try_get("command")?;
                 Ok(JobSummary {
                     job_id: row.try_get("job_id")?,
-                    command: row.try_get("command")?,
+                    name: named(row.try_get("name")?, &command),
+                    command,
                     status: row.try_get("status")?,
                     created_at: row.try_get("created_at")?,
                     finished_at: row.try_get("finished_at")?,
@@ -233,5 +245,14 @@ impl State {
             .into_iter()
             .find(|job| job.job_id == job_id)
             .with_context(|| format!("no background job {job_id} in this thread"))
+    }
+}
+
+/// The stored name, or one from the command for a job stored without a name.
+fn named(name: String, command: &str) -> String {
+    if name.is_empty() {
+        dusk_protocol::thread::job_name_from_command(command)
+    } else {
+        name
     }
 }
