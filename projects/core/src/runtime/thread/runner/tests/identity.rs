@@ -52,11 +52,9 @@ async fn the_prompt_names_the_chats_model_and_follows_a_switch() {
     let first = &requests[0];
     assert_eq!(
         named(first),
-        [
-            "You are the Dusk Code agent. You run on the model fake served by fake. Do not \
+        ["You run on the model fake served by fake. Do not \
           claim to be another model or to come from another vendor. When asked which \
-          model you are, answer from this line."
-        ]
+          model you are, answer from this line."]
     );
     // After the mode prompt, before the chat: the cached prefix stays as it was.
     assert_eq!(first[0], ChatMessage::System(MAIN_PROMPT.into()));

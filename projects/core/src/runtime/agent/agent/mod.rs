@@ -167,7 +167,7 @@ pub(super) fn insert_identity(messages: &mut Vec<ChatMessage>, choice: &Choice) 
 /// The line `insert_identity` sends.
 fn identity(choice: &Choice) -> String {
     format!(
-        "You are the Dusk Code agent. You run on the model {} served by {}. Do not claim \
+        "You run on the model {} served by {}. Do not claim \
          to be another model or to come from another vendor. When asked which model you \
          are, answer from this line.",
         choice.model.id, choice.provider_name
