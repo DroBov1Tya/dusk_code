@@ -367,6 +367,28 @@ impl TranscriptView<'_> {
         if offered.is_empty() || line >= to || line >= self.app.drawn_top + area.height as usize {
             return;
         }
+        // The buttons stand at the right of the entry's first row. Where its text runs
+        // under them, they take the blank row over the entry instead; with none in
+        // view, only as many as the text leaves room for, the nearest to the edge first.
+        let wanted: u16 = offered
+            .iter()
+            .map(|(_, label, _)| label.width() as u16 + 1)
+            .sum();
+        let text_end = |app: &App, line: usize| {
+            let drawn = app
+                .drawn_text(line)
+                .map_or(0, |text| text.trim_end().width());
+            area.x.saturating_add(drawn.min(u16::MAX as usize) as u16)
+        };
+        let here = text_end(self.app, line);
+        let covered = here.saturating_add(wanted) > area.right();
+        let above_free = line > self.app.drawn_top && text_end(self.app, line - 1) == area.x;
+        let (line, floor) = match (covered, above_free) {
+            (false, _) => (line, area.x),
+            (true, true) => (line - 1, area.x),
+            (true, false) => (line, here.saturating_add(1)),
+        };
+        let below_end = text_end(self.app, line + 1);
         let row = area.y + (line - self.app.drawn_top) as u16;
         // A message sits on a card narrower than the thread; its buttons end where it ends,
         // or they hang past its edge.
@@ -380,7 +402,7 @@ impl TranscriptView<'_> {
         let mut right = card_right.map_or(area.right(), |edge| edge.min(area.right()));
         for &(button, label, color) in offered.iter().rev() {
             let width = label.width() as u16;
-            let Some(left) = right.checked_sub(width + 1).filter(|&left| left >= area.x) else {
+            let Some(left) = right.checked_sub(width + 1).filter(|&left| left >= floor) else {
                 break;
             };
             let place = Rect::new(left, row, width + 1, 1);
@@ -407,6 +429,10 @@ impl TranscriptView<'_> {
             let label = format!(" {} ", clock(at));
             let width = label.width() as u16;
             let left = button.right.saturating_sub(width).max(area.x);
+            // Never over what is written on that row.
+            if below_end > left {
+                return;
+            }
             let place = Rect::new(left, below, width.min(area.right() - left), 1);
             let shown = Span::styled(label, fg(TEXT_MUTED).bg(RAISED));
             frame.render_widget(Paragraph::new(Line::from(shown)), place);

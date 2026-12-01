@@ -1197,6 +1197,31 @@ fn diff_shots() {
     }
 }
 
+/// The buttons of the entry under the mouse never lie over its text: a row whose text
+/// runs to the right edge keeps it, and the buttons take the blank row above.
+#[test]
+fn the_hover_buttons_do_not_cover_what_is_written() {
+    let mut app = test_app();
+    app.provider_available = true;
+    app.transcript.add_user("go");
+    let long = "The cache is stale after a deploy because the key holds no version at all.";
+    app.apply(ThreadEvent::Model(ModelEvent::Text(long.repeat(3))));
+    app.activity = Activity::Idle;
+    drawn(&mut app, 60, 20);
+    app.hover = Some(app.transcript.entries.len() - 1);
+    let rows = drawn(&mut app, 60, 20);
+    let button = app.button_hits.first().expect("the buttons are drawn");
+    let row = &rows[button.row as usize];
+    assert!(row.contains("copy"), "{rows:#?}");
+    // Nothing of the answer is on the row the buttons took.
+    assert!(!row.contains("cache") && !row.contains("deploy"), "{row}");
+    let answer = rows.join("\n");
+    assert!(
+        answer.contains("The cache is stale after a deploy because"),
+        "{answer}"
+    );
+}
+
 /// `F1` over a panel whose keys line is cut lists every key of it.
 #[test]
 fn the_keys_cut_from_a_panel_are_listed_on_f1() {
