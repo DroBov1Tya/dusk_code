@@ -40,4 +40,6 @@ pub enum ChatAction {
     DefaultAccess(ApprovalPolicy),
     /// The welcome was finished or skipped; it does not come back.
     WelcomeDone,
+    /// Puts away, restores or deletes from the archive; see `panels::archive`.
+    Archive(crate::app::panels::archive::ArchiveAction),
 }

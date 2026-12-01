@@ -13,6 +13,7 @@
 //! - `projects`, `git`, `browse`, `contents`: projects, git on the diff, the files panel
 //!   and a store listing's files.
 
+mod archive;
 mod browse;
 mod browser;
 mod chats;

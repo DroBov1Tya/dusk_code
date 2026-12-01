@@ -51,7 +51,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "Ctrl+L, then",
-        "/ search, r rename, d delete, p pin to the top, a every project's chats",
+        "/ search, r rename, d delete, p pin to the top, a a archive, A the archive, Tab every project's chats",
     ),
     (
         "Shift+Tab, then",
@@ -111,7 +111,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "/projects keys",
-        "enter new chat there, a add, e edit and variables, d delete",
+        "enter new chat there, a add, e edit and variables, x archive, u restore, d delete",
     ),
     (
         "/diff keys",

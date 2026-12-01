@@ -263,6 +263,10 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
             "the projects: switch, add with variables, delete",
         ),
         (
+            "/archive",
+            "the archived chats and projects: restore or delete for good",
+        ),
+        (
             "/link",
             "copy this chat's link, for a message in another chat",
         ),

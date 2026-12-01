@@ -33,6 +33,10 @@ impl App {
             "/schedules" => return Action::Schedule(ScheduleAction::Open),
             "/files" => return Action::Files(super::FilesAction::Open),
             "/projects" => return Action::Project(super::ProjectAction::Open),
+            "/archive" => {
+                let open = super::panels::archive::ArchiveAction::Open;
+                return Action::Chats(super::ChatAction::Archive(open));
+            }
             "/link" => {
                 return match &self.thread_id {
                     Some(id) => Action::Copy(dusk_protocol::thread::thread_link(id)),

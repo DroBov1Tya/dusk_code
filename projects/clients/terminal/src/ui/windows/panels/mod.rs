@@ -1,5 +1,6 @@
 //! Panels over the transcript, one file each; `frame` picks the one to draw.
 
+mod archive;
 #[cfg(test)]
 mod chats_tests;
 mod connection;

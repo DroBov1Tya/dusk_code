@@ -2,6 +2,7 @@
 //! settings, and the keys.
 
 pub mod agents;
+pub mod archive;
 mod contents;
 mod files;
 mod git;
