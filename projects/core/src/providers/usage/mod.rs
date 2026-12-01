@@ -3,6 +3,12 @@
 //! often; what comes back is kept with the account's other limits. A provider without
 //! such an endpoint gets nothing here.
 
+mod chutes;
+mod kimi;
+mod minimax;
+mod synthetic;
+mod zai;
+
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
@@ -11,7 +17,7 @@ use serde_json::{Map, Value};
 
 use crate::config::ProviderConfig;
 
-use super::balance::{Ask, ask_json};
+use super::balance::{Ask, ask_json, ask_json_at};
 use super::limits::{Account, Polled, WindowAmount, WindowKind, until_unix};
 use dusk_protocol::model::UsageUnit;
 
@@ -19,40 +25,121 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 /// A provider-given window name is shown, so it is held to plain short words.
 const MAX_NAME: usize = 40;
 
-/// The usage endpoints a plain API key may read.
+/// The usage endpoints a plain API key may read. All but NanoGPT's are not in their
+/// provider's documentation and are known only from other open-source clients, so their
+/// readers take nothing on trust: whatever does not parse is left out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UsageApi {
     /// https://docs.nano-gpt.com/api-reference/endpoint/subscription-usage
     Nanogpt,
+    Zai,
+    Chutes,
+    Synthetic,
+    Kimi,
+    Minimax,
 }
 
+/// Matched by the exact host of the base URL, so the key is sent only to a host of the
+/// provider it was made for.
 fn api(settings: &ProviderConfig) -> Option<UsageApi> {
     let host = Url::parse(&settings.base_url).ok()?.host_str()?.to_owned();
     match host.as_str() {
         "nano-gpt.com" | "api.nano-gpt.com" => Some(UsageApi::Nanogpt),
+        "api.z.ai" | "open.bigmodel.cn" => Some(UsageApi::Zai),
+        "llm.chutes.ai" => Some(UsageApi::Chutes),
+        "api.synthetic.new" => Some(UsageApi::Synthetic),
+        "api.kimi.com" => Some(UsageApi::Kimi),
+        "api.minimax.io" | "api.minimaxi.com" => Some(UsageApi::Minimax),
         _ => None,
     }
 }
 
 /// Reads the provider's usage windows into its account's limits. A provider without a
-/// usage endpoint is not asked; a failed read keeps what was seen before and is logged,
-/// never with the key.
+/// usage endpoint is not asked. A failed read is logged, never with the key or the
+/// answer; it keeps what a documented endpoint said before, and clears what an
+/// undocumented one said, since a failure there may mean the endpoint changed.
 pub async fn fetch(settings: &ProviderConfig) {
     let Some(api) = api(settings) else { return };
-    match tokio::time::timeout(TIMEOUT, read(settings, api)).await {
-        Ok(Ok(windows)) => Account::of(settings).note_polled(windows),
-        Ok(Err(error)) => tracing::warn!("provider usage windows not read: {error:#}"),
-        Err(_) => tracing::warn!("provider usage windows not read: no answer in time"),
+    let error = match tokio::time::timeout(TIMEOUT, read(settings, api)).await {
+        Ok(Ok(windows)) => return Account::of(settings).note_polled(windows),
+        Ok(Err(error)) => format!("{error:#}"),
+        Err(_) => "no answer in time".to_owned(),
+    };
+    if api == UsageApi::Nanogpt {
+        tracing::warn!("provider usage windows not read: {error}");
+    } else {
+        tracing::debug!("provider usage windows not read ({api:?}): {error}");
+        Account::of(settings).note_polled(Vec::new());
     }
 }
 
 async fn read(settings: &ProviderConfig, api: UsageApi) -> Result<Vec<Polled>> {
-    let path = match api {
-        UsageApi::Nanogpt => "/api/subscription/v1/usage",
+    let get = |path, ask| async move {
+        ask_json(settings, path, ask, "the usage")
+            .await
+            .map(|(value, _)| value)
     };
-    let (value, _) = ask_json(settings, path, Ask::Get, "the usage").await?;
     match api {
-        UsageApi::Nanogpt => nanogpt(&value),
+        UsageApi::Nanogpt => nanogpt(&get("/api/subscription/v1/usage", Ask::Get).await?),
+        UsageApi::Zai => zai::parse(&get(zai::PATH, Ask::GetWithPlainKey).await?),
+        UsageApi::Synthetic => synthetic::parse(&get(synthetic::PATH, Ask::Get).await?),
+        UsageApi::Kimi => kimi::parse(&get(kimi::PATH, Ask::Get).await?),
+        UsageApi::Minimax => minimax::parse(&get(minimax::PATH, Ask::Get).await?),
+        UsageApi::Chutes => {
+            let url = Url::parse(chutes::URL)?;
+            chutes::parse(&ask_json_at(settings, url, Ask::Get, "the usage").await?)
+        }
+    }
+}
+
+/// The error of an answer that is not in the shape a reader knows; it says nothing of
+/// the answer itself.
+fn unknown() -> anyhow::Error {
+    anyhow!("the answer has no usage in the expected place")
+}
+
+/// A finite number, given as a JSON number or as a numeric string, as the undocumented
+/// endpoints write them; anything else is none.
+fn number(value: &Value) -> Option<f64> {
+    let number = match value {
+        Value::Number(number) => number.as_f64()?,
+        Value::String(text) if text.len() <= 32 => text.trim().parse().ok()?,
+        _ => return None,
+    };
+    number.is_finite().then_some(number)
+}
+
+/// A whole number that is not negative, as [`number`] reads it.
+fn count(value: &Value) -> Option<u64> {
+    let number = number(value)?;
+    (number >= 0. && number.fract() == 0. && number < u64::MAX as f64).then_some(number as u64)
+}
+
+/// The wait until a Unix time written in milliseconds, or in seconds when it is too
+/// small to be milliseconds of this century.
+fn until_unix_any(value: &Value) -> Option<Duration> {
+    let stamp = count(value)?;
+    until_unix(if stamp >= 1_000_000_000_000 {
+        stamp / 1_000
+    } else {
+        stamp
+    })
+}
+
+/// The wait until an RFC 3339 time; zero once it has passed.
+fn until_rfc3339(value: &Value) -> Option<Duration> {
+    let reset = chrono::DateTime::parse_from_rfc3339(value.as_str()?).ok()?;
+    let wait = reset.signed_duration_since(chrono::Utc::now());
+    Some(wait.to_std().unwrap_or(Duration::ZERO))
+}
+
+/// The usual window of a length in minutes; another length is not named here.
+fn kind_of(minutes: u64) -> Option<WindowKind> {
+    match minutes {
+        300 => Some(WindowKind::FiveHour),
+        1_440 => Some(WindowKind::Daily),
+        10_080 => Some(WindowKind::Weekly),
+        _ => None,
     }
 }
 
@@ -61,7 +148,6 @@ async fn read(settings: &ProviderConfig, api: UsageApi) -> Result<Vec<Polled>> {
 /// window and the unit: `dailyInputTokens`, `weeklyInputTokens`, `dailyImages`. A counter
 /// marked `degraded` has no numbers and is left out rather than shown as empty.
 fn nanogpt(value: &Value) -> Result<Vec<Polled>> {
-    let unknown = || anyhow!("the answer has no usage in the expected place");
     let state = value["state"].as_str();
     if value["active"] == Value::Bool(false) || state == Some("inactive") {
         return Ok(Vec::new());
@@ -166,7 +252,7 @@ mod tests {
 
     use super::*;
 
-    fn now_ms() -> u64 {
+    pub(super) fn now_ms() -> u64 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -290,10 +376,66 @@ mod tests {
 
     #[test]
     fn only_known_hosts_are_asked_for_usage() {
-        let mut settings: ProviderConfig =
-            serde_json::from_value(json!({"base_url": "https://nano-gpt.com/api/v1"})).unwrap();
-        assert_eq!(api(&settings), Some(UsageApi::Nanogpt));
-        settings.base_url = "https://nano-gpt.com.evil.example/api/v1".into();
-        assert_eq!(api(&settings), None);
+        let at = |url: &str| api(&serde_json::from_value(json!({"base_url": url})).unwrap());
+        for (url, expected) in [
+            ("https://nano-gpt.com/api/v1", UsageApi::Nanogpt),
+            ("https://api.z.ai/api/coding/paas/v4", UsageApi::Zai),
+            ("https://api.z.ai/api/anthropic", UsageApi::Zai),
+            ("https://open.bigmodel.cn/api/coding/paas/v4", UsageApi::Zai),
+            ("https://llm.chutes.ai/v1", UsageApi::Chutes),
+            ("https://api.synthetic.new/openai/v1", UsageApi::Synthetic),
+            ("https://api.kimi.com/coding/v1", UsageApi::Kimi),
+            ("https://api.minimax.io/anthropic", UsageApi::Minimax),
+            ("https://api.minimaxi.com/v1", UsageApi::Minimax),
+        ] {
+            assert_eq!(at(url), Some(expected), "{url}");
+        }
+        for url in [
+            "https://nano-gpt.com.evil.example/api/v1",
+            "https://api.z.ai.evil.example/api/anthropic",
+            "https://evil.z.ai/api/anthropic",
+            "https://z.ai/api/anthropic",
+            "https://llm.chutes.ai.evil.example/v1",
+            "https://api.chutes.ai/v1",
+            "https://evil-llm.chutes.ai/v1",
+            "https://api.synthetic.new.evil.example/v1",
+            "https://kimi.com/coding/v1",
+            "https://user.kimi.com/coding/v1",
+            "https://api.moonshot.ai/v1",
+            "https://api.minimax.io.evil.example/v1",
+            "https://www.minimax.io/v1",
+            "https://api-minimax.io/v1",
+            "https://user:pass@evil.example/?api.kimi.com",
+        ] {
+            assert_eq!(at(url), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn numbers_from_undocumented_answers_are_read_with_care() {
+        assert_eq!(number(&json!(12.5)), Some(12.5));
+        assert_eq!(number(&json!(" 7 ")), Some(7.));
+        for odd in [
+            json!("NaN"),
+            json!("inf"),
+            json!("1e999"),
+            json!(true),
+            json!(null),
+            json!([1]),
+        ] {
+            assert_eq!(number(&odd), None, "{odd}");
+        }
+        assert_eq!(count(&json!("5")), Some(5));
+        assert_eq!(count(&json!(-1)), None);
+        assert_eq!(count(&json!(1.5)), None);
+        let in_an_hour = now_ms() / 1_000 + 3_600;
+        for stamp in [json!(in_an_hour), json!(in_an_hour * 1_000)] {
+            assert!(until_unix_any(&stamp).unwrap().as_secs().abs_diff(3_600) <= 2);
+        }
+        assert_eq!(
+            until_rfc3339(&json!("2000-01-01T00:00:00Z")),
+            Some(Duration::ZERO)
+        );
+        assert_eq!(until_rfc3339(&json!("tomorrow")), None);
     }
 }

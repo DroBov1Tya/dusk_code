@@ -66,6 +66,9 @@ pub(super) enum Ask {
     Get,
     /// POST with the key in `x-api-key`, as NanoGPT's balance wants it.
     PostWithApiKey,
+    /// GET with the key alone in `Authorization`, without `Bearer`, as Z.ai's usage
+    /// wants it.
+    GetWithPlainKey,
 }
 
 /// The JSON answer of `path` on the provider's own host, and that host. `what` names
@@ -79,6 +82,18 @@ pub(super) async fn ask_json(
     let base = http::base_url(&settings.base_url, settings.allow_http)?;
     // Same scheme, host and port as the base URL, so the key goes nowhere else.
     let url = base.join(path).context("invalid account URL")?;
+    let value = ask_json_at(settings, url, ask, what).await?;
+    Ok((value, base.host_str().unwrap_or_default().to_owned()))
+}
+
+/// The JSON answer of `url`, asked with the provider's key. The caller vouches that
+/// `url` belongs to the provider; redirects are never followed, so the key stays there.
+pub(super) async fn ask_json_at(
+    settings: &ProviderConfig,
+    url: Url,
+    ask: Ask,
+    what: &str,
+) -> Result<Value> {
     let client = http::client()?;
     let key = &settings.api_key.0;
     let request = match ask {
@@ -93,6 +108,13 @@ pub(super) async fn ask_json(
             let request = client.post(url);
             match http::sensitive_header(key, "")? {
                 Some(value) => request.header("x-api-key", value),
+                None => request,
+            }
+        }
+        Ask::GetWithPlainKey => {
+            let request = client.get(url);
+            match http::sensitive_header(key, "")? {
+                Some(value) => request.header(reqwest::header::AUTHORIZATION, value),
                 None => request,
             }
         }
@@ -111,9 +133,7 @@ pub(super) async fn ask_json(
     let body = crate::net::read_limited(response, MAX_BODY_BYTES)
         .await
         .map_err(|error| error.about("the provider's answer"))?;
-    let value: Value =
-        serde_json::from_slice(&body).map_err(|_| anyhow!("the answer is not JSON"))?;
-    Ok((value, base.host_str().unwrap_or_default().to_owned()))
+    serde_json::from_slice(&body).map_err(|_| anyhow!("the answer is not JSON"))
 }
 
 fn parse(api: BalanceApi, value: &Value, host: &str) -> Result<Balance> {
