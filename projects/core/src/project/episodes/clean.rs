@@ -8,7 +8,9 @@
 //! 3. cleared of what is shaped like a secret: `<redacted>`. In this order, since each
 //!    reads what the one before left: a PEM block; the value after a word such as
 //!    `token` and the user part of a URL; a known key prefix and a run of `RUN_CHARS` or
-//!    more characters of the base64 alphabet that mixes letters and digits;
+//!    more characters of the base64 alphabet that mixes letters and digits. A file path
+//!    is read a segment at a time, so its separators and names stay, and a UUID or a
+//!    hash that names a folder is no key;
 //! 4. cut to the field's cap, never inside a character or a mark.
 //!
 //! Cleaning twice gives what cleaning once gave, and no text makes it panic. The work
@@ -203,7 +205,15 @@ fn keys(text: &str) -> String {
         let rest = from(text, at);
         if at >= measured && in_run(c) {
             let len = run_len(rest);
-            if is_key(part(rest, 0, len)) {
+            let run = part(rest, 0, len);
+            if is_path(text, at, run) {
+                // A path keeps its separators and its names: only a segment that is a
+                // key by itself goes.
+                path(run, &mut out);
+                at += len;
+                continue;
+            }
+            if is_key(run) {
                 out.push(REDACTED);
                 at += len;
                 continue;
@@ -284,6 +294,53 @@ fn is_key(run: &str) -> bool {
         && run.bytes().any(|byte| byte.is_ascii_digit())
 }
 
+/// Whether the run at `at` is a file path and not base64 with `/` in it: it starts at
+/// the root, follows `.` or `~`, or ends in a file's extension. Told by what stands
+/// around the run, never by its own letters, which a key could have too.
+fn is_path(text: &str, at: usize, run: &str) -> bool {
+    if !run.contains('/') {
+        return false;
+    }
+    let bytes = text.as_bytes();
+    let before = at.checked_sub(1).and_then(|before| bytes.get(before));
+    let end = at + run.len();
+    let extension =
+        bytes.get(end) == Some(&b'.') && bytes.get(end + 1).is_some_and(u8::is_ascii_alphanumeric);
+    run.starts_with('/') || matches!(before, Some(b'.' | b'~')) || extension
+}
+
+/// A UUID, a hash in hex, or lower-case letters and digits alone, as a system names a
+/// temporary folder or a store entry: what names a folder or a commit, not a key.
+fn is_id(segment: &str) -> bool {
+    let hex = |text: &str| text.bytes().all(|byte| byte.is_ascii_hexdigit());
+    let lower = segment
+        .bytes()
+        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
+    if lower && segment.len() <= 64 {
+        return true;
+    }
+    let uuid = segment.len() == 36
+        && segment.split('-').map(str::len).eq([8usize, 4, 4, 4, 12])
+        && segment.split('-').all(hex);
+    uuid || (hex(segment) && segment.len() <= 64)
+}
+
+/// Writes the path `run` with each segment that is a key by itself as one mark.
+fn path(run: &str, out: &mut String) {
+    for (index, segment) in run.split('/').enumerate() {
+        if index > 0 {
+            out.push('/');
+        }
+        let prefixed = PREFIXES.iter().any(|prefix| {
+            starts_with(segment, prefix) && segment.len() - prefix.len() >= MIN_PREFIX_BODY
+        });
+        match prefixed || (is_key(segment) && !is_id(segment)) {
+            true => out.push(REDACTED),
+            false => out.push_str(segment),
+        }
+    }
+}
+
 /// The length of the key that starts at `at` with a known prefix: the prefix and the
 /// run after it. Only where a word starts, so `task-` and `risk-` are not `sk-`.
 fn prefixed(text: &str, at: usize) -> Option<usize> {
@@ -296,7 +353,9 @@ fn prefixed(text: &str, at: usize) -> Option<usize> {
     }
     let rest = from(text, at);
     let prefix = PREFIXES.iter().find(|prefix| starts_with(rest, prefix))?;
-    let body = run_len(from(rest, prefix.len()));
+    // A key has no `/` in it: a path that goes on after one is not its body.
+    let body = from(rest, prefix.len());
+    let body = run_len(body).min(body.find('/').unwrap_or(body.len()));
     (body >= MIN_PREFIX_BODY).then_some(prefix.len() + body)
 }
 
