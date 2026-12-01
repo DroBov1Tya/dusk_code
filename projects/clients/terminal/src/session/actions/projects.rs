@@ -83,6 +83,19 @@ pub async fn apply(
                         .any(|t| t.id == *thread_id && t.project.as_deref() == Some(dir.as_str())),
                     None => false,
                 };
+                let effect = projects.archive_effect(&id).await?;
+                // Something runs in it: said first, and a second `x` is the yes.
+                if !effect.is_empty()
+                    && let Some(view) = projects_view(app)
+                    && view.archiving.as_deref() != Some(id.as_str())
+                {
+                    view.archiving = Some(id);
+                    view.note = Some(Ok(format!(
+                        "This stops {}; x again archives the project",
+                        effect.words()
+                    )));
+                    return Ok(());
+                }
                 projects.archive(&id, true).await?;
                 if shown {
                     crate::session::thread::close(client, open.take()).await;
@@ -91,7 +104,13 @@ pub async fn apply(
                     app.panel = panel;
                 }
                 if let Some(view) = projects_view(app) {
-                    view.note = Some(Ok("Archived with its chats; u restores it".into()));
+                    view.note = Some(Ok(match effect.is_empty() {
+                        true => "Archived with its chats; u restores it".into(),
+                        false => format!(
+                            "Archived with its chats; stopped {}. u restores it",
+                            effect.words()
+                        ),
+                    }));
                 }
                 reload(client, app).await?;
             }

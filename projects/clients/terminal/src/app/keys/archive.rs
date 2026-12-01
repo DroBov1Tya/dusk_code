@@ -47,7 +47,7 @@ fn archive(action: ArchiveAction) -> Action {
     Action::Chats(ChatAction::Archive(action))
 }
 
-/// `a` on a chat's row asks first; a second `a` archives it.
+/// `x` on a chat's row asks first; a second `x` archives it.
 pub fn archive_row(armed: &mut bool, thread_id: Option<String>) -> Action {
     match (std::mem::take(armed), thread_id) {
         (true, Some(thread_id)) => archive(ArchiveAction::Chat(thread_id)),

@@ -1,5 +1,6 @@
 //! Ctrl+L: the chats, with a preview of the chosen one; `/` searches titles and what was
-//! said, pinned chats lead, Tab shows every project's chats, `A` the archive.
+//! said, pinned chats lead, `a` or Tab shows every project's chats, `x` twice archives one,
+//! `A` shows the archive.
 
 use ratatui::{
     Frame,
@@ -53,13 +54,13 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
     let hints = if view.deleting {
         " y delete for good  any other key keeps it "
     } else if view.archiving {
-        " a again archives the chat  any other key keeps it "
+        " x again archives the chat and stops what runs in it  any other key keeps it "
     } else if view.renaming.is_some() {
         " enter save the title  esc cancel "
     } else if view.typing {
         " type to search  up/down choose  enter done  esc clear "
     } else {
-        " enter open  t tab  / search  r rename  d delete  p pin  a a archive  A archived  tab all projects  y UID  n new  esc "
+        " enter open  t tab  / search  r rename  d delete  p pin  x x archive  A archived  a all projects  y UID  n new  esc "
     };
     let block = Block::bordered()
         .border_type(BorderType::Rounded)
