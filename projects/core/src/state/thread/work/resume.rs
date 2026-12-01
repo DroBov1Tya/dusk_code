@@ -202,6 +202,14 @@ mod tests {
     use crate::state::{Message, MessageRole, TurnAnswer};
     use crate::testing::temp_state;
 
+    /// The clients tell a turn the app's closing cut off by how these results start.
+    #[test]
+    fn a_cut_off_result_starts_as_the_clients_read_it() {
+        use dusk_protocol::thread::transcript::CLOSED_PREFIXES;
+        assert!(LOST.starts_with(CLOSED_PREFIXES[0]));
+        assert!(NOT_RUN.starts_with(CLOSED_PREFIXES[1]));
+    }
+
     /// A turn whose step called `a` and `b`, neither with a result yet.
     async fn cut_off(name: &str) -> (State, Turn) {
         let state = temp_state(name).await;

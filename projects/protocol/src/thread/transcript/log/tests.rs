@@ -109,6 +109,45 @@ fn a_stored_call_that_failed_or_never_finished_reads_as_failed() {
     assert!(FAILED_PREFIXES.iter().all(|prefix| stored_failure(prefix)));
 }
 
+/// After a restart a turn the app's closing cut off read only as a failed step; it now
+/// says it was interrupted, and only while nothing went on with it.
+#[test]
+fn a_turn_the_apps_closing_cut_off_reads_as_interrupted() {
+    let notices = |chat: &Chat| {
+        chat.items
+            .iter()
+            .filter(|item| matches!(item, Item::Notice(text) if text == CLOSED_TURN))
+            .count()
+    };
+    let calls = ["a", "b"]
+        .map(|id| call(id, "run_command", json!({ "command": id })))
+        .to_vec();
+    let cut = [
+        message(MessageRole::User, "go"),
+        calling(calls),
+        result(
+            "a",
+            &format!("{}, so it may still be running", CLOSED_PREFIXES[0]),
+        ),
+        result("b", CLOSED_PREFIXES[1]),
+    ];
+    let chat = Chat::from_history(&cut);
+    assert_eq!(notices(&chat), 1);
+    assert!(matches!(chat.items.last(), Some(Item::Notice(text)) if text == CLOSED_TURN));
+
+    // The notice ends that turn, before the next request.
+    let mut next = cut.to_vec();
+    next.push(message(MessageRole::User, "again"));
+    let chat = Chat::from_history(&next);
+    assert_eq!(notices(&chat), 1);
+    assert_eq!(chat.last_sent(), Some("again"));
+
+    // A turn that went on after the restart was not left cut off.
+    let mut resumed = cut.to_vec();
+    resumed.push(message(MessageRole::Assistant, "checked, done"));
+    assert_eq!(notices(&Chat::from_history(&resumed)), 0);
+}
+
 /// The terminal left a turn's unfinished calls running forever in two of the three
 /// clients; they now stop with the turn, as the core stores them.
 #[test]
