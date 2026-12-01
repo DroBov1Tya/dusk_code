@@ -4,7 +4,7 @@ use dusk_protocol::thread::labelled;
 use ratatui::text::{Line, Span};
 
 use super::frame::selectable;
-use crate::app::{App, paste};
+use crate::app::{App, keys_hidden, paste};
 use crate::ui::windows::{
     theme::{dim, thought},
     wrap,
@@ -30,6 +30,7 @@ pub fn unsent(app: &App, selected: usize, width: usize) -> (Vec<Line<'static>>, 
     ];
     let mut row = 0;
     for (index, message) in app.local_unsent.iter().enumerate() {
+        let content = keys_hidden(app.status.hide_keys, &message.content);
         if index == selected {
             row = lines.len();
         }
@@ -38,7 +39,7 @@ pub fn unsent(app: &App, selected: usize, width: usize) -> (Vec<Line<'static>>, 
                 " {}. {}",
                 index + 1,
                 wrap::clip(
-                    message.content.lines().next().unwrap_or(""),
+                    content.lines().next().unwrap_or(""),
                     width.saturating_sub(6)
                 )
             ))],
@@ -46,7 +47,7 @@ pub fn unsent(app: &App, selected: usize, width: usize) -> (Vec<Line<'static>>, 
             index == selected,
         ));
         if index == selected {
-            let preview = labelled(&message.content, paste::label);
+            let preview = labelled(&content, paste::label);
             let wrapped = wrap::words(vec![Span::raw(preview)], width.saturating_sub(3).max(1), 0);
             lines.extend(
                 wrapped

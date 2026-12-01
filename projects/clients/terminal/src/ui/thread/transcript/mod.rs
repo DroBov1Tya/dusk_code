@@ -151,6 +151,7 @@ impl TranscriptView<'_> {
             return;
         }
         self.app.transcript.set_live(self.live_step());
+        self.app.transcript.set_hide_keys(self.app.status.hide_keys);
         pull_links::set(&self.app.pulls);
         let width = area.width as usize;
         let browsed = match self.app.focus {

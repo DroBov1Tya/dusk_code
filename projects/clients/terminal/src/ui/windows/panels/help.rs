@@ -34,6 +34,10 @@ pub const KEYS: &[(&str, &str)] = &[
     ("Tab", "switch the mode: main, plan, orchestrator, team"),
     ("Shift+Tab", "walk thinking, tools and summaries"),
     ("Enter / Space", "fold or unfold the selected one"),
+    (
+        "v",
+        "on the selected message: show or hide its keys and tokens; a click on one too",
+    ),
     ("Left click", "fold or unfold thinking, tools and summaries"),
     ("Drag", "select text and copy it; Esc clears"),
     (

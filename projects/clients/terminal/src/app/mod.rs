@@ -54,5 +54,5 @@ pub use thread::offers::allow_runs;
 pub use thread::poll::{Poll, PollHit, PollTarget};
 pub use thread::queue::{QueueButton, QueueHit};
 pub use thread::requests::ChatAction;
-pub use thread::transcript::{CommandRun, skill_line};
+pub use thread::transcript::{CommandRun, keys_hidden, skill_line};
 pub use thread::transcript::{Entry, ImageSpot, Layout, ShownPreview, Tone, Transcript};

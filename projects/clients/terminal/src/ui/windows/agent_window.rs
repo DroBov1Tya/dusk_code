@@ -30,9 +30,11 @@ const STOP: &str = " \u{25A0} stop ";
 const HEADER_ROWS: u16 = 4;
 
 pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
+    let hide_keys = app.status.hide_keys;
     let Some(Panel::Agent(agent_window)) = &mut app.panel else {
         return;
     };
+    agent_window.transcript.set_hide_keys(hide_keys);
     // Room is left around the window, so a click beside it closes it.
     let area = window(screen, 140);
     let area = Rect {
@@ -267,6 +269,7 @@ fn conversation(frame: &mut Frame, area: Rect, app: &mut App) {
         agent_window.max_scroll = max_scroll;
         agent_window.scroll = scroll;
         agent_window.hits = hits;
+        agent_window.starts = starts;
         if let Some(selection) = agent_window.selection {
             let (start, end) = selection.ordered();
             for row in 0..area.height {

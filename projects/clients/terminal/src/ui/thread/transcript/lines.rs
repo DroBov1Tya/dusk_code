@@ -82,6 +82,9 @@ pub(super) fn append_entry(
         let text = transcript.text(index).unwrap_or_default();
         vec![hidden_line(entry, &text)]
     } else {
+        // Keys are hidden here, where the entry's text becomes lines.
+        let shown = transcript.shown(index);
+        let entry = shown.as_ref().unwrap_or(entry);
         entry_lines(entry, text_width, live, ends_turn(entries, index))
     };
     // A picture stays in the thread whether or not its step is folded.
