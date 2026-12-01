@@ -286,6 +286,9 @@ pub struct ChatLog<L = Infallible> {
     showing: BTreeMap<String, Block>,
     /// The `propose_session` calls whose result may put a card in place of their step.
     proposing: ProposalCalls,
+    /// The answer a `suggest_next` call closed: it shows no row, so text the model writes
+    /// after it starts an answer of its own, as the stored messages read back do.
+    closed_answer: Option<usize>,
     /// The subagents' run of the step under way, which its next `ask_agent` joins.
     batch: Option<usize>,
 }
@@ -330,6 +333,7 @@ impl<L> Default for ChatLog<L> {
             asked: Asked::default(),
             showing: BTreeMap::new(),
             proposing: ProposalCalls::default(),
+            closed_answer: None,
             batch: None,
         }
     }
@@ -480,6 +484,7 @@ impl<L> ChatLog<L> {
         self.meta.remove(index);
         let item = self.items.remove(index);
         self.batch = None;
+        self.closed_answer = None;
         for boundary in &mut self.activity_boundaries {
             if *boundary > index {
                 *boundary -= 1;
@@ -928,6 +933,7 @@ impl<L> ChatLog<L> {
         }
         self.items.truncate(at);
         self.meta.truncate(at);
+        self.closed_answer = None;
         self.asked = Asked::default();
         self.showing.clear();
         self.proposing.clear();
@@ -1001,7 +1007,8 @@ impl<L> ChatLog<L> {
     /// The answer being written, when the last item is one and no turn began since.
     fn answer_index(&self) -> Option<usize> {
         let last = self.items.len().checked_sub(1)?;
-        let open = self.activity_boundaries.last() != Some(&self.items.len());
+        let open = self.activity_boundaries.last() != Some(&self.items.len())
+            && self.closed_answer != Some(last);
         (open && matches!(self.items[last], Item::Assistant { .. })).then_some(last)
     }
 
@@ -1057,6 +1064,7 @@ impl<L> ChatLog<L> {
         // A suggested next message is no step: the composer shows it, from
         // `NextSuggested`, and its result finds no row to land on.
         if call.name == SUGGEST_NEXT_TOOL {
+            self.closed_answer = self.items.len().checked_sub(1);
             return;
         }
         self.asked.call(call);
