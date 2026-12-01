@@ -1,0 +1,2 @@
+Added
+Providers that report usage windows (a NanoGPT subscription's daily and weekly tokens and daily images, an OpenRouter key's daily, weekly or monthly spending limit, the ChatGPT plan's 5 hours and week) show them beside the balance in every client: small bars such as "day 62%, resets in 5h 40m" in the provider settings and the terminal's /model, the shares in the desktop model menu, and what was used of how much in the limits card; a window turns amber at 80% and red once used up.

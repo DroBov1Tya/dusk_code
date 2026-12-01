@@ -467,7 +467,8 @@ pub async fn check_providers(config: &Config) -> Result<Vec<ProviderStatus>> {
     Ok(statuses)
 }
 
-/// Asks one provider for its models and its balance, within the check's time.
+/// Asks one provider for its models, its balance and its usage windows, within the
+/// check's time.
 pub async fn check_provider(
     name: String,
     provider: Arc<crate::providers::Provider>,
@@ -479,8 +480,14 @@ pub async fn check_provider(
             None => None,
         }
     };
+    // Kept with the account's limits, which the status below reads.
+    let usage = async {
+        if let Some(settings) = &settings {
+            crate::providers::usage::fetch(settings).await;
+        }
+    };
     let listed = tokio::time::timeout(CHECK_TIMEOUT, provider.list_models());
-    let (listed, balance) = tokio::join!(listed, balance);
+    let (listed, balance, ()) = tokio::join!(listed, balance, usage);
     let (models, failure) = match listed {
         Ok(Ok(models)) => (Ok(models), None),
         Ok(Err(error)) => {

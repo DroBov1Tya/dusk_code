@@ -471,6 +471,7 @@ pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
                 minutes: Some(minutes),
                 used_percent,
                 resets_in: Some(resets_in),
+                ..PlanWindow::default()
             };
             ws.status.limits = Some(RateLimits {
                 requests: None,

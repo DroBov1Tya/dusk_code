@@ -1,6 +1,8 @@
 //! /model: the models of every provider.
 
-use dusk_protocol::model::{CallHealth, ProviderHealth, ProviderStatus};
+use dusk_protocol::model::{
+    CallHealth, PlanWindow, ProviderHealth, ProviderStatus, RateLimits, reset_words,
+};
 use ratatui::{
     style::Style,
     text::{Line, Span},
@@ -13,8 +15,8 @@ use crate::app::{
 };
 use crate::ui::windows::{
     theme::{
-        ACCENT, ELLIPSIS, NEGATIVE, OFF, ON, POSITIVE, RAISED, SUN_GLYPH, TEXT, TEXT_MUTED, bold,
-        dim, fg, thought,
+        ACCENT, ELLIPSIS, HAIRLINE, NEGATIVE, OFF, ON, POSITIVE, RAISED, SUN_GLYPH, TEXT,
+        TEXT_MUTED, WARNING, bold, dim, fg, thought,
     },
     wrap,
 };
@@ -124,12 +126,20 @@ pub fn models(
             );
         }
         if let Some(limits) = provider.limits.as_ref().filter(|_| provider.enabled) {
-            let text = format!("Limits: {}", limits.text());
-            lines.extend(
-                wrap::words(vec![Span::styled(text, dim())], width, 0)
-                    .into_iter()
-                    .map(|spans| Line::from([vec![Span::raw("    ")], spans].concat())),
-            );
+            // The limits per minute as words; the usage windows as bars, one a line.
+            let per_minute = RateLimits {
+                plan: Vec::new(),
+                ..limits.clone()
+            };
+            if per_minute.requests.is_some() || per_minute.tokens.is_some() {
+                let text = format!("Limits: {}", per_minute.text());
+                lines.extend(
+                    wrap::words(vec![Span::styled(text, dim())], width, 0)
+                        .into_iter()
+                        .map(|spans| Line::from([vec![Span::raw("    ")], spans].concat())),
+                );
+            }
+            lines.extend(limits.plan.iter().map(window_line));
         }
         if let Some(entry) = list
             .view
@@ -294,4 +304,46 @@ fn switches(list: &ModelList, width: usize) -> (Vec<Line<'static>>, usize, Vec<u
         lines.push(Line::from(Span::styled(" no models match", thought())));
     }
     (lines, selected_line, rows)
+}
+
+/// Cells of a usage window's bar.
+const WINDOW_BAR: usize = 10;
+
+/// "    5h   ━━━━━━──── 62% · resets in 2h 10m": the bar amber from the warning share on,
+/// red once used up.
+fn window_line(window: &PlanWindow) -> Line<'static> {
+    let percent = window.used_percent.min(100);
+    let color = match percent {
+        100.. => NEGATIVE,
+        _ if window.is_warning() => WARNING,
+        _ => ACCENT,
+    };
+    let filled = (window.fraction() * WINDOW_BAR as f32).round() as usize;
+    let mut spans = vec![
+        Span::raw("    "),
+        Span::styled(format!("{:<6}", window.short()), dim()),
+        Span::styled(crate::ui::sidebar::GAUGE.repeat(filled), fg(color)),
+        Span::styled(
+            crate::ui::sidebar::GAUGE.repeat(WINDOW_BAR.saturating_sub(filled)),
+            fg(HAIRLINE),
+        ),
+        Span::styled(
+            format!(" {percent}%"),
+            if window.is_warning() {
+                fg(color)
+            } else {
+                fg(TEXT)
+            },
+        ),
+    ];
+    if let Some(seconds) = window.resets_in {
+        spans.push(Span::styled(
+            format!(" \u{00B7} resets in {}", reset_words(seconds)),
+            dim(),
+        ));
+    }
+    if let Some(amount) = window.amount_text() {
+        spans.push(Span::styled(format!(" \u{00B7} {amount}"), dim()));
+    }
+    Line::from(spans)
 }

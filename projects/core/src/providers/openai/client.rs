@@ -129,6 +129,12 @@ impl OpenAiCompatible {
         self.account.note(Headers::OpenAi, response.headers());
         let status = response.status();
         if !status.is_success() {
+            // A limit or a spent plan: the provider's own words say which, as does a used-up
+            // window it reported.
+            if matches!(status.as_u16(), 402 | 429) {
+                let (failure, _) = http::refused_with_reason(response, "completion").await;
+                bail!(self.account.explain(failure));
+            }
             let failure = http::status_failure(&response, http::refused("completion", status));
             if failure.kind.is_retryable() {
                 bail!(failure);

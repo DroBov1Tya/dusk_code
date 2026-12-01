@@ -1031,14 +1031,88 @@ fn act(
                         minutes: Some(300),
                         used_percent: 22,
                         resets_in: Some(7_800),
+                        ..PlanWindow::default()
                     },
                     PlanWindow {
                         minutes: Some(10_080),
                         used_percent: 64,
                         resets_in: Some(259_200),
+                        ..PlanWindow::default()
                     },
                 ],
             });
+            cx.notify();
+        }
+        // A NanoGPT subscription and an OpenRouter key with a weekly limit, as their usage
+        // endpoints report them: the windows beside each balance, one past the warning share.
+        "fake" if value == "usage-windows" => {
+            use dusk_protocol::model::{
+                Balance, Model, PlanWindow, ProviderStatus, RateLimits, UsageUnit, WindowAmount,
+                WindowKind, WindowSource,
+            };
+            let window = |kind, minutes, (used, limit, unit), resets_in| PlanWindow {
+                minutes,
+                used_percent: (used * 100 / limit) as u8,
+                resets_in,
+                kind: Some(kind),
+                amount: Some(WindowAmount { used, limit, unit }),
+                source: Some(WindowSource::Endpoint),
+            };
+            let nano = RateLimits {
+                requests: None,
+                tokens: None,
+                plan: vec![
+                    window(
+                        WindowKind::Daily,
+                        Some(1_440),
+                        (620_000, 1_000_000, UsageUnit::Tokens),
+                        Some(5 * 3_600 + 40 * 60),
+                    ),
+                    window(
+                        WindowKind::Weekly,
+                        Some(10_080),
+                        (1_860_000, 6_000_000, UsageUnit::Tokens),
+                        Some(3 * 86_400 + 4 * 3_600),
+                    ),
+                    window(
+                        WindowKind::Daily,
+                        Some(1_440),
+                        (9, 10, UsageUnit::Images),
+                        Some(5 * 3_600 + 40 * 60),
+                    ),
+                ],
+            };
+            let routed = RateLimits {
+                plan: vec![window(
+                    WindowKind::Weekly,
+                    Some(10_080),
+                    (42_000, 50_000, UsageUnit::UsdCents),
+                    None,
+                )],
+                ..nano.clone()
+            };
+            let provider = |name: &str, balance: &str, limits: RateLimits| ProviderStatus {
+                name: name.into(),
+                models: Ok(vec![Model {
+                    id: "zai-org/glm-5".into(),
+                    context_window: Some(200_000),
+                    max_output: None,
+                }]),
+                balance: Some(Ok(Balance {
+                    left: Some(balance.into()),
+                    currency: "USD".into(),
+                })),
+                limits: Some(limits),
+                enabled: true,
+                failure: None,
+                hidden: Vec::new(),
+            };
+            ws.providers = vec![
+                provider("nanogpt", "12.40", nano.clone()),
+                provider("openrouter", "80.00", routed),
+            ];
+            ws.status.model = Some("nanogpt/zai-org/glm-5".into());
+            ws.status.limits = Some(nano);
             cx.notify();
         }
         "fake" if value == "plan-unavailable" => {

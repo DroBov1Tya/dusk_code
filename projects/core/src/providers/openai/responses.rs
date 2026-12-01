@@ -184,7 +184,7 @@ impl ChatGpt {
             if has_pictures && matches!(status.as_u16(), 413 | 415 | 422) {
                 bail!(UnsupportedPictures);
             }
-            bail!(refusal(response, "completion").await);
+            bail!(self.account.explain(refusal(response, "completion").await));
         }
         // The documentation names the events, not the content type: anything but JSON is
         // read as events, and JSON is an answer that says why there is no stream.

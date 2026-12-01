@@ -6,7 +6,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use dusk_protocol::{
     client::CHATGPT_USAGE_URL,
-    model::{PlanWindow, RateLimit, RateLimits},
+    model::{PlanWindow, RateLimit, RateLimits, reset_words},
     thread::duration_words_secs,
 };
 use gpui_kit::{
@@ -136,7 +136,12 @@ pub fn limits(ws: &Workspace, size: f32, cx: &App) -> Option<AnyElement> {
                     .items_center()
                     .justify_center()
                     .rounded_md()
-                    .child(render(size, used, fullness(used, cx), track(cx))),
+                    .child(render(
+                        size,
+                        used,
+                        crate::ui::usage::fill((used * 100.).round() as u8, cx),
+                        track(cx),
+                    )),
             )
             .content(move |_, _, cx| limits_card(&limits, usage_page, cx))
             // The card pads its own rows, as the checks' card does.
@@ -189,11 +194,7 @@ fn plan_row(window: &PlanWindow, cx: &App) -> Div {
     let theme = cx.theme();
     let muted = theme.muted_foreground;
     let percent = window.used_percent.min(100);
-    let fill = match percent {
-        90.. => theme.danger,
-        75.. => theme.warning,
-        _ => theme.primary,
-    };
+    let fill = crate::ui::usage::fill(percent, cx);
     div()
         .flex()
         .flex_col()
@@ -210,7 +211,7 @@ fn plan_row(window: &PlanWindow, cx: &App) -> Div {
                     div()
                         .meta()
                         .text_color(muted)
-                        .child(format!("Resets in {}", duration_words_secs(seconds)))
+                        .child(format!("Resets in {}", reset_words(seconds)))
                 }))
                 .child(
                     div()
@@ -224,10 +225,15 @@ fn plan_row(window: &PlanWindow, cx: &App) -> Div {
             div().h(px(3.)).w_full().rounded_full().bg(track(cx)).child(
                 div()
                     .h_full()
-                    .w(relative(f32::from(percent) / 100.))
+                    .w(relative(window.fraction()))
                     .rounded_full()
                     .bg(fill),
             ),
+        )
+        .children(
+            window
+                .amount_text()
+                .map(|amount| div().meta().text_color(muted).child(amount)),
         )
 }
 
@@ -312,6 +318,7 @@ mod tests {
                     minutes: Some(minutes),
                     used_percent,
                     resets_in: None,
+                    ..PlanWindow::default()
                 })
                 .collect(),
         }

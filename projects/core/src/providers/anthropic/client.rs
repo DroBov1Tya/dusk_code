@@ -128,7 +128,7 @@ impl Anthropic {
         if !status.is_success() {
             let (failure, reason) = http::refused_with_reason(response, "completion").await;
             if failure.kind.is_retryable() {
-                bail!(failure);
+                bail!(self.account.explain(failure));
             }
             let reason = reason.unwrap_or_default().to_ascii_lowercase();
             if effort_off && status == StatusCode::BAD_REQUEST && reason.contains("thinking") {
