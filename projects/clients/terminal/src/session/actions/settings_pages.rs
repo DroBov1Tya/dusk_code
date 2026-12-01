@@ -44,7 +44,7 @@ pub async fn apply(
             Err(error) => app.error(format!("cannot switch the mode: {error:#}")),
         },
         SettingsAsk::DefaultModel(name) => default_model(client, app, name).await,
-        SettingsAsk::DefaultEffort(level) => default_effort(client, app, level).await,
+        SettingsAsk::DefaultEffort(level) => default_effort(client, app, open, level).await,
         SettingsAsk::Tier(tier, model) => {
             match client.settings().model_tier(tier, model.as_deref()).await {
                 Ok(()) => {
@@ -60,6 +60,8 @@ pub async fn apply(
                         state.chosen = model;
                         state.missing = false;
                     }
+                    // The row is changed now, or back to its default: its reset follows.
+                    answer(client, app, open, Command::Settings).await;
                 }
                 Err(error) => app.error(format!("cannot set the {} tier: {error:#}", tier.name())),
             }
@@ -170,8 +172,11 @@ async fn default_model(client: &Client, app: &mut App, name: String) {
         thread_id: None,
     };
     match client.command(command).await {
-        Ok(Answer::ModelSwitched { name }) => {
-            app.flash = Some(format!("Model for new chats: {name}"));
+        Ok(Answer::ModelSwitched { name, unlisted }) => {
+            app.flash = Some(match unlisted {
+                true => format!("Model for new chats: {name} (not in the provider's list)"),
+                false => format!("Model for new chats: {name}"),
+            });
             if let Some(view) = view(app) {
                 view.selected_model = Some(name);
             }
@@ -182,7 +187,12 @@ async fn default_model(client: &Client, app: &mut App, name: String) {
 }
 
 /// The effort new chats start with; the open chat keeps its own.
-async fn default_effort(client: &Client, app: &mut App, level: String) {
+async fn default_effort(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    level: String,
+) {
     let command = Command::Effort {
         level: Some(level),
         thread_id: None,
@@ -194,6 +204,8 @@ async fn default_effort(client: &Client, app: &mut App, level: String) {
             if let Some(view) = view(app) {
                 view.effort = current;
             }
+            // The changed rows are read again, so `d` resets the effort it just set.
+            answer(client, app, open, Command::Settings).await;
         }
         Ok(_) => {}
         Err(error) => problem(app, format!("cannot set the effort: {error:#}")),
@@ -291,6 +303,7 @@ pub async fn load_wanted(client: &Client, app: &mut App) {
             let info = client.catalog().secrets().await;
             view.pages.secrets = Some(info.unwrap_or_else(|error| SecretsInfo {
                 keychain: true,
+                in_config: false,
                 problem: Some(format!("{error:#}")),
                 entries: Vec::new(),
             }));

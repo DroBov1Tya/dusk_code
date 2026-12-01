@@ -11,6 +11,7 @@ use reqwest::{
 };
 
 use dusk_protocol::model::CheckFailure;
+use serde_json::Value;
 
 use crate::providers::{
     errors::{ProviderError, ProviderErrorKind},
@@ -29,37 +30,92 @@ const MAX_ERROR_CHARS: usize = 300;
 /// How long the body of a failed request is waited for.
 const ERROR_BODY_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The API's own words about a failed request, at `/error/message` of its JSON body,
-/// read with a cap and cut short; none when the body is too large or says nothing.
-async fn error_message(response: Response) -> Option<String> {
-    let bytes = crate::net::read_limited(response, MAX_ERROR_BYTES)
+/// The JSON body of a failed request, read with a cap and a time limit; none when it is
+/// too large, too slow or not JSON.
+async fn error_body(response: Response) -> Option<Value> {
+    let read = async {
+        let bytes = crate::net::read_limited(response, MAX_ERROR_BYTES)
+            .await
+            .ok()?;
+        serde_json::from_slice(&bytes).ok()
+    };
+    tokio::time::timeout(ERROR_BODY_TIMEOUT, read)
         .await
-        .ok()?;
-    let body: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    let message = body.pointer("/error/message")?.as_str()?;
-    Some(message.chars().take(MAX_ERROR_CHARS).collect())
+        .ok()
+        .flatten()
+}
+
+/// The API's own words in a failed request's body: `error.message`, `message` or
+/// `detail`, one line, with whatever is shaped like a key taken out, and cut short.
+pub fn provider_words(body: &Value) -> Option<String> {
+    let said = ["/error/message", "/message", "/detail", "/error"]
+        .into_iter()
+        .find_map(|at| body.pointer(at)?.as_str().filter(|s| !s.trim().is_empty()))?;
+    let clean = crate::project::episodes::without_secrets(said);
+    let words: String = clean.chars().take(MAX_ERROR_CHARS).collect();
+    (!words.is_empty()).then_some(words)
+}
+
+/// Whether a 403 or 404 is about the model asked for, not the key or the address: its
+/// `param` is the model, or its code or words name the model.
+fn names_the_model(body: &Value) -> bool {
+    let field = |name: &str| {
+        [format!("/error/{name}"), format!("/{name}")]
+            .iter()
+            .find_map(|at| body.pointer(at)?.as_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+    };
+    field("param") == "model"
+        || field("code").contains("model")
+        || provider_words(body).is_some_and(|words| words.to_ascii_lowercase().contains("model"))
+}
+
+/// What a failed status says, given its body: the kind and the headline. A refusal that
+/// names the model is the model's, whatever the status calls it.
+pub fn classify(
+    what: &str,
+    status: StatusCode,
+    body: Option<&Value>,
+) -> (ProviderErrorKind, String) {
+    let about_model = matches!(status.as_u16(), 403 | 404) && body.is_some_and(names_the_model);
+    match about_model {
+        true => (
+            ProviderErrorKind::Refused,
+            format!(
+                "the model is not available from this provider or key (HTTP {})",
+                status.as_u16()
+            ),
+        ),
+        false => (status_kind(status), refused(what, status)),
+    }
 }
 
 /// A request to `what`, such as "completion", answered with a failed status: the
-/// failure, its message carrying the API's own words when they came in time, and those
-/// words, for the caller's checks of what the provider could not do.
+/// failure, its message the classified headline followed by the API's own words when
+/// they came in time, and the JSON body, for the caller's checks of what the provider
+/// could not do.
+pub async fn refused_with_body(response: Response, what: &str) -> (ProviderError, Option<Value>) {
+    let status = response.status();
+    // Read before the body, which takes the response.
+    let mut failure = status_failure(&response, String::new());
+    let body = error_body(response).await;
+    let (kind, headline) = classify(what, status, body.as_ref());
+    failure.kind = kind;
+    failure.message = match body.as_ref().and_then(provider_words) {
+        Some(words) => format!("{headline}: {words}"),
+        None => headline,
+    };
+    (failure, body)
+}
+
+/// As `refused_with_body`, with the API's own words in place of the body.
 pub async fn refused_with_reason(
     response: Response,
     what: &str,
 ) -> (ProviderError, Option<String>) {
-    let status = response.status();
-    // Read before the body, which takes the response.
-    let mut failure = status_failure(&response, String::new());
-    let reason = tokio::time::timeout(ERROR_BODY_TIMEOUT, error_message(response))
-        .await
-        .ok()
-        .flatten();
-    let refused = refused(what, status);
-    failure.message = match &reason {
-        Some(reason) => format!("{refused}: {reason}"),
-        None => refused,
-    };
-    (failure, reason)
+    let (failure, body) = refused_with_body(response, what).await;
+    (failure, body.as_ref().and_then(provider_words))
 }
 
 /// An API key as a header value, after `prefix` such as "Bearer ", marked sensitive so
@@ -425,6 +481,50 @@ mod tests {
             assert_eq!(status_kind(status), kind, "HTTP {code}");
             assert_eq!(kind.is_retryable(), retryable, "HTTP {code}");
         }
+    }
+
+    #[test]
+    fn a_refusal_keeps_the_providers_words_and_names_the_model() {
+        let status = |code| StatusCode::from_u16(code).unwrap();
+        let model = serde_json::json!({ "error": {
+            "message": "The requested model 'nope' is not available for this API key, or the model name is invalid.",
+            "code": "key_model_access_denied",
+            "param": "model",
+        }});
+        let (kind, headline) = classify("completion", status(403), Some(&model));
+        assert_eq!(kind, ProviderErrorKind::Refused);
+        assert!(headline.contains("model is not available"), "{headline}");
+        assert!(
+            provider_words(&model)
+                .unwrap()
+                .contains("'nope' is not available")
+        );
+
+        // A plain 403 stays the key's, and its words come along.
+        let key = serde_json::json!({ "message": "Forbidden for this account" });
+        assert_eq!(
+            classify("completion", status(403), Some(&key)).0,
+            ProviderErrorKind::Auth
+        );
+        assert_eq!(
+            provider_words(&key).as_deref(),
+            Some("Forbidden for this account")
+        );
+        let detail = serde_json::json!({ "detail": "bad\ninput" });
+        assert_eq!(provider_words(&detail).as_deref(), Some("bad input"));
+        assert_eq!(
+            classify("completion", status(400), None).0,
+            ProviderErrorKind::Refused
+        );
+
+        // A key the provider echoes is never shown, and a long message is cut.
+        let echoed = serde_json::json!({ "error": { "message":
+            "Incorrect API key provided: s\x6b-proj-Abc123Def456Ghi789Jkl012Mno345 is wrong" } });
+        let words = provider_words(&echoed).unwrap();
+        assert!(!words.contains("Abc123Def456"), "{words}");
+        assert!(words.contains("Incorrect API key provided"), "{words}");
+        let long = serde_json::json!({ "error": { "message": "word ".repeat(200) } });
+        assert!(provider_words(&long).unwrap().chars().count() <= MAX_ERROR_CHARS);
     }
 
     #[tokio::test]

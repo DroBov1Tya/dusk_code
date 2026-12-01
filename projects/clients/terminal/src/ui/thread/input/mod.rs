@@ -170,12 +170,13 @@ impl InputView<'_> {
         crate::ui::thread::agents::draw_strip(frame, strip, self.app);
         if !footer.is_empty() {
             let approvals = self.app.status.approvals;
+            let folder = self.app.shown_folder();
             self.draw_footer(
                 frame,
                 footer,
                 self.app.git.as_ref(),
                 self.app.branch.is_some(),
-                &self.app.folder,
+                &folder,
                 approvals,
             );
         }

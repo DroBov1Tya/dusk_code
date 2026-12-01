@@ -353,13 +353,17 @@ impl SettingsWindow<'_> {
         };
         let mut lead = Vec::new();
         if !info.keychain {
-            lead.extend(indented(
-                "no system keychain was found. Provider keys stay in the private config file, \
-                 and a token cannot be kept.",
-                dim(),
-                "  ",
-                width,
-            ));
+            let why = match info.in_config {
+                true => {
+                    "this install keeps its keys in its config file. Provider keys stay there, \
+                     and a token cannot be kept."
+                }
+                false => {
+                    "no system keychain was found. Provider keys stay in the private config \
+                     file, and a token cannot be kept."
+                }
+            };
+            lead.extend(indented(why, dim(), "  ", width));
         }
         if let Some(problem) = &info.problem {
             lead.extend(indented(

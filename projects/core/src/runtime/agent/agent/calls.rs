@@ -6,6 +6,7 @@ use super::{Agent, Pace, StepEnd};
 use crate::plugins::{HookEvent, hooks::Outcome};
 use crate::runtime::agent::{Inbox, Stop, generation, repeats};
 use crate::runtime::{ThreadEvent, model_choice::Choice};
+use crate::state::AgentPhase;
 use crate::{
     catalog::{
         history::{Baseline, MAX_REASON_CHARS, counts, plain_line},
@@ -380,11 +381,21 @@ impl Agent {
                 surprised |= self.settle(turn, call, config, ran).await?;
             }
         }
-        *self.pace.lock() = if surprised {
-            Pace::Rethink
-        } else {
-            Pace::Follow
-        };
+        let planned = std::mem::replace(
+            &mut *self.pace.lock(),
+            if surprised {
+                Pace::Rethink
+            } else {
+                Pace::Follow
+            },
+        ) == Pace::Plan;
+        // The turn's first calls end its planning, as they end the planning pace. A
+        // subagent that keeps its own phase moved it itself; one that does not, as most
+        // reviewers, would show planning to the end.
+        let keeps_own = calls.iter().any(|call| call.name == "agent_state");
+        if planned && !keeps_own && self.phase().await == Some(AgentPhase::Planning) {
+            self.runtime_phase(AgentPhase::Executing).await;
+        }
         Ok(stop)
     }
 

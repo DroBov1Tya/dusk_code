@@ -26,6 +26,13 @@ use unicode_width::UnicodeWidthStr;
 const LIST_LEAST: u16 = 24;
 const EDITOR_LEAST: u16 = 40;
 
+/// How every footer of the settings says that a switch turns: one phrase, from here.
+macro_rules! switch_hint {
+    () => {
+        "space/click switch"
+    };
+}
+
 /// A list item: its lines, and where its switch is on the first of its own lines, as
 /// columns from the row's start. The first `lead` lines head a group and are not part
 /// of the item.
@@ -82,10 +89,14 @@ impl SettingsWindow<'_> {
                 " type the address  Ctrl+A select all  enter save  esc cancel "
             }
             (Some(SettingCategory::Advanced), _) => {
-                " up/down choose  space/click switch  enter edit traces  esc back "
+                concat!(
+                    " up/down choose  ",
+                    switch_hint!(),
+                    "  enter edit traces  esc back "
+                )
             }
             (Some(SettingCategory::Updates), _) => {
-                " up/down choose  space/click switch or check  esc back "
+                concat!(" up/down choose  ", switch_hint!(), " or check  esc back ")
             }
             (Some(SettingCategory::System), _) => {
                 " enter on clear logs empties them  read every 2 s  esc back "
@@ -96,10 +107,18 @@ impl SettingsWindow<'_> {
                 " up/down choose  enter pick a mode  esc back "
             }
             (Some(SettingCategory::Chat), _) => {
-                " up/down choose  left/right change  space/click switch  esc back "
+                concat!(
+                    " up/down choose  left/right change  ",
+                    switch_hint!(),
+                    "  esc back "
+                )
             }
             (Some(SettingCategory::WebAccess), _) => {
-                " up/down choose  enter/click switch or edit  enter on the address copies it  esc back "
+                concat!(
+                    " up/down choose  ",
+                    switch_hint!(),
+                    " or edit  enter on the address copies it  esc back "
+                )
             }
             (Some(SettingCategory::Secrets), _) => {
                 " up/down choose  enter set  x clear  r read again  esc back "
@@ -120,24 +139,40 @@ impl SettingsWindow<'_> {
                 " up/down choose  enter/click pick or apply  manual opens token count  esc back "
             }
             (Some(SettingCategory::Personalize), _) => {
-                " up/down choose  space/click switch  left/right or click +/- size  esc back "
+                concat!(
+                    " up/down choose  ",
+                    switch_hint!(),
+                    "  left/right or click +/- size  esc back "
+                )
             }
             (Some(SettingCategory::Access), None) if self.view.selected >= ARBITER_MODEL_ROW => {
                 " up/down choose  enter edit  esc back "
             }
             (Some(SettingCategory::Access), None) => " up/down choose  space/click pick  esc back ",
             (Some(SettingCategory::Tools | SettingCategory::Notifications), _) => {
-                " up/down choose  space/click switch  esc back "
+                concat!(" up/down choose  ", switch_hint!(), "  esc back ")
             }
             (Some(_), Some(_)) => " Ctrl+S save  Ctrl+R revert  Esc close  click another one ",
             (Some(SettingCategory::Agents), None) => {
-                " up/down choose  enter edit  space switch  left/right limit  r reload  esc back "
+                concat!(
+                    " up/down choose  enter edit  ",
+                    switch_hint!(),
+                    "  left/right limit  r reload  esc back "
+                )
             }
             (Some(SettingCategory::Skills), None) => {
-                " up/down choose  enter open  space switch  r reload  esc back "
+                concat!(
+                    " up/down choose  enter open  ",
+                    switch_hint!(),
+                    "  r reload  esc back "
+                )
             }
             (Some(SettingCategory::Mcp), None) => {
-                " up/down choose  enter edit  t tools  n new  c reconnect  l sign in  space switch  esc back "
+                concat!(
+                    " up/down choose  enter edit  t tools  n new  c reconnect  l sign in  ",
+                    switch_hint!(),
+                    "  esc back "
+                )
             }
         }
     }

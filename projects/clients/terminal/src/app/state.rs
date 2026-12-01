@@ -88,6 +88,12 @@ pub struct App {
     pub pressed: Option<Pressed>,
     /// The folder duskcode runs in, by name, for the status bar.
     pub folder: String,
+    /// The folder the shown chat was started in, when the core named one; the status bar
+    /// and its git line follow it rather than the folder duskcode runs in.
+    pub chat_dir: Option<std::path::PathBuf>,
+    /// Something changed the repository, such as a team's delivery: its line is read again
+    /// at once rather than at the next tick.
+    pub git_stale: bool,
     /// Hidden by F2 when there is room.
     pub sidebar_visible: bool,
     pub sidebar_overlay_open: bool,
@@ -216,6 +222,8 @@ pub struct App {
     pub last_turn_duration_ms: Option<i64>,
     /// What the running turn has used so far, as the core counted it.
     pub turn_spend: Option<dusk_protocol::thread::TurnSpend>,
+    /// What the last turn that ended used, for the sidebar's "last turn" line.
+    pub last_turn_spend: Option<dusk_protocol::thread::TurnSpend>,
     /// What the core last said about itself: model, settings, MCP, updates.
     pub status: Status,
     pub turn_running: bool,
@@ -291,6 +299,8 @@ impl App {
                         .map(|name| name.to_string_lossy().into_owned())
                 })
                 .unwrap_or_default(),
+            chat_dir: None,
+            git_stale: false,
             sidebar_visible: true,
             sidebar_overlay_open: false,
             compact_layout: false,
@@ -367,6 +377,7 @@ impl App {
             turn_started_at: None,
             last_turn_duration_ms: None,
             turn_spend: None,
+            last_turn_spend: None,
             status,
             turn_running: false,
             compacting: false,
@@ -391,6 +402,8 @@ impl App {
         }
         self.temporary = false;
         self.access_next = None;
+        self.chat_dir = None;
+        self.git_stale = true;
         self.pins.clear();
         (self.sent_ids, self.sent) = history
             .iter()
@@ -453,6 +466,7 @@ impl App {
         self.turn_started_at = None;
         self.last_turn_duration_ms = None;
         self.turn_spend = None;
+        self.last_turn_spend = None;
         self.output_samples.clear();
         self.turn_running = false;
         self.compacting = false;
@@ -492,6 +506,25 @@ impl App {
             .filter(|rate| *rate >= 0.5)
             .map(|rate| format!(" \u{00B7} {rate:.0} tok/s"))
             .unwrap_or_default()
+    }
+
+    /// What the turn the sidebar times used: the running one, else the last that ended.
+    pub fn shown_turn_spend(&self) -> Option<dusk_protocol::thread::TurnSpend> {
+        match self.turn_started_at {
+            Some(_) => self.turn_spend,
+            None => self.last_turn_spend,
+        }
+    }
+
+    /// The shown chat's folder by name, else the one duskcode runs in.
+    pub fn shown_folder(&self) -> String {
+        self.chat_dir
+            .as_deref()
+            .and_then(std::path::Path::file_name)
+            .map_or_else(
+                || self.folder.clone(),
+                |name| name.to_string_lossy().into_owned(),
+            )
     }
 
     pub fn elapsed_ms(&self) -> Option<i64> {

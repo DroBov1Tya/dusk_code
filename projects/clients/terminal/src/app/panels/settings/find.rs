@@ -212,6 +212,17 @@ mod tests {
         assert_eq!(unplaced, 7);
     }
 
+    /// `/settings access` opens the approvals, not the web access page whose name only
+    /// holds the word; a prefix of a page's name opens it too.
+    #[test]
+    fn a_page_name_wins_over_a_word_in_another() {
+        let mut view = crate::app::panels::settings::tests::view();
+        view.find("access");
+        assert_eq!(view.category, Some(SettingCategory::Access));
+        view.find("notif");
+        assert_eq!(view.category, Some(SettingCategory::Notifications));
+    }
+
     /// The chat page's rows are found by search and open on their line.
     #[test]
     fn chat_hits_open_the_chat_page() {

@@ -66,9 +66,15 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         return column.child(widgets::muted("Asking the keychain...", cx).px_0());
     };
     if !info.keychain {
-        column = column.child(div().small().text_color(muted).child(
-            "No system keychain was found. Provider keys stay in the private config file, and a token cannot be kept.",
-        ));
+        let why = match info.in_config {
+            true => {
+                "This install keeps its keys in its config file. Provider keys stay there, and a token cannot be kept."
+            }
+            false => {
+                "No system keychain was found. Provider keys stay in the private config file, and a token cannot be kept."
+            }
+        };
+        column = column.child(div().small().text_color(muted).child(why));
     }
     if let Some(problem) = &info.problem {
         column = column.child(

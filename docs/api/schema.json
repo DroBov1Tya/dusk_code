@@ -422,6 +422,11 @@
               "properties": {
                 "name": {
                   "type": "string"
+                },
+                "unlisted": {
+                  "default": false,
+                  "description": "The provider lists its models and this one is not among them; it is taken\nanyway, as providers have unlisted models.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -8800,6 +8805,11 @@
             "$ref": "#/$defs/SecretInfo"
           },
           "type": "array"
+        },
+        "in_config": {
+          "default": false,
+          "description": "Without a keychain because this install keeps its keys in its config file by\ndesign, as an install outside the standard folder does; not a keychain missing.",
+          "type": "boolean"
         },
         "keychain": {
           "description": "The system keychain holds the secrets; without one, provider keys stay in the\nprivate config file and the other secrets cannot be kept.",

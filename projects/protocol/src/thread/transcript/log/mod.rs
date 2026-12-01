@@ -41,6 +41,14 @@ use crate::{
 pub const UNFINISHED: &str = "no result: the turn ended before this call finished";
 /// What the core stores for a call the user's stop cut short.
 pub const INTERRUPTED: &str = "stopped: the user interrupted the turn";
+/// How the core's stored result of a call starts when the app was closed while it ran,
+/// or when an earlier call of the same step was cut off that way.
+pub const CLOSED_PREFIXES: [&str; 2] = [
+    "no result: the process stopped while this call ran",
+    "not run: an earlier call of this step was cut off by a restart",
+];
+/// What a chat says after a turn the app's closing cut off and nothing went on with.
+pub const CLOSED_TURN: &str = "Interrupted \u{2014} the app was closed while this ran";
 
 /// One thing a chat shows. `L` is what a client adds of its own, such as a command the
 /// user ran from an answer; the core never sends one.

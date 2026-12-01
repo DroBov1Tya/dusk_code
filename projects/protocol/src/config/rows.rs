@@ -324,6 +324,53 @@ impl SettingRow {
         }
     }
 
+    /// Other words a client shows for the row, and words people search it by: search
+    /// finds a row by what any page shows of it.
+    pub fn keywords(self) -> &'static str {
+        match self {
+            Self::Model => "default model new chat provider",
+            Self::Effort => "reasoning thinking level low medium high",
+            Self::ContextWindow => "context size tokens limit",
+            Self::ModelByName => "custom model name unlisted",
+            Self::StrongModel | Self::DefaultModel | Self::WeakModel => "subagent tier model",
+            Self::Mode => "agent mode plan code team",
+            Self::AutoCompact | Self::CompactAt | Self::CompactEarly => "compact summary context",
+            Self::DropOldOutputs | Self::DropKeepTurns | Self::StubResults => {
+                "tool outputs results context"
+            }
+            Self::ShapeOutput => "command output trim",
+            Self::StablePrefix => "cache prefix tools",
+            Self::Approvals => "access permissions ask sandbox auto full",
+            Self::ArbiterModel | Self::ArbiterPrompt => "arbiter auto approvals review",
+            Self::ServeChats => "web browser serve address server",
+            Self::OtherDevices => "network lan phone remote",
+            Self::AgentsAtOnce => "concurrent agents subagents parallel",
+            Self::Teams | Self::TeamAtOnce => "team members concurrent parallel",
+            Self::ModelTimeout => "timeout seconds",
+            Self::Attempts => "retries retry attempts",
+            Self::WaitForProvider => "wait quota rate limit retry",
+            Self::ResumeWithin => "restart resume",
+            Self::Memory | Self::MemorySize => "memory remember",
+            Self::WorkHistory | Self::WorkHistorySize => "work history episodes",
+            Self::SkillNudges => "skill fixes nudges",
+            Self::BranchPrefix => "branch git prefix",
+            Self::Theme => "theme colors dark light",
+            Self::Sky | Self::Mist | Self::Fireflies => "animation effects",
+            Self::IdleMinutes => "idle screen screensaver",
+            Self::ReduceMotion => "motion animation",
+            Self::HideKeys => "mask api key token secret eye",
+            Self::InterfaceSize | Self::CodeSize => "font size zoom text",
+            Self::InterfaceFont => "font typeface",
+            Self::Notifications => "notify alerts",
+            Self::Sound => "bell ring beep audio sound",
+            Self::DevBuilds => "dev channel nightly pre-release updates",
+            Self::LogFiles => "logs logging",
+            Self::Traces => "traces telemetry opentelemetry otel",
+            Self::KeepReasoning => "reasoning thinking history record",
+            Self::RecordChanges => "file changes diffs",
+        }
+    }
+
     /// The key of `config.yml` the row sets, as a dotted path; `None` for a row the app
     /// keeps or the core does not save there. Resetting the row removes this key.
     pub fn key(self) -> Option<&'static str> {
@@ -422,25 +469,44 @@ impl SearchHit {
     }
 }
 
-/// The pages and rows whose name or line holds every word of the query, whatever the
-/// case. Hits on a name come before hits on a line only; within each, menu order. An
+/// The pages and rows whose name, line or keywords hold every word of the query,
+/// whatever the case. Best first: a name that is the query, a name that starts with it, a
+/// keyword that is it, a name that holds it, then the rest; within each, menu order. An
 /// empty query finds nothing.
 pub fn search(query: &str) -> Vec<SearchHit> {
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     if words.is_empty() {
         return Vec::new();
     }
+    let query = words.join(" ");
     let holds = |text: &str| {
         let text = text.to_lowercase();
         words.iter().all(|word| text.contains(word.as_str()))
     };
-    let pages = SettingsPage::ALL
-        .into_iter()
-        .map(|page| (SearchHit::Page(page), page.label(), page.about()));
-    let rows = SettingRow::ALL
-        .into_iter()
-        .map(|row| (SearchHit::Row(row), row.label(), row.hint()));
-    let all: Vec<_> = pages.chain(rows).collect();
+    let pages = SettingsPage::ALL.into_iter().map(|page| {
+        let line = format!("{} {}", page.about(), page.keywords());
+        (SearchHit::Page(page), page.label(), page.keywords(), line)
+    });
+    let rows = SettingRow::ALL.into_iter().map(|row| {
+        let line = format!("{} {}", row.hint(), row.keywords());
+        (SearchHit::Row(row), row.label(), row.keywords(), line)
+    });
+    let rank = |label: &str, keywords: &str, line: &str| {
+        let label = label.to_lowercase();
+        if label == query {
+            Some(0)
+        } else if label.starts_with(&query) {
+            Some(1)
+        } else if keywords.split_whitespace().any(|word| word == query) {
+            Some(2)
+        } else if holds(&label) {
+            Some(3)
+        } else if holds(&format!("{label} {line}")) {
+            Some(4)
+        } else {
+            None
+        }
+    };
     let order = |hit: &SearchHit| {
         let page = SettingsPage::ALL
             .iter()
@@ -451,20 +517,12 @@ pub fn search(query: &str) -> Vec<SearchHit> {
         };
         (page, row)
     };
-    let mut named: Vec<SearchHit> = all
-        .iter()
-        .filter(|(_, label, _)| holds(label))
-        .map(|(hit, ..)| *hit)
+    let mut hits: Vec<(u8, SearchHit)> = pages
+        .chain(rows)
+        .filter_map(|(hit, label, keywords, line)| Some((rank(label, keywords, &line)?, hit)))
         .collect();
-    let mut lined: Vec<SearchHit> = all
-        .iter()
-        .filter(|(_, label, line)| !holds(label) && holds(&format!("{label} {line}")))
-        .map(|(hit, ..)| *hit)
-        .collect();
-    named.sort_by_key(order);
-    lined.sort_by_key(order);
-    named.extend(lined);
-    named
+    hits.sort_by_key(|(rank, hit)| (*rank, order(hit)));
+    hits.into_iter().map(|(_, hit)| hit).collect()
 }
 
 #[cfg(test)]
@@ -503,5 +561,16 @@ mod tests {
             vec![SearchHit::Row(SettingRow::ModelTimeout)]
         );
         assert!(search("limits").contains(&SearchHit::Page(SettingsPage::Limits)));
+        // A client shows the sound row as "bell"; search finds it by that word.
+        assert_eq!(search("bell"), vec![SearchHit::Row(SettingRow::Sound)]);
+        // A page's other name comes before a page whose name only holds the word.
+        assert_eq!(
+            search("access").first(),
+            Some(&SearchHit::Page(SettingsPage::Approvals))
+        );
+        assert_eq!(
+            search("theme").first(),
+            Some(&SearchHit::Row(SettingRow::Theme))
+        );
     }
 }

@@ -254,6 +254,9 @@ pub async fn run(
         refresh_jobs(client, &mut app).await;
         refresh_overview(client, &mut app).await;
         refresh_changes(client, &mut app).await;
+        if std::mem::take(&mut app.git_stale) {
+            git_clock.reset_immediately();
+        }
         terminal.draw(|frame| ui::draw(frame, &mut app))?;
         let title = ui::tab_title(&app);
         if title != shown_title {
@@ -367,11 +370,13 @@ pub async fn run(
                 Action::None
             }
             _ = git_clock.tick() => {
-                // A thread on a branch of its own works in its worktree: that is shown.
-                let dir = app.branch.as_ref().map_or_else(
-                    || env::current_dir().unwrap_or_else(|_| cwd.clone()),
-                    |own| own.dir.clone(),
-                );
+                // A thread on a branch of its own works in its worktree: that is shown;
+                // else the shown chat's own folder, else the one duskcode runs in.
+                let dir = match (&app.branch, &app.chat_dir) {
+                    (Some(own), _) => own.dir.clone(),
+                    (None, Some(dir)) => dir.clone(),
+                    (None, None) => env::current_dir().unwrap_or_else(|_| cwd.clone()),
+                };
                 app.git = dusk_core::app::git_summary(&dir).await;
                 Action::None
             }

@@ -86,7 +86,17 @@ pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, view: &ArchiveView) {
     }
     for chat in &view.list.chats {
         let title = chat.title.as_deref().unwrap_or("New chat");
-        let place = chat.project_name.as_deref().unwrap_or("no project");
+        // Named as the chats list names it: the project, else the folder it began in.
+        let folder = chat.dir.as_deref().and_then(|dir| {
+            std::path::Path::new(dir)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+        });
+        let place = chat
+            .project_name
+            .clone()
+            .or(folder)
+            .unwrap_or_else(|| "no project".to_owned());
         if row == view.selected {
             chosen_line = lines.len();
         }
