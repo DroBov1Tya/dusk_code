@@ -162,7 +162,7 @@ fn Reader(thread: String, source: Source, open: RwSignal<Option<Source>>) -> imp
                         let shown = if markdown {
                             view! { <Markdown text=text /> }.into_any()
                         } else {
-                            view! { <pre class="source-text">{text}</pre> }.into_any()
+                            view! { <pre class="source-text"><crate::chat::keys::KeyedText text /></pre> }.into_any()
                         };
                         let read = read.clone();
                         let rest = next.map(move |next| {

@@ -5,6 +5,7 @@ mod blocks;
 mod composer;
 mod controls;
 mod goal;
+pub mod keys;
 mod markdown;
 mod panel;
 mod pictures;

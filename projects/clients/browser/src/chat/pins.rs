@@ -41,7 +41,7 @@ pub fn Pins(id: String, chat: Chat) -> impl IntoView {
                                     <span class="pin-who muted">{who}</span>
                                     <span class="pin-text" class:muted=pin.compacted
                                         title=if pin.compacted { "Folded away by a compaction" } else { "" }>
-                                        {pin.excerpt.to_string()}
+                                        {super::keys::masked(&pin.excerpt.to_string())}
                                     </span>
                                     <button class="icon pin-unpin" title="Unpin" aria-label="Unpin" on:click=move |_| {
                                         let (thread_id, message_id) = (id.get_value(), message_id.clone());

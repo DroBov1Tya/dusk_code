@@ -103,7 +103,10 @@ fn restore_project(app: AppState, id: String) {
 }
 
 fn delete_chat(app: AppState, chat: &ArchivedChat) {
-    let title = chat.title.clone().unwrap_or_else(|| "New chat".into());
+    let title = chat
+        .title
+        .as_deref()
+        .map_or_else(|| "New chat".into(), crate::chat::keys::masked);
     if !confirm(&format!(
         "Delete \"{title}\" for good? Its messages and files are erased. This cannot be undone."
     )) {
@@ -281,7 +284,10 @@ fn chat_row(app: AppState, chat: ArchivedChat) -> impl IntoView {
         dusk_protocol::thread::plural(chat.messages, "message"),
         when(chat.archived_at / 1000)
     );
-    let title = chat.title.clone().unwrap_or_else(|| "New chat".into());
+    let title = chat
+        .title
+        .as_deref()
+        .map_or_else(|| "New chat".into(), crate::chat::keys::masked);
     let (open, restore) = (chat.id.clone(), chat.id.clone());
     view! {
         <div class="row">

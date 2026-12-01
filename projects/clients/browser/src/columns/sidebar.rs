@@ -9,13 +9,13 @@ use crate::{
 use dusk_protocol::{project::Project, thread::Thread};
 use leptos::prelude::*;
 
-/// The name a chat has in the list.
+/// The name a chat has in the list, with any key in it hidden.
 pub fn chat_title(thread: &Thread) -> String {
-    thread
-        .title
-        .clone()
-        .or_else(|| thread.name.clone())
-        .unwrap_or_else(|| "New chat".to_owned())
+    let title = thread.title.as_ref().or(thread.name.as_ref());
+    title.map_or_else(
+        || "New chat".to_owned(),
+        |title| crate::chat::keys::masked(title),
+    )
 }
 
 #[component]
