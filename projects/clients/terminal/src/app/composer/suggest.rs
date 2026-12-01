@@ -71,4 +71,37 @@ mod tests {
         });
         assert_eq!(app.suggestion_ghost(), Some("push it"));
     }
+
+    /// Without the sidebar the agents strip takes Tab over the empty box, as F3; text in
+    /// the box, or Esc first, leaves Tab the mode.
+    #[test]
+    fn tab_over_the_empty_box_opens_an_agent_of_the_strip() {
+        let mut app = app();
+        app.apply(ThreadEvent::SubagentStarted {
+            call_id: "c".into(),
+            thread_id: "agent-1".into(),
+            agent: "general".into(),
+            task: "look".into(),
+            effort: None,
+            model: None,
+            task_id: None,
+        });
+        // With the sidebar there is no strip: Tab is the mode.
+        assert!(matches!(press(&mut app, KeyCode::Tab), Action::NextMode));
+        app.compact_layout = true;
+        assert!(matches!(
+            press(&mut app, KeyCode::Tab),
+            Action::OpenAgent(id) if id == "agent-1"
+        ));
+        press(&mut app, KeyCode::Char('x'));
+        assert!(matches!(press(&mut app, KeyCode::Tab), Action::NextMode));
+        press(&mut app, KeyCode::Backspace);
+        // Esc over an idle box arms the mode for the next Tab only.
+        app.mode_armed = true;
+        assert!(matches!(press(&mut app, KeyCode::Tab), Action::NextMode));
+        assert!(matches!(
+            press(&mut app, KeyCode::Tab),
+            Action::OpenAgent(_)
+        ));
+    }
 }

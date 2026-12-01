@@ -34,7 +34,10 @@ pub const KEYS: &[(&str, &str)] = &[
         "Up",
         "over the empty box: a message sent while compacting comes back from the core",
     ),
-    ("Tab", "switch the mode: main, plan, orchestrator, team"),
+    (
+        "Tab",
+        "switch the mode: main, plan, orchestrator, team; over the empty box with the agents strip it opens an agent, and Esc, then Tab switches the mode",
+    ),
     ("Shift+Tab", "walk thinking, tools and summaries"),
     ("Enter / Space", "fold or unfold the selected one"),
     (
@@ -116,7 +119,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "Agents strip",
-        "without the sidebar, the agents are rows over the box: a click opens one, +N more lists them all",
+        "without the sidebar, the agents are rows over the box: a click or Tab over the empty box opens one, +N more lists them all",
     ),
     ("F2", "show or hide the statistics sidebar"),
     (

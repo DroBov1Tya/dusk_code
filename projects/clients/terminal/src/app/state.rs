@@ -178,6 +178,9 @@ pub struct App {
     pub pulls: Vec<dusk_protocol::project::ThreadPull>,
     /// When Ctrl+C last cleared the box; another soon after quits.
     pub quit_armed: Option<Instant>,
+    /// Esc over the empty box while the agents strip shows: the next Tab switches the
+    /// mode rather than opening an agent.
+    pub mode_armed: bool,
     pub command_popup: Option<Rect>,
     /// The open thread's background jobs as last read; the rail shows the running ones.
     pub jobs: Vec<JobInfo>,
@@ -358,6 +361,7 @@ impl App {
             branch: None,
             pulls: Vec::new(),
             quit_armed: None,
+            mode_armed: false,
             command_popup: None,
             jobs: Vec::new(),
             jobs_stale: false,

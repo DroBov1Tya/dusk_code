@@ -27,6 +27,9 @@ use dusk_protocol::config::ApprovalPolicy;
 /// After a suggestion in the empty box: the key that fills it in, and the way to the
 /// mode Tab switches otherwise (Shift+Tab browses the transcript here).
 const SUGGESTION_KEYS: &str = "  Tab fills in \u{00B7} Esc, then Tab: mode";
+/// With the agents strip over the empty box: Tab opens an agent, as F3 does.
+const STRIP_KEYS: &str = "  Tab: agents \u{00B7} Esc, then Tab: mode";
+const STRIP_KEYS_BUSY: &str = "  Tab: agents";
 use ratatui::{
     Frame,
     layout::Rect,
@@ -216,6 +219,14 @@ impl InputView<'_> {
             ]);
             if self.app.provider_available && self.app.suggestion_ghost().is_some() {
                 line.push_span(Span::styled(SUGGESTION_KEYS, fg(TEXT_SOFT)));
+            } else if self.app.strip_takes_tab() {
+                // Esc stops the work while something works, so it leads to the mode only
+                // when nothing does.
+                let keys = match self.app.is_busy() || self.app.agents_at_work() {
+                    true => STRIP_KEYS_BUSY,
+                    false => STRIP_KEYS,
+                };
+                line.push_span(Span::styled(keys, fg(TEXT_SOFT)));
             }
             frame.render_widget(Paragraph::new(line), text_area);
             show_cursor(frame, self.app, text_area, (0, 0));

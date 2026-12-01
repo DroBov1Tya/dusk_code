@@ -47,6 +47,9 @@ impl App {
     }
 
     pub(super) fn input_key(&mut self, key: KeyEvent) -> Action {
+        if !matches!(key.code, KeyCode::Tab | KeyCode::Esc) {
+            self.mode_armed = false;
+        }
         if key.code != KeyCode::Tab {
             self.input.command_cycle = None;
             self.end_path_cycle();
@@ -139,7 +142,16 @@ impl App {
             }
             // Over the empty box, Tab takes in the suggestion shown there.
             KeyCode::Tab if self.accept_suggestion() => {}
-            KeyCode::Tab => return Action::NextMode,
+            // Over the empty box the agents strip takes Tab, as F3; Esc, then Tab: mode.
+            KeyCode::Tab if self.strip_takes_tab() => {
+                if let Some(agent) = self.agents_in_order().first() {
+                    return Action::OpenAgent(agent.thread_id.clone());
+                }
+            }
+            KeyCode::Tab => {
+                self.mode_armed = false;
+                return Action::NextMode;
+            }
             KeyCode::BackTab => {
                 // A key left waiting for `y` does not wait across browsing again.
                 self.transcript.disarm();
@@ -163,9 +175,19 @@ impl App {
             KeyCode::Esc if self.suggestion_ghost().is_some() => {
                 self.suggestion.dismiss();
             }
+            KeyCode::Esc if self.strip_takes_tab() => self.mode_armed = true,
             _ => {}
         }
         Action::None
+    }
+
+    /// The agents strip shows over the empty box (no sidebar), so Tab opens an agent,
+    /// unless Esc came just before it.
+    pub(crate) fn strip_takes_tab(&self) -> bool {
+        self.input.is_empty()
+            && self.compact_layout
+            && !self.subagents.is_empty()
+            && !self.mode_armed
     }
 
     /// Tab selects a candidate without submitting or changing the operating mode.
