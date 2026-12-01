@@ -198,6 +198,8 @@ pub struct App {
     pub last_turn_duration_ms: Option<i64>,
     /// What the running turn has used so far, as the core counted it.
     pub turn_spend: Option<dusk_protocol::thread::TurnSpend>,
+    /// What the last turn that ended used, for the sidebar's "last turn" line.
+    pub last_turn_spend: Option<dusk_protocol::thread::TurnSpend>,
     /// What the core last said about itself: model, settings, MCP, updates.
     pub status: Status,
     pub turn_running: bool,
@@ -341,6 +343,7 @@ impl App {
             turn_started_at: None,
             last_turn_duration_ms: None,
             turn_spend: None,
+            last_turn_spend: None,
             status,
             turn_running: false,
             compacting: false,
@@ -422,6 +425,7 @@ impl App {
         self.turn_started_at = None;
         self.last_turn_duration_ms = None;
         self.turn_spend = None;
+        self.last_turn_spend = None;
         self.output_samples.clear();
         self.turn_running = false;
         self.compacting = false;
@@ -461,6 +465,14 @@ impl App {
             .filter(|rate| *rate >= 0.5)
             .map(|rate| format!(" \u{00B7} {rate:.0} tok/s"))
             .unwrap_or_default()
+    }
+
+    /// What the turn the sidebar times used: the running one, else the last that ended.
+    pub fn shown_turn_spend(&self) -> Option<dusk_protocol::thread::TurnSpend> {
+        match self.turn_started_at {
+            Some(_) => self.turn_spend,
+            None => self.last_turn_spend,
+        }
     }
 
     pub fn elapsed_ms(&self) -> Option<i64> {

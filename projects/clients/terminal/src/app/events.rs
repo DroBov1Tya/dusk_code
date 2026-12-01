@@ -87,6 +87,7 @@ impl App {
                 self.activity = Activity::Thinking;
                 self.turn_started_at = Some(turn.started_at);
                 self.last_turn_duration_ms = None;
+                self.last_turn_spend = None;
                 self.output_samples.clear();
             }
             ThreadEvent::Model(ModelEvent::Reasoning(text)) => {
@@ -118,6 +119,7 @@ impl App {
                 self.last_turn_duration_ms = turn
                     .finished_at
                     .map(|finished| finished.saturating_sub(turn.started_at).max(0));
+                self.last_turn_spend = Some(dusk_protocol::thread::TurnSpend::of(&turn));
                 self.turn_started_at = None;
                 self.output_samples.clear();
                 match turn.status {
@@ -211,6 +213,54 @@ impl App {
                 self.output_samples.clear();
             }
             _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::app::tabs::tests::app;
+    use dusk_protocol::thread::{ThreadEvent, Turn, TurnStatus};
+
+    fn turn(id: &str, status: TurnStatus, steps: u32) -> Turn {
+        Turn {
+            turn_id: id.into(),
+            thread_id: "t".into(),
+            last_sequence: 1,
+            response_message_id: None,
+            status,
+            started_at: 1_000,
+            finished_at: (status != TurnStatus::Running).then_some(2_000),
+            error_message: None,
+            waiting: None,
+            steps,
+            tokens: 0,
+            cost_micro_usd: 0,
+        }
+    }
+
+    /// The sidebar's "last turn" counted the thread's calls, so it grew turn after turn;
+    /// it now counts those of the turn its time is of.
+    #[test]
+    fn the_last_turn_counts_its_own_calls() {
+        let mut app = app();
+        app.thread_id = Some("t".into());
+        for (id, steps) in [("a", 3), ("b", 1)] {
+            app.apply(ThreadEvent::TurnStarted(turn(id, TurnStatus::Running, 0)));
+            app.apply(ThreadEvent::TurnProgress {
+                turn_id: id.into(),
+                steps,
+                tokens: 10,
+                cost_micro_usd: 0,
+            });
+            assert_eq!(app.shown_turn_spend().map(|spend| spend.steps), Some(steps));
+            app.apply(ThreadEvent::TurnFinished(turn(
+                id,
+                TurnStatus::Completed,
+                steps,
+            )));
+            app.apply(ThreadEvent::Idle);
+            assert_eq!(app.shown_turn_spend().map(|spend| spend.steps), Some(steps));
         }
     }
 }

@@ -116,6 +116,7 @@ per_thread! {
     turn_started_at: Option<i64>,
     last_turn_duration_ms: Option<i64>,
     turn_spend: Option<dusk_protocol::thread::TurnSpend>,
+    last_turn_spend: Option<dusk_protocol::thread::TurnSpend>,
     turn_running: bool,
     compacting: bool,
     sent: Vec<String>,

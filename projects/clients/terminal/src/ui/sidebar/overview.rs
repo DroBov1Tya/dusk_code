@@ -2,7 +2,7 @@
 //! context gauge, the activity of the turn, and the plan's line and its members while
 //! the chat has a plan.
 
-use dusk_protocol::thread::{ThreadTokens, clock_words, plural};
+use dusk_protocol::thread::{clock_words, plural};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -60,7 +60,6 @@ impl Sidebar<'_> {
         // Where the user set auto-compaction to start; off, nothing marks a point.
         let compact_at = self.app.status.auto_compact_at;
         let near_compaction = compact_at.is_some_and(|at| percent >= at as f64);
-        let ThreadTokens { model_calls, .. } = self.app.tokens;
         let elapsed = self
             .app
             .elapsed_ms()
@@ -71,9 +70,14 @@ impl Sidebar<'_> {
         } else {
             "last turn"
         };
-        let mut calls = format!(" \u{00B7} {}", plural(model_calls, "call"));
-        if let Some(cost) = self.app.tokens.cost() {
-            calls.push_str(&format!(" \u{00B7} {cost}"));
+        // The calls and cost of the turn the time is of, never the thread's totals.
+        let mut calls = String::new();
+        if let Some(spend) = self.app.shown_turn_spend() {
+            calls = format!(" \u{00B7} {}", plural(spend.steps, "call"));
+            if spend.cost_micro_usd > 0 {
+                let cost = dusk_protocol::model::Cost::dollars(spend.cost_micro_usd);
+                calls.push_str(&format!(" \u{00B7} {cost}"));
+            }
         }
         let rate = self
             .app
