@@ -64,8 +64,9 @@ pub async fn apply(
     }
 }
 
-/// Puts a chat away. The one on screen closes first and a new chat takes its place; one
-/// another tab holds is left to that tab. Its pin goes and does not come back.
+/// Puts a chat away. The one on screen closes first and a new chat takes its place; a
+/// tab that holds it let go of it before (`session::tabs::take`). Its pin goes and does
+/// not come back.
 async fn archive_chat(
     client: &Client,
     app: &mut App,
@@ -73,7 +74,8 @@ async fn archive_chat(
     thread_id: String,
 ) -> Result<()> {
     if app.tab_of(&thread_id).is_some() {
-        app.flash = Some("This chat is open in another tab; close that tab first".into());
+        app.flash =
+            Some("This chat is still open in another tab; close that tab, then archive it".into());
         return Ok(());
     }
     let shown = app.thread_id.as_deref() == Some(thread_id.as_str());

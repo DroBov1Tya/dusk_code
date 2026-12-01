@@ -262,6 +262,15 @@ impl App {
         (threads, shown)
     }
 
+    /// Tab `index`, not the shown one, lost its chat to the archive: it starts a new
+    /// chat and says why, as the shown tab does.
+    pub fn empty_tab(&mut self, index: usize, why: &str) {
+        let mut tab = self.fresh_tab();
+        tab.closed = self.tabs[index].closed;
+        tab.transcript.notice(why, super::Tone::Info);
+        self.tabs[index] = tab;
+    }
+
     /// A tab for a new thread, its pictures read from the core's store.
     fn fresh_tab(&self) -> Tab {
         let mut tab = Tab::default();

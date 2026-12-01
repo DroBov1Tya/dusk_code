@@ -103,6 +103,18 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, shape: Shape, app: &App, li
             Span::styled(format!("{query}{cursor}"), bold(TEXT)),
         ]));
     }
+    // The input card's status line, where a flash shows, is under this panel.
+    if let Some(flash) = &app.flash {
+        top.extend(
+            wrap::words(
+                vec![Span::styled(flash.clone(), fg(ACCENT))],
+                inner.width.saturating_sub(2) as usize,
+                0,
+            )
+            .into_iter()
+            .map(|spans| Line::from([vec![Span::raw(" ")], spans].concat())),
+        );
+    }
     if let Some(thread_id) = list.chosen() {
         top.extend(
             wrap::chars(
