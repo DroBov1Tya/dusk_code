@@ -45,7 +45,7 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
     let chat = chat_of(app, id.as_deref());
     let open = id.is_some();
     let menu_id = id.clone();
-    let composer_id = id.clone();
+    let (composer_id, strips_id) = (id.clone(), id.clone());
     // An archived chat is read only: a bar to restore it stands in the composer's place.
     let writable = {
         let id = id.clone();
@@ -88,12 +88,15 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
             </Show>
             {id.clone().map(|id| view! { <pins::Pins id chat /> })}
             <Transcript source=Source::of(chat) thread=id.clone() />
-            <approval::Approvals chat id=id.clone() />
-            <approval::AskUser chat id=id.clone() />
-            {id.clone().map(|id| view! { <plan::PlanStrip id chat /> })}
-            {id.clone().map(|id| view! { <goal::GoalStrip id chat /> })}
             {crate::pages::archive::restore_bar(id.clone())}
-            <Show when=writable><Composer id=composer_id.clone() chat /></Show>
+            // Its requests, plan and goal take no answer while it is archived.
+            <Show when=writable>
+                <approval::Approvals chat id=strips_id.clone() />
+                <approval::AskUser chat id=strips_id.clone() />
+                {strips_id.clone().map(|id| view! { <plan::PlanStrip id chat /> })}
+                {strips_id.clone().map(|id| view! { <goal::GoalStrip id chat /> })}
+                <Composer id=composer_id.clone() chat />
+            </Show>
         </div>
     }
 }

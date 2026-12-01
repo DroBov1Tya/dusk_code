@@ -45,6 +45,9 @@ pub fn Pins(id: String, chat: Chat) -> impl IntoView {
                                     </span>
                                     <button class="icon pin-unpin" title="Unpin" aria-label="Unpin" on:click=move |_| {
                                         let (thread_id, message_id) = (id.get_value(), message_id.clone());
+                                        if crate::state::state().refuses_archived(&thread_id) {
+                                            return;
+                                        }
                                         run(async move { api::set_pinned(&thread_id, &message_id, false).await },
                                             move |pins| chat.update(|c| c.pins = pins));
                                     }><Icon name=IconName::Close /></button>

@@ -2,7 +2,7 @@
 
 use dusk_protocol::{
     client::{ProjectRequest, Response, ThreadRequest},
-    project::Archive,
+    project::{Archive, ArchiveEffect},
 };
 
 use super::*;
@@ -25,6 +25,18 @@ pub async fn archive_project(id: &str, archived: bool) -> Res<()> {
         false => ProjectRequest::Unarchive { id },
     }))
     .await
+}
+
+/// What archiving the chat would stop: its turn, its team, its jobs.
+pub async fn thread_archive_effect(thread_id: &str) -> Res<ArchiveEffect> {
+    let thread_id = thread_id.to_owned();
+    ask!(thread(ThreadRequest::ArchiveEffect { thread_id }), Response::ArchiveEffect(e) => e)
+}
+
+/// What archiving the project would stop in its chats.
+pub async fn project_archive_effect(id: &str) -> Res<ArchiveEffect> {
+    let id = id.to_owned();
+    ask!(project(ProjectRequest::ArchiveEffect { id }), Response::ArchiveEffect(e) => e)
 }
 
 pub async fn archived() -> Res<Archive> {

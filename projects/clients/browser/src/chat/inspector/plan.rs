@@ -96,6 +96,9 @@ pub fn PlanTab(id: String) -> impl IntoView {
                         <button class="primary" on:click=move |_| {
                             let text = draft.get_untracked();
                             let thread = id.get_value();
+                            if crate::state::state().refuses_archived(&thread) {
+                                return;
+                            }
                             run(async move { api::save_plan(&thread, text).await },
                                 move |()| { editing.set(false); reload(); });
                         }>"Save"</button>
