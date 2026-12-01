@@ -398,6 +398,17 @@ fn compose(identity: &Identity, file: &AgentFile, skills: &[SkillInfo]) -> Resul
     Ok(prompt)
 }
 
+/// The built-in general agent's prompt: MAIN mode's own text, then the rules all agents
+/// share in place of a chat's. Nothing while MAIN has no file.
+pub fn general_prompt(modes_dir: &std::path::Path) -> Result<Option<String>> {
+    let modes = crate::catalog::modes::Modes::new(modes_dir);
+    let Some(own) = modes.for_agent(crate::catalog::modes::MAIN)? else {
+        return Ok(None);
+    };
+    let rules = resources::text("internal/AGENT.md")?;
+    Ok(Some(format!("{own}\n\n{}", rules.trim())))
+}
+
 fn fingerprint(bytes: &[u8]) -> String {
     format!("{:016x}", fnv1a(bytes))
 }

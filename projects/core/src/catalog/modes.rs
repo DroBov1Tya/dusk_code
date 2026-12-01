@@ -72,6 +72,26 @@ const TEAM_TOOLS: [&str; 12] = [
     "propose_session",
 ];
 
+/// A line of a mode's prompt that stands for the rules in `SHARED_RULES`, so they are
+/// written once and not in every mode.
+const SHARED_LINE: &str = "{shared_rules}";
+/// What every built-in mode tells a chat: when to ask, honesty, safety, how to answer.
+const SHARED_RULES: &str = "internal/ROOT.md";
+
+fn has_shared_line(prompt: &str) -> bool {
+    prompt.lines().any(|line| line.trim() == SHARED_LINE)
+}
+
+fn replace_shared_line(prompt: &str, with: &str) -> String {
+    let lines = prompt.lines().map(|line| match line.trim() == SHARED_LINE {
+        true => with,
+        false => line,
+    });
+    let mut text = lines.collect::<Vec<_>>().join("\n");
+    text.push('\n');
+    text
+}
+
 /// The modes in one folder.
 pub struct Modes<'a> {
     directory: &'a Path,
@@ -125,8 +145,28 @@ impl<'a> Modes<'a> {
         modes[next].clone()
     }
 
-    /// The prompt of a mode; a missing file of a built-in mode is its template.
+    /// The prompt of a mode as a chat gets it: a missing file of a built-in mode is its
+    /// template, and its `SHARED_LINE` is the rules every built-in mode shares. A prompt
+    /// without that line is sent as written.
     pub fn prompt(&self, mode: &str) -> Result<Option<String>> {
+        let Some(prompt) = self.written(mode)? else {
+            return Ok(None);
+        };
+        if !has_shared_line(&prompt) {
+            return Ok(Some(prompt));
+        }
+        let shared = crate::release::resources::text(SHARED_RULES)?;
+        Ok(Some(replace_shared_line(&prompt, shared.trim())))
+    }
+
+    /// The same prompt for an agent, which has rules of its own in place of a chat's:
+    /// the mode's file without its `SHARED_LINE`, and no template for a missing one.
+    pub fn for_agent(&self, mode: &str) -> Result<Option<String>> {
+        let prompt = read_prompt(&self.file(mode))?;
+        Ok(prompt.map(|prompt| replace_shared_line(&prompt, "").trim_end().to_owned()))
+    }
+
+    fn written(&self, mode: &str) -> Result<Option<String>> {
         if let Some(prompt) = read_prompt(&self.file(mode))? {
             return Ok(Some(prompt));
         }
@@ -170,10 +210,12 @@ mod tests {
         );
         assert_eq!(Modes::new(&directory).next("REVIEW"), MAIN);
         assert_eq!(Modes::new(&directory).next("gone"), MAIN);
-        assert_eq!(
-            Modes::new(&directory).prompt(PLAN).unwrap().as_deref(),
-            Modes::template(PLAN).unwrap().as_deref()
+        // A built-in mode without a file is its template.
+        let (plan, template) = (
+            Modes::new(&directory).prompt(PLAN).unwrap().unwrap(),
+            Modes::template(PLAN).unwrap().unwrap(),
         );
+        assert!(plan.starts_with(template.split(SHARED_LINE).next().unwrap()));
         assert_eq!(
             Modes::default_tool(PLAN, "run_command", ToolKind::Console),
             Some(false)
@@ -185,6 +227,26 @@ mod tests {
         assert_eq!(
             Modes::default_tool("REVIEW", "run_command", ToolKind::Console),
             None
+        );
+        // The built-in prompts carry the shared rules once, in place of their line;
+        // an agent gets the mode's own text without them.
+        for mode in BUILTIN {
+            let prompt = Modes::new(&directory).prompt(mode).unwrap().unwrap();
+            assert!(!prompt.contains(SHARED_LINE), "{mode}");
+            assert_eq!(prompt.matches("# Writing to the user").count(), 1, "{mode}");
+        }
+        fs::write(
+            Modes::new(&directory).file(MAIN),
+            "Work.\n\n{shared_rules}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            Modes::new(&directory).for_agent(MAIN).unwrap().as_deref(),
+            Some("Work.")
+        );
+        assert_eq!(
+            Modes::new(&directory).prompt("REVIEW").unwrap().as_deref(),
+            Some("Review only.")
         );
         // The lead reads to plan; work goes through the plan alone.
         for (name, kind, on) in [
