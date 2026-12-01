@@ -1,8 +1,10 @@
 //! Secrets in the system keychain: macOS Keychain, the Secret Service on Linux, the
 //! Credential Manager on Windows. A secret has a name and a text value; the names are
 //! `provider/<name>` for a provider's API key and `huggingface` for the Hugging Face
-//! token. All of them live in one keychain item, the vault, so the user is asked once. Without a keychain nothing is stored here, and the provider keys stay in the
-//! private config file as they were.
+//! token. All of them live in one keychain item, the vault, so the user is asked once; on
+//! macOS the vault is kept by the system's `security` tool, so an update is not asked again.
+//! Without a keychain nothing is stored here, and the provider keys stay in the private
+//! config file as they were.
 
 use anyhow::{Result, ensure};
 
@@ -12,6 +14,8 @@ mod forget;
 mod keychain;
 #[cfg(test)]
 mod memory;
+#[cfg(target_os = "macos")]
+mod security_tool;
 mod vault;
 
 pub use forget::forget_all;

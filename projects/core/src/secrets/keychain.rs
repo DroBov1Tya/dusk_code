@@ -1,11 +1,17 @@
-//! The machine's keychain, through the keyring crate: one item, the vault.
+//! The machine's keychain: one item, the vault, through the keyring crate. On macOS the
+//! vault is kept by `/usr/bin/security` instead (see `security_tool`), so an update of
+//! duskcode is not asked for it again; the keyring crate still reads what older versions made.
 
 use std::{path::Path, sync::Arc};
 
+#[cfg(target_os = "macos")]
+use anyhow::ensure;
 use anyhow::{Result, anyhow};
 use sha2::{Digest, Sha256};
 use tracing::warn;
 
+#[cfg(target_os = "macos")]
+use super::security_tool;
 use super::{
     HUGGINGFACE, SecretStore, provider_key,
     vault::{Backend, Vault},
@@ -14,6 +20,9 @@ use super::{
 const SERVICE: &str = "duskcode";
 /// The name of the one item that holds every secret.
 const VAULT_ITEM: &str = "vault";
+/// No vault has more parts than this in a slot; a search for leftovers stops here.
+#[cfg(target_os = "macos")]
+const MOST_PARTS: usize = 1000;
 
 pub struct Keychain;
 
@@ -66,18 +75,90 @@ impl KeyringBackend {
     }
 
     fn delete_item(&self, item: &str) -> Result<()> {
+        self.delete_existing(item).map(|_| ())
+    }
+
+    /// Deletes the item and says whether there was one.
+    fn delete_existing(&self, item: &str) -> Result<bool> {
         match self.entry(item)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Ok(()) => Ok(true),
+            Err(keyring::Error::NoEntry) => Ok(false),
             Err(error) => Err(anyhow!("cannot delete {item} from the keychain: {error}")),
         }
     }
 }
 
+#[cfg(target_os = "macos")]
+impl KeyringBackend {
+    /// The vault the security tool keeps. With none yet, the vault an older version made is
+    /// read by this program, which macOS may ask about one last time, and handed to the
+    /// tool; the old item goes only once the tool holds what it held.
+    fn read_vault(&self) -> Result<Option<String>> {
+        if let Some(text) = security_tool::read(&self.service)? {
+            return Ok(Some(text));
+        }
+        let Some(old) = self.read_item(VAULT_ITEM)? else {
+            return Ok(None);
+        };
+        match self.write_vault(&old) {
+            Ok(()) => {
+                if let Err(error) = self.delete_item(VAULT_ITEM) {
+                    warn!("the old keychain item of the vault stays: {error:#}");
+                }
+            }
+            // The keys are still usable from the old item; the next run tries again.
+            Err(error) => warn!("the vault was not moved to the security tool: {error:#}"),
+        }
+        Ok(Some(old))
+    }
+
+    fn write_vault(&self, text: &str) -> Result<()> {
+        let head = security_tool::write(&self.service, text)
+            .map_err(|error| anyhow!("cannot write the vault to the keychain: {error:#}"))?;
+        ensure!(
+            security_tool::read(&self.service)?.as_deref() == Some(text),
+            "the keychain did not keep what was written"
+        );
+        // What the last change left: the other slot, and this slot's parts past the new end.
+        for slot in security_tool::SLOTS {
+            let from = if slot == head.slot { head.count } else { 0 };
+            self.forget_parts(slot, from);
+        }
+        Ok(())
+    }
+
+    /// Deletes the parts of `slot` from `from` on, up to the first that is not there.
+    fn forget_parts(&self, slot: char, from: usize) {
+        for index in from..MOST_PARTS {
+            match self.delete_existing(&security_tool::part_name(slot, index)) {
+                Ok(true) => {}
+                Ok(false) => break,
+                Err(error) => {
+                    warn!("an old part of the vault stays in the keychain: {error:#}");
+                    break;
+                }
+            }
+        }
+    }
+}
+
 impl Backend for KeyringBackend {
+    #[cfg(target_os = "macos")]
+    fn read(&self) -> Result<Option<String>> {
+        self.read_vault()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn write(&self, text: &str) -> Result<()> {
+        self.write_vault(text)
+    }
+
+    #[cfg(not(target_os = "macos"))]
     fn read(&self) -> Result<Option<String>> {
         self.read_item(VAULT_ITEM)
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn write(&self, text: &str) -> Result<()> {
         self.entry(VAULT_ITEM)?
             .set_password(text)
@@ -124,6 +205,16 @@ impl Keychain {
             service: service_for(root),
         };
         let mut left: Vec<String> = Vec::new();
+        #[cfg(target_os = "macos")]
+        {
+            // The head first: without it the parts are no vault.
+            if backend.delete_item(security_tool::HEAD).is_err() {
+                left.push(security_tool::HEAD.to_owned());
+            }
+            for slot in security_tool::SLOTS {
+                backend.forget_parts(slot, 0);
+            }
+        }
         for item in std::iter::once(VAULT_ITEM.to_owned()).chain(legacy_names(root)) {
             if backend.delete_item(&item).is_err() {
                 left.push(item);
