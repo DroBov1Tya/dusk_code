@@ -15,6 +15,17 @@ const INSTRUCTIONS: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
 const MAX_INSTRUCTIONS_BYTES: usize = 32 * 1024;
 
 pub fn context(cwd: &Path) -> String {
+    context_on(cwd, None)
+}
+
+/// `context` for a thread whose folder is a worktree of its own on `branch`, such as a
+/// team's member on an isolated task. It names that folder and no other checkout: a
+/// member told of the project's folder went there and wrote into the user's files.
+pub fn worktree_context(cwd: &Path, branch: &str) -> String {
+    context_on(cwd, Some(branch))
+}
+
+fn context_on(cwd: &Path, own_branch: Option<&str>) -> String {
     let mut text = String::from("[where you work]\n");
     let _ = writeln!(text, "Date: {} UTC", today());
     let _ = writeln!(
@@ -24,6 +35,14 @@ pub fn context(cwd: &Path) -> String {
         std::env::consts::ARCH
     );
     let _ = writeln!(text, "Folder: {}", cwd.display());
+    if let Some(branch) = own_branch {
+        let _ = writeln!(
+            text,
+            "This folder is your own worktree of the project, on the branch {branch}. Work \
+             only in it: never `cd` out of it, and give paths relative to it. Any other \
+             checkout of this repository is not yours: never write there."
+        );
+    }
     let root = git_root(cwd);
     if let Some(root) = &root {
         let _ = writeln!(text, "Git repository: {}", root.display());

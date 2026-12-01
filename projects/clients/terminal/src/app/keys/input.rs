@@ -127,6 +127,13 @@ impl App {
             }
             // Agents can work on after the turn that asked them; Esc stops them too.
             KeyCode::Esc if self.is_busy() || self.agents_at_work() => {
+                // Stopping the chat ends its running team too: asked first, as the
+                // Team window and the other clients ask.
+                if let Some(question) = self.team_stop_question() {
+                    self.stopping_team = self.thread_id.clone();
+                    self.flash = Some(question);
+                    return Action::None;
+                }
                 self.unqueue_into_box();
                 return Action::Cancel;
             }

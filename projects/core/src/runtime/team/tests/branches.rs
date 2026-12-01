@@ -21,7 +21,7 @@ use crate::{
     state::{QueueStep, TaskFiles, WaitsOn, timestamp_ms},
 };
 
-fn git(dir: &Path, args: &[&str]) -> String {
+pub(super) fn git(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -36,7 +36,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
 }
 
 /// The rig's folder as a repository on `main` with `src/a.rs` committed.
-fn repository(rig: &Rig) {
+pub(super) fn repository(rig: &Rig) {
     let dir = &rig.folder;
     git(dir, &["init", "-q", "-b", "main"]);
     git(dir, &["config", "user.email", "team@example.invalid"]);
@@ -47,7 +47,7 @@ fn repository(rig: &Rig) {
     git(dir, &["commit", "-q", "-m", "base"]);
 }
 
-async fn full_access(rig: &Rig) {
+pub(super) async fn full_access(rig: &Rig) {
     rig.state()
         .set_thread_approvals(&rig.lead, Some(ApprovalPolicy::FullAccess))
         .await
@@ -67,7 +67,7 @@ fn gated(text: &str, gate: &str) -> NewTask {
     }
 }
 
-fn isolated(text: &str) -> NewTask {
+pub(super) fn isolated(text: &str) -> NewTask {
     gated(text, "true")
 }
 
@@ -123,7 +123,7 @@ async fn delivery(rig: &Rig) -> Option<dusk_protocol::thread::TeamDelivery> {
     team.branch.and_then(|branch| branch.delivery)
 }
 
-fn branches(rig: &Rig) -> Vec<String> {
+pub(super) fn branches(rig: &Rig) -> Vec<String> {
     git(
         &rig.folder,
         &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
@@ -576,9 +576,14 @@ async fn a_stop_keeps_the_worktree_with_work_and_the_next_run_finds_it() {
         if asked.lead {
             return Out::Say("Noted.".into());
         }
-        // After it, each hands in what its worktree holds.
+        // After it, each hands in what its worktree holds; the one whose worktree was
+        // clean makes its file first, since a branch with nothing on it never lands.
         if going.load(Ordering::SeqCst) {
-            return Out::Say(DONE.into());
+            let make = "[ -n \"$(git status --porcelain)\" ] || echo b > src/b.rs";
+            return match asked.result {
+                None => Out::Call("run_command", json!({ "command": make })),
+                Some(_) => Out::Say(DONE.into()),
+            };
         }
         // Before the stop: the first writes and then works on; the second only works on.
         match (&asked.result, asked.user.contains("append a")) {

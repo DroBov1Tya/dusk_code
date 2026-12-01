@@ -4,7 +4,8 @@
 //! ask for: leases that ran out are released, ready tasks are given to members as many
 //! at once as allowed, and the team ends when it is done, stopped, quiet or stalled.
 //!
-//! `member` makes a member's thread and fixes what it may do, `allow` is the user's one
+//! `member` makes a member's thread and fixes what it may do, `contain` keeps its
+//! commands out of every checkout but its own, `allow` is the user's one
 //! yes for the plan's gates, `card` writes its first message, `clean` takes secrets out
 //! of every text that is forwarded, `lease` keeps its claim while its runner lives,
 //! `hand_in` moves its task when its turn ends, `outside` finds what it changed beyond
@@ -25,6 +26,7 @@ mod allow;
 mod branch;
 mod card;
 mod clean;
+mod contain;
 mod critic;
 mod delivery;
 mod dispatch;
@@ -60,10 +62,11 @@ use crate::{
     catalog::modes::{Modes, TEAM},
     config::Limits,
     runtime::Launcher,
-    state::{PlanTask, TeamError, WindWhy, timestamp_ms},
+    state::{PlanTask, StoppedBy, TeamError, WindWhy, timestamp_ms},
     tools::{Progress, Started, TeamRunner},
 };
 
+pub(crate) use contain::closed as closed_checkouts;
 pub(crate) use hand_in::member_event;
 pub(crate) use lease::{Beat, may_step};
 pub(crate) use member::{is_member, limit_tools, model as member_model};
@@ -214,7 +217,7 @@ impl TeamRunner for Runner {
 
     fn stop<'a>(&'a self, lead: &'a str) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            match self.launcher.team_stop(lead).await {
+            match self.launcher.team_stop(lead, StoppedBy::Lead).await {
                 Ok(_) | Err(TeamError::NoTeam | TeamError::Ended(_)) => Ok(()),
                 Err(error) => Err(error.into()),
             }
@@ -300,19 +303,26 @@ impl Launcher {
     /// or `limits.team_wrap_seconds` ran out (`end::wind`). Stopped again while it winds
     /// down, it ends at once. Answers the tasks that went back to open now; the lead
     /// reads of it with its next request. A team that is not running is the store's
-    /// refusal.
-    pub async fn team_stop(&self, lead: &str) -> Result<Vec<PlanTask>, TeamError> {
+    /// refusal. `by` is who stopped it, kept with the team so its end line and the chat's
+    /// log say so.
+    pub async fn team_stop(&self, lead: &str, by: StoppedBy) -> Result<Vec<PlanTask>, TeamError> {
         let now = timestamp_ms()?;
         let _one = self.team.pass.lock().await;
+        self.state.note_team_stopper(lead, by).await?;
         end::wind(self, lead, WindWhy::Stopped, now).await
     }
 
     /// Ends the chat's running team as stopped at once: its members at work are
     /// cancelled and their tasks go back to open. For a stop the user already made of
-    /// the members' turns themselves, which leaves nobody to hand over.
+    /// the members' turns themselves, which leaves nobody to hand over. Only the user
+    /// stops a chat or a member's turn, so the end is kept as theirs, unless someone
+    /// stopped the team before.
     pub(crate) async fn team_cancel(&self, lead: &str) -> Result<Vec<PlanTask>, TeamError> {
         let now = timestamp_ms()?;
         let _one = self.team.pass.lock().await;
+        if let Err(error) = self.state.note_team_stopper(lead, StoppedBy::User).await {
+            warn!("team of thread {lead}: who stopped it is not kept: {error}");
+        }
         end::end(self, lead, TeamEnd::Stopped, now).await
     }
 

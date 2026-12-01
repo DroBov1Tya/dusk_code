@@ -224,6 +224,15 @@ board too and no team runs.
   check holds only what is surely the member's. A change the user or a background job
   made during a member's command counts as the member's. A task without `files` is not
   checked.
+- **A member stays in its worktree.** The member of an isolated task is told of its
+  worktree only. A command that changes directory into the user's checkout or another
+  task's worktree is refused before it runs (a reading of its text), and on macOS every
+  command of such a member runs under a guard that denies writes there in any approval
+  mode; reading stays allowed. Where no guard runs, the user's checkout is walked around
+  each command. A file that changed there holds the task for the lead with the path, and
+  the end line names it; the core never moves or deletes it. A branch with no commit is
+  never merged: the queue hands the task back twice, then holds it; only a task without
+  `files` is done so, as "no changes".
 - **What is forwarded.** A line to the lead (400 bytes at most), a task's note, a gate's
   output and a card are made plain and cleared of the project's variables and of what is
   shaped like a key before they are stored or sent.

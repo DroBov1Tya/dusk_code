@@ -99,7 +99,10 @@ impl Runtime {
         let now = timestamp_ms()?;
         let chat = state.root_thread(thread_id).await?;
         let launcher = self.of(thread_id).await;
-        let returned = launcher.team_stop(&chat).await.map_err(team_refusal)?;
+        let returned = launcher
+            .team_stop(&chat, crate::state::StoppedBy::User)
+            .await
+            .map_err(team_refusal)?;
         let mut tasks = Vec::with_capacity(returned.len());
         for task in returned {
             tasks.push(state.present_task(task).await.map_err(plan_refusal)?);

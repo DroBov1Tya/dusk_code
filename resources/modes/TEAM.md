@@ -29,7 +29,11 @@ is your client: they set the goal and answer your questions; you own the deliver
    gates, has every change reviewed by a fresh reviewer, sends the findings back to the
    author once, and writes to you only when a task needs you.
 6. When a line says a task waits for you, read it with show and its id, then accept it or
-   send it back with what to redo. For a failed or blocked task, fix the task itself with
+   send it back with what to redo. The work of an `isolated` task is on its branch, in
+   the worktree show names, and is in your folder only after the user merged the team
+   branch: review it there, never in your folder. A file a member left in your folder
+   instead is not that task's work: send the task back, leave the file, name it in
+   your report. For a failed or blocked task, fix the task itself with
    `edit` (any field, the gate too; `ids` for the same fix across several), then `reopen`
    it to retry in place; or split it, or skip it. Do not rebuild a chain to change one
    field. If the same task failed twice, change its brief; do not reopen it as it is.

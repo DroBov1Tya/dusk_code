@@ -776,6 +776,45 @@ mod tests {
         assert!(app.panel.is_none());
     }
 
+    /// Esc in a chat whose team runs asks first, with who is at work: only `y` stops
+    /// the chat and its team; any other key, a second Esc included, answers no. A chat
+    /// without a running team stops on Esc as before.
+    #[test]
+    fn esc_stops_a_running_team_only_on_yes() {
+        use crate::app::Activity;
+        let chat = |status| {
+            let mut app = app();
+            app.thread_id = Some("lead".into());
+            app.team = Some(team(status));
+            app.activity = Activity::Thinking;
+            app
+        };
+        let esc = |app: &mut App| app.key(KeyEvent::from(KeyCode::Esc));
+        let mut app = chat(TeamStatus::Running);
+        assert!(matches!(esc(&mut app), Action::None));
+        assert_eq!(
+            app.flash.as_deref(),
+            Some("Stop the team? y/n: 2 members at work (m1, m2)")
+        );
+        assert!(matches!(esc(&mut app), Action::None), "Esc again is a no");
+        assert!(app.stopping_team.is_none());
+        assert!(matches!(esc(&mut app), Action::None), "and asks anew");
+        assert!(matches!(
+            app.key(KeyEvent::from(KeyCode::Char('y'))),
+            Action::Cancel
+        ));
+        // Asked in one chat, a `y` in another stops nothing.
+        let mut app = chat(TeamStatus::Running);
+        esc(&mut app);
+        app.thread_id = Some("other".into());
+        assert!(matches!(
+            app.key(KeyEvent::from(KeyCode::Char('y'))),
+            Action::None
+        ));
+        let mut ended = chat(TeamStatus::Ended(TeamEnd::Done));
+        assert!(matches!(esc(&mut ended), Action::Cancel));
+    }
+
     /// `s` asks before a team stops: only `y` stops it, and any other key, a second
     /// `s` from a key held down included, answers no.
     #[test]

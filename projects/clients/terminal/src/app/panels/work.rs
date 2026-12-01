@@ -207,6 +207,7 @@ mod tests {
             (Some(TaskMerge::Conflict), true),
             (Some(TaskMerge::Held), true),
             (Some(TaskMerge::Merged), false),
+            (Some(TaskMerge::NoChanges), false),
         ] {
             task.branch = Some(Box::new(TaskBranch {
                 name: "agent/team-1".into(),

@@ -11258,6 +11258,11 @@
           "const": "merged",
           "description": "Merged into the team branch.",
           "type": "string"
+        },
+        {
+          "const": "no_changes",
+          "description": "Done with nothing to merge: a task that owns no file, such as research or a\ncheck, left no commit on its branch.",
+          "type": "string"
         }
       ]
     },

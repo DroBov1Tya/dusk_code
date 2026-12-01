@@ -82,10 +82,12 @@ fn node(task: &TaskNode, lit: Option<Lit>, cx: &mut Context<Workspace>) -> State
     let pick = Pick::Task(task.task_id.clone());
     let (over, open) = (pick.clone(), pick);
     let done = task.status == TaskStatus::Done;
-    let merging = task
-        .branch
-        .as_ref()
-        .is_some_and(|branch| !matches!(branch.merge, None | Some(TaskMerge::Merged)));
+    let merging = task.branch.as_ref().is_some_and(|branch| {
+        !matches!(
+            branch.merge,
+            None | Some(TaskMerge::Merged | TaskMerge::NoChanges)
+        )
+    });
     let owner = match &task.owner {
         Some((_, name)) => div()
             .flex_none()

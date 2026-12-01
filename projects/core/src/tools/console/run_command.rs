@@ -89,6 +89,11 @@ impl RunCommand {
             .jobs
             .as_ref()
             .context("background jobs require a running thread")?;
+        if let Some(closed) = crate::runtime::team::closed_checkouts(context).await
+            && let Some(why) = closed.refusal(command, &self.start_dir(&context.scope))
+        {
+            bail!("{why}");
+        }
         let id = owner
             .manager
             .start(
@@ -118,7 +123,20 @@ impl RunCommand {
         context: &ToolContext,
     ) -> Result<crate::tools::ToolResult> {
         let scope = &*context.scope;
+        let closed = crate::runtime::team::closed_checkouts(context).await;
+        if let Some(why) = closed
+            .as_ref()
+            .and_then(|closed| closed.refusal(command, &self.start_dir(scope)))
+        {
+            bail!("{why}");
+        }
         let confinement = confinement(context).await;
+        // Without a confinement nothing stops a write in the user's checkout: it is
+        // looked at before and after, so the write is at least found.
+        let strays = match (&closed, &confinement) {
+            (Some(closed), None) => closed.watch().await,
+            _ => None,
+        };
         let marker = scope.workspace().join(format!(
             "{MARKER}{}-{}",
             std::process::id(),
@@ -194,6 +212,11 @@ impl RunCommand {
         };
         if let Some(watch) = watch {
             watch.record(context, MARKER).await;
+        }
+        if let Some(strays) = strays
+            && let Some(note) = strays.record(context).await
+        {
+            result.content.push_str(&format!("\n{note}"));
         }
         if let Some(note) = self.keep_dir(scope, ended) {
             result.content.push_str(&format!("\n{note}"));
@@ -439,18 +462,22 @@ async fn project_env(context: &ToolContext) -> Result<Vec<(String, String)>> {
     state.project_env_for_dir(dir).await
 }
 
-/// How the command is confined in sandbox mode, by the scope it runs in.
+/// How the command is confined, by the scope it runs in: in sandbox mode to the folders
+/// the thread works in; in any other mode a team's member in a worktree of its own is
+/// kept from writing in the user's checkout and the other tasks' worktrees, where the
+/// system can do that.
 pub async fn confinement(context: &ToolContext) -> Option<Confinement> {
     let scope = &*context.scope;
-    (context.approvals_policy().await == ApprovalPolicy::Sandbox).then(|| {
-        let mut confinement =
-            Confinement::around(scope.cwd(), scope.workspace(), scope.protected());
-        // In a worktree a commit writes objects and refs in the repository's shared data.
-        confinement
-            .writable
-            .extend(scope.git_writable().iter().cloned());
-        confinement
-    })
+    if context.approvals_policy().await != ApprovalPolicy::Sandbox {
+        let closed = crate::runtime::team::closed_checkouts(context).await?;
+        return closed.guard(scope);
+    }
+    let mut confinement = Confinement::around(scope.cwd(), scope.workspace(), scope.protected());
+    // In a worktree a commit writes objects and refs in the repository's shared data.
+    confinement
+        .writable
+        .extend(scope.git_writable().iter().cloned());
+    Some(confinement)
 }
 
 /// The command ready to start, with the user's shell PATH when it was read.

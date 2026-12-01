@@ -503,6 +503,32 @@ impl App {
         }
     }
 
+    /// `Stop the team? y/n: 2 members at work (Beryl-36, Fable-97)` while the chat's team
+    /// runs; `None` when no team runs, so Esc stops the chat as before.
+    pub fn team_stop_question(&self) -> Option<String> {
+        use dusk_protocol::thread::{TaskStatus, TeamStatus};
+        let team = self.team.as_ref()?;
+        if team.status != TeamStatus::Running || self.thread_id.is_none() {
+            return None;
+        }
+        let at_work: Vec<&str> = team
+            .members
+            .iter()
+            .filter(|member| matches!(member.status, TaskStatus::Claimed | TaskStatus::Running))
+            .map(|member| member.name.as_str())
+            .collect();
+        let who = match at_work.len() {
+            0 => "no member at work".to_owned(),
+            1 => format!("1 member at work ({})", at_work[0]),
+            count => {
+                let names: Vec<&str> = at_work.iter().take(3).copied().collect();
+                let more = if count > 3 { ", ..." } else { "" };
+                format!("{count} members at work ({}{more})", names.join(", "))
+            }
+        };
+        Some(format!("Stop the team? y/n: {who}"))
+    }
+
     pub fn agents_at_work(&self) -> bool {
         self.subagents.iter().any(SubagentView::is_working)
     }

@@ -18,6 +18,11 @@
 //!    names the task, in the team branch's worktree. The task is done; its worktree goes
 //!    and its branch stays until the team branch is delivered (`delivery`).
 //!
+//! A branch with no commit the team branch lacks is never merged and never counted as
+//! one. A task that owns files goes back to its member, as a failed gate does and
+//! with the same tries, then to the lead; only a task that owns no file is done so
+//! (`TaskMerge::NoChanges`), and its empty branch goes with its worktree.
+//!
 //! The queue's order and the head's step are in the store, so a restart, or a team that
 //! runs again, goes on with the head from step 1 (`resume`): every step can run twice.
 
@@ -39,14 +44,23 @@ use crate::{
     tools::git::{conflicts, folder, has_markers, listed},
 };
 
+/// How the note of a task sent back with nothing on its branch starts.
+pub(super) const EMPTY: &str = "nothing to land";
+
 /// The tasks on the other side of a conflict a member is told of.
 const MAX_SIDES: usize = 3;
 
 /// How one turn of the queue with its head ended.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Outcome {
-    /// On the team branch, or it had nothing to add.
+    /// On the team branch.
     Merged(String),
+    /// Nothing on its branch that the team branch lacks, and the task owns no file:
+    /// research or a check, done without a merge.
+    NoChanges(String),
+    /// Nothing on its branch that the team branch lacks, though the task owns files:
+    /// its work is not there. The note its member reads.
+    Empty(String),
     /// The team branch conflicts with it in these files; the merge waits in its worktree.
     Conflict(Vec<String>),
     /// Its gate failed on what the sync brought in: the note its member reads.
@@ -178,11 +192,28 @@ pub(super) async fn land(launcher: &Launcher, lead: &str, task_id: &str) -> Resu
         }
     }
     let (ahead, behind) = git::apart(dir, &trunk.name, &record.branch).await?;
+    // A branch with nothing on it is never merged. Only a task that owns no file may
+    // end so; one that does has its work somewhere else, or nowhere.
     if ahead == 0 {
-        return Ok(Outcome::Merged(format!(
-            "{} had nothing {} lacks",
-            record.branch, trunk.name
-        )));
+        let how = format!("{} has nothing {} lacks", record.branch, trunk.name);
+        // Its merge commit is on the team branch already: a stop came between the merge
+        // and its outcome, and the step runs twice.
+        let landed = git::merges_between(dir, &record.branch, &trunk.name, &[]).await?;
+        if landed.contains(&message(&task)) {
+            return Ok(Outcome::Merged(format!("{how}: it was merged before")));
+        }
+        return Ok(match task.files.entries().is_empty() {
+            true => Outcome::NoChanges(how),
+            // Its folder is in its card; a path here would pass the cleaner.
+            false => Outcome::Empty(format!(
+                "{EMPTY}: nothing was committed or changed on your branch {}, so the \
+                 task has no work to land. Make the changes for {} in your own folder, \
+                 the worktree your card names, and nowhere else; check them with git \
+                 status there, and hand in.",
+                record.branch,
+                listed(task.files.entries())
+            )),
+        });
     }
     // 2. The team branch's tip into the task's branch, in its worktree.
     if behind > 0 {
@@ -304,6 +335,34 @@ async fn settle(launcher: &Launcher, lead: &str, task_id: &str, outcome: Outcome
             let note = conflict_note(launcher, lead, &task, &files).await;
             return back(launcher, lead, task_id, SentBack::Conflict, &note).await;
         }
+        Outcome::NoChanges(how) => {
+            let task = match state.pass_task(lead, task_id, PassedBy::Unchanged).await {
+                Ok(task) => task,
+                Err(PlanError::Illegal { .. } | PlanError::Gate { .. }) => {
+                    warn!("task {task_id}: {how}, but it no longer waited for it");
+                    return Ok(());
+                }
+                Err(error) => return Err(error.into()),
+            };
+            info!("task {task_id}: done without a merge, {how}");
+            branch::finish(launcher, lead, &task).await;
+            branch::drop_empty(launcher, lead, &task).await;
+            let task = state.plan_task(lead, task_id).await?;
+            events::task(launcher, lead, &task).await;
+            return Ok(());
+        }
+        Outcome::Empty(_) if task.gate_tries() >= QUEUE_TRIES => (
+            TaskMerge::Held,
+            format!(
+                "its branch {} had nothing to land {} times: no commit and no change in \
+                 its worktree",
+                task.branch.as_deref().unwrap_or_default(),
+                task.gate_tries() + 1
+            ),
+        ),
+        Outcome::Empty(note) => {
+            return back(launcher, lead, task_id, SentBack::Empty, &note).await;
+        }
         Outcome::GateFailed(note) if task.gate_tries() >= QUEUE_TRIES => (
             TaskMerge::Held,
             format!("its gate failed on the team branch: {note}"),
@@ -387,7 +446,7 @@ async fn conflict_note(
         "merge conflict: the team branch conflicts with yours in {}.",
         listed(files)
     );
-    let tail = " Keep what both tasks meant, run your checks, and hand in.";
+    let tail = " The result must hold what both tasks changed, not your side alone.";
     let room = crate::state::MAX_NOTE.saturating_sub(head.len() + tail.len() + 8);
     let sides: String = sides.chars().take(room).collect();
     format!("{head}{sides}{tail}")

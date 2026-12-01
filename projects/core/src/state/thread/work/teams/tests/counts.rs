@@ -145,6 +145,7 @@ async fn parent_links_that_loop_end_every_walk() {
             base_commit: None,
             goal: String::new(),
             winding: None,
+            stopped_by: None,
             branch: None,
         };
         let mut transaction = state.pool.begin().await.unwrap();

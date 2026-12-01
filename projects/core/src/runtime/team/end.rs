@@ -14,12 +14,12 @@ use dusk_protocol::{
 };
 use tracing::warn;
 
-use super::{allow, branch, critic, delivery, dispatch, events, gate, lead_lines};
+use super::{allow, branch, contain, critic, delivery, dispatch, events, gate, lead_lines};
 use crate::{
     runtime::{Launcher, agent::Input},
     state::{
-        Delivery, PlanStatus, PlanTask, TeamError, TeamRun, WindWhy, Winding, current_wave,
-        short_task_id, waves,
+        Delivery, PlanStatus, PlanTask, StoppedBy, TeamError, TeamRun, WindWhy, Winding,
+        current_wave, short_task_id, waves,
     },
 };
 
@@ -73,13 +73,64 @@ async fn end_for(
     for task in &returned {
         events::task(launcher, lead, task).await;
     }
-    let mut kept = branch::wind_down(launcher, lead).await;
+    let mut kept = strays(launcher, &run).await;
+    kept.push_str(&branch::wind_down(launcher, lead).await);
     // The team branch is offered to the user once, with where its work is.
     kept.push_str(&delivery::offer(launcher, lead).await);
     events::team(launcher, lead, now, true).await;
     tell(launcher, &run, why, kind, &kept, now).await;
     Ok(returned)
 }
+
+/// ` Members wrote in the user's checkout, outside their worktrees: a.txt; left there
+/// as it is, on no branch.`: the end line's note of what this run's isolated tasks
+/// changed where they should not have. The core removes none of it: the user decides.
+async fn strays(launcher: &Launcher, run: &TeamRun) -> String {
+    let lead = &run.thread_id;
+    let found = async {
+        let folder = dispatch::folder(launcher, lead).await?;
+        let checkout = contain::checkout_of(&folder);
+        launcher
+            .state
+            .team_strays(lead, &checkout.to_string_lossy(), run.started_at)
+            .await
+    };
+    let found = match found.await {
+        Ok(found) => found,
+        Err(error) => {
+            warn!("team of thread {lead}: {error:#}");
+            return String::new();
+        }
+    };
+    if found.is_empty() {
+        return String::new();
+    }
+    let shown: Vec<String> = found
+        .iter()
+        .take(MAX_STRAYS)
+        .map(|path| lead_lines::quoted(path, 60))
+        .collect();
+    let more = match found.len() - shown.len() {
+        0 => String::new(),
+        left => format!(" and {left} more"),
+    };
+    format!(
+        " Members wrote in the user's checkout, outside their worktrees: {}{more}; left \
+         there as {}, on no branch. Name {} in your report.",
+        shown.join(", "),
+        match found.len() {
+            1 => "it is",
+            _ => "they are",
+        },
+        match found.len() {
+            1 => "it",
+            _ => "them",
+        }
+    )
+}
+
+/// Paths the end line names as written outside the worktrees.
+const MAX_STRAYS: usize = 4;
 
 /// Winds the chat's running team down with `why`: nothing new is given out from now on,
 /// each member at work on a task of the lead's is asked to stop and hand over, and the
@@ -258,6 +309,11 @@ async fn tell(
             "stopped, the provider kept failing the members' turns{}",
             provider_kind(kind)
         ),
+        // Who stopped it, in the lead's words: the line is written to the lead.
+        TeamEnd::Stopped if run.stopped_by == Some(StoppedBy::User) => {
+            "stopped by the user".to_owned()
+        }
+        TeamEnd::Stopped if run.stopped_by == Some(StoppedBy::Lead) => "stopped by you".to_owned(),
         TeamEnd::Stopped => "stopped".to_owned(),
         TeamEnd::Quiet => "quiet, you were written to 30 times without the user".to_owned(),
     };

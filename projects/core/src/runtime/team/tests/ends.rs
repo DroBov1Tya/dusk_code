@@ -44,7 +44,11 @@ async fn stop_winds_down_then_cancels_the_members_and_does_not_wake_the_lead() {
         lines[0],
         "Team winding down: 2 members are writing their hand-over."
     );
-    assert!(lines[1].starts_with("Team ended: stopped. 0 of 2 tasks;"));
+    assert!(
+        lines[1].starts_with("Team ended: stopped by you. 0 of 2 tasks;"),
+        "{}",
+        lines[1]
+    );
     assert_eq!(rig.state().count_turns(&rig.lead).await.unwrap(), 0);
     assert!(rig.state().has_pending(&rig.lead).await.unwrap());
 }

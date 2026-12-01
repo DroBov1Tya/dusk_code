@@ -548,6 +548,11 @@ fn ordinary_text_survives_and_the_known_costs_are_these() {
         "https://example.com/a@b and git@github.com:org/repo.git",
         "npm install react@18.2.0",
         "see <secret> and <redacted> as they are",
+        "open migrations/0033_episodes.sql",
+        // A session's folder is named by a UUID, a build's by a hash: no key.
+        "Created `/private/tmp/c-501/c83a84e1-d287-40a3-90bc-066527ceb53f/repos/team/a.txt`",
+        "Conflict in ~/work/3f2a9c1b7d4e5f60718293a4b5c6d7e8f9012345/src/a.rs",
+        "cd /private/var/folders/h2/h3sqzm9n10z8r74yrqh16wgw0000gn/T/project && ls",
     ] {
         assert_eq!(one(kept), kept);
     }
@@ -567,8 +572,22 @@ fn ordinary_text_survives_and_the_known_costs_are_these() {
             "unexpected token <redacted> in a.js",
         ),
         ("password is wrong", "password <redacted> wrong"),
-        // A long path or name with a digit in it is a long mixed run.
-        ("open migrations/0033_episodes.sql", "open <redacted>.sql"),
+        // In a path only the segment that is a key goes, and a key beside a path goes.
+        (
+            "/srv/c83a84e1-d287-40a3-90bc-066527ceb53f/aGVsbG8gd29ybGQ1Zm9vYmFyYmF6/a.txt",
+            "/srv/c83a84e1-d287-40a3-90bc-066527ceb53f/<redacted>/a.txt",
+        ),
+        (
+            "/tmp/c83a84e1-d287-40a3-90bc-066527ceb53f/repos/team/a.txt sk-abcdefgh12345678",
+            "/tmp/c83a84e1-d287-40a3-90bc-066527ceb53f/repos/team/a.txt <redacted>",
+        ),
+        ("/etc/sk-abcdefgh12345678/conf", "/etc/<redacted>/conf"),
+        // A long folder path with a digit in it, with no root and no file's extension
+        // to tell it from base64, is a long mixed run.
+        (
+            "in projects/core/src/state/db/migrations/0033",
+            "in <redacted>",
+        ),
     ] {
         assert_eq!(one(text), cleaned, "{text}");
     }

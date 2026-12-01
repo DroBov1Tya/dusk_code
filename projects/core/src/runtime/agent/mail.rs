@@ -296,6 +296,14 @@ impl Launcher {
             crate::runtime::thread::start::workspace(&self.state, &self.paths, &thread.id).await?;
         let mut setup = self.setup(&thread.id, cwd, &workspace, identity.as_ref(), depth)?;
         setup.ends_when_idle = true;
+        // A thread with a worktree of its own is told of that folder, not of the one
+        // its runner was started in: its tools act there from the first step.
+        if let Some(own) = self.state.thread_worktree(&thread.id).await?
+            && Path::new(&own.dir).is_dir()
+        {
+            setup.project =
+                crate::runtime::thread::project::worktree_context(Path::new(&own.dir), &own.branch);
+        }
         // A member of a team has what the core fixed for it, not what its role lists.
         let own = if team::is_member(thread) {
             team::limit_tools(&mut setup.tools, &self.config.current(), name);

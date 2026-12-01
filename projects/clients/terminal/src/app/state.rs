@@ -64,6 +64,8 @@ pub struct App {
     pub pulls_mark: Option<ratatui::layout::Rect>,
     /// The tab, by place on the strip, whose close waits for `y` as its chat works.
     pub closing: Option<usize>,
+    /// The chat whose running team an Esc asked to stop; it stops on `y`.
+    pub stopping_team: Option<String>,
     pub focus: Focus,
     pub panel: Option<Panel>,
     pub activity: Activity,
@@ -278,6 +280,7 @@ impl App {
             tab_hits: Vec::new(),
             pulls_mark: None,
             closing: None,
+            stopping_team: None,
             focus: Focus::Input,
             panel: None,
             activity: Activity::Idle,

@@ -175,6 +175,17 @@ impl App {
                 _ => Action::None,
             };
         }
+        // An Esc over a running team stops it only on `y`, in the chat that was asked;
+        // any other key answers no and does nothing else.
+        if let Some(chat) = self.stopping_team.take() {
+            return match key.code {
+                KeyCode::Char('y') if self.thread_id.as_deref() == Some(chat.as_str()) => {
+                    self.unqueue_into_box();
+                    Action::Cancel
+                }
+                _ => Action::None,
+            };
+        }
         if self.panel.is_none() && key.code == KeyCode::Esc && self.selection.take().is_some() {
             return Action::None;
         }
