@@ -108,6 +108,9 @@ pub enum TaskMerge {
     Held,
     /// Merged into the team branch.
     Merged,
+    /// Done with nothing to merge: a task that owns no file, such as research or a
+    /// check, left no commit on its branch.
+    NoChanges,
 }
 
 impl TaskMerge {
@@ -117,13 +120,20 @@ impl TaskMerge {
             Self::Conflict => "conflict",
             Self::Held => "held",
             Self::Merged => "merged",
+            Self::NoChanges => "no_changes",
         }
     }
 
     pub fn parse(text: &str) -> Option<Self> {
-        [Self::Waiting, Self::Conflict, Self::Held, Self::Merged]
-            .into_iter()
-            .find(|merge| merge.name() == text)
+        [
+            Self::Waiting,
+            Self::Conflict,
+            Self::Held,
+            Self::Merged,
+            Self::NoChanges,
+        ]
+        .into_iter()
+        .find(|merge| merge.name() == text)
     }
 }
 
