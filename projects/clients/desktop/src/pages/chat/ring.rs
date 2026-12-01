@@ -312,6 +312,7 @@ mod tests {
                     minutes: Some(minutes),
                     used_percent,
                     resets_in: None,
+                    ..PlanWindow::default()
                 })
                 .collect(),
         }

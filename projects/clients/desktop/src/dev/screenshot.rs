@@ -1031,11 +1031,13 @@ fn act(
                         minutes: Some(300),
                         used_percent: 22,
                         resets_in: Some(7_800),
+                        ..PlanWindow::default()
                     },
                     PlanWindow {
                         minutes: Some(10_080),
                         used_percent: 64,
                         resets_in: Some(259_200),
+                        ..PlanWindow::default()
                     },
                 ],
             });

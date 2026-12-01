@@ -3,6 +3,7 @@
 mod call;
 mod effort;
 mod error;
+mod limits;
 mod provider;
 mod stream;
 mod usage;
@@ -10,9 +11,12 @@ mod usage;
 pub use call::ToolCall;
 pub use effort::Effort;
 pub use error::{ProviderErrorKind, ProviderFailure, ProviderWaitKind};
+pub use limits::{
+    PlanWindow, RateLimit, RateLimits, UsageUnit, WARN_PERCENT, WindowAmount, WindowKind,
+    WindowSource, reset_words,
+};
 pub use provider::{
-    Balance, CallHealth, CheckFailure, Model, PlanWindow, ProviderHealth, ProviderStatus,
-    RateLimit, RateLimits, chats_moved_note,
+    Balance, CallHealth, CheckFailure, Model, ProviderHealth, ProviderStatus, chats_moved_note,
 };
 pub use stream::{FinishReason, ModelEvent};
 pub use usage::{Cost, CostSource, Usage};

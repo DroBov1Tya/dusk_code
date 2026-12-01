@@ -214,6 +214,7 @@ impl Share {
             resets_in: self
                 .reset
                 .map(|reset| reset.duration_since(now).as_secs().max(1)),
+            ..PlanWindow::default()
         })
     }
 }
@@ -545,6 +546,7 @@ mod tests {
                 minutes: Some(10_080),
                 used_percent: 72,
                 resets_in: None,
+                ..PlanWindow::default()
             }]
         );
     }

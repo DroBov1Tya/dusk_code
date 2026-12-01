@@ -206,6 +206,7 @@ mod tests {
             minutes: Some(300),
             used_percent: 100,
             resets_in: Some(900),
+            ..PlanWindow::default()
         });
         assert_eq!(full_again_in(&limits), Some(Duration::from_secs(900)));
     }

@@ -4991,8 +4991,30 @@
       "type": "object"
     },
     "PlanWindow": {
-      "description": "One usage window of a subscription: how long it is and how much of it is used.",
+      "description": "One usage window: which it is, how much of it is used and when it is empty again.\nA part the provider does not tell is none, never guessed.",
       "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowAmount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What was used of how much, in the provider's unit; none when the provider gives\nonly the share."
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which window it is; none when only its length is known, which then names it."
+        },
         "minutes": {
           "description": "How long the window is, in minutes; none when the provider did not say.",
           "format": "uint64",
@@ -5011,8 +5033,19 @@
             "null"
           ]
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the numbers came from; none from an older core."
+        },
         "used_percent": {
-          "description": "From 0 to 100.",
+          "description": "The share used, from 0 to 100.",
           "format": "uint8",
           "maximum": 255,
           "minimum": 0,
@@ -6471,10 +6504,10 @@
       "type": "object"
     },
     "RateLimits": {
-      "description": "The rate limits of a provider account, as its last answer reported them.",
+      "description": "The rate limits of a provider account, as its provider last reported them.",
       "properties": {
         "plan": {
-          "description": "A subscription's usage windows, such as ChatGPT's five hours and week, by the\nshare used; empty for a provider that counts requests and tokens.",
+          "description": "The usage windows of a subscription or key, such as ChatGPT's five hours and week\nor NanoGPT's day and week; empty for a provider that reports none.",
           "items": {
             "$ref": "#/$defs/PlanWindow"
           },
@@ -14351,6 +14384,23 @@
       ],
       "type": "object"
     },
+    "UsageUnit": {
+      "oneOf": [
+        {
+          "enum": [
+            "requests",
+            "tokens",
+            "images"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "usd_cents",
+          "description": "Money, in hundredths of a US dollar.",
+          "type": "string"
+        }
+      ]
+    },
     "VersionControl": {
       "additionalProperties": false,
       "description": "Version control settings; clients show this section as \"Version control\".",
@@ -14909,6 +14959,72 @@
             "Activate"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "WindowAmount": {
+      "description": "A window's use in the provider's own unit.",
+      "properties": {
+        "limit": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unit": {
+          "$ref": "#/$defs/UsageUnit"
+        },
+        "used": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "used",
+        "limit",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "WindowKind": {
+      "description": "The window a provider names.",
+      "oneOf": [
+        {
+          "enum": [
+            "five_hour",
+            "daily",
+            "weekly",
+            "monthly"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Another window, by the name the provider gives it.",
+          "properties": {
+            "other": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "other"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "WindowSource": {
+      "description": "Where a window's numbers came from.",
+      "oneOf": [
+        {
+          "const": "endpoint",
+          "description": "The provider's usage or key endpoint, asked when the provider is checked.",
+          "type": "string"
+        },
+        {
+          "const": "headers",
+          "description": "The headers or stream events of ordinary answers.",
+          "type": "string"
         }
       ]
     },
