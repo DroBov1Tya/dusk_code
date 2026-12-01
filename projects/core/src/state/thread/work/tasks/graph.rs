@@ -192,15 +192,7 @@ impl State {
     pub async fn plan(&self, thread: &str) -> Result<Vec<PlanTask>, PlanError> {
         let mut transaction = self.pool.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
-        sqlx::query(select_tasks!(
-            "WHERE t.thread_id = ? ORDER BY t.created_at, t.task_id"
-        ))
-        .bind(&root)
-        .fetch_all(&mut *transaction)
-        .await?
-        .iter()
-        .map(decode)
-        .collect()
+        plan_of(&mut transaction, &root).await
     }
 
     /// One task of the plan, by its id or the end of it.
@@ -540,4 +532,20 @@ pub(super) async fn settle_blocks(
     .execute(&mut **transaction)
     .await?;
     Ok(())
+}
+
+/// Every task of the plan of `root`, oldest first.
+pub(in crate::state::thread::work) async fn plan_of(
+    transaction: &mut Tx<'_>,
+    root: &str,
+) -> Result<Vec<PlanTask>, PlanError> {
+    sqlx::query(select_tasks!(
+        "WHERE t.thread_id = ? ORDER BY t.created_at, t.task_id"
+    ))
+    .bind(root)
+    .fetch_all(&mut **transaction)
+    .await?
+    .iter()
+    .map(decode)
+    .collect()
 }

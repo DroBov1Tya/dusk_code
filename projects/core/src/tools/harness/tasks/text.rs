@@ -18,10 +18,13 @@ pub const DESCRIPTION: &str = "\
     general when left out), `gate` (a command that must exit 0; the core runs it) or \
     `confirm` (the user must confirm), `brief` (to a peer: goal, ruled out, files and \
     why, how to check), `phase`, `tier` (its model: strong to design, review or debug, \
-    weak for mechanical or read-only work), `effort` and `isolated` (its own git branch, \
-    for files that overlap or risky work, not trivial tasks; the core merges it back \
-    after the user's yes, and a conflict waits for you). Tasks of one add that share a \
-    file need an `after` between them unless both are isolated; a cycle is refused. \
+    weak for mechanical or read-only work), `effort` and `isolated` (its own git branch \
+    cut from the team branch, for code tasks that can run in parallel; the core's merge \
+    queue lands it on the team branch one task at a time, has its member resolve a \
+    conflict, and asks the user once at the end to merge the team branch; never merge \
+    branches yourself). Tasks of one add that share a file need an `after` between them \
+    unless both are isolated; a task that builds on another's work goes `after` it; a \
+    cycle is refused. \
     `run` takes `goal` (one sentence and how done is told) and `isolate` (the default \
     of every task), and starts the team: the core gives out one wave at a time (a wave starts \
     when the one before is all done or skipped), runs gates, has every change reviewed \

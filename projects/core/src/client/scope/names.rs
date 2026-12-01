@@ -79,6 +79,7 @@ named! {
     R::Work(W::RetryTask { .. }) => "work.retry_task",
     R::Work(W::StopTeam { .. }) => "work.stop_team",
     R::Work(W::SetTeamAtOnce { .. }) => "work.set_team_at_once",
+    R::Work(W::DeliverTeam { .. }) => "work.deliver_team",
     R::Settings(S::ContextPolicy(_)) => "settings.context_policy",
     R::Settings(S::MaxAgentsAtWork(_)) => "settings.max_agents_at_work",
     R::Settings(S::IdleScreenMinutes(_)) => "settings.idle_screen_minutes",

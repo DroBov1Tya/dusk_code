@@ -8,7 +8,7 @@ use crate::app::{
     Action, App, Panel,
     panels::{
         EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel, step,
-        work::{listed, page, retryable, waits_for_user, work_tasks},
+        work::{delivery_asked, listed, page, retryable, waits_for_user, work_tasks},
     },
 };
 
@@ -74,6 +74,12 @@ impl App {
                             Action::Work(WorkAction::Confirm(id))
                         }
                         (KeyCode::Char('y'), TaskAsk::Retry(id)) => Action::RetryTasks(vec![id]),
+                        (KeyCode::Char('y'), TaskAsk::Deliver) => {
+                            Action::Work(WorkAction::Deliver(true))
+                        }
+                        (KeyCode::Char('n'), TaskAsk::Deliver) => {
+                            Action::Work(WorkAction::Deliver(false))
+                        }
                         _ => Action::None,
                     };
                 }
@@ -89,6 +95,9 @@ impl App {
                     }
                     KeyCode::Char('r') if chosen.is_some_and(retryable) => {
                         list.asking = chosen.map(|task| TaskAsk::Retry(task.task_id.clone()));
+                    }
+                    KeyCode::Char('m') if delivery_asked(self.team.as_ref()) => {
+                        list.asking = Some(TaskAsk::Deliver);
                     }
                     KeyCode::Char('o') => {
                         if let Some(owner) = chosen.and_then(|task| task.owner.as_ref()) {
@@ -264,6 +273,55 @@ mod tests {
             .map(|view| view.thread_id.as_str())
             .collect();
         assert_eq!(left, ["b", "c"]);
+    }
+
+    /// The ended team's question about its branch: `m` asks it, `y` merges, `n` keeps,
+    /// and with nothing asked `m` does nothing.
+    #[test]
+    fn the_team_branch_is_merged_or_kept_only_after_m_and_an_answer() {
+        use dusk_protocol::thread::{DeliveryState, TeamBranch, TeamDelivery};
+        let mut app = test_app();
+        app.tasks = vec![task("a", TaskStatus::Done)];
+        app.panel = Some(Panel::Work(Box::new(WorkPanel::Tasks(TaskList::default()))));
+        assert!(matches!(press(&mut app, KeyCode::Char('m')), Action::None));
+        assert!(matches!(press(&mut app, KeyCode::Char('y')), Action::None));
+        let mut team = dusk_protocol::thread::Team {
+            thread_id: "lead".into(),
+            status: dusk_protocol::thread::TeamStatus::Ended(dusk_protocol::thread::TeamEnd::Done),
+            at_once: 1,
+            used: dusk_protocol::thread::TeamUsed::default(),
+            members: Vec::new(),
+            started_at: None,
+            ended_at: None,
+            winding_since: None,
+            branch: None,
+            goal: String::new(),
+        };
+        team.branch = Some(TeamBranch {
+            name: "team/abcd1234".into(),
+            into: "main".into(),
+            queue: Vec::new(),
+            delivery: Some(TeamDelivery {
+                state: DeliveryState::PendingApproval,
+                commits: 2,
+                files: 1,
+                tasks: vec!["a".into()],
+                note: String::new(),
+            }),
+        });
+        app.team = Some(team);
+        press(&mut app, KeyCode::Char('m'));
+        assert!(matches!(press(&mut app, KeyCode::Char('x')), Action::None));
+        press(&mut app, KeyCode::Char('m'));
+        assert!(matches!(
+            press(&mut app, KeyCode::Char('n')),
+            Action::Work(WorkAction::Deliver(false))
+        ));
+        press(&mut app, KeyCode::Char('m'));
+        assert!(matches!(
+            press(&mut app, KeyCode::Char('y')),
+            Action::Work(WorkAction::Deliver(true))
+        ));
     }
 
     /// Confirm and retry act on the chosen task only, and only after `y`; any other key

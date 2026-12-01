@@ -2268,6 +2268,26 @@
         }
       ]
     },
+    "DeliveryState": {
+      "description": "Where a team branch's delivery stands.",
+      "oneOf": [
+        {
+          "const": "pending_approval",
+          "description": "The user is asked: merge it, or keep it as a branch.",
+          "type": "string"
+        },
+        {
+          "const": "delivered",
+          "description": "Merged into the user's branch; the team's worktree and merged branches are gone.",
+          "type": "string"
+        },
+        {
+          "const": "kept",
+          "description": "Left as a branch for the user, by their word or because the merge could not run.",
+          "type": "string"
+        }
+      ]
+    },
     "DiffKind": {
       "enum": [
         "Context",
@@ -6369,6 +6389,57 @@
         "options"
       ],
       "type": "object"
+    },
+    "QueueEntry": {
+      "description": "A task in the merge queue.",
+      "properties": {
+        "step": {
+          "$ref": "#/$defs/QueueStep"
+        },
+        "task_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "step"
+      ],
+      "type": "object"
+    },
+    "QueueStep": {
+      "description": "What the merge queue does with a task.",
+      "oneOf": [
+        {
+          "const": "waiting",
+          "description": "In line behind the head.",
+          "type": "string"
+        },
+        {
+          "const": "syncing",
+          "description": "The team branch comes into the task's branch, in its worktree.",
+          "type": "string"
+        },
+        {
+          "const": "gating",
+          "description": "The task's gate runs again on what the sync brought in.",
+          "type": "string"
+        },
+        {
+          "const": "merging",
+          "description": "The task's branch goes into the team branch as a merge commit.",
+          "type": "string"
+        },
+        {
+          "const": "resolving",
+          "description": "Back with its member: a conflict to resolve or a gate to fix. It enters the queue\nagain when it hands in.",
+          "type": "string"
+        },
+        {
+          "const": "held",
+          "description": "It failed to land twice; the lead decides.",
+          "type": "string"
+        }
+      ]
     },
     "RateLimit": {
       "description": "One limit: how much the account may use in the provider's period, and what is left.",
@@ -10747,6 +10818,13 @@
     "TaskBranch": {
       "description": "The branch of an isolated task: its member works in a worktree of its own, and the\ncore merges the branch back once the task passes.",
       "properties": {
+        "gate_attempts": {
+          "default": 0,
+          "description": "Times its gate failed on what the merge queue brought in, and it went back, since\nthe lead last decided on its held merge.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "merge": {
           "anyOf": [
             {
@@ -10766,6 +10844,23 @@
           "default": "",
           "description": "Why a merge waits for the lead: the conflicting files, or what stopped it.",
           "type": "string"
+        },
+        "queue": {
+          "default": null,
+          "description": "Its place in the team's merge queue from 1, while it waits to land there.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sync_attempts": {
+          "default": 0,
+          "description": "Times the merge queue sent it back to resolve a conflict with the team branch,\nsince the lead last decided on its held merge.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -10839,26 +10934,26 @@
       "type": "object"
     },
     "TaskMerge": {
-      "description": "Where the merge of an isolated task's branch stands.",
+      "description": "Where the merge of an isolated task's branch into the team branch stands.",
       "oneOf": [
         {
           "const": "waiting",
-          "description": "The task passed; the core merges it, after the user's yes unless in full access.",
+          "description": "The task passed and waits in the team's merge queue.",
           "type": "string"
         },
         {
           "const": "conflict",
-          "description": "The branch conflicts with the one it merges into; the lead decides.",
+          "description": "The team branch conflicts with it; its member resolves it, else the lead decides.",
           "type": "string"
         },
         {
           "const": "held",
-          "description": "The merge could not run, such as when the user said no; the lead decides.",
+          "description": "It could not land, as after two failed tries; the lead decides.",
           "type": "string"
         },
         {
           "const": "merged",
-          "description": "Merged into the branch it was made from.",
+          "description": "Merged into the team branch.",
           "type": "string"
         }
       ]
@@ -10915,6 +11010,18 @@
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamBranch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The integration branch its isolated tasks land on, its merge queue and the\ndelivery into the user's branch; `None` without isolated tasks, and from older\ncores."
         },
         "ended_at": {
           "default": null,
@@ -10973,6 +11080,82 @@
         "at_once",
         "used",
         "members"
+      ],
+      "type": "object"
+    },
+    "TeamBranch": {
+      "description": "The integration branch of a team that has isolated tasks.",
+      "properties": {
+        "delivery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamDelivery"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where taking the branch into the user's branch stands; `None` while the team\nworks."
+        },
+        "into": {
+          "description": "The user's branch it was made from and is delivered into.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Such as `dusk/team/77aa01bc`.",
+          "type": "string"
+        },
+        "queue": {
+          "description": "The tasks that passed and wait to land, in order; the first is the head, which\nsays what the queue does with it. Tasks back with their member or held for the\nlead follow, so a client can mark them.",
+          "items": {
+            "$ref": "#/$defs/QueueEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "into",
+        "queue"
+      ],
+      "type": "object"
+    },
+    "TeamDelivery": {
+      "description": "The one question at the end of a team: take its branch into the user's.",
+      "properties": {
+        "commits": {
+          "description": "Commits on the team branch that the user's branch lacks.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "Files those commits change.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "description": "Why it was not delivered, or what was done: program text.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/DeliveryState"
+        },
+        "tasks": {
+          "description": "The tasks that landed on the team branch, by id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "state",
+        "commits",
+        "files",
+        "tasks"
       ],
       "type": "object"
     },
@@ -15356,6 +15539,31 @@
           },
           "required": [
             "SetTeamAtOnce"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Answers the ended team's one question: `approve` merges its team branch into the\nuser's branch, else the branch is kept as it is. Answers with `Response::Done`;\nthe team's event says how it went.",
+          "properties": {
+            "DeliverTeam": {
+              "properties": {
+                "approve": {
+                  "type": "boolean"
+                },
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id",
+                "approve"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DeliverTeam"
           ],
           "type": "object"
         }

@@ -693,6 +693,7 @@ mod tests {
             started_at: None,
             ended_at: None,
             winding_since: None,
+            branch: None,
             goal: String::new(),
         }
     }
@@ -936,6 +937,7 @@ mod team_tests {
             started_at: None,
             ended_at: None,
             winding_since: None,
+            branch: None,
             goal: String::new(),
         }
     }

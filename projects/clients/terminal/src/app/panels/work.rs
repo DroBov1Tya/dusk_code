@@ -25,6 +25,8 @@ pub enum WorkAction {
     Log { before: Option<i64> },
     /// Reads the chat's pull requests again, with their checks, from the forge.
     Pulls,
+    /// Answers the ended team's question: merge its team branch (true) or keep it.
+    Deliver(bool),
 }
 
 /// The plan's tasks of work, one chosen; enter shows its card.
@@ -45,6 +47,17 @@ pub struct TaskList {
 pub enum TaskAsk {
     Confirm(String),
     Retry(String),
+    /// Merge the team branch into the user's branch: `y` merges, `n` keeps it.
+    Deliver,
+}
+
+/// The ended team's question about its branch, while it is asked.
+pub fn delivery_asked(team: Option<&dusk_protocol::thread::Team>) -> bool {
+    team.and_then(|team| team.branch.as_ref())
+        .and_then(|branch| branch.delivery.as_ref())
+        .is_some_and(|delivery| {
+            delivery.state == dusk_protocol::thread::DeliveryState::PendingApproval
+        })
 }
 
 /// The thread's activity log, newest first, read a page at a time.
@@ -199,6 +212,9 @@ mod tests {
                 name: "agent/team-1".into(),
                 merge,
                 note: String::new(),
+                queue: None,
+                sync_attempts: 0,
+                gate_attempts: 0,
             }));
             assert_eq!(merge_pending(&task), pending, "{merge:?}");
         }

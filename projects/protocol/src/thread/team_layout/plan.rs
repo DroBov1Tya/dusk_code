@@ -182,7 +182,7 @@ pub fn task_word(task: &Task) -> &'static str {
         TaskStatus::Review => match task.branch.as_ref().and_then(|branch| branch.merge) {
             Some(TaskMerge::Conflict) => "conflict",
             Some(TaskMerge::Held) => "asks the lead",
-            Some(TaskMerge::Waiting) => "merging",
+            Some(TaskMerge::Waiting) => "queued",
             _ if task.gate == Some(GoalCheck::UserConfirmation) => "confirm",
             _ => "in review",
         },

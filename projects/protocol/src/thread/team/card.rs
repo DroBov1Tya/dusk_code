@@ -60,6 +60,10 @@ pub fn task_card(tasks: &[Task], task_id: &str) -> Option<TaskCard> {
             value.push_str(&format!(": {}", branch.note.trim()));
         }
         fields.push(("Branch", value));
+        let queue = branch.queue_words();
+        if !queue.is_empty() {
+            fields.push(("Merge queue", queue));
+        }
     }
     fields.push((
         "Gate",

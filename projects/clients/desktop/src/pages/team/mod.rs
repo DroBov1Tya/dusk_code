@@ -6,6 +6,7 @@
 //! - `page`: the page, its header, what the team used and the layers;
 //! - `graph`: what both layers draw with: a box at its place, the edges, a member's mark;
 //! - `people`, `plan`: the two layers;
+//! - `queue`: the merge queue strip and the card that delivers the team branch;
 //! - `module`: the right column's Team screen;
 //! - `waves`: the plan in waves with a square a task, shared by the chat's plan card and
 //!   the Team screen.
@@ -15,6 +16,7 @@ pub mod module;
 mod page;
 mod people;
 mod plan;
+mod queue;
 pub mod waves;
 
 pub use page::render;

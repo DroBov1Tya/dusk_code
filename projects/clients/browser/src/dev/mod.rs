@@ -232,6 +232,7 @@ fn team(chat: &mut ChatData, ended: bool, now: i64) {
         started_at: Some(now - 72_000),
         ended_at: ended.then_some(now - 5_000),
         winding_since: None,
+        branch: None,
         goal: String::new(),
     }));
 }

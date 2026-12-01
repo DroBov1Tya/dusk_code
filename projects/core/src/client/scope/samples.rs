@@ -210,6 +210,10 @@ fn work() -> Vec<W> {
             thread_id: id(),
             at_once: 1,
         },
+        W::DeliverTeam {
+            thread_id: id(),
+            approve: false,
+        },
     ]
 }
 

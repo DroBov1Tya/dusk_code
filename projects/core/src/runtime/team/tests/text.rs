@@ -46,6 +46,11 @@ fn task(note: &str) -> PlanTask {
         worktree: None,
         merge: None,
         merge_note: String::new(),
+        queued_at: None,
+        queue_step: None,
+        sync_attempts: 0,
+        gate_attempts: 0,
+        queue_gate: false,
         created_at: 1,
         updated_at: 2,
     }

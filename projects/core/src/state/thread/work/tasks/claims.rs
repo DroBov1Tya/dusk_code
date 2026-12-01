@@ -18,6 +18,7 @@ use super::{
         BlockedOn, LEASE_MS, MAX_ATTEMPTS, MAX_MODEL, MAX_NOTE, MAX_REWORKS, PlanStatus, PlanTask,
         WaitsOn, capped,
     },
+    queue::QUEUE_TRIES,
     timestamp_ms,
 };
 
@@ -607,25 +608,32 @@ impl State {
             && found.merge != Some(TaskMerge::Merged)
             && by != PassedBy::Merge;
         let update = match unmerged {
+            // It enters the team's merge queue at the back. A merge the lead held and now
+            // accepts starts its tries again: else the next conflict or gate failure holds
+            // it at once. A gate the queue owes it still runs. ?4 is `QUEUE_TRIES + 1`
+            // (`PlanTask::sync_tries`): each count moves on to its next multiple.
             true => {
                 "UPDATE tasks SET waits_on = 'merge', merge = 'waiting', merge_note = '',
-                     updated_at = ?
-                 WHERE task_id = ? AND thread_id = ? AND status = 'review'"
+                     queue_step = NULL, updated_at = ?1, queued_at = ?1,
+                     sync_attempts = CASE WHEN waits_on = 'lead'
+                         THEN (sync_attempts + ?4 - 1) / ?4 * ?4 ELSE sync_attempts END,
+                     gate_attempts = CASE WHEN waits_on = 'lead'
+                         THEN (gate_attempts + ?4 - 1) / ?4 * ?4 ELSE gate_attempts END
+                 WHERE task_id = ?2 AND thread_id = ?3 AND status = 'review'"
             }
             false => {
                 "UPDATE tasks SET status = 'done', done = 1, waits_on = NULL,
                      merge = CASE WHEN branch IS NULL THEN merge ELSE 'merged' END,
-                     merge_note = '', updated_at = ?
-                 WHERE task_id = ? AND thread_id = ? AND status = 'review'"
+                     merge_note = '', queue_step = NULL, queue_gate = 0, updated_at = ?1
+                 WHERE task_id = ?2 AND thread_id = ?3 AND status = 'review'"
             }
         };
-        let moved = sqlx::query(update)
-            .bind(now)
-            .bind(&task_id)
-            .bind(&root)
-            .execute(&mut *transaction)
-            .await?
-            .rows_affected();
+        let query = sqlx::query(update).bind(now).bind(&task_id).bind(&root);
+        let query = match unmerged {
+            true => query.bind(QUEUE_TRIES + 1),
+            false => query,
+        };
+        let moved = query.execute(&mut *transaction).await?.rows_affected();
         if moved == 0 {
             return Err(refusal(&mut transaction, &root, &task_id, None, PlanStatus::Done).await);
         }
@@ -648,7 +656,8 @@ impl State {
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
-            "UPDATE tasks SET waits_on = 'lead', merge = ?, merge_note = ?, updated_at = ?
+            "UPDATE tasks SET waits_on = 'lead', merge = ?, merge_note = ?, queue_step = NULL,
+                 updated_at = ?
              WHERE task_id = ? AND thread_id = ? AND status = 'review' AND waits_on = 'merge'",
         )
         .bind(merge.name())
@@ -707,11 +716,17 @@ impl State {
         let mut transaction = self.pool.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
+        // The lead's reject of a held merge starts its queue tries again, as its accept
+        // does (`pass_task`); ?7 is `QUEUE_TRIES + 1`.
         let moved = sqlx::query(
             "UPDATE tasks SET
                  status = CASE WHEN reworks < ?1 THEN 'running' ELSE 'failed' END,
                  lease_until = CASE WHEN reworks < ?1 THEN ?2 END,
-                 reworks = MIN(reworks + 1, ?1), waits_on = NULL, note = ?3, updated_at = ?4
+                 reworks = MIN(reworks + 1, ?1), waits_on = NULL, note = ?3, updated_at = ?4,
+                 sync_attempts = CASE WHEN waits_on = 'lead'
+                     THEN (sync_attempts + ?7 - 1) / ?7 * ?7 ELSE sync_attempts END,
+                 gate_attempts = CASE WHEN waits_on = 'lead'
+                     THEN (gate_attempts + ?7 - 1) / ?7 * ?7 ELSE gate_attempts END
              WHERE task_id = ?5 AND thread_id = ?6 AND status = 'review'
                AND waits_on IS NOT 'merge'",
         )
@@ -721,6 +736,7 @@ impl State {
         .bind(now)
         .bind(&task_id)
         .bind(&root)
+        .bind(QUEUE_TRIES + 1)
         .execute(&mut *transaction)
         .await?
         .rows_affected();
@@ -868,7 +884,11 @@ async fn release(
 }
 
 /// Commits and answers with the task as it is now.
-async fn finish(mut transaction: Tx<'_>, root: &str, task_id: &str) -> Result<PlanTask, PlanError> {
+pub(super) async fn finish(
+    mut transaction: Tx<'_>,
+    root: &str,
+    task_id: &str,
+) -> Result<PlanTask, PlanError> {
     let task = load(&mut transaction, root, task_id).await?;
     transaction.commit().await?;
     Ok(task)
@@ -889,7 +909,7 @@ async fn finish_all(
 
 /// Why a move matched no row: the task is another thread's, or its status has no such
 /// move. The transaction is dropped by the caller, so nothing it wrote stays.
-async fn refusal(
+pub(super) async fn refusal(
     transaction: &mut Tx<'_>,
     root: &str,
     task_id: &str,

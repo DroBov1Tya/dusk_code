@@ -5,7 +5,7 @@
 //! down; leases past their
 //! time are released; members whose card or rework note did not arrive get it; a gate
 //! that a stop cut off runs again, and a task whose review row is lost waits for the
-//! lead; the merge of a task that passed on its own branch starts; the critic is added once every other task is finished; ready tasks of the
+//! lead; the merge queue goes on with its head; the critic is added once every other task is finished; ready tasks of the
 //! current wave are given out while members at once allow, lowest phase label first and
 //! oldest first within it; then the end and the stall rule.
 
@@ -21,7 +21,7 @@ use tracing::{info, warn};
 use super::{
     branch, clean, critic, end, events, gate, lead_lines, lease,
     member::{self, Given},
-    merge, review,
+    queue, review,
 };
 use crate::{
     runtime::{Launcher, agent::MAX_AGENT_MESSAGES},
@@ -93,7 +93,7 @@ pub(super) async fn pass(launcher: &Launcher, lead: &str, now: i64) -> Result<us
     wake_members(launcher, lead, &folder).await?;
     gate::resume(launcher, lead).await?;
     review::resume(launcher, lead).await?;
-    merge::resume(launcher, lead).await?;
+    queue::resume(launcher, lead).await?;
     // A team is led only while its chat is in TEAM mode. In another mode the lead has
     // no plan tool to answer with, so nothing new is given out and the stall rule does
     // not wake it; what is at work finishes, and the team goes on when the mode is back.
@@ -293,7 +293,7 @@ async fn wake_members(launcher: &Launcher, lead: &str, folder: &Path) -> Result<
             }
             TaskStatus::Running => {
                 let task = state.plan_task(lead, &held.task_id).await?;
-                if task.reworks > 0 {
+                if member::rounds(&task) > 0 {
                     member::deliver_rework(launcher, lead, member, &task, folder).await?;
                 }
             }

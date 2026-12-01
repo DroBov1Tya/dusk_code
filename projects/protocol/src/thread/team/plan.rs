@@ -34,12 +34,12 @@ impl TaskStatus {
 }
 
 impl TaskBranch {
-    /// Where its merge stands, as a chip beside the branch: "on branch", "merging",
+    /// Where its merge stands, as a chip beside the branch: "on branch", "in merge queue",
     /// "merge conflict", "merge held", "merged".
     pub fn word(&self) -> &'static str {
         match self.merge {
             None => "on branch",
-            Some(TaskMerge::Waiting) => "merging",
+            Some(TaskMerge::Waiting) => "in merge queue",
             Some(TaskMerge::Conflict) => "merge conflict",
             Some(TaskMerge::Held) => "merge held",
             Some(TaskMerge::Merged) => "merged",

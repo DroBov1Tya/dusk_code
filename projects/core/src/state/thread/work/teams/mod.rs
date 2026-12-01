@@ -7,6 +7,7 @@
 //! `model_usage` and the plan when asked.
 
 mod at_once;
+mod branch;
 mod error;
 mod used;
 mod wind;
@@ -21,6 +22,7 @@ use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
 use super::{PlanTask, State, tasks::root_of};
 use crate::state::MEMBER_SOURCE;
 
+pub use branch::TeamBranchRow;
 pub use error::TeamError;
 pub use used::{TeamAsk, TeamCheck, TeamCounts, summary as member_summary};
 pub use wind::{WindWhy, Winding};
@@ -49,6 +51,8 @@ pub struct TeamRun {
     pub goal: String,
     /// Set once it winds down; kept after it ended, so its end can say why.
     pub winding: Option<Winding>,
+    /// The integration branch its isolated tasks land on, once it has one.
+    pub branch: Option<TeamBranchRow>,
 }
 
 // P1 serves `team` and `end_team`; T1 (the team's runtime) is the rest of the callers.
@@ -85,7 +89,14 @@ impl State {
              VALUES (?1, 'running', ?2, ?3)
              ON CONFLICT (thread_id) DO UPDATE SET status = 'running', ended_why = NULL,
                  ended_at = NULL, at_once = excluded.at_once, started_at = excluded.started_at,
-                 base_commit = NULL, winding_since = NULL, winding_why = NULL
+                 base_commit = NULL, winding_since = NULL, winding_why = NULL,
+                 team_branch = CASE WHEN teams.delivery IN ('delivered', 'kept') THEN NULL
+                     ELSE teams.team_branch END,
+                 team_into = CASE WHEN teams.delivery IN ('delivered', 'kept') THEN NULL
+                     ELSE teams.team_into END,
+                 team_dir = CASE WHEN teams.delivery IN ('delivered', 'kept') THEN NULL
+                     ELSE teams.team_dir END,
+                 delivery = NULL, delivery_note = ''
              WHERE teams.status = 'ended'",
         )
         .bind(&root)
@@ -178,6 +189,10 @@ impl State {
         };
         let used = used::used(&mut transaction, &run, now).await?;
         let members = used::members(&mut transaction, &root).await?;
+        let branch = match run.branch {
+            Some(row) => Some(branch::shown(&mut transaction, &root, row).await?),
+            None => None,
+        };
         Ok(Some(Team {
             thread_id: run.thread_id,
             status: run.status,
@@ -191,6 +206,7 @@ impl State {
                 .filter(|_| run.status == TeamStatus::Running)
                 .map(|winding| winding.since),
             goal: run.goal,
+            branch,
         }))
     }
 
@@ -241,7 +257,8 @@ impl State {
 async fn read_run(transaction: &mut Tx<'_>, root: &str) -> Result<Option<TeamRun>, TeamError> {
     sqlx::query(
         "SELECT thread_id, status, ended_why, at_once, worktrees, base_commit, started_at,
-             ended_at, goal, winding_since, winding_why
+             ended_at, goal, winding_since, winding_why, team_branch, team_into, team_dir,
+             delivery, delivery_commits, delivery_files, delivery_tasks, delivery_note
          FROM teams WHERE thread_id = ?",
     )
     .bind(root)
@@ -282,6 +299,7 @@ fn decode(row: &SqliteRow) -> Result<TeamRun, TeamError> {
         base_commit: row.try_get("base_commit")?,
         goal: row.try_get("goal")?,
         winding,
+        branch: branch::decode(row)?,
     })
 }
 

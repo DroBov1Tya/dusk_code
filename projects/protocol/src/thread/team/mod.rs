@@ -5,12 +5,14 @@
 mod card;
 mod members;
 mod plan;
+mod queue;
 mod roster;
 mod status;
 
 pub use card::{TaskCard, task_card};
 pub use members::{MemberRow, short_model};
 pub use plan::{conditional_remark, find_task};
+pub use queue::{DeliveryState, QueueEntry, QueueStep, TeamBranch, TeamDelivery};
 pub use roster::{GENERAL_ROLE, Joining, KnownAgent, TeamChange, role_name};
 pub use status::{plan_aside, task_in_work};
 
@@ -56,6 +58,11 @@ pub struct Team {
     /// new and waits for its members' hand-overs before it ends. None from older cores.
     #[serde(default)]
     pub winding_since: Option<i64>,
+    /// The integration branch its isolated tasks land on, its merge queue and the
+    /// delivery into the user's branch; `None` without isolated tasks, and from older
+    /// cores.
+    #[serde(default)]
+    pub branch: Option<TeamBranch>,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -193,6 +200,7 @@ mod tests {
                 ended_at: None,
                 winding_since: None,
                 goal: String::new(),
+                branch: None,
             };
             let text = serde_json::to_string(&team).unwrap();
             assert_eq!(serde_json::from_str::<Team>(&text).unwrap(), team);
@@ -230,6 +238,7 @@ mod tests {
             ended_at: None,
             winding_since: None,
             goal: String::new(),
+            branch: None,
         }
     }
 

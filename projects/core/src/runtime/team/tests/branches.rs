@@ -1,7 +1,7 @@
-//! Tasks on branches of their own: members whose files overlap work at once in their own
-//! worktrees, and the core merges each branch back once its task passed; a conflict and
-//! a merge that cannot run wait for the lead; a stop keeps the worktrees with work in
-//! them, and the next run and a restart find them again.
+//! Tasks on branches of their own and the team's merge queue: each isolated task branches
+//! from the team branch, the queue lands them on it one at a time, a conflict goes back
+//! to its member and a gate runs again on what the sync brought, a restart goes on with
+//! the head, and the user's branch is touched once, by the delivery they said yes to.
 
 use std::{
     path::Path,
@@ -12,14 +12,13 @@ use std::{
     },
 };
 
-use dusk_protocol::thread::TaskMerge;
+use dusk_protocol::thread::{DeliveryState, QueueStep as Shown, TaskMerge};
 use serde_json::json;
 
 use super::*;
 use crate::{
     config::ApprovalPolicy,
-    state::{PassedBy, TaskFiles, WaitsOn, timestamp_ms},
-    tools::Decision,
+    state::{QueueStep, TaskFiles, WaitsOn, timestamp_ms},
 };
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -55,17 +54,21 @@ async fn full_access(rig: &Rig) {
         .unwrap();
 }
 
-/// An isolated task that may change `src/`, checked by a gate that always passes.
-fn isolated(text: &str) -> NewTask {
+/// An isolated task that may change `src/`, checked by `gate`.
+fn gated(text: &str, gate: &str) -> NewTask {
     NewTask {
         files: TaskFiles::new(["src/"]).unwrap(),
         acceptance: "the line is there".into(),
         gate: Some(crate::state::GoalCheck::Command {
-            command: "true".into(),
+            command: gate.into(),
         }),
         isolated: Some(true),
         ..task(text)
     }
+}
+
+fn isolated(text: &str) -> NewTask {
+    gated(text, "true")
 }
 
 /// A member writes what its card names, then hands in. Sent back to resolve a merge, it
@@ -85,6 +88,8 @@ fn writer(asked: &Asked) -> Out {
         "echo b >> src/a.rs"
     } else if asked.user.contains("make b") {
         "echo b > src/b.rs"
+    } else if asked.user.contains("make c") {
+        "echo c > src/c.rs"
     } else {
         return Out::Say(DONE.into());
     };
@@ -96,35 +101,129 @@ async fn merged(rig: &Rig, id: &str) -> bool {
     task.status == PlanStatus::Done && task.merge == Some(TaskMerge::Merged)
 }
 
-#[tokio::test]
-async fn overlapping_tasks_work_at_once_and_each_branch_is_merged_back() {
-    let rig = Rig::new("team_branches_merge", writer).await;
-    repository(&rig);
-    full_access(&rig).await;
-    let ids = rig.plan(&[isolated("append a"), isolated("make b")]).await;
+/// The team branch's name, as the team records it.
+async fn team_branch(rig: &Rig) -> String {
+    rig.state()
+        .team_run(&rig.lead)
+        .await
+        .unwrap()
+        .unwrap()
+        .branch
+        .unwrap()
+        .name
+}
 
-    // Both hold `src/`, which two tasks in the one folder could not.
-    assert_eq!(rig.run().await, 2);
-    let first = rig.task(&ids[0]).await;
-    assert_eq!(first.isolated, Some(true));
-    assert_eq!(
-        first.branch.as_deref(),
-        Some(format!("agent/team-{}", &ids[0][ids[0].len() - 8..]).as_str())
-    );
-    let dir = first.worktree.clone().unwrap();
-    assert!(
-        !Path::new(&dir).starts_with(&rig.folder),
-        "beside the repository"
-    );
+async fn delivery(rig: &Rig) -> Option<dusk_protocol::thread::TeamDelivery> {
+    let team = rig
+        .state()
+        .team(&rig.lead, timestamp_ms().unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    team.branch.and_then(|branch| branch.delivery)
+}
 
-    until("both merged", || async {
-        merged(&rig, &ids[0]).await && merged(&rig, &ids[1]).await
+fn branches(rig: &Rig) -> Vec<String> {
+    git(
+        &rig.folder,
+        &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+    )
+    .lines()
+    .map(str::to_owned)
+    .collect()
+}
+
+/// Runs `ids` to a done team with a delivery asked for; answers the team branch.
+async fn until_offered(rig: &Rig, ids: &[String]) -> String {
+    until("all landed", || async {
+        let mut all = true;
+        for id in ids {
+            all &= merged(rig, id).await;
+        }
+        all
     })
     .await;
     until("the team ended", || async { rig.ended().await.is_some() }).await;
     assert_eq!(rig.ended().await, Some(TeamEnd::Done));
-    // The work is in the user's branch, each task as a merge commit, and nothing of
-    // the branches or worktrees is left.
+    until("the user is asked", || async {
+        delivery(rig).await.map(|asked| asked.state) == Some(DeliveryState::PendingApproval)
+    })
+    .await;
+    team_branch(rig).await
+}
+
+#[tokio::test]
+async fn tasks_land_on_the_team_branch_in_queue_order_and_one_yes_delivers_them() {
+    let rig = Rig::new("team_queue_order", writer).await;
+    repository(&rig);
+    full_access(&rig).await;
+    let main_before = git(&rig.folder, &["rev-parse", "main"]);
+    let ids = rig.plan(&[isolated("append a"), isolated("make b")]).await;
+
+    // Both hold `src/`, which two tasks in the one folder could not.
+    assert_eq!(rig.run().await, 2);
+    let trunk = team_branch(&rig).await;
+    assert!(trunk.starts_with("team/"), "{trunk}");
+    let first = rig.task(&ids[0]).await;
+    let dir = first.worktree.clone().unwrap();
+    assert!(!Path::new(&dir).starts_with(&rig.folder), "beside it");
+    // Cut from the team branch, which starts where main is.
+    assert_eq!(
+        git(Path::new(&dir), &["merge-base", "HEAD", &trunk]).trim(),
+        main_before.trim()
+    );
+
+    let branch = until_offered(&rig, &ids).await;
+    assert_eq!(branch, trunk);
+    // Nothing reached the user's checkout before the yes.
+    assert_eq!(git(&rig.folder, &["rev-parse", "main"]), main_before);
+    assert_eq!(
+        std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
+        "base\n"
+    );
+    // One merge commit a task on the team branch, in the order they entered the queue.
+    let subjects = git(
+        &rig.folder,
+        &[
+            "log",
+            "--first-parent",
+            "--merges",
+            "--reverse",
+            "--format=%s",
+            &format!("main..{trunk}"),
+        ],
+    );
+    let mut queued = Vec::new();
+    for id in &ids {
+        let task = rig.task(id).await;
+        queued.push((task.queued_at.unwrap(), task.task_id.clone()));
+    }
+    queued.sort();
+    let landed: Vec<String> = queued
+        .iter()
+        .map(|(_, id)| format!("Team task #{}", &id[id.len() - 8..]))
+        .collect();
+    let order: Vec<&str> = subjects.lines().collect();
+    assert_eq!(order.len(), 2, "{subjects}");
+    for (subject, expected) in order.iter().zip(&landed) {
+        assert!(subject.starts_with(expected.as_str()), "{subjects}");
+    }
+    // The task worktrees went once landed; their branches stay until the delivery.
+    assert!(!Path::new(&dir).exists());
+    assert_eq!(rig.task(&ids[0]).await.worktree, None);
+    assert!(branches(&rig).iter().any(|name| name.starts_with("agent/")));
+    let asked = delivery(&rig).await.unwrap();
+    assert_eq!((asked.files, asked.tasks.len()), (2, 2));
+
+    // The yes: main moves up to the team branch, and what the team made is gone.
+    rig.launcher().team_deliver(&rig.lead, true).await.unwrap();
+    let done = delivery(&rig).await.unwrap();
+    assert_eq!(done.state, DeliveryState::Delivered, "{}", done.note);
+    assert!(done.note.contains("fast-forwarded"), "{}", done.note);
+    assert_eq!(
+        git(&rig.folder, &["rev-parse", "main"]),
+        git(&rig.folder, &["rev-parse", "HEAD"])
+    );
     assert_eq!(
         std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
         "base\na\n"
@@ -133,31 +232,15 @@ async fn overlapping_tasks_work_at_once_and_each_branch_is_merged_back() {
         std::fs::read_to_string(rig.folder.join("src/b.rs")).unwrap(),
         "b\n"
     );
-    assert_eq!(
-        git(&rig.folder, &["branch", "--show-current"]).trim(),
-        "main"
-    );
-    // One merge commit a task on the user's branch; the base came into the second
-    // branch first, in its worktree.
-    let merges = git(
-        &rig.folder,
-        &["log", "--merges", "--first-parent", "--format=%s"],
-    );
-    assert_eq!(merges.lines().count(), 2, "{merges}");
-    assert!(git(&rig.folder, &["status", "--porcelain"]).is_empty());
-    assert_eq!(git(&rig.folder, &["branch", "--list", "agent/*"]), "");
-    assert!(!Path::new(&dir).exists());
-    for id in &ids {
-        let task = rig.task(id).await;
-        assert_eq!(task.worktree, None);
-        let owner = task.owner_thread_id.unwrap();
-        assert_eq!(rig.state().thread_worktree(&owner).await.unwrap(), None);
-    }
+    assert_eq!(git(&rig.folder, &["status", "--porcelain"]), "");
+    assert_eq!(branches(&rig), ["main"]);
+    // A second answer finds no question.
+    assert!(rig.launcher().team_deliver(&rig.lead, true).await.is_err());
 }
 
 #[tokio::test]
-async fn a_conflict_waits_for_the_lead_and_the_member_resolves_it() {
-    let rig = Rig::new("team_branches_conflict", writer).await;
+async fn a_conflict_goes_back_to_its_member_and_lands_once_resolved() {
+    let rig = Rig::new("team_queue_conflict", writer).await;
     repository(&rig);
     full_access(&rig).await;
     let ids = rig
@@ -165,144 +248,324 @@ async fn a_conflict_waits_for_the_lead_and_the_member_resolves_it() {
         .await;
     rig.run().await;
 
-    until("one merged, one in conflict", || async {
-        merged(&rig, &ids[0]).await && rig.task(&ids[1]).await.merge == Some(TaskMerge::Conflict)
-    })
-    .await;
-    let held = rig.task(&ids[1]).await;
-    assert_eq!(
-        (held.status, held.waits_on.clone()),
-        (PlanStatus::Review, Some(WaitsOn::Lead))
+    let branch = until_offered(&rig, &ids).await;
+    // One of them conflicted once and its member resolved it in its worktree.
+    let mut tries = Vec::new();
+    for id in &ids {
+        tries.push(rig.task(id).await.sync_attempts);
+    }
+    tries.sort();
+    assert_eq!(tries, [0, 1]);
+    let resolved = git(&rig.folder, &["show", &format!("{branch}:src/a.rs")]);
+    assert_eq!(resolved, "base\na\nb\n");
+    // It was told what the other side was for.
+    let member = rig
+        .task(if rig.task(&ids[0]).await.sync_attempts == 1 {
+            &ids[0]
+        } else {
+            &ids[1]
+        })
+        .await
+        .owner_thread_id
+        .unwrap();
+    let told: Vec<String> = sqlx::query_scalar(
+        "SELECT content FROM messages WHERE thread_id = ? AND content LIKE '%merge queue%'",
+    )
+    .bind(&member)
+    .fetch_all(&rig.state().pool)
+    .await
+    .unwrap();
+    assert!(
+        told.iter()
+            .any(|text| text.contains("src/a.rs") && text.contains("The other side: #")),
+        "{told:?}"
     );
-    assert!(held.merge_note.contains("src/a.rs"), "{}", held.merge_note);
-    // The user's folder is on its branch and not mid-merge; the worktree is clean of it.
-    assert_eq!(git(&rig.folder, &["status", "--porcelain"]), "");
-    let worktree = Path::new(held.worktree.as_deref().unwrap());
-    assert_eq!(git(worktree, &["status", "--porcelain"]), "");
-    until("the lead read of it", || async {
-        rig.lines()
-            .await
-            .iter()
-            .any(|line| line.contains("passed but is not merged") && line.contains("src/a.rs"))
-    })
-    .await;
-    // The view says where its merge stands.
-    let shown = rig
-        .state()
-        .plan_task_view(&rig.lead, &ids[1])
-        .await
-        .unwrap();
-    let branch = shown.branch.unwrap();
-    assert_eq!(branch.merge, Some(TaskMerge::Conflict));
-    assert_eq!(shown.waits_on, Some(dusk_protocol::thread::WaitsOn::Lead));
-
-    // The lead sends it back: its member resolves the conflict in its worktree.
-    let now = timestamp_ms().unwrap();
-    rig.state()
-        .rework_task(&rig.lead, &ids[1], "resolve the merge", now)
-        .await
-        .unwrap();
-    rig.launcher().team_changed(&rig.lead).await;
-    until("resolved and merged", || async {
-        merged(&rig, &ids[1]).await
-    })
-    .await;
+    // The user's checkout never saw any of it.
     assert_eq!(
         std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
-        "base\na\nb\n"
+        "base\n"
     );
     assert_eq!(git(&rig.folder, &["status", "--porcelain"]), "");
 }
 
 #[tokio::test]
-async fn a_merge_held_by_the_users_changes_goes_on_when_the_lead_accepts_it() {
-    let rig = Rig::new("team_branches_retry", writer).await;
-    repository(&rig);
-    full_access(&rig).await;
-    // The user edits the file the task changes and has not committed it.
-    std::fs::write(rig.folder.join("src/a.rs"), "base\nmine\n").unwrap();
-    let ids = rig.plan(&[isolated("append a")]).await;
-    rig.run().await;
-
-    until("held", || async {
-        rig.task(&ids[0]).await.merge == Some(TaskMerge::Held)
+async fn a_conflict_held_for_the_lead_stays_and_lands_once_its_member_resolves_it() {
+    // Members leave the conflict as it is until the lead sends one back.
+    let resolve = Arc::new(AtomicBool::new(false));
+    let told = resolve.clone();
+    let rig = Rig::new("team_queue_held_conflict", move |asked| {
+        if !asked.lead
+            && asked.result.is_none()
+            && asked.user.contains("left conflicts in src/a.rs")
+            && !told.load(Ordering::SeqCst)
+        {
+            return Out::Say(DONE.into());
+        }
+        writer(asked)
     })
     .await;
-    let held = rig.task(&ids[0]).await;
+    repository(&rig);
+    full_access(&rig).await;
+    let ids = rig
+        .plan(&[isolated("append a"), isolated("append b")])
+        .await;
+    rig.run().await;
+
+    let held_one = || async {
+        for id in &ids {
+            let task = rig.task(id).await;
+            if task.waits_on == Some(WaitsOn::Lead) {
+                return Some(task);
+            }
+        }
+        None
+    };
+    until("held for the lead", || async { held_one().await.is_some() }).await;
+    let held = held_one().await.unwrap();
+    assert_eq!(held.merge, Some(TaskMerge::Conflict), "{}", held.merge_note);
+    assert_eq!(held.sync_attempts, 2);
+    // The conflict and what its member left in it stay in its worktree: nothing undone.
+    let dir = held.worktree.clone().unwrap();
+    git(
+        Path::new(&dir),
+        &["rev-parse", "-q", "--verify", "MERGE_HEAD"],
+    );
     assert!(
-        held.merge_note.contains("uncommitted changes in src/a.rs"),
+        std::fs::read_to_string(Path::new(&dir).join("src/a.rs"))
+            .unwrap()
+            .contains("<<<<<<<")
+    );
+
+    // The lead's reject: its member resolves the conflict, and it lands with fresh tries.
+    resolve.store(true, Ordering::SeqCst);
+    rig.state()
+        .rework_task(
+            &rig.lead,
+            &held.task_id,
+            "resolve it",
+            timestamp_ms().unwrap(),
+        )
+        .await
+        .unwrap();
+    rig.pass().await;
+    until("landed", || async { merged(&rig, &held.task_id).await }).await;
+    // Its tries started again with the lead's decision; the count only grows.
+    let landed = rig.task(&held.task_id).await;
+    assert_eq!((landed.sync_attempts, landed.sync_tries()), (3, 0));
+    let trunk = team_branch(&rig).await;
+    assert_eq!(
+        git(&rig.folder, &["show", &format!("{trunk}:src/a.rs")]),
+        "base\na\nb\n"
+    );
+}
+
+#[tokio::test]
+async fn the_gate_runs_again_on_what_the_sync_brought_and_holds_after_two_tries() {
+    let rig = Rig::new("team_queue_gate", |asked| {
+        if asked.lead {
+            return Out::Say("Noted.".into());
+        }
+        // The second task hands in only once the test lets it, after the first landed.
+        match (asked.user.contains("make b"), &asked.result) {
+            (true, None) => Out::Call("run_command", json!({ "command": "echo b > src/b.rs" })),
+            (true, Some(_)) => Out::Held(DONE.into()),
+            _ => writer(asked),
+        }
+    })
+    .await;
+    repository(&rig);
+    full_access(&rig).await;
+    // The second task's gate fails once the first task's file is in its branch.
+    let ids = rig
+        .plan(&[isolated("make c"), gated("make b", "test ! -f src/c.rs")])
+        .await;
+    rig.run().await;
+    until("the first landed", || async { merged(&rig, &ids[0]).await }).await;
+    rig.let_through();
+
+    until("held for the lead", || async {
+        rig.task(&ids[1]).await.merge == Some(TaskMerge::Held)
+    })
+    .await;
+    let held = rig.task(&ids[1]).await;
+    assert_eq!(held.gate_attempts, 2);
+    assert_eq!(held.sync_attempts, 0);
+    assert_eq!(
+        (held.status, held.waits_on.clone()),
+        (PlanStatus::Review, Some(WaitsOn::Lead))
+    );
+    assert!(
+        held.merge_note.contains("gate failed"),
         "{}",
         held.merge_note
     );
-    assert_eq!(
-        std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
-        "base\nmine\n",
-        "the user's change is untouched"
-    );
+    until("the lead read of it", || async {
+        rig.lines()
+            .await
+            .iter()
+            .any(|line| line.contains("did not land on the team branch"))
+    })
+    .await;
+    // Its member was sent the gate's output twice.
+    let member = held.owner_thread_id.unwrap();
+    let uids = rig.uids(&member).await;
+    assert!(uids.iter().any(|uid| uid.ends_with(":2")), "{uids:?}");
+    // The team branch holds only the first.
+    let trunk = team_branch(&rig).await;
+    let landed = git(&rig.folder, &["ls-tree", "--name-only", &trunk, "src/"]);
+    assert_eq!(landed, "src/a.rs\nsrc/c.rs\n");
+}
 
-    // The user puts it away; the lead's accept merges.
-    git(&rig.folder, &["checkout", "--", "src/a.rs"]);
-    let waiting = rig
-        .state()
-        .pass_task(&rig.lead, &ids[0], PassedBy::Lead)
+#[tokio::test]
+async fn a_restart_mid_queue_goes_on_with_the_head() {
+    let rig = Rig::new("team_queue_restart", writer).await;
+    repository(&rig);
+    full_access(&rig).await;
+    // A worker that died with the old process: it holds the queue and does nothing.
+    rig.launcher().team.queues.lock().insert(rig.lead.clone());
+    let ids = rig.plan(&[isolated("append a")]).await;
+    rig.run().await;
+    until("in the queue", || async {
+        rig.task(&ids[0]).await.waits_on == Some(WaitsOn::Merge)
+    })
+    .await;
+    // It was cut off as it merged.
+    rig.state()
+        .set_queue_step(&rig.lead, &ids[0], QueueStep::Merging, false)
         .await
         .unwrap();
-    assert_eq!(waiting.merge, Some(TaskMerge::Waiting));
-    rig.launcher().team_changed(&rig.lead).await;
-    until("merged", || async { merged(&rig, &ids[0]).await }).await;
+    let team = rig
+        .state()
+        .team(&rig.lead, timestamp_ms().unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    let queue = team.branch.unwrap().queue;
+    assert_eq!(queue.len(), 1);
+    assert_eq!(queue[0].step, Shown::Merging);
     assert_eq!(
-        std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
+        rig.state()
+            .plan_task_view(&rig.lead, &ids[0])
+            .await
+            .unwrap()
+            .branch
+            .unwrap()
+            .queue,
+        Some(1)
+    );
+
+    // A new process: nothing of the queue is in memory.
+    rig.runtime.team_tick.abort();
+    let restarted = Launcher {
+        team: Arc::default(),
+        ..rig.launcher().clone()
+    };
+    restarted
+        .team_pass_at(&rig.lead, timestamp_ms().unwrap())
+        .await
+        .unwrap();
+    until("landed", || async { merged(&rig, &ids[0]).await }).await;
+    let trunk = team_branch(&rig).await;
+    assert_eq!(
+        git(&rig.folder, &["show", &format!("{trunk}:src/a.rs")]),
         "base\na\n"
     );
 }
 
 #[tokio::test]
-async fn the_user_is_asked_before_a_merge_and_a_no_holds_it_for_the_lead() {
-    let rig = Rig::new("team_branches_ask", writer).await;
+async fn a_dirty_checkout_or_a_no_keeps_the_team_branch_and_touches_nothing() {
+    let rig = Rig::new("team_queue_keep", writer).await;
     repository(&rig);
-    rig.state()
-        .set_thread_approvals(&rig.lead, Some(ApprovalPolicy::Sandbox))
-        .await
-        .unwrap();
+    full_access(&rig).await;
     let ids = rig.plan(&[isolated("append a")]).await;
     rig.run().await;
+    let trunk = until_offered(&rig, &ids).await;
+    let main_before = git(&rig.folder, &["rev-parse", "main"]);
 
-    let asked = || {
-        rig.events
-            .lock()
-            .unwrap()
-            .iter()
-            .find_map(|event| match event {
-                ThreadEvent::Approval(asked)
-                    if asked.request.what().contains("merge team task") =>
-                {
-                    Some(asked.id)
-                }
-                _ => None,
-            })
-    };
-    until("the user is asked", || async { asked().is_some() }).await;
-    assert_eq!(rig.task(&ids[0]).await.merge, Some(TaskMerge::Waiting));
+    // The user's uncommitted change: the yes merges nothing and says so.
+    std::fs::write(rig.folder.join("src/a.rs"), "base\nmine\n").unwrap();
+    rig.launcher().team_deliver(&rig.lead, true).await.unwrap();
+    let kept = delivery(&rig).await.unwrap();
+    assert_eq!(kept.state, DeliveryState::Kept);
     assert!(
-        rig.launcher()
-            .approvals
-            .answer(asked().unwrap(), Decision::Deny)
+        kept.note.contains("uncommitted changes") && kept.note.contains(&trunk),
+        "{}",
+        kept.note
+    );
+    assert_eq!(
+        std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
+        "base\nmine\n"
+    );
+    assert_eq!(git(&rig.folder, &["rev-parse", "main"]), main_before);
+    assert!(branches(&rig).contains(&trunk));
+}
+
+#[tokio::test]
+async fn a_no_keeps_every_branch_and_a_yes_never_deletes_unmerged_work() {
+    let rig = Rig::new("team_queue_no", writer).await;
+    repository(&rig);
+    full_access(&rig).await;
+    let ids = rig.plan(&[isolated("append a")]).await;
+    rig.run().await;
+    let trunk = until_offered(&rig, &ids).await;
+    let task_branch = rig.task(&ids[0]).await.branch.unwrap();
+
+    // While the queue lands a task, the team branch may still change: no answer counts.
+    rig.launcher().team.queues.lock().insert(rig.lead.clone());
+    assert!(rig.launcher().team_deliver(&rig.lead, true).await.is_err());
+    rig.launcher().team.queues.lock().remove(&rig.lead);
+    assert_eq!(
+        delivery(&rig).await.map(|asked| asked.state),
+        Some(DeliveryState::PendingApproval)
     );
 
-    until("held", || async {
-        rig.task(&ids[0]).await.merge == Some(TaskMerge::Held)
-    })
-    .await;
-    let held = rig.task(&ids[0]).await;
+    rig.launcher().team_deliver(&rig.lead, false).await.unwrap();
+    let kept = delivery(&rig).await.unwrap();
+    assert_eq!(kept.state, DeliveryState::Kept);
+    let names = branches(&rig);
     assert!(
-        held.merge_note.contains("not allowed"),
-        "{}",
-        held.merge_note
+        names.contains(&trunk) && names.contains(&task_branch),
+        "{names:?}"
     );
     assert_eq!(
         std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
         "base\n"
     );
+
+    // A second team: a task branch gets a commit the team branch never had.
+    let more = rig.plan(&[isolated("make b")]).await;
+    rig.run().await;
+    let trunk = until_offered(&rig, &more).await;
+    let late = rig.task(&more[0]).await.branch.unwrap();
+    let side = rig.folder.parent().unwrap().join("side");
+    git(
+        &rig.folder,
+        &["worktree", "add", "-q", side.to_str().unwrap(), &late],
+    );
+    std::fs::write(side.join("src/late.rs"), "late\n").unwrap();
+    git(&side, &["add", "-A"]);
+    git(&side, &["commit", "-q", "-m", "late"]);
+    git(&rig.folder, &["worktree", "remove", side.to_str().unwrap()]);
+    // The user's branch moved on meanwhile: the yes is a merge commit.
+    std::fs::write(rig.folder.join("notes.md"), "mine\n").unwrap();
+    git(&rig.folder, &["add", "notes.md"]);
+    git(&rig.folder, &["commit", "-q", "-m", "mine"]);
+
+    rig.launcher().team_deliver(&rig.lead, true).await.unwrap();
+    let done = delivery(&rig).await.unwrap();
+    assert_eq!(done.state, DeliveryState::Delivered, "{}", done.note);
+    assert!(done.note.contains("merge commit"), "{}", done.note);
+    assert!(done.note.contains(&late), "{}", done.note);
+    let names = branches(&rig);
+    assert!(names.contains(&late), "unmerged work stays: {names:?}");
+    assert!(!names.contains(&trunk), "{names:?}");
+    // The first team's kept branches are the user's.
+    assert!(names.contains(&task_branch), "{names:?}");
+    assert_eq!(
+        std::fs::read_to_string(rig.folder.join("src/b.rs")).unwrap(),
+        "b\n"
+    );
+    assert!(!rig.folder.join("src/late.rs").exists());
 }
 
 #[tokio::test]
@@ -339,15 +602,12 @@ async fn a_stop_keeps_the_worktree_with_work_and_the_next_run_finds_it() {
     rig.pass_after(GRACE_MS).await;
     assert_eq!(rig.ended().await, Some(TeamEnd::Stopped));
     // The clean worktree is gone, its branch named for the next run; the one with work
-    // stays, and the lead reads so.
+    // stays, and the lead reads so. Nothing landed, so the user is asked nothing.
     assert!(!Path::new(&clean).exists());
     let second = rig.task(&ids[1]).await;
     assert_eq!((second.worktree, second.branch.is_some()), (None, true));
     assert!(Path::new(&dirty).is_dir());
-    assert_eq!(
-        rig.task(&ids[0]).await.worktree.as_deref(),
-        Some(dirty.as_str())
-    );
+    assert_eq!(delivery(&rig).await, None);
     until("the end line names it", || async {
         rig.lines()
             .await
@@ -356,7 +616,7 @@ async fn a_stop_keeps_the_worktree_with_work_and_the_next_run_finds_it() {
     })
     .await;
 
-    // A new process finds the worktree again, and the work in it is merged.
+    // A new process finds the worktree again, and the work in it lands.
     go.store(true, Ordering::SeqCst);
     let restarted = Launcher {
         team: Arc::default(),
@@ -364,57 +624,10 @@ async fn a_stop_keeps_the_worktree_with_work_and_the_next_run_finds_it() {
     };
     restarted.team_settle(&rig.lead).await;
     rig.run().await;
+    let trunk = until_offered(&rig, &ids).await;
     assert_eq!(
-        rig.task(&ids[0]).await.worktree.as_deref(),
-        Some(dirty.as_str())
-    );
-    until("both merged", || async {
-        merged(&rig, &ids[0]).await && merged(&rig, &ids[1]).await
-    })
-    .await;
-    // The line written before the stop is in, once.
-    assert_eq!(
-        std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
+        git(&rig.folder, &["show", &format!("{trunk}:src/a.rs")]),
         "base\na\n"
     );
     assert!(!Path::new(&dirty).exists());
-}
-
-#[tokio::test]
-async fn a_merge_that_waits_runs_again_after_a_restart() {
-    let rig = Rig::new("team_branches_restart", writer).await;
-    repository(&rig);
-    let ids = rig.plan(&[isolated("append a")]).await;
-    // Asked of a user who never answers, the merge waits.
-    rig.state()
-        .set_thread_approvals(&rig.lead, Some(ApprovalPolicy::Sandbox))
-        .await
-        .unwrap();
-    rig.run().await;
-    until("the user is asked", || async {
-        rig.events
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|event| matches!(event, ThreadEvent::Approval(_)))
-    })
-    .await;
-    assert_eq!(rig.task(&ids[0]).await.waits_on, Some(WaitsOn::Merge));
-
-    // A new process, in full access now: nothing of the merge is in memory.
-    rig.runtime.team_tick.abort();
-    full_access(&rig).await;
-    let restarted = Launcher {
-        team: Arc::default(),
-        ..rig.launcher().clone()
-    };
-    restarted
-        .team_pass_at(&rig.lead, timestamp_ms().unwrap())
-        .await
-        .unwrap();
-    until("merged", || async { merged(&rig, &ids[0]).await }).await;
-    assert_eq!(
-        std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
-        "base\na\n"
-    );
 }

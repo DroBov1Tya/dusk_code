@@ -151,16 +151,18 @@ pub(super) async fn present(
         .filter_map(|task| task.owner_thread_id.as_deref())
         .collect();
     let names = names(connection, &serde_json::to_string(&owners)?).await?;
+    let places = places(connection, &tasks).await?;
     Ok(tasks
         .into_iter()
         .map(|task| {
+            let place = places.get(&task.task_id).copied();
             let items = items.remove(&task.task_id).unwrap_or_default();
             let used = used.remove(&task.task_id).unwrap_or_default();
             let owner = task.owner_thread_id.as_ref().map(|thread_id| TaskOwner {
                 name: names.get(thread_id).unwrap_or(thread_id).clone(),
                 thread_id: thread_id.clone(),
             });
-            task_from(task, items, owner, used)
+            task_from(task, items, owner, used, place)
         })
         .collect())
 }
@@ -168,7 +170,15 @@ pub(super) async fn present(
 /// The one mapping from a stored task to the protocol's: every field the store has and
 /// the protocol names. `checkpoint`, `lease_until` and `gate_job` are the core's own and
 /// stay out.
-fn task_from(task: PlanTask, items: Vec<TaskItem>, owner: Option<TaskOwner>, used: Used) -> Task {
+fn task_from(
+    task: PlanTask,
+    items: Vec<TaskItem>,
+    owner: Option<TaskOwner>,
+    used: Used,
+    place: Option<u32>,
+) -> Task {
+    // Since the lead last decided on it: what the next hold counts.
+    let (sync_tries, gate_tries) = (task.sync_tries(), task.gate_tries());
     Task {
         task_id: task.task_id,
         description: task.description,
@@ -205,9 +215,39 @@ fn task_from(task: PlanTask, items: Vec<TaskItem>, owner: Option<TaskOwner>, use
                 name,
                 merge: task.merge,
                 note: task.merge_note,
+                queue: place,
+                sync_attempts: sync_tries,
+                gate_attempts: gate_tries,
             })
         }),
     }
+}
+
+/// The place from 1 of each task of `tasks` that waits in its plan's merge queue.
+async fn places(
+    connection: &mut SqliteConnection,
+    tasks: &[PlanTask],
+) -> Result<HashMap<String, u32>, PlanError> {
+    let mut places = HashMap::new();
+    let mut plans: Vec<&str> = tasks
+        .iter()
+        .filter(|task| task.waits_on == Some(WaitsOn::Merge))
+        .map(|task| task.plan.as_str())
+        .collect();
+    plans.dedup();
+    for plan in plans {
+        let ids: Vec<String> = sqlx::query_scalar(
+            "SELECT task_id FROM tasks WHERE thread_id = ? AND status = 'review'
+               AND waits_on = 'merge' ORDER BY COALESCE(queued_at, 0), task_id",
+        )
+        .bind(plan)
+        .fetch_all(&mut *connection)
+        .await?;
+        for (index, id) in ids.into_iter().enumerate() {
+            places.insert(id, u32::try_from(index + 1).unwrap_or(u32::MAX));
+        }
+    }
+    Ok(places)
 }
 
 fn status(status: PlanStatus) -> TaskStatus {

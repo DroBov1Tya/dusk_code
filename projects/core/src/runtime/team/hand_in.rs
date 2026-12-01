@@ -20,7 +20,7 @@ use super::{
 use crate::{
     message::plain::plain,
     runtime::{Launcher, ThreadEvent},
-    state::{GoalCheck, MAX_RESULT, PlanError, PlanTask, Thread, Turn, TurnStatus},
+    state::{GoalCheck, MAX_RESULT, PlanError, PlanTask, QueueStep, Thread, Turn, TurnStatus},
 };
 
 /// The labels of the lines that end a member's answer, as the card asks for them.
@@ -302,6 +302,14 @@ pub(super) async fn completed(
     };
     if report.blocked.is_some() {
         lead_lines::blocked(launcher, lead, member, &task).await;
+        events::task(launcher, lead, &task).await;
+        return Ok(true);
+    }
+    // Back from the merge queue, it enters the queue again: the queue checks the
+    // conflict is resolved and runs its gate. What it changed to resolve one is the
+    // other task's work as much as its own, so no line of files is held against it.
+    if task.queue_step == Some(QueueStep::Resolving) {
+        let task = state.requeue(lead, &task.task_id).await?;
         events::task(launcher, lead, &task).await;
         return Ok(true);
     }

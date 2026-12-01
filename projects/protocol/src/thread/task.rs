@@ -82,20 +82,31 @@ pub struct TaskBranch {
     /// Why a merge waits for the lead: the conflicting files, or what stopped it.
     #[serde(default)]
     pub note: String,
+    /// Its place in the team's merge queue from 1, while it waits to land there.
+    #[serde(default)]
+    pub queue: Option<u32>,
+    /// Times the merge queue sent it back to resolve a conflict with the team branch,
+    /// since the lead last decided on its held merge.
+    #[serde(default)]
+    pub sync_attempts: u32,
+    /// Times its gate failed on what the merge queue brought in, and it went back, since
+    /// the lead last decided on its held merge.
+    #[serde(default)]
+    pub gate_attempts: u32,
 }
 
-/// Where the merge of an isolated task's branch stands.
+/// Where the merge of an isolated task's branch into the team branch stands.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskMerge {
-    /// The task passed; the core merges it, after the user's yes unless in full access.
+    /// The task passed and waits in the team's merge queue.
     Waiting,
-    /// The branch conflicts with the one it merges into; the lead decides.
+    /// The team branch conflicts with it; its member resolves it, else the lead decides.
     Conflict,
-    /// The merge could not run, such as when the user said no; the lead decides.
+    /// It could not land, as after two failed tries; the lead decides.
     Held,
-    /// Merged into the branch it was made from.
+    /// Merged into the team branch.
     Merged,
 }
 
