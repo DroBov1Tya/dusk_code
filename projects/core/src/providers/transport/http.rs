@@ -18,8 +18,11 @@ use crate::providers::{
     registry::Model,
 };
 
-/// Longest silence tolerated between streamed chunks; reasoning models can pause for a while.
-const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
+/// A backstop for a socket that stays silent. The model call times its own silence by
+/// `limits.model_timeout_seconds`, so this is the most that setting allows: a fixed
+/// shorter one would cut a longer setting short with a different message.
+const STREAM_IDLE_TIMEOUT: Duration =
+    Duration::from_secs(dusk_protocol::config::bounds::MAX_MODEL_TIMEOUT_SECONDS as u64);
 pub const EVENT_STREAM: &str = "text/event-stream";
 
 /// The most of a failed request's body read for its message.
