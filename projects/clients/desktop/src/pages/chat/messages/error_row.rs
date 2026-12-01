@@ -64,9 +64,11 @@ pub fn error_row(
                 .flex_1()
                 .min_w_0()
                 .small()
-                .child(gpui_kit::base::SelectableText::new(
-                    SharedString::from(format!("error-text-{key}")),
-                    text.to_owned(),
+                .child(super::activity::selectable(
+                    format!("error-text-{key}"),
+                    text,
+                    false,
+                    cx,
                 )),
         )
         .child(widgets::copy(

@@ -58,6 +58,8 @@ pub struct ProjectsView {
     pub form: Option<ProjectForm>,
     /// The project whose deletion waits for `y`, and what it takes.
     pub removing: Option<(String, ProjectRemoval)>,
+    /// The project `x` asked to archive while something runs in it; a second `x` does.
+    pub archiving: Option<String>,
     /// What the last step did, or why it failed.
     pub note: Option<Result<String, String>>,
     /// Screen rows of the last frame and the item each shows, for clicks.

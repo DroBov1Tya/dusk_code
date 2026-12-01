@@ -330,6 +330,9 @@ impl Workspace {
     }
 
     fn save_plan(&mut self, cx: &mut Context<Self>) {
+        if self.refuses_archived(cx) {
+            return;
+        }
         let Some(thread_id) = self.shown.clone() else {
             return;
         };

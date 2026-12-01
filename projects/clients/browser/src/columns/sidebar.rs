@@ -9,13 +9,13 @@ use crate::{
 use dusk_protocol::{project::Project, thread::Thread};
 use leptos::prelude::*;
 
-/// The name a chat has in the list.
+/// The name a chat has in the list, with any key in it hidden.
 pub fn chat_title(thread: &Thread) -> String {
-    thread
-        .title
-        .clone()
-        .or_else(|| thread.name.clone())
-        .unwrap_or_else(|| "New chat".to_owned())
+    let title = thread.title.as_ref().or(thread.name.as_ref());
+    title.map_or_else(
+        || "New chat".to_owned(),
+        |title| crate::chat::keys::masked(title),
+    )
 }
 
 #[component]
@@ -171,6 +171,7 @@ fn ChatRow(thread: Thread) -> impl IntoView {
     };
     let title = chat_title(&thread);
     let (open_id, archive_id) = (id.clone(), id.clone());
+    let (temporary, archive_title) = (thread.temporary, title.clone());
     let unread = thread.unread;
     let lit = {
         let working = working.clone();
@@ -185,9 +186,12 @@ fn ChatRow(thread: Thread) -> impl IntoView {
             <super::chat_pulls::ChatPulls id=thread.id.clone() />
             <Show when=working><span class="spinner" title="working"></span></Show>
             <Show when=lit><span class="unread-dot" title="unread"></span></Show>
-            <button class="icon hover" title="Archive chat" aria-label="Archive chat" on:click=move |_| {
-                crate::pages::archive::archive_chat(archive_id.clone())
-            }><Icon name=IconName::Archive /></button>
+            // A temporary chat is never archived: it goes when the core stops.
+            {(!temporary).then(|| view! {
+                <button class="icon hover" title="Archive chat" aria-label="Archive chat" on:click=move |_| {
+                    crate::pages::archive::archive_chat(archive_id.clone(), archive_title.clone())
+                }><Icon name=IconName::Archive /></button>
+            })}
             <button class="icon hover" title="Delete chat" aria-label="Delete chat" on:click=move |_| {
                 let id = id.clone();
                 if confirm("Delete this chat for good?") {

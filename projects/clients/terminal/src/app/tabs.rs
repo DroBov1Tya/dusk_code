@@ -397,6 +397,7 @@ pub(crate) mod tests {
             auto_compact_at: None,
             notifications: false,
             sound_notifications: false,
+            hide_keys: true,
             mcp: Vec::new(),
             mcp_starting: false,
             plugins: Vec::new(),

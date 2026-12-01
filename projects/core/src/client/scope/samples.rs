@@ -66,6 +66,7 @@ fn threads() -> Vec<T> {
         T::List,
         T::Search { text: word() },
         T::Messages { thread_id: id() },
+        T::ArchiveEffect { thread_id: id() },
         T::Tasks { thread_id: id() },
         T::SkillChanges { thread_id: id() },
         T::LocalUnsent { thread_id: id() },
@@ -353,6 +354,7 @@ fn projects() -> Vec<P> {
         P::Archive { id: word() },
         P::Unarchive { id: word() },
         P::Archived,
+        P::ArchiveEffect { id: word() },
         P::Git { id: word() },
         P::Diff {
             id: word(),

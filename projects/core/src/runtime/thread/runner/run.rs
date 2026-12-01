@@ -219,6 +219,20 @@ impl ThreadRunner {
                 }
                 continue;
             }
+            // An archived chat takes nothing in and starts nothing. An agent's runner
+            // ends; a chat's waits for its clients to let go of it.
+            if self.archived().await? {
+                self.agent.emit(ThreadEvent::Idle);
+                if self.ends_when_idle {
+                    return Ok(());
+                }
+                match self.inbox.wait().await {
+                    None => return Ok(()),
+                    Some(Input::Cancel) => self.cancel_work().await?,
+                    Some(_) => {}
+                }
+                continue;
+            }
             self.take_in().await?;
             self.run_queued(None).await?;
             if self.has_pending().await? {

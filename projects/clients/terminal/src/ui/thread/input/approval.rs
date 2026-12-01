@@ -1,7 +1,7 @@
 //! The question for a tool's yes, shown over the input.
 
 use super::InputView;
-use crate::app::{App, ApprovalHit, Asked};
+use crate::app::{App, ApprovalHit, Asked, keys_hidden};
 use crate::ui::thread::{
     theme::{ACCENT, DUSK, NEGATIVE, TEXT, bold, dim, fg},
     wrap,
@@ -52,14 +52,15 @@ struct Asking {
 }
 
 impl Asking {
-    fn of(asked: &Asked, width: usize) -> Self {
+    /// `hide` hides keys in what is asked, as the setting says.
+    fn of(asked: &Asked, width: usize, hide: bool) -> Self {
         let clean = |text: &str| -> String {
             text.chars()
                 .map(|c| if c.is_control() { '?' } else { c })
                 .collect()
         };
         let room = width.saturating_sub(1).max(1);
-        let mut title = wrap::lines(&clean(&asked.title()), room, 0);
+        let mut title = wrap::lines(&clean(&keys_hidden(hide, &asked.title())), room, 0);
         if title.len() > MAX_TITLE_ROWS {
             title.truncate(MAX_TITLE_ROWS);
             if let Some(last) = title.last_mut() {
@@ -68,11 +69,14 @@ impl Asking {
         }
         Self {
             title,
-            steps: step_lines(asked, width),
+            steps: step_lines(asked, width, hide),
             choices: asked
                 .choices()
                 .iter()
-                .map(|(_, label)| wrap::lines(&clean(label), width.saturating_sub(3).max(1), 0))
+                .map(|(_, label)| {
+                    let label = clean(&keys_hidden(hide, label));
+                    wrap::lines(&label, width.saturating_sub(3).max(1), 0)
+                })
                 .collect(),
         }
     }
@@ -91,7 +95,7 @@ fn inner_width(width: u16, card: bool) -> usize {
 /// is asked, a row of a batch's steps and its choices.
 pub(super) fn approval_rows(app: &App, width: u16, card: bool) -> (u16, u16) {
     app.approvals.first().map_or((0, 0), |asked| {
-        let asking = Asking::of(asked, inner_width(width, card));
+        let asking = Asking::of(asked, inner_width(width, card), app.status.hide_keys);
         let steps = asking.steps.len();
         let paged = steps > MAX_STEP_ROWS;
         let shown = steps.min(MAX_STEP_ROWS) + usize::from(paged);
@@ -106,16 +110,16 @@ pub(super) fn approval_rows(app: &App, width: u16, card: bool) -> (u16, u16) {
 }
 
 /// Every step of a batch, each wrapped whole to the box: the user answers for all of
-/// them, so none is clipped. Control characters are drawn as `?`.
-fn step_lines(asked: &Asked, width: usize) -> Vec<String> {
+/// them, so none is clipped. Control characters are drawn as `?`; `hide` hides keys, as
+/// the setting says.
+fn step_lines(asked: &Asked, width: usize, hide: bool) -> Vec<String> {
     let room = width.saturating_sub(STEP_INDENT.len()).max(1);
     asked
         .request
         .steps
         .iter()
         .flat_map(|step| {
-            let line: String = step
-                .line()
+            let line: String = keys_hidden(hide, &step.line())
                 .chars()
                 .map(|c| if c.is_control() { '?' } else { c })
                 .collect();
@@ -151,7 +155,8 @@ impl InputView<'_> {
         let (_, least) = approval_rows(self.app, area.width, card);
         // The edges are the first to go when the rows are few.
         let card = card && area.height >= least + 2;
-        let asking = Asking::of(asked, inner_width(area.width, card));
+        let hide = self.app.status.hide_keys;
+        let asking = Asking::of(asked, inner_width(area.width, card), hide);
         frame.render_widget(Clear, area);
         let mut inner = area;
         if card {
@@ -258,6 +263,7 @@ impl InputView<'_> {
                 format!(" {}/{}", at + 1, offered.len())
             };
             let label = offered.get(at).map_or("", |(_, label)| label.as_str());
+            let label = keys_hidden(hide, label);
             // The choice is what is answered; how many more there are gives way to it.
             let count = match label.width() + 3 + count.width() <= width {
                 true => count,
@@ -275,7 +281,7 @@ impl InputView<'_> {
                 choice: at,
             });
             lines.push(Line::from(vec![
-                Span::styled(format!(" \u{203A} {}", wrap::clip(label, room)), style),
+                Span::styled(format!(" \u{203A} {}", wrap::clip(&label, room)), style),
                 Span::styled(count, dim()),
             ]));
         }
@@ -303,7 +309,7 @@ mod tests {
     fn every_step_is_drawn_whole_however_long() {
         let text = "x".repeat(150);
         let asked = batch(20, &text);
-        let rows = step_lines(&asked, 40);
+        let rows = step_lines(&asked, 40, false);
         assert!(rows.len() > MAX_STEP_ROWS);
         assert!(rows.iter().all(|row| row.chars().count() <= 40));
         let drawn: String = rows.iter().map(|row| &row[STEP_INDENT.len()..]).collect();

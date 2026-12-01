@@ -29,6 +29,10 @@ impl Agent {
         if self.model.current().is_none() {
             return Ok(None);
         }
+        // Nothing archived runs, whatever was queued before the chat was put away.
+        if self.state.thread_archived(&self.thread_id).await? {
+            return Ok(None);
+        }
         let stub_results = self.config.current().limits().sends_stubs();
         let mut conversation =
             Conversation::load(&self.state, &self.thread_id, stub_results).await?;

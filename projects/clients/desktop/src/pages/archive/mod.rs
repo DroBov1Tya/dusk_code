@@ -39,6 +39,9 @@ pub struct Archived {
     pub picked: BTreeSet<Entry>,
     /// What was just archived, offered back for a few seconds, and since when.
     pub undo: Option<(std::time::Instant, Entry, String)>,
+    /// The chats on the page whose thread the core closed for the archive: read only
+    /// until they are back, then opened again (`follow_archive`).
+    pub closed: std::collections::HashSet<String>,
 }
 
 impl Archived {
@@ -51,6 +54,7 @@ impl Archived {
             search,
             picked: BTreeSet::new(),
             undo: None,
+            closed: Default::default(),
         }
     }
 
@@ -242,7 +246,10 @@ fn chat_row(ws: &Workspace, chat: &ArchivedChat, cx: &mut Context<Workspace>) ->
         widgets::count(chat.messages as usize, "message"),
         moment(chat.archived_at)
     );
-    let title = chat.title.clone().unwrap_or_else(|| "New chat".to_owned());
+    let title = chat.title.as_deref().map_or_else(
+        || "New chat".to_owned(),
+        |title| crate::pages::chat::keys::mask(title, cx).into_owned(),
+    );
     row(
         ws,
         Entry::Chat(chat.id.clone()),
@@ -330,8 +337,12 @@ fn row(
 }
 
 /// The yes deleting several entries asks for.
-pub fn delete_dialog(entries: &[Entry], cx: &mut Context<Workspace>) -> Div {
-    let (question, about) = actions::question(entries);
+pub fn delete_dialog(
+    entries: &[Entry],
+    removals: &[(String, dusk_protocol::project::ProjectRemoval)],
+    cx: &mut Context<Workspace>,
+) -> Div {
+    let (question, about) = actions::question(entries, removals);
     div()
         .flex()
         .flex_col()
@@ -340,9 +351,12 @@ pub fn delete_dialog(entries: &[Entry], cx: &mut Context<Workspace>) -> Div {
         .child(question)
         .child(
             div()
+                .flex()
+                .flex_col()
+                .gap_1()
                 .small()
                 .text_color(cx.theme().muted_foreground)
-                .child(about),
+                .children(about.into_iter().map(|line| div().child(line))),
         )
         .child(
             div()
@@ -361,6 +375,50 @@ pub fn delete_dialog(entries: &[Entry], cx: &mut Context<Workspace>) -> Div {
                         .danger()
                         .label("Delete for good")
                         .on_click(cx.listener(|ws, _, _, cx| ws.delete_archived(cx))),
+                ),
+        )
+}
+
+/// Asked before archiving what has something running: what stops, and that a restore
+/// does not start it again.
+pub fn archive_dialog(
+    name: &str,
+    effect: &dusk_protocol::project::ArchiveEffect,
+    cx: &mut Context<Workspace>,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .p_5()
+        .child(format!("Archive {name}?"))
+        .child(
+            div()
+                .small()
+                .text_color(cx.theme().muted_foreground)
+                .child(format!(
+                    "This stops {}. Restoring it later does not start them again; a message \
+                     you queued is kept unsent.",
+                    effect.words()
+                )),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .justify_end()
+                .gap_2()
+                .child(
+                    Button::new("archive-keep")
+                        .ghost()
+                        .label("Keep it running")
+                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                )
+                .child(
+                    Button::new("archive-confirm")
+                        .primary()
+                        .label("Stop and archive")
+                        .on_click(cx.listener(|ws, _, _, cx| ws.archive_confirmed(cx))),
                 ),
         )
 }

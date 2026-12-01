@@ -31,9 +31,11 @@ const STOP: &str = " \u{25A0} stop ";
 const HEADER_ROWS: u16 = 4;
 
 pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
+    let hide_keys = app.status.hide_keys;
     let Some(Panel::Agent(agent_window)) = &mut app.panel else {
         return;
     };
+    agent_window.transcript.set_hide_keys(hide_keys);
     agent_window.stop = None;
     let thread_id = agent_window.thread_id.clone();
     let seed = identity(&thread_id);
@@ -443,6 +445,7 @@ fn conversation(frame: &mut Frame, area: Rect, app: &mut App) {
         app.agent_scrolls
             .insert(agent_window.thread_id.clone(), scroll);
         agent_window.hits = hits;
+        agent_window.starts = starts;
         if let Some(selection) = agent_window.selection {
             let (start, end) = selection.ordered();
             for row in 0..area.height {

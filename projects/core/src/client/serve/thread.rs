@@ -23,9 +23,6 @@ use tracing::warn;
 /// For a client bound to chats that asks to open one with no folder stored.
 const NO_FOLDER: &str = "this chat cannot be opened from this client";
 
-/// For a message sent to an archived chat: nothing in the archive runs.
-const ARCHIVED: &str = "this chat is archived; restore it to write to it";
-
 /// What a chat's event does to the suggestion kept for a client that joins: a new one,
 /// none any more, or (`None`) nothing. A subagent's event comes wrapped and changes
 /// nothing: only the chat has a user.
@@ -182,9 +179,8 @@ impl Server {
                 text,
                 now,
             } => {
-                if runtime.thread_archived(&thread_id).await? {
-                    return Err(Shown::new(ARCHIVED).into());
-                }
+                // Before the pastes are kept: nothing is stored for an archived chat.
+                runtime.ensure_not_archived(&thread_id).await?;
                 // An agent's thread is not opened by a client: its chat runs it. What the
                 // user writes to it goes to its mail and is read at its next step; `now`
                 // does not stop its turn, which its chat waits for.
@@ -245,6 +241,9 @@ impl Server {
             }
             ThreadRequest::Archive { thread_id } => self.archive_thread(thread_id).await?,
             ThreadRequest::Unarchive { thread_id } => self.unarchive_thread(thread_id).await?,
+            ThreadRequest::ArchiveEffect { thread_id } => {
+                Response::ArchiveEffect(runtime.thread_archive_effect(&thread_id).await?)
+            }
             ThreadRequest::Delete { thread_id } => {
                 let archived = runtime.thread_archived(&thread_id).await?;
                 self.erase(&thread_id).await?;
@@ -310,6 +309,7 @@ impl Server {
                 thread_id,
                 proposal_id,
             } => {
+                runtime.ensure_not_archived(&thread_id).await?;
                 let started = runtime.start_proposal(self.source(), &thread_id, &proposal_id);
                 let (handle, proposal, _answering) = started.await?;
                 let new_id = handle.thread_id.clone();

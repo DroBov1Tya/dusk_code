@@ -30,7 +30,7 @@ pub struct ListView {
     pub renaming: Option<String>,
     /// `d` asked "Delete? y/n" for the chosen chat.
     pub deleting: bool,
-    /// `a` asked to archive the chosen chat; a second `a` does.
+    /// `x` asked to archive the chosen chat; a second `x` does.
     pub archiving: bool,
     /// The archive, shown in place of the chats while it is open.
     pub archive: Option<super::archive::ArchiveView>,

@@ -73,6 +73,8 @@ pub struct AgentWindow {
     dragging: bool,
     /// Fold headers on the last drawn frame.
     pub hits: Vec<TranscriptHit>,
+    /// The line each entry starts on, on the last drawn frame.
+    pub starts: Vec<usize>,
     /// The window with its border on the last drawn frame; a click outside closes it.
     pub area: Rect,
     /// The stop button on the border while the agent works, as (row, left, right).
@@ -153,9 +155,24 @@ impl AgentWindow {
             selection: None,
             dragging: false,
             hits: Vec::new(),
+            starts: Vec::new(),
             area: Rect::default(),
             stop: None,
         }
+    }
+
+    /// A click on a key in the text reveals or hides the keys of its message.
+    fn key_click(&mut self, x: u16, y: u16) -> bool {
+        if !self.body.contains(Position::new(x, y)) {
+            return false;
+        }
+        let line = self.drawn_top + (y - self.body.y) as usize;
+        let on_key = self
+            .drawn_text
+            .get(line)
+            .is_some_and(|text| crate::app::mouse::key_at(text, (x - self.body.x) as usize));
+        let index = self.starts.iter().rposition(|&start| start <= line);
+        on_key && index.is_some_and(|index| self.transcript.toggle_keys(index))
     }
 
     fn scroll_by(&mut self, lines: usize, up: bool) {
@@ -578,6 +595,9 @@ impl App {
                     .selection
                     .is_some_and(|selection| selection.anchor == selection.cursor);
                 window.selection = None;
+                if clicked && window.key_click(x, y) {
+                    return Action::None;
+                }
                 if clicked {
                     let hit = window
                         .hits

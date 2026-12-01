@@ -13,7 +13,10 @@ use gpui_kit::{
 };
 
 use super::Row;
-use crate::{pages::chat::links, workspace::Workspace};
+use crate::{
+    pages::chat::{keys, links},
+    workspace::Workspace,
+};
 
 /// How long the words an answer just grew by take to reach their colour.
 const TAIL_FADE: std::time::Duration = std::time::Duration::from_millis(220);
@@ -49,7 +52,8 @@ impl Texts {
         }
     }
 
-    /// A message's words, under `key`, for item `item` of the chat.
+    /// A message's words, under `key`, for item `item` of the chat. Its keys are hidden
+    /// and shown under `key` too.
     pub fn message(
         &self,
         key: SharedString,
@@ -57,18 +61,20 @@ impl Texts {
         text: &str,
         cx: &mut Context<Workspace>,
     ) -> TextView {
-        links::kept(&self.state(key, item, text, false, cx), false)
+        links::kept(&self.state(key, item, text, false, false, cx), false)
     }
 
-    /// An answer's words, with its labels, as `message`.
+    /// An answer's words, with its labels, as `message`. `growing` while the model still
+    /// writes it, so a key coming in is held hidden until it is whole.
     pub fn answer(
         &self,
         key: SharedString,
         item: usize,
         text: &str,
+        growing: bool,
         cx: &mut Context<Workspace>,
     ) -> TextView {
-        links::kept(&self.state(key, item, text, true, cx), true)
+        links::kept(&self.state(key, item, text, true, growing, cx), true)
     }
 
     fn state(
@@ -77,21 +83,27 @@ impl Texts {
         item: usize,
         text: &str,
         marked: bool,
+        growing: bool,
         cx: &mut Context<Workspace>,
     ) -> Entity<TextViewState> {
+        let taken = Taken {
+            marked,
+            growing,
+            keys: keys::version(cx),
+        };
         let known = self.kept.borrow_mut().get_mut(&key).map(|kept| {
-            let changed = kept.source.take(text, marked);
+            let changed = kept.source.take(text, taken);
             (kept.state.clone(), changed)
         });
         if let Some((state, changed)) = known {
             if changed {
-                // Grown words are parsed as an append.
-                let source = links::linkify(text, marked);
+                // Grown words are parsed as an append; keys are masked again on each.
+                let source = links::keyed(&key, text, marked, growing, cx);
                 state.update(cx, |state, cx| state.set_text(&source, cx));
             }
             return state;
         }
-        let source = links::linkify(text, marked);
+        let source = links::keyed(&key, text, marked, growing, cx);
         let state = cx.new(|cx| {
             let state = TextViewState::markdown(&source, cx);
             // An answer's words come in softly at its growing end: the text arriving is
@@ -109,7 +121,7 @@ impl Texts {
                 state: state.clone(),
                 source: Source {
                     raw: text.to_owned(),
-                    marked,
+                    taken,
                 },
                 _changed: changed,
             },
@@ -122,19 +134,28 @@ impl Texts {
 /// they come again unchanged, and then nothing is made or compared but these.
 struct Source {
     raw: String,
+    taken: Taken,
+}
+
+/// How the words were drawn: with labels, still growing, and which change of the shown
+/// keys they followed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Taken {
     marked: bool,
+    growing: bool,
+    keys: u64,
 }
 
 impl Source {
     /// Keeps `text` and says whether it differs from what was kept, so the links must be
     /// made again.
-    fn take(&mut self, text: &str, marked: bool) -> bool {
-        if self.marked == marked && self.raw == text {
+    fn take(&mut self, text: &str, taken: Taken) -> bool {
+        if self.taken == taken && self.raw == text {
             return false;
         }
         self.raw.clear();
         self.raw.push_str(text);
-        self.marked = marked;
+        self.taken = taken;
         true
     }
 }
@@ -160,19 +181,30 @@ pub fn row_of(rows: &[Row], item: usize) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::Source;
+    use super::{Source, Taken};
 
     #[test]
     fn links_are_made_again_only_when_the_words_change() {
+        let plain = Taken {
+            marked: false,
+            growing: false,
+            keys: 0,
+        };
         let mut source = Source {
             raw: "Read `src/main.rs`".to_owned(),
-            marked: false,
+            taken: plain,
         };
-        assert!(!source.take("Read `src/main.rs`", false));
+        assert!(!source.take("Read `src/main.rs`", plain));
         // Streamed words grow, and an answer reads its labels.
-        assert!(source.take("Read `src/main.rs` now", false));
-        assert!(!source.take("Read `src/main.rs` now", false));
-        assert!(source.take("Read `src/main.rs` now", true));
+        assert!(source.take("Read `src/main.rs` now", plain));
+        assert!(!source.take("Read `src/main.rs` now", plain));
+        let marked = Taken {
+            marked: true,
+            ..plain
+        };
+        assert!(source.take("Read `src/main.rs` now", marked));
         assert_eq!(source.raw, "Read `src/main.rs` now");
+        // A key shown or hidden draws the words again.
+        assert!(source.take("Read `src/main.rs` now", Taken { keys: 1, ..marked }));
     }
 }

@@ -72,6 +72,13 @@ pub fn apply(id: &str) {
                 style.set_property(name, value)
             };
         }
+        // The dividers: the stylesheet's mix of the text colour melts into the page of a
+        // theme whose page and columns are close, so another theme takes the catalogue's.
+        let _ = if theme.id == theme::DEFAULT {
+            style.remove_property("--line").map(drop)
+        } else {
+            style.set_property("--line", &theme.hairline())
+        };
     }
     if let Ok(Some(storage)) = window.local_storage() {
         let _ = storage.set_item(KEY, theme.id);

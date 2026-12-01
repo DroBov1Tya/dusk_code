@@ -23,11 +23,12 @@ fn reading(text: impl IntoElement) -> AnyElement {
         .into_any_element()
 }
 
-/// Answer `item` of the chat, its words parsed by `texts`.
+/// Answer `item` of the chat, its words parsed by `texts`; `growing` while it streams.
 pub fn render(
     id: &str,
     item: usize,
     text: &str,
+    growing: bool,
     texts: &mut Texts,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
@@ -36,7 +37,7 @@ pub fn render(
         .iter()
         .any(|block| matches!(block, Block::Card { .. }))
     {
-        return reading(texts.answer(SharedString::from(id.to_owned()), item, text, cx));
+        return reading(texts.answer(SharedString::from(id.to_owned()), item, text, growing, cx));
     }
     let theme = cx.theme();
     let (border, surface) = (theme.border, theme.muted);
@@ -44,7 +45,7 @@ pub fn render(
     for (index, block) in blocks.into_iter().enumerate() {
         let key = SharedString::from(format!("{id}-{index}"));
         column = column.child(match block {
-            Block::Text(text) => reading(texts.answer(key, item, &text, cx)),
+            Block::Text(text) => reading(texts.answer(key, item, &text, growing, cx)),
             Block::Card { url, text } => div()
                 .flex()
                 .flex_row()
@@ -70,7 +71,7 @@ pub fn render(
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(texts.answer(key, item, &text, cx)),
+                        .child(texts.answer(key, item, &text, growing, cx)),
                 )
                 .into_any_element(),
         });

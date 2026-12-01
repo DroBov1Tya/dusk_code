@@ -161,7 +161,10 @@ fn list_row(
         .group(group.clone())
         .focusable_row(cx)
         .role(Role::Button)
-        .aria_label(format!("{who}: {}", pin.excerpt))
+        .aria_label(format!(
+            "{who}: {}",
+            crate::pages::chat::keys::mask(pin.excerpt.as_str(), cx)
+        ))
         .h(px(ROW))
         .flex()
         .items_center()
@@ -185,7 +188,7 @@ fn list_row(
                 .min_w_0()
                 .small()
                 .truncate()
-                .child(pin.excerpt.to_string()),
+                .child(crate::pages::chat::keys::mask(pin.excerpt.as_str(), cx).into_owned()),
         )
         .child(
             Button::new(SharedString::from(format!("unpin-{n}")))
@@ -289,7 +292,7 @@ impl Workspace {
         pinned: bool,
         cx: &mut Context<Self>,
     ) {
-        if self.pins.busy {
+        if self.refuses_archived(cx) || self.pins.busy {
             return;
         }
         self.pins.busy = true;

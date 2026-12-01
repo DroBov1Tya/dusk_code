@@ -4,6 +4,7 @@
 use std::time::Instant;
 
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+use dusk_protocol::text::{KEY_DOTS, find_keys};
 use ratatui::{buffer::CellWidth, layout::Rect, style::Style, text::Span};
 
 use super::{
@@ -237,6 +238,10 @@ impl App {
     }
 
     fn click(&mut self, x: u16, y: u16) {
+        if let Some(index) = self.key_click(x, y) {
+            self.focus = Focus::Browse(index);
+            return;
+        }
         let index = self
             .transcript_hits
             .iter()
@@ -246,6 +251,17 @@ impl App {
             self.transcript.toggle(index);
             self.focus = Focus::Browse(index);
         }
+    }
+
+    /// A click on a key in the transcript reveals or hides the keys of its message.
+    fn key_click(&mut self, x: u16, y: u16) -> Option<usize> {
+        let area = self.transcript_area?;
+        let (line, _) = self.line_at(x, y)?;
+        if !key_at(self.drawn_text(line)?, (x - area.x) as usize) {
+            return None;
+        }
+        let index = self.entry_at(x, y)?;
+        self.transcript.toggle_keys(index).then_some(index)
     }
 
     /// The byte offset in the box under the mouse; above or below the shown rows it
@@ -314,6 +330,8 @@ impl App {
     }
 
     /// What a selection covers, line by line, without the bars and indents on the left.
+    /// It copies what is drawn, so a key still hidden copies as its dots; see
+    /// `Transcript::text` for the copy rule.
     pub fn selected_text(&self, selection: Selection) -> String {
         selected_lines(
             selection,
@@ -384,6 +402,41 @@ pub fn selected_lines<'a>(
     lines.join("\n")
 }
 
+/// Whether the drawn `text` shows a key at `column`: a hidden one by the dots in its
+/// word, a revealed one by its shape.
+pub fn key_at(text: &str, column: usize) -> bool {
+    let Some(at) = byte_at(text, column) else {
+        return false;
+    };
+    if find_keys(text).iter().any(|key| key.range().contains(&at)) {
+        return true;
+    }
+    let start = text[..at]
+        .char_indices()
+        .rev()
+        .find(|(_, c)| c.is_whitespace())
+        .map_or(0, |(index, c)| index + c.len_utf8());
+    let end = text[at..]
+        .find(char::is_whitespace)
+        .map_or(text.len(), |index| at + index);
+    text[start..end].contains(KEY_DOTS)
+}
+
+/// The byte offset of the grapheme drawn at `column` of `text`.
+fn byte_at(text: &str, column: usize) -> Option<usize> {
+    let (mut drawn, mut offset) = (0, 0);
+    let span = Span::raw(text);
+    for grapheme in span.styled_graphemes(Style::default()) {
+        let width = usize::from(grapheme.symbol.cell_width());
+        if column >= drawn && column < drawn + width {
+            return Some(offset);
+        }
+        drawn += width;
+        offset += grapheme.symbol.len();
+    }
+    None
+}
+
 /// The part of `text` drawn in columns `from..to`; a wide grapheme goes with its first column.
 fn columns(text: &str, from: usize, to: usize) -> String {
     let mut column = 0;
@@ -402,4 +455,24 @@ fn columns(text: &str, from: usize, to: usize) -> String {
 
 pub fn inside(area: Rect, x: u16, y: u16) -> bool {
     x >= area.x && x < area.right() && y >= area.y && y < area.bottom()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::key_at;
+    use dusk_protocol::text::KEY_DOTS;
+    use unicode_width::UnicodeWidthStr;
+
+    #[test]
+    fn a_click_finds_a_key_hidden_or_shown_and_nothing_else() {
+        let hidden = format!("   my key \u{00B7} sk-proj-Abc{KEY_DOTS} ok");
+        // Columns, not bytes: the dot before the key is one column but two bytes.
+        let at = hidden[..hidden.find("sk-").unwrap_or_default()].width();
+        assert!(key_at(&hidden, at + 2));
+        assert!(!key_at(&hidden, 4));
+        assert!(!key_at(&hidden, 500));
+        let shown = "key s\x6b-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 done";
+        assert!(key_at(shown, 10));
+        assert!(!key_at(shown, 1));
+    }
 }

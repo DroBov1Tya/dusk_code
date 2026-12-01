@@ -6,70 +6,96 @@ use crate::{
     state::{AppState, View, state},
     ui::{confirm, run, when},
 };
-use dusk_protocol::project::{ArchivedChat, ArchivedProject};
+use dusk_protocol::project::{ArchiveEffect, ArchivedChat, ArchivedProject};
 use leptos::prelude::*;
 
-/// Archives a chat from its row: it leaves the list at once.
-pub fn archive_chat(id: String) {
+/// `Archived "name"`, with what was stopped when something ran.
+fn archived_note(name: &str, effect: &ArchiveEffect) -> String {
+    match effect.is_empty() {
+        true => format!("Archived {name}. It is in the Archive until you restore it."),
+        false => format!(
+            "Archived {name}; stopped {}. It is in the Archive until you restore it.",
+            effect.words()
+        ),
+    }
+}
+
+/// Whether to go on: yes at once when nothing runs, else the user's answer to what stops.
+fn agreed(name: &str, effect: &ArchiveEffect) -> bool {
+    effect.is_empty()
+        || confirm(&format!(
+            "Archive {name}? This stops {}. Restoring it later does not start them again; \
+             a message you queued is kept unsent.",
+            effect.words()
+        ))
+}
+
+/// Archives a chat from its row, asking first when something runs in it; it leaves the
+/// list once the core has archived it.
+pub fn archive_chat(id: String, title: String) {
     let app = state();
-    app.threads.update(|threads| threads.retain(|t| t.id != id));
-    let gone = id.clone();
+    let name = format!("\"{title}\"");
+    let asked = id.clone();
     run(
-        async move { api::archive_thread(&id, true).await },
-        move |()| {
-            if app.view.get_untracked() == View::Chat(Some(gone.clone())) {
-                app.show(View::Chat(None));
+        async move { api::thread_archive_effect(&asked).await },
+        move |effect| {
+            if !agreed(&name, &effect) {
+                return;
             }
-            app.chats.update(|chats| {
-                chats.remove(&gone);
-            });
-            app.tell("Archived. It is in the Archive until you restore it.");
-            app.refresh();
+            let gone = id.clone();
+            run(
+                async move { api::archive_thread(&id, true).await },
+                move |()| {
+                    app.threads
+                        .update(|threads| threads.retain(|t| t.id != gone));
+                    if app.view.get_untracked() == View::Chat(Some(gone.clone())) {
+                        app.show(View::Chat(None));
+                    }
+                    app.chats.update(|chats| {
+                        chats.remove(&gone);
+                    });
+                    app.tell(archived_note(&name, &effect));
+                    app.refresh();
+                },
+            );
         },
     );
 }
 
-/// Archives a project with its chats; its folder is not touched.
-pub fn archive_project(id: String, then: impl FnOnce() + 'static) {
+/// Archives a project with its chats, asking first when something runs in them; its
+/// folder is not touched.
+pub fn archive_project(id: String, name: String, then: impl FnOnce() + 'static) {
     let app = state();
+    let asked = id.clone();
     run(
-        async move { api::archive_project(&id, true).await },
-        move |()| {
-            app.tell("Project archived with its chats. It is in the Archive until you restore it.");
-            app.refresh();
-            then();
+        async move { api::project_archive_effect(&asked).await },
+        move |effect| {
+            if !agreed(&name, &effect) {
+                return;
+            }
+            run(
+                async move { api::archive_project(&id, true).await },
+                move |()| {
+                    app.tell(archived_note(&name, &effect));
+                    app.refresh();
+                    then();
+                },
+            );
         },
     );
 }
 
+/// Brings a chat back. One shown to read is opened again once the lists say it is back
+/// (`AppState::follow_archive`), so it can be written to.
 fn restore_chat(app: AppState, id: String) {
-    // Dropped, so it is opened again as a chat that can be written to.
-    app.chats.update(|chats| {
-        chats.remove(&id);
-    });
-    let shown = app.view.get_untracked() == View::Chat(Some(id.clone()));
-    let back = id.clone();
     run(
         async move { api::archive_thread(&id, false).await },
-        move |()| {
-            app.refresh();
-            if shown {
-                app.open_chat(back);
-            }
-        },
+        move |()| app.refresh(),
     );
 }
 
+/// Brings a project back with the chats it hid; the one shown to read is opened again.
 fn restore_project(app: AppState, id: String) {
-    // Its chats shown to read are opened again once they are back.
-    let hidden = app.archive.with_untracked(|archive| {
-        (archive.projects.iter())
-            .find(|project| project.project.id == id)
-            .map(|project| project.chats.clone())
-            .unwrap_or_default()
-    });
-    app.chats
-        .update(|chats| chats.retain(|chat, _| !hidden.contains(chat)));
     run(
         async move { api::archive_project(&id, false).await },
         move |()| app.refresh(),
@@ -77,7 +103,10 @@ fn restore_project(app: AppState, id: String) {
 }
 
 fn delete_chat(app: AppState, chat: &ArchivedChat) {
-    let title = chat.title.clone().unwrap_or_else(|| "New chat".into());
+    let title = chat
+        .title
+        .as_deref()
+        .map_or_else(|| "New chat".into(), crate::chat::keys::masked);
     if !confirm(&format!(
         "Delete \"{title}\" for good? Its messages and files are erased. This cannot be undone."
     )) {
@@ -255,7 +284,10 @@ fn chat_row(app: AppState, chat: ArchivedChat) -> impl IntoView {
         dusk_protocol::thread::plural(chat.messages, "message"),
         when(chat.archived_at / 1000)
     );
-    let title = chat.title.clone().unwrap_or_else(|| "New chat".into());
+    let title = chat
+        .title
+        .as_deref()
+        .map_or_else(|| "New chat".into(), crate::chat::keys::masked);
     let (open, restore) = (chat.id.clone(), chat.id.clone());
     view! {
         <div class="row">

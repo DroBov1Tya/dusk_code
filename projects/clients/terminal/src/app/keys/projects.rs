@@ -23,6 +23,10 @@ impl App {
         if view.form.is_some() {
             return form_key(view, key);
         }
+        // A first `x` on a project at work asks; only a second one right after archives.
+        if key.code != KeyCode::Char('x') {
+            view.archiving = None;
+        }
         view.note = None;
         // An archived project restores or is deleted; nothing else is done in it.
         if let Some(project) = view.chosen_archived() {

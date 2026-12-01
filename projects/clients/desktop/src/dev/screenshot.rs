@@ -45,6 +45,7 @@
 //! - `fake=blocks|blocks-working|blocks-wait|blocks-decision`: a chat with a Flow, Checks and
 //!   reply buttons, and a turn at work, waiting for the provider, waiting for the user;
 //! - `fake=diagrams|diagram-KIND`: a chat with a diagram of each kind, or of one kind;
+//! - `fake=keys`: a chat with made-up keys, hidden; `fake=keys-show` shows one (see `dev::keys`);
 //! - `fake=chat|chat-open`: a long chat with folded turns, steps, markdown, a picture, tasks
 //!   and pins (see `dev::polish`); `open=pins|plan|panel|done`: the pins drawer, the plan's rows,
 //!   the composer's panel, the Todo's finished tasks; `fake=todo-short`: its board cut to
@@ -808,6 +809,8 @@ fn act(
         {
             super::polish::state(ws, value, cx)
         }
+        "fake" if value == "keys" => super::keys::fake(ws, cx),
+        "fake" if value == "keys-show" => super::keys::show(ws, cx),
         "fake" if value.starts_with("chat") => super::polish::fake(ws, value, cx),
         "fake" if value.starts_with("goal-") => super::goal::fake(ws, value, cx),
         "fake" if value == "team" || value == "team-ended" => super::team::fake(ws, value, cx),

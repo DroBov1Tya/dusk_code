@@ -1,5 +1,6 @@
 //! What a chat waits on: a tool's request for a yes, and a question the agent asks.
 
+use super::keys::KeyedText;
 use super::shown::{ReplyRow, question_labels};
 use crate::{
     api,
@@ -71,11 +72,11 @@ fn ApprovalCard(request: ApprovalRequest, who: String, thread: String) -> impl I
     };
     view! {
         <div class="approval-body">
-            <div class="approval-text">{request.title(&who)}</div>
+            <div class="approval-text"><KeyedText text=request.title(&who) /></div>
             // A batch lists every step, numbered: the yes covers all of them.
             {(!lines.is_empty()).then(|| view! {
                 <div class="approval-steps">
-                    {lines.into_iter().map(|line| view! { <div>{line}</div> }).collect_view()}
+                    {lines.into_iter().map(|line| view! { <div><KeyedText text=line /></div> }).collect_view()}
                 </div>
             })}
             <div class="approval-actions">
@@ -124,7 +125,7 @@ pub fn AskUser(chat: Chat, id: Option<String>) -> impl IntoView {
             return Some(
                 view! {
                     <div class="question light" role="group" aria-label="Question from the agent">
-                        <div class="question-text">{question.question.clone()}</div>
+                        <div class="question-text"><KeyedText text=question.question.clone() /></div>
                         <ReplyRow labels live=true pick other />
                         <div class="approval-actions">
                             <button class="ghost" on:click=skip>"Skip"</button>
@@ -164,7 +165,7 @@ pub fn AskUser(chat: Chat, id: Option<String>) -> impl IntoView {
         Some(
             view! {
                 <div class="question">
-                    <div class="question-text">{question.question.clone()}</div>
+                    <div class="question-text"><KeyedText text=question.question.clone() /></div>
                     <div class="options">
                         {question.options.iter().enumerate().map(|(at, option)| {
                             let option = option.clone();

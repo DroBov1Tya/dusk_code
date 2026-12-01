@@ -1,7 +1,7 @@
 //! Messages waiting for the turn to end.
 
 use super::InputView;
-use crate::app::{App, QueueButton, QueueHit, paste};
+use crate::app::{App, QueueButton, QueueHit, keys_hidden, paste};
 use crate::ui::thread::{
     theme::{ACCENT, HAIRLINE, NEGATIVE, RAISED, fg, thought},
     wrap,
@@ -33,9 +33,10 @@ impl InputView<'_> {
         let mut lines = Vec::new();
         for (index, text) in self.app.queued.iter().enumerate().skip(skip) {
             let row = area.y + lines.len() as u16;
+            let text = keys_hidden(self.app.status.hide_keys, text);
             let label = format!(
                 "   \u{29D7} {}",
-                labelled(text, paste::label).replace('\n', " ")
+                labelled(&text, paste::label).replace('\n', " ")
             );
             let room = (area.width as usize).saturating_sub(buttons);
             let label = wrap::clip(&label, room);

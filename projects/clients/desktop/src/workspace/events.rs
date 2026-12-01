@@ -166,29 +166,36 @@ impl Workspace {
             cx,
             |client| async move { client.threads().list().await },
             |this, result, cx| match result {
-                Ok(mut threads) => {
-                    threads.retain(|thread| thread.parent_thread_id.is_none());
-                    threads.sort_by_key(|thread| std::cmp::Reverse(thread.active_at));
-                    // A chat the list did not have comes in with a short fade; the
-                    // first list of a start is simply there. One still coming in keeps
-                    // its place here, so a second reading does not cut it short.
-                    let now = std::time::Instant::now();
-                    this.born
-                        .retain(|(_, since)| since.elapsed() < crate::ui::motion::ARRIVE);
-                    if !this.threads.is_empty() {
-                        let known = |id: &str| this.threads.iter().any(|old| old.id == id);
-                        let born: Vec<_> = threads
-                            .iter()
-                            .filter(|thread| !known(&thread.id))
-                            .map(|thread| (thread.id.clone(), now))
-                            .collect();
-                        this.born.extend(born);
-                    }
-                    this.threads = threads;
-                    cx.notify();
-                }
+                Ok(threads) => this.list_threads(threads, cx),
                 Err(error) => this.fail(error, cx),
             },
         );
+    }
+
+    /// Takes the chats as the core lists them now, newest first.
+    pub fn list_threads(
+        &mut self,
+        mut threads: Vec<dusk_protocol::thread::Thread>,
+        cx: &mut Context<Self>,
+    ) {
+        threads.retain(|thread| thread.parent_thread_id.is_none());
+        threads.sort_by_key(|thread| std::cmp::Reverse(thread.active_at));
+        // A chat the list did not have comes in with a short fade; the
+        // first list of a start is simply there. One still coming in keeps
+        // its place here, so a second reading does not cut it short.
+        let now = std::time::Instant::now();
+        self.born
+            .retain(|(_, since)| since.elapsed() < crate::ui::motion::ARRIVE);
+        if !self.threads.is_empty() {
+            let known = |id: &str| self.threads.iter().any(|old| old.id == id);
+            let born: Vec<_> = threads
+                .iter()
+                .filter(|thread| !known(&thread.id))
+                .map(|thread| (thread.id.clone(), now))
+                .collect();
+            self.born.extend(born);
+        }
+        self.threads = threads;
+        cx.notify();
     }
 }

@@ -37,6 +37,10 @@ pub const KEYS: &[(&str, &str)] = &[
     ("Tab", "switch the mode: main, plan, orchestrator, team"),
     ("Shift+Tab", "walk thinking, tools and summaries"),
     ("Enter / Space", "fold or unfold the selected one"),
+    (
+        "v",
+        "on the selected message: show or hide its keys and tokens; a click on one too",
+    ),
     ("Left click", "fold or unfold thinking, tools and summaries"),
     ("Drag", "select text and copy it; Esc clears"),
     (
@@ -54,7 +58,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "Ctrl+L, then",
-        "/ search, r rename, d delete, p pin to the top, a a archive, A the archive, Tab every project's chats",
+        "/ search, r rename, d delete, p pin to the top, x x archive, A the archive, a every project's chats",
     ),
     (
         "Shift+Tab, then",

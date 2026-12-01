@@ -114,6 +114,7 @@ fn thread(request: &Thread) -> Access<'_> {
         }
         Thread::List | Thread::Search { .. } => all(Area::ThreadRead),
         Thread::Messages { thread_id }
+        | Thread::ArchiveEffect { thread_id }
         | Thread::Tasks { thread_id }
         | Thread::SkillChanges { thread_id }
         | Thread::LocalUnsent { thread_id }
@@ -297,6 +298,7 @@ fn project(request: &Project) -> Area {
         | Project::Archive { .. }
         | Project::Unarchive { .. }
         | Project::Archived
+        | Project::ArchiveEffect { .. }
         | Project::Git { .. }
         | Project::Diff { .. }
         | Project::SwitchBranch { .. }

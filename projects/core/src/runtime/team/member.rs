@@ -42,7 +42,7 @@ use crate::{
         Launcher, ThreadEvent,
         model_choice::Choice,
         thread::ChatModel,
-        thread::start::{read_prompt, start_member_thread},
+        thread::start::start_member_thread,
         tiers::{self, Tier},
     },
     state::{
@@ -295,7 +295,7 @@ async fn make(launcher: &Launcher, config: &Config, lead: &str, role: &str) -> R
     let paths = &launcher.paths;
     let agents = &launcher.agents;
     let prompt = if role == GENERAL_AGENT && agents.builtin_general(config) {
-        read_prompt(&paths.main_prompt())?
+        crate::catalog::agents::general_prompt(&paths.modes_dir())?
     } else {
         ensure!(
             agents.get(role).is_some() && config.agent_enabled(role),

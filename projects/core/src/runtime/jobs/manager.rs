@@ -187,6 +187,14 @@ impl JobManager {
             .any(|job| job.owner == thread_id)
     }
 
+    /// How many jobs of the threads `owners` run now.
+    pub async fn count_owned(&self, owners: &[String]) -> usize {
+        let live = self.live.lock().await;
+        (live.values())
+            .filter(|job| owners.contains(&job.owner))
+            .count()
+    }
+
     /// `name` says what the job does; an empty one is made from the command when read.
     pub async fn start(
         self: &Arc<Self>,

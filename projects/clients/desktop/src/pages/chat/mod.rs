@@ -12,6 +12,7 @@ pub mod dictation;
 pub mod dock;
 mod fireflies;
 mod glide;
+pub mod keys;
 pub mod links;
 mod marks;
 mod media;
@@ -36,6 +37,7 @@ use gpui_kit::{
         ActiveTheme, IconName, Sizable,
         button::{Button, ButtonVariants},
     },
+    prelude::FluentBuilder,
     *,
 };
 
@@ -118,9 +120,13 @@ pub fn render(
                 .children(to_bottom(ws, cx))
                 .children(pins::drawer(ws, cx)),
         )
-        .children(dock::plan_strip(ws, window, cx))
-        .children(dock::goal_strip(ws, cx))
-        .child(composer::dock_lane(approval::render(ws, window, cx)))
+        // An archived chat is read: its plan, goal and requests take no answer, and the
+        // bar that restores it stands where the message box was.
+        .when(!ws.reads_archived(), |page| {
+            page.children(dock::plan_strip(ws, window, cx))
+                .children(dock::goal_strip(ws, cx))
+                .child(composer::dock_lane(approval::render(ws, window, cx)))
+        })
         .child(match crate::pages::archive::restore_bar(ws, cx) {
             Some(bar) => bar.into_any_element(),
             None => composer::render(ws, window, cx).into_any_element(),

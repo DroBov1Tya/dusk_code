@@ -42,6 +42,51 @@ pub struct ArchivedChat {
     pub messages: u32,
 }
 
+/// What archiving a chat or a project would stop, for the question a client asks first
+/// and the note it shows after. All zero when nothing runs there.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchiveEffect {
+    /// Turns under way, of the chats and of their agents.
+    pub turns: u32,
+    /// Running teams. Each is ended at once, without its members' hand-overs; their
+    /// tasks at work go back to open.
+    pub teams: u32,
+    /// Background jobs still running.
+    pub jobs: u32,
+}
+
+impl ArchiveEffect {
+    pub fn is_empty(&self) -> bool {
+        self.turns == 0 && self.teams == 0 && self.jobs == 0
+    }
+
+    /// `a running turn, its team and 2 background jobs`; empty when nothing runs.
+    pub fn words(&self) -> String {
+        let mut parts = Vec::new();
+        match self.turns {
+            0 => {}
+            1 => parts.push("a running turn".to_owned()),
+            turns => parts.push(format!("{turns} running turns")),
+        }
+        match self.teams {
+            0 => {}
+            1 => parts.push("a team, at once and without hand-overs".to_owned()),
+            teams => parts.push(format!("{teams} teams, at once and without hand-overs")),
+        }
+        match self.jobs {
+            0 => {}
+            1 => parts.push("a background job".to_owned()),
+            jobs => parts.push(format!("{jobs} background jobs")),
+        }
+        match parts.as_slice() {
+            [] => String::new(),
+            [one] => one.clone(),
+            [first @ .., last] => format!("{} and {last}", first.join(", ")),
+        }
+    }
+}
+
 impl Archive {
     /// Every chat it hides, one by one or with its project.
     pub fn hides(&self, thread_id: &str) -> bool {

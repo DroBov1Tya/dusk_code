@@ -93,6 +93,8 @@ pub async fn start_thread(
     mode: &str,
     cwd: &Path,
 ) -> Result<StartedThread> {
+    // A chat in an archived project's folder would be hidden and refuse its first message.
+    state.ensure_folder_not_archived(&project_dir(cwd)).await?;
     let prompt = Modes::new(&paths.modes_dir()).prompt(mode)?;
     let thread_id = Uuid::now_v7().to_string();
     let (folder, workspace) = new_chat_folder(paths)?;
@@ -123,6 +125,10 @@ pub async fn start_fork(
         .load_thread(from)
         .await?
         .context("no such thread to fork")?;
+    // A fork lands in its chat's folder: not while that folder's project is archived.
+    if let Some(project) = &original.project {
+        state.ensure_folder_not_archived(project).await?;
+    }
     let thread_id = Uuid::now_v7().to_string();
     let (folder, workspace) = new_chat_folder(paths)?;
     state.create_thread(&thread_id, source).await?;

@@ -184,6 +184,13 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .md pre { background: var(--panel); padding: 10px 14px; border-radius: 10px; overflow: auto; }
 .md code { background: color-mix(in srgb, var(--fg) 10%, transparent); padding: 1px 5px; border-radius: 5px; }
 .md pre code { background: none; padding: 0; }
+/* A key in a message: hidden as its first characters and dots, an eye beside it. The eye
+   stays inline with the text, so it is small; a long revealed key may break anywhere. */
+.key-text { font-family: var(--mono, ui-monospace, monospace); font-size: .95em; overflow-wrap: anywhere; }
+button.key-eye { display: inline-flex; vertical-align: -2px; padding: 2px; margin-left: 3px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
+button.key-eye:hover { background: var(--raised); color: var(--fg); }
+button.key-eye[aria-pressed="true"] { color: var(--accent); }
+button.key-eye .glyph { width: 14px; height: 14px; }
 .md blockquote { border-left: 3px solid var(--raised); margin-left: 0; padding-left: 12px; color: var(--fg2); }
 .md table { border-collapse: collapse; } .md td, .md th { border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent); padding: 4px 10px; }
 .md a { color: var(--accent); }

@@ -303,13 +303,9 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
                                         .child(format!("{ago} ago")),
                                 ),
                         )
-                        .child(
-                            div()
-                                .meta()
-                                .text_color(muted)
-                                .line_clamp(2)
-                                .child(plain(&exchange.text)),
-                        ),
+                        .child(div().meta().text_color(muted).line_clamp(2).child(
+                            crate::pages::chat::keys::mask(&plain(&exchange.text), cx).into_owned(),
+                        )),
                 ),
         );
     }

@@ -14,6 +14,9 @@ impl Server {
             ProjectRequest::Archive { id } => self.archive_project(id).await?,
             ProjectRequest::Unarchive { id } => self.unarchive_project(id).await?,
             ProjectRequest::Archived => Response::Archive(self.runtime.archive().await?),
+            ProjectRequest::ArchiveEffect { id } => {
+                Response::ArchiveEffect(self.runtime.project_archive_effect(&id).await?)
+            }
             ProjectRequest::Save {
                 id,
                 name,
@@ -33,7 +36,9 @@ impl Server {
             ProjectRequest::Remove { id } => {
                 // Their turns end first, so nothing writes to what is being deleted.
                 let threads = state.project_threads_all(&id).await?;
-                let archived = state.project_archived(&id).await?;
+                // Its chats archived one by one go with it: the archive lists them no more.
+                let archived =
+                    state.project_archived(&id).await? || state.project_holds_archived(&id).await?;
                 for thread in &threads {
                     self.close(thread).await;
                 }

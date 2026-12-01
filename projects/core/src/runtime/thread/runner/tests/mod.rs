@@ -465,6 +465,7 @@ async fn transcript(state: &State) -> Vec<(MessageRole, String)> {
         .collect()
 }
 
+mod archived;
 mod auto_compact;
 mod chant;
 mod chat_model;

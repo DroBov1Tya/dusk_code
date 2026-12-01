@@ -55,6 +55,10 @@ pub struct Status {
     /// Whether clients notify at all.
     pub notifications: bool,
     pub sound_notifications: bool,
+    /// Whether clients draw the keys and tokens found in a chat's text hidden, each
+    /// revealed by a click (`text::find_keys`). Logs hide them whatever this says.
+    #[serde(default = "crate::config::yes")]
+    pub hide_keys: bool,
     pub mcp: Vec<McpStatus>,
     pub mcp_starting: bool,
     pub plugins: Vec<PluginInfo>,

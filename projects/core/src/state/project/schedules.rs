@@ -9,11 +9,15 @@ use crate::state::{State, timestamp_ms};
 pub use dusk_protocol::project::Schedule;
 
 impl State {
-    /// Every schedule, soonest first; the ones that will not run again last.
+    /// Every schedule, soonest first; the ones that will not run again last. Those of an
+    /// archived project are left out: they wait with it, counted on its row in the
+    /// archive, and are listed again when it is back.
     pub async fn list_schedules(&self) -> Result<Vec<Schedule>> {
         sqlx::query(
             "SELECT schedules.*, schedule_models.model FROM schedules
              LEFT JOIN schedule_models ON schedule_models.schedule_id = schedules.id
+             WHERE NOT EXISTS (SELECT 1 FROM projects WHERE projects.id = schedules.project_id
+                AND projects.archived_at IS NOT NULL)
              ORDER BY next_run_at IS NULL, next_run_at, created_at",
         )
         .try_map(schedule_from_row)

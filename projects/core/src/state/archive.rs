@@ -7,7 +7,86 @@ use sqlx::Row;
 
 use super::{State, timestamp_ms};
 
+/// For anything asked of an archived chat that would start work in it: a message, a
+/// retry, a command. The one sentence every such refusal uses.
+pub const ARCHIVED: &str = "this chat is archived; restore it to write to it";
+
+/// For a chat asked for in an archived project's folder.
+pub const IN_ARCHIVED: &str = "this folder's project is archived; restore it to start a chat there";
+
+/// Whether `error` is the refusal of an archived chat, for a caller that words it anew.
+pub fn refused_as_archived(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<crate::client::Shown>())
+        .any(|shown| shown.0 == ARCHIVED)
+}
+
 impl State {
+    /// Refuses, in words any client may read, when the chat `id` belongs to, or that
+    /// chat's project, is archived: nothing archived runs.
+    pub async fn ensure_not_archived(&self, id: &str) -> Result<()> {
+        if self.thread_archived(id).await? {
+            anyhow::bail!(crate::client::Shown::new(ARCHIVED));
+        }
+        Ok(())
+    }
+
+    /// The name of the archived project whose folder is exactly `dir`, when there is one.
+    pub async fn archived_project_at(&self, dir: &str) -> Result<Option<String>> {
+        sqlx::query_scalar("SELECT name FROM projects WHERE dir = ? AND archived_at IS NOT NULL")
+            .bind(dir)
+            .fetch_optional(&self.pool)
+            .await
+            .context("read whether the folder's project is archived")
+    }
+
+    /// Refuses a new chat in an archived project's folder: it would be hidden and
+    /// refuse its first message.
+    pub async fn ensure_folder_not_archived(&self, dir: &str) -> Result<()> {
+        if let Some(name) = self.archived_project_at(dir).await? {
+            // The name is the user's own; a client that is not theirs reads the sentence.
+            return Err(anyhow::Error::new(crate::client::Shown::new(IN_ARCHIVED))
+                .context(format!("project {name}")));
+        }
+        Ok(())
+    }
+
+    /// Clears what waits for `threads`, a chat or a project's chats with their agents,
+    /// so nothing starts a turn in them when they are back. What the user wrote and no
+    /// turn took in is kept as an unsent message of its thread, to send again by hand;
+    /// what jobs, agents and the core itself queued is dropped: the jobs and agents were
+    /// stopped, and their words would only start work nobody asked for. Answers how many
+    /// of the user's messages were kept.
+    pub async fn park_pending(&self, threads: &[String]) -> Result<u64> {
+        if threads.is_empty() {
+            return Ok(0);
+        }
+        let ids = serde_json::to_string(threads).context("list the threads to clear")?;
+        let mut transaction = self.pool.begin().await.context("begin clearing")?;
+        let kept = sqlx::query(
+            "INSERT INTO local_unsent (id, thread_id, content, created_at)
+             SELECT request_uid, thread_id, content, created_at FROM pending_messages
+             WHERE thread_id IN (SELECT value FROM json_each(?1)) AND from_user = 1
+                AND from_thread_id IS NULL AND from_job_id IS NULL
+             ORDER BY pending_id",
+        )
+        .bind(&ids)
+        .execute(&mut *transaction)
+        .await
+        .context("keep the user's waiting messages")?
+        .rows_affected();
+        sqlx::query(
+            "DELETE FROM pending_messages WHERE thread_id IN (SELECT value FROM json_each(?1))",
+        )
+        .bind(&ids)
+        .execute(&mut *transaction)
+        .await
+        .context("clear the waiting messages")?;
+        transaction.commit().await.context("commit clearing")?;
+        Ok(kept)
+    }
+
     /// Puts a chat away; `false` when it was archived already. An agent's thread is never
     /// archived on its own: it goes with its chat.
     pub async fn archive_thread(&self, id: &str) -> Result<bool> {
@@ -25,15 +104,18 @@ impl State {
     /// Brings a chat back; `false` when it was not archived.
     pub async fn unarchive_thread(&self, id: &str) -> Result<bool> {
         self.ensure_chat(id).await?;
-        let done = sqlx::query("UPDATE threads SET archived_at = NULL WHERE id = ?")
-            .bind(id)
-            .execute(&self.pool)
-            .await
-            .context("restore the chat")?;
+        let done = sqlx::query(
+            "UPDATE threads SET archived_at = NULL WHERE id = ? AND archived_at IS NOT NULL",
+        )
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .context("restore the chat")?;
         Ok(done.rows_affected() == 1)
     }
 
-    async fn ensure_chat(&self, id: &str) -> Result<()> {
+    /// Fails for an unknown thread and for an agent's, which is never archived alone.
+    pub async fn ensure_chat(&self, id: &str) -> Result<()> {
         let parent: Option<Option<String>> =
             sqlx::query_scalar("SELECT parent_thread_id FROM threads WHERE id = ?")
                 .bind(id)
@@ -100,6 +182,21 @@ impl State {
                 .await
                 .context("read whether the project is archived")?;
         Ok(archived.flatten().is_some())
+    }
+
+    /// Whether a chat of the project is archived on its own.
+    pub async fn project_holds_archived(&self, id: &str) -> Result<bool> {
+        let held: i64 = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM threads
+                JOIN thread_projects ON thread_projects.thread_id = threads.id
+                JOIN projects ON projects.dir = thread_projects.dir
+                WHERE projects.id = ? AND threads.archived_at IS NOT NULL)",
+        )
+        .bind(id)
+        .fetch_one(&self.pool)
+        .await
+        .context("read whether the project holds archived chats")?;
+        Ok(held != 0)
     }
 
     /// The projects a client lists: those not archived, by name.

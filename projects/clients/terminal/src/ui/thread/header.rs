@@ -8,7 +8,7 @@ use super::{
     },
     wrap,
 };
-use crate::app::{App, MAX_TABS, Strip, TabHit, TabTarget};
+use crate::app::{App, MAX_TABS, Strip, TabHit, TabTarget, keys_hidden};
 use crate::ui::frame::TITLE_SPINNER;
 use crate::ui::layout::{Class, Shape};
 use ratatui::{
@@ -148,7 +148,10 @@ fn counted(frame: &mut Frame, app: &mut App, area: Rect) {
     let used = count_width as usize + 1 + mark.width() + if plus { PLUS as usize } else { 0 };
     let room = (area.width as usize).saturating_sub(used);
     let title = match &app.title {
-        Some(title) => Span::styled(wrap::clip(title, room), bold(TEXT)),
+        Some(title) => Span::styled(
+            wrap::clip(&keys_hidden(app.status.hide_keys, title), room),
+            bold(TEXT),
+        ),
         None => Span::styled(wrap::clip("new thread", room), thought()),
     };
     let mut spans = vec![Span::styled(count, bold(ACCENT))];
@@ -184,7 +187,10 @@ fn title(frame: &mut Frame, app: &mut App, area: Rect) {
         spans.push(Span::styled("temporary \u{00B7} ", thought()));
     }
     let title = match &app.title {
-        Some(title) => Span::styled(wrap::clip(title, room), ratatui::style::Style::new()),
+        Some(title) => Span::styled(
+            wrap::clip(&keys_hidden(app.status.hide_keys, title), room),
+            ratatui::style::Style::new(),
+        ),
         None => Span::styled(wrap::clip("new thread", room), thought()),
     };
     let mut left = room.saturating_sub(title.width());
@@ -258,7 +264,10 @@ fn tabs(frame: &mut Frame, app: &mut App, area: Rect) {
         };
         let room = width.saturating_sub(8);
         let title = match title {
-            Some(title) => Span::styled(wrap::clip(title, room), name),
+            Some(title) => Span::styled(
+                wrap::clip(&keys_hidden(app.status.hide_keys, title), room),
+                name,
+            ),
             None => Span::styled(wrap::clip("new thread", room), name.italic()),
         };
         let pad = room.saturating_sub(title.width());

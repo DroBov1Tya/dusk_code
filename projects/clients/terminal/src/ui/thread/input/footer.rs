@@ -110,13 +110,17 @@ fn doing(app: &App, activity: &Activity) -> (&'static str, ratatui::style::Color
 /// What goes on the card's top edge, and the note for its right end.
 pub(super) fn status(app: &App, brief: bool) -> (Vec<Span<'static>>, String) {
     let doing = match (&app.activity, app.focus) {
-        (Activity::Idle, Focus::Browse(_)) => {
-            let keys = if brief {
-                "enter fold  esc back"
-            } else {
-                "up/down move  enter fold  esc back"
+        (Activity::Idle, Focus::Browse(index)) => {
+            let keys = match app.transcript.has_keys(index) {
+                true => "  v keys",
+                false => "",
             };
-            vec![Span::styled(keys, dim())]
+            // The rule of a small box keeps what acts on the entry.
+            let hint = match brief {
+                true => format!("enter fold{keys}  esc back"),
+                false => format!("up/down move  enter fold{keys}  esc back"),
+            };
+            vec![Span::styled(hint, dim())]
         }
         (Activity::Idle, Focus::Input) => {
             let state = if app.provider_available {

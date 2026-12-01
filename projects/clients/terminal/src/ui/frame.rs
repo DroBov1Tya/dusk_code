@@ -40,7 +40,11 @@ pub fn tab_title(app: &App) -> String {
     } else {
         TITLE_IDLE
     };
-    format!("{mark} {}", app.title.as_deref().unwrap_or("duskcode"))
+    let title = app.title.as_deref().unwrap_or("duskcode");
+    format!(
+        "{mark} {}",
+        crate::app::keys_hidden(app.status.hide_keys, title)
+    )
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
@@ -195,10 +199,11 @@ fn floor(frame: &mut Frame, screen: Rect, app: &App) {
         (format!("{DOT} idle"), dim())
     };
     let title = app.title.as_deref().unwrap_or("new thread");
+    let title = crate::app::keys_hidden(app.status.hide_keys, title);
     let line = Line::from(vec![
         Span::styled(state, style),
         Span::raw(" "),
-        Span::styled(crate::ui::text::format::printable(title), dim()),
+        Span::styled(crate::ui::text::format::printable(&title), dim()),
     ]);
     frame.render_widget(Paragraph::new(line).wrap(Wrap { trim: true }), screen);
 }

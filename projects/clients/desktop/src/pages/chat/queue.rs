@@ -143,7 +143,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
 /// the one the core gives back.
 fn sent_row(ws: &Workspace, index: usize, newest: bool, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
-    let text = ws.pending[index].text.read(cx).value().to_string();
+    // Sent already, so drawn as a sent message is; the draft it came from was not hidden.
+    let text = super::keys::mask(&ws.pending[index].text.read(cx).value(), cx).into_owned();
     let edit = newest.then(|| {
         Button::new(("pending-edit", index))
             .ghost()

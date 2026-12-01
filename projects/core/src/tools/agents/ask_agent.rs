@@ -22,7 +22,7 @@ use crate::{
     catalog::agents::{GENERAL_AGENT, GENERAL_DESCRIPTION},
     catalog::skills,
     config::Effort,
-    runtime::thread::start::{self, display_name, read_prompt, start_agent_thread},
+    runtime::thread::start::{self, display_name, start_agent_thread},
     runtime::{
         Launcher, ThreadEvent,
         tiers::{self, Tier},
@@ -249,7 +249,7 @@ impl AskAgent {
         );
         let paths = &self.launcher.paths;
         let prompt = if builtin {
-            read_prompt(&paths.main_prompt())?
+            crate::catalog::agents::general_prompt(&paths.modes_dir())?
         } else {
             let config = self.launcher.config.current();
             let skills = skills::list(&paths.skills_dir(), &config);
