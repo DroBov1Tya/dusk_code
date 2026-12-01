@@ -177,6 +177,8 @@ fn task_from(
     used: Used,
     place: Option<u32>,
 ) -> Task {
+    // Since the lead last decided on it: what the next hold counts.
+    let (sync_tries, gate_tries) = (task.sync_tries(), task.gate_tries());
     Task {
         task_id: task.task_id,
         description: task.description,
@@ -214,8 +216,8 @@ fn task_from(
                 merge: task.merge,
                 note: task.merge_note,
                 queue: place,
-                sync_attempts: task.sync_attempts,
-                gate_attempts: task.gate_attempts,
+                sync_attempts: sync_tries,
+                gate_attempts: gate_tries,
             })
         }),
     }

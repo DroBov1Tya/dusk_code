@@ -38,7 +38,7 @@ pub use work::{
     PlanError, PlanStatus, PlanTask, TaskEdit, TaskFiles, Unclaimable, WaitsOn, current_wave,
     overlaps, short_task_id, waves,
 };
-pub use work::{QueueStep, SentBack, queued};
+pub use work::{QUEUE_TRIES, QueueStep, SentBack, queued};
 pub use work::{
     TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
     member_summary,

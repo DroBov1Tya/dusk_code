@@ -13,6 +13,9 @@ use super::{
 };
 use crate::state::PlanError;
 
+/// Times the queue sends a task back for the same reason before the lead decides.
+pub const QUEUE_TRIES: u32 = 2;
+
 /// What the queue does with a task, as stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QueueStep {
@@ -75,6 +78,30 @@ impl State {
         )
         .bind(step.name())
         .bind(gate_due)
+        .bind(now)
+        .bind(&task_id)
+        .bind(&root)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        if written == 0 {
+            return Err(refusal(&mut transaction, &root, &task_id, None, PlanStatus::Review).await);
+        }
+        finish(transaction, &root, &task_id).await
+    }
+
+    /// Nothing works on the task in the queue now, as when its team ended while the queue
+    /// had it: it waits there with no step. Only a task that still waits in the queue is
+    /// changed.
+    pub async fn idle_in_queue(&self, thread: &str, task: &str) -> Result<PlanTask, PlanError> {
+        let now = timestamp_ms()?;
+        let mut transaction = self.pool.begin().await?;
+        let root = root_of(&mut transaction, thread).await?;
+        let task_id = locate(&mut transaction, &root, task).await?;
+        let written = sqlx::query(
+            "UPDATE tasks SET queue_step = NULL, updated_at = ?
+             WHERE task_id = ? AND thread_id = ? AND status = 'review' AND waits_on = 'merge'",
+        )
         .bind(now)
         .bind(&task_id)
         .bind(&root)

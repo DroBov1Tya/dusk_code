@@ -40,7 +40,7 @@ pub use plan::{
     TaskEdit, WaitsOn,
 };
 use plan::{decode, select_tasks};
-pub use queue::{QueueStep, SentBack, queued};
+pub use queue::{QUEUE_TRIES, QueueStep, SentBack, queued};
 
 /// What an ID the agent gave turned out to be.
 enum Found {

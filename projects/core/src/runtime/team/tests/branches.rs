@@ -289,6 +289,77 @@ async fn a_conflict_goes_back_to_its_member_and_lands_once_resolved() {
 }
 
 #[tokio::test]
+async fn a_conflict_held_for_the_lead_stays_and_lands_once_its_member_resolves_it() {
+    // Members leave the conflict as it is until the lead sends one back.
+    let resolve = Arc::new(AtomicBool::new(false));
+    let told = resolve.clone();
+    let rig = Rig::new("team_queue_held_conflict", move |asked| {
+        if !asked.lead
+            && asked.result.is_none()
+            && asked.user.contains("left conflicts in src/a.rs")
+            && !told.load(Ordering::SeqCst)
+        {
+            return Out::Say(DONE.into());
+        }
+        writer(asked)
+    })
+    .await;
+    repository(&rig);
+    full_access(&rig).await;
+    let ids = rig
+        .plan(&[isolated("append a"), isolated("append b")])
+        .await;
+    rig.run().await;
+
+    let held_one = || async {
+        for id in &ids {
+            let task = rig.task(id).await;
+            if task.waits_on == Some(WaitsOn::Lead) {
+                return Some(task);
+            }
+        }
+        None
+    };
+    until("held for the lead", || async { held_one().await.is_some() }).await;
+    let held = held_one().await.unwrap();
+    assert_eq!(held.merge, Some(TaskMerge::Conflict), "{}", held.merge_note);
+    assert_eq!(held.sync_attempts, 2);
+    // The conflict and what its member left in it stay in its worktree: nothing undone.
+    let dir = held.worktree.clone().unwrap();
+    git(
+        Path::new(&dir),
+        &["rev-parse", "-q", "--verify", "MERGE_HEAD"],
+    );
+    assert!(
+        std::fs::read_to_string(Path::new(&dir).join("src/a.rs"))
+            .unwrap()
+            .contains("<<<<<<<")
+    );
+
+    // The lead's reject: its member resolves the conflict, and it lands with fresh tries.
+    resolve.store(true, Ordering::SeqCst);
+    rig.state()
+        .rework_task(
+            &rig.lead,
+            &held.task_id,
+            "resolve it",
+            timestamp_ms().unwrap(),
+        )
+        .await
+        .unwrap();
+    rig.pass().await;
+    until("landed", || async { merged(&rig, &held.task_id).await }).await;
+    // Its tries started again with the lead's decision; the count only grows.
+    let landed = rig.task(&held.task_id).await;
+    assert_eq!((landed.sync_attempts, landed.sync_tries()), (3, 0));
+    let trunk = team_branch(&rig).await;
+    assert_eq!(
+        git(&rig.folder, &["show", &format!("{trunk}:src/a.rs")]),
+        "base\na\nb\n"
+    );
+}
+
+#[tokio::test]
 async fn the_gate_runs_again_on_what_the_sync_brought_and_holds_after_two_tries() {
     let rig = Rig::new("team_queue_gate", |asked| {
         if asked.lead {
@@ -438,6 +509,15 @@ async fn a_no_keeps_every_branch_and_a_yes_never_deletes_unmerged_work() {
     rig.run().await;
     let trunk = until_offered(&rig, &ids).await;
     let task_branch = rig.task(&ids[0]).await.branch.unwrap();
+
+    // While the queue lands a task, the team branch may still change: no answer counts.
+    rig.launcher().team.queues.lock().insert(rig.lead.clone());
+    assert!(rig.launcher().team_deliver(&rig.lead, true).await.is_err());
+    rig.launcher().team.queues.lock().remove(&rig.lead);
+    assert_eq!(
+        delivery(&rig).await.map(|asked| asked.state),
+        Some(DeliveryState::PendingApproval)
+    );
 
     rig.launcher().team_deliver(&rig.lead, false).await.unwrap();
     let kept = delivery(&rig).await.unwrap();

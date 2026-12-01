@@ -21,7 +21,7 @@ pub use tasks::{
     PlanError, PlanStatus, PlanTask, Task, TaskEdit, TaskFiles, Unclaimable, WaitsOn, current_wave,
     overlaps, short_task_id, waves,
 };
-pub use tasks::{QueueStep, SentBack, queued};
+pub use tasks::{QUEUE_TRIES, QueueStep, SentBack, queued};
 pub use teams::{
     TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
     member_summary,

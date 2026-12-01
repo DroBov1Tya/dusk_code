@@ -36,7 +36,7 @@ pub use thread::{
     PlanError, PlanStatus, PlanTask, TaskEdit, TaskFiles, Unclaimable, WaitsOn, current_wave,
     overlaps, waves,
 };
-pub use thread::{QueueStep, SentBack, queued};
+pub use thread::{QUEUE_TRIES, QueueStep, SentBack, queued};
 // The team's store. Its callers are the team's runtime (T1), serving (P1) and recovery
 // (R1); until they land only its tests use these.
 #[allow(unused_imports)]

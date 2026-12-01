@@ -192,7 +192,10 @@ pub struct PlanTask {
     pub queued_at: Option<i64>,
     /// What the merge queue does with it now, or that it went back to its member.
     pub queue_step: Option<QueueStep>,
-    /// Times the queue sent it back to resolve a conflict, and to fix its gate.
+    /// Times the queue sent it back to resolve a conflict, and to fix its gate. Each
+    /// count only grows, as each time names the note its member reads
+    /// (`member::round_uid`); the lead's decision on a held merge moves both on to a
+    /// fresh round (`QUEUE_TRIES`), so `sync_tries` and `gate_tries` start again.
     pub sync_attempts: u32,
     pub gate_attempts: u32,
     /// Its gate must run again on what the queue brought into its branch.
@@ -202,6 +205,16 @@ pub struct PlanTask {
 }
 
 impl PlanTask {
+    /// Times the queue sent it back for a conflict since the lead last decided on it.
+    pub fn sync_tries(&self) -> u32 {
+        self.sync_attempts % (super::queue::QUEUE_TRIES + 1)
+    }
+
+    /// Times the queue sent it back for its gate since the lead last decided on it.
+    pub fn gate_tries(&self) -> u32 {
+        self.gate_attempts % (super::queue::QUEUE_TRIES + 1)
+    }
+
     /// Done, or given up by the lead: the next wave does not wait for it.
     pub fn finished(&self) -> bool {
         self.status == PlanStatus::Done || self.skipped

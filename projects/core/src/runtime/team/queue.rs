@@ -33,13 +33,12 @@ use crate::{
     project::git,
     runtime::Launcher,
     state::{
-        GoalCheck, PassedBy, PlanError, PlanTask, QueueStep, SentBack, short_task_id, timestamp_ms,
+        GoalCheck, PassedBy, PlanError, PlanStatus, PlanTask, QUEUE_TRIES, QueueStep, SentBack,
+        WaitsOn, short_task_id, timestamp_ms,
     },
     tools::git::{conflicts, folder, has_markers, listed},
 };
 
-/// Times the queue sends a task back for the same reason before the lead decides.
-const MAX_TRIES: u32 = 2;
 /// The tasks on the other side of a conflict a member is told of.
 const MAX_SIDES: usize = 3;
 
@@ -83,16 +82,44 @@ fn run(
             Ok(outcome) => outcome,
             Err(error) => Outcome::Held(format!("{error:#}")),
         };
-        launcher.team.queues.lock().remove(&lead);
+        // The head counts as worked on until its outcome is written: a pass that came
+        // between would start it a second time, and a delivery would take a team branch
+        // that is about to change.
+        let one = launcher.team.pass.lock().await;
         // A stop of the core cut it off: what it says is no answer.
         if launcher.mailboxes.is_closed() {
+            launcher.team.queues.lock().remove(&lead);
             return;
         }
-        match settle(&launcher, &lead, &task_id, outcome).await {
+        let settled = settle(&launcher, &lead, &task_id, outcome).await;
+        launcher.team.queues.lock().remove(&lead);
+        // A team that ended meanwhile asks again with what it holds now.
+        if settled.is_ok() && ended(&launcher, &lead).await {
+            delivery::offer(&launcher, &lead).await;
+        }
+        drop(one);
+        match settled {
             Ok(()) => launcher.team_changed(&lead).await,
             Err(error) => warn!("merge queue, task {task_id}: {error:#}"),
         }
     })
+}
+
+/// Whether the team of `lead` ran and is over.
+async fn ended(launcher: &Launcher, lead: &str) -> bool {
+    match launcher.state.team_run(lead).await {
+        Ok(run) => run.is_some_and(|run| run.status != TeamStatus::Running),
+        Err(error) => {
+            warn!("team of thread {lead}: {error:#}");
+            false
+        }
+    }
+}
+
+/// Whether the queue of `lead` works on its head now. Read under the pass lock, which
+/// the worker holds until the head's outcome is written.
+pub(super) fn busy(launcher: &Launcher, lead: &str) -> bool {
+    launcher.team.queues.lock().contains(lead)
 }
 
 /// The steps the module's doc names, up to the outcome.
@@ -122,6 +149,16 @@ pub(super) async fn land(launcher: &Launcher, lead: &str, task_id: &str) -> Resu
         .await
         .context("the worktree is no repository")?
         .top;
+    // Its member may have switched branches or detached HEAD there: a commit or a sync
+    // would then go to the wrong place.
+    let checked_out = git::repository(dir).await.and_then(|repo| repo.branch);
+    if checked_out.as_deref() != Some(record.branch.as_str()) {
+        return Ok(Outcome::Held(format!(
+            "its worktree has {} checked out, not its branch {}",
+            checked_out.as_deref().unwrap_or("a detached HEAD"),
+            record.branch
+        )));
+    }
     let mut gate_due = task.queue_gate;
     step(launcher, lead, task_id, QueueStep::Syncing, gate_due).await?;
     // 1. The member's work, committed; a conflict it was to resolve must be resolved.
@@ -149,12 +186,14 @@ pub(super) async fn land(launcher: &Launcher, lead: &str, task_id: &str) -> Resu
     }
     // 2. The team branch's tip into the task's branch, in its worktree.
     if behind > 0 {
+        // Written before the merge: a stop right after it finds nothing behind, and the
+        // gate must still run on what came in.
+        gate_due = true;
+        step(launcher, lead, task_id, QueueStep::Syncing, gate_due).await?;
         let synced = git::merge(&folder(&top), &trunk.name).await?;
         if !synced.conflicts.is_empty() {
             return Ok(Outcome::Conflict(synced.conflicts));
         }
-        gate_due = true;
-        step(launcher, lead, task_id, QueueStep::Syncing, gate_due).await?;
     }
     // 3. Its gate, on what came in.
     if gate_due && let Some(GoalCheck::Command { command }) = &task.gate {
@@ -227,12 +266,15 @@ pub(super) fn named_task<'a>(subject: &str, plan: &'a [PlanTask]) -> Option<&'a 
 }
 
 /// What the outcome does to the head. Only a task that still waits in the queue is
-/// moved: the lead may have failed it meanwhile.
+/// moved: the lead may have failed it meanwhile. The caller holds the pass lock.
 async fn settle(launcher: &Launcher, lead: &str, task_id: &str, outcome: Outcome) -> Result<()> {
     let state = &launcher.state;
-    let _one = launcher.team.pass.lock().await;
     let task = state.plan_task(lead, task_id).await?;
-    let held = match outcome {
+    if task.status != PlanStatus::Review || task.waits_on != Some(WaitsOn::Merge) {
+        warn!("task {task_id}: left the merge queue meanwhile; {outcome:?} stands as it is");
+        return Ok(());
+    }
+    let (merge, held) = match outcome {
         Outcome::Merged(how) => {
             let task = match state.pass_task(lead, task_id, PassedBy::Merge).await {
                 Ok(task) => task,
@@ -246,36 +288,33 @@ async fn settle(launcher: &Launcher, lead: &str, task_id: &str, outcome: Outcome
             branch::finish(launcher, lead, &task).await;
             let task = state.plan_task(lead, task_id).await?;
             events::task(launcher, lead, &task).await;
-            // A team that ended meanwhile asks again with what it holds now.
-            if let Some(run) = state.team_run(lead).await?
-                && run.status != TeamStatus::Running
-            {
-                delivery::offer(launcher, lead).await;
-            }
             return Ok(());
         }
-        Outcome::Conflict(files) if task.sync_attempts >= MAX_TRIES => {
-            undo_sync(&task).await;
+        // The conflict stays in its worktree as it is, with whatever its member did on
+        // it: the lead's reject hands it to the member again (`branch::resolve`).
+        Outcome::Conflict(files) if task.sync_tries() >= QUEUE_TRIES => (
+            TaskMerge::Conflict,
             format!(
                 "it conflicted with the team branch {} times; last in {}",
-                task.sync_attempts + 1,
+                task.sync_tries() + 1,
                 listed(&files)
-            )
-        }
+            ),
+        ),
         Outcome::Conflict(files) => {
             let note = conflict_note(launcher, lead, &task, &files).await;
             return back(launcher, lead, task_id, SentBack::Conflict, &note).await;
         }
-        Outcome::GateFailed(note) if task.gate_attempts >= MAX_TRIES => {
-            format!("its gate failed on the team branch: {note}")
-        }
+        Outcome::GateFailed(note) if task.gate_tries() >= QUEUE_TRIES => (
+            TaskMerge::Held,
+            format!("its gate failed on the team branch: {note}"),
+        ),
         Outcome::GateFailed(note) => {
             return back(launcher, lead, task_id, SentBack::Gate, &note).await;
         }
-        Outcome::Held(why) => why,
+        Outcome::Held(why) => (TaskMerge::Held, why),
     };
     let why = clean::note(launcher, lead, &format!("it waits to land: {held}")).await;
-    let task = match state.hold_merge(lead, task_id, TaskMerge::Held, &why).await {
+    let task = match state.hold_merge(lead, task_id, merge, &why).await {
         Ok(task) => task,
         Err(PlanError::Illegal { .. }) => return Ok(()),
         Err(error) => return Err(error.into()),
@@ -301,6 +340,12 @@ async fn back(
         .await?
         .is_some_and(|run| run.status == TeamStatus::Running && run.winding.is_none());
     if !running {
+        // Nothing works on it until the next run: it shows as waiting, not syncing.
+        match state.idle_in_queue(lead, task_id).await {
+            Ok(task) => events::task(launcher, lead, &task).await,
+            Err(PlanError::Illegal { .. }) => {}
+            Err(error) => return Err(error.into()),
+        }
         return Ok(());
     }
     // A build prints what it was given: tokens, URLs with a password.
@@ -316,23 +361,6 @@ async fn back(
     info!("task {task_id}: back to its member from the merge queue ({why:?})");
     events::task(launcher, lead, &task).await;
     Ok(())
-}
-
-/// A conflicted sync the lead now decides on is undone in the task's worktree, so the
-/// worktree holds the member's own work again; the member's commits stay on its branch.
-async fn undo_sync(task: &PlanTask) {
-    let Some(dir) = task.worktree.as_deref().map(Path::new) else {
-        return;
-    };
-    if !git::merging(dir).await {
-        return;
-    }
-    if let Err(error) = git::abort_merge(&folder(dir)).await {
-        warn!(
-            "task {}: the conflicted sync stays: {error:#}",
-            task.task_id
-        );
-    }
 }
 
 /// What a member sent back to resolve a conflict reads: the files, and what the tasks

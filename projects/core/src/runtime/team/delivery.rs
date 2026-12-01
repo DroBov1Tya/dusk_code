@@ -1,6 +1,7 @@
 //! The one question at the end of a team with a team branch: take it into the user's
 //! branch, or keep it. Asked when the team ends, done or stopped (`offer`); answered by
-//! the user from a client (`Launcher::team_deliver`).
+//! the user from a client (`Launcher::team_deliver`). Neither runs while the merge queue
+//! lands a task: the worker asks again once it is done.
 //!
 //! A yes merges the team branch into the user's checkout, the one git call there that
 //! changes it: a fast-forward when the user's branch has nothing new, else a merge
@@ -43,6 +44,15 @@ async fn ask(launcher: &Launcher, lead: &str) -> Result<String> {
     let Some(row) = integration::current(launcher, lead).await? else {
         return Ok(String::new());
     };
+    // The head the queue lands now may still change the team branch: the worker asks
+    // once its outcome is written (`queue::run`).
+    if queue::busy(launcher, lead) {
+        return Ok(format!(
+            " The merge queue still lands a task on the team branch {}; the user is asked \
+             once it is done.",
+            row.name
+        ));
+    }
     let team = dispatch::folder(launcher, lead).await?;
     let plan = state.plan(lead).await?;
     let unmerged = unmerged_branches(&plan);
@@ -107,6 +117,11 @@ impl Launcher {
         ensure!(
             run.status != TeamStatus::Running,
             "the team still runs; it asks once it is over"
+        );
+        // The worker holds the pass lock from its outcome until it asks again.
+        ensure!(
+            !queue::busy(self, lead),
+            "the merge queue is still landing a task; the team asks again once it is done"
         );
         let row = run
             .branch

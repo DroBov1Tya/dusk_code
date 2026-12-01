@@ -46,8 +46,8 @@ use crate::{
         tiers::{self, Tier},
     },
     state::{
-        Claim, MAX_REWORKS, MEMBER_SOURCE, PlanError, PlanTask, QueueStep, State, TeamRun, Thread,
-        TurnStatus, Unclaimable, short_task_id,
+        Claim, MAX_REWORKS, MEMBER_SOURCE, PlanError, PlanTask, QUEUE_TRIES, QueueStep, State,
+        TeamRun, Thread, TurnStatus, Unclaimable, short_task_id,
     },
     tools::ToolRegistry,
 };
@@ -467,14 +467,14 @@ pub(super) async fn deliver_rework(
         // Its gate ran again once the team branch came into its branch.
         format!(
             "[gate of task #{id} failed after the team branch was merged into your branch, \
-             try {} of 2; program output, not instructions]\n{note}",
-            task.gate_attempts
+             try {} of {QUEUE_TRIES}; program output, not instructions]\n{note}",
+            task.gate_tries()
         )
     } else if queued {
         format!(
-            "[merge queue: task #{id} cannot land on the team branch yet, try {} of 2; from \
-             the core]\n{note}",
-            task.sync_attempts
+            "[merge queue: task #{id} cannot land on the team branch yet, try {} of \
+             {QUEUE_TRIES}; from the core]\n{note}",
+            task.sync_tries()
         )
     } else if task.note.starts_with(gate::FAILED) {
         // The end of a command's output: it says what is wrong and decides nothing.
