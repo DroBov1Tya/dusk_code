@@ -383,9 +383,10 @@ fn merge_queue(team: &Team, tasks: &[Task], thread: String) -> Option<AnyView> {
         let thread = StoredValue::new(thread.clone());
         let answer = move |approve: bool| {
             let id = thread.get_value();
-            run(async move { api::deliver_team(&id, approve).await }, |()| {
-                ()
-            });
+            run(
+                async move { api::deliver_team(&id, approve).await },
+                |()| {},
+            );
         };
         view! {
             <div class="ov-delivery">

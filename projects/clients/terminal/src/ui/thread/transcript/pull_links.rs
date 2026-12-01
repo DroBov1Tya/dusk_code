@@ -145,7 +145,9 @@ fn chips<'a>(text: &'a str, known: &[Known]) -> Cow<'a, str> {
 fn code_spans(line: &str) -> Vec<std::ops::Range<usize>> {
     let ticks: Vec<usize> = line.match_indices('`').map(|(at, _)| at).collect();
     ticks
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| pair[0]..pair[1] + 1)
         .collect()
 }
