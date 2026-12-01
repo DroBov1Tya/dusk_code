@@ -24,7 +24,7 @@ use gpui_kit::{
 
 use super::model_bar::{picker_hint, picker_panel};
 use crate::{
-    ui::{Type, widgets},
+    ui::{Type, motion, widgets},
     workspace::{Picker, Workspace},
 };
 
@@ -35,11 +35,12 @@ pub const ROW: f32 = 36.;
 
 pub fn render(
     ws: &Workspace,
-    picker: Picker,
+    shown: &motion::Shown<Picker>,
     effort: &str,
     window: &Window,
     cx: &mut Context<Workspace>,
 ) -> Div {
+    let picker = shown.value;
     let viewport = window.viewport_size();
     let current = ws.chat_model().unwrap_or_default();
     let provider = current.split('/').next().unwrap_or_default();
@@ -174,15 +175,18 @@ pub fn render(
         anchored()
             .anchor(Anchor::BottomRight)
             .snap_to_window_with_margin(Edges::all(px(8.)))
-            .child(crate::ui::widgets::appear(
-                "model-menu-open",
-                popup.on_mouse_down_out(cx.listener(|ws, _, window, cx| {
-                    ws.picker = None;
-                    ws.picker_closed = Some(std::time::Instant::now());
-                    // Typing goes on in the message, not in the hidden search.
-                    ws.leave_models_search_after_click(window, cx);
-                    cx.notify();
-                })),
+            .child(shown.dress(
+                // Closed and leaving, it hears no click: one beside it is not its own.
+                popup.when(!shown.leaving, |popup| {
+                    popup.on_mouse_down_out(cx.listener(|ws, _, window, cx| {
+                        ws.picker = None;
+                        ws.picker_closed = Some(std::time::Instant::now());
+                        // Typing goes on in the message, not in the hidden search.
+                        ws.leave_models_search_after_click(window, cx);
+                        cx.notify();
+                    }))
+                }),
+                motion::RISE,
             )),
     )
 }

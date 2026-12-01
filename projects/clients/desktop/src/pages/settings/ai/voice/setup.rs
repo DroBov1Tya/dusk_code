@@ -94,7 +94,7 @@ impl Workspace {
     pub fn open_voice_setup(&mut self, cx: &mut Context<Self>) {
         use crate::{pages::settings::SettingsPage, workspace::Center};
 
-        self.modal = None;
+        self.drop_modal();
         self.center = Center::Settings;
         self.settings_page = SettingsPage::Voice;
         self.load_voice(cx);

@@ -46,7 +46,7 @@ pub fn confirm_remove_all(cx: &mut Context<Workspace>) -> Div {
 
 impl Workspace {
     fn remove_all_providers(&mut self, cx: &mut Context<Self>) {
-        self.modal = None;
+        self.drop_modal();
         self.core.call(
             cx,
             |client| async move { client.settings().remove_all_providers().await },

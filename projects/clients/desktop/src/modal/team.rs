@@ -165,7 +165,7 @@ impl Workspace {
             |ws, result, cx| {
                 match result {
                     Ok(()) => {
-                        ws.modal = None;
+                        ws.drop_modal();
                         ws.load_overview(cx);
                     }
                     // The setting may allow fewer than the protocol's most: the core says so.

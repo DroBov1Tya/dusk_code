@@ -217,7 +217,7 @@ pub fn confirm(confirm: &GitConfirm, cx: &mut Context<Workspace>) -> Div {
                         .danger()
                         .label(yes)
                         .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.modal = None;
+                            ws.drop_modal();
                             ws.run_git(request.clone(), cx);
                         })),
                 ),

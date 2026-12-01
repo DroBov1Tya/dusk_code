@@ -11,6 +11,7 @@ pub mod composer;
 pub mod dictation;
 pub mod dock;
 mod fireflies;
+mod glide;
 pub mod links;
 mod marks;
 mod media;
@@ -40,11 +41,14 @@ use gpui_kit::{
 
 use crate::{ui::Type, workspace::Workspace};
 
+pub use glide::Glide;
+
 pub fn render(
     ws: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Stateful<Div> {
+    glide::step(ws, window, cx);
     composer::show_draft(ws, window, cx);
     composer::show_suggestion(ws, window, cx);
     code::show(ws.shown.as_ref(), cx);
@@ -146,11 +150,7 @@ fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     .rounded(gpui_kit::component::button::ButtonRounded::Size(px(999.)))
                     .icon(IconName::ArrowDown)
                     .tooltip("To the newest message")
-                    .on_click(cx.listener(|ws, _, _, cx| {
-                        ws.list.scroll_to_end();
-                        ws.list.set_follow_mode(FollowMode::Tail);
-                        cx.notify();
-                    })),
+                    .on_click(cx.listener(|ws, _, _, cx| ws.glide_to_end(cx))),
             ),
     )
 }

@@ -72,7 +72,7 @@ impl Workspace {
     pub fn close_plugin_part(&mut self, key: Key, cx: &mut Context<Self>) {
         self.drop_plugin_part(&key);
         if matches!(&self.modal, Some(Modal::Plugin(shown)) if *shown == key) {
-            self.modal = None;
+            self.drop_modal();
         }
         cx.notify();
         self.core.call(
@@ -308,7 +308,7 @@ impl Workspace {
             && !listed(key)
         {
             gone.push(key.clone());
-            self.modal = None;
+            self.drop_modal();
         }
         for key in &gone {
             self.drop_plugin_part(key);

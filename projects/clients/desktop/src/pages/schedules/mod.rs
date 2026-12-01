@@ -216,7 +216,7 @@ impl Workspace {
                 let saved = result.is_ok();
                 ws.show_schedules(result, cx);
                 if saved && matches!(ws.modal, Some(crate::modal::Modal::Schedule(_))) {
-                    ws.modal = None;
+                    ws.drop_modal();
                 }
             },
         );

@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use crate::{
-    ui::{Type, widgets},
+    ui::{Type, motion, widgets},
     workspace::Workspace,
 };
 
@@ -25,8 +25,19 @@ pub enum Flyout {
 }
 
 /// The panel, when one is up; drawn over the work, beside the rail.
-pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Option<Deferred> {
-    let kind = ws.flyout?;
+pub fn render(
+    ws: &mut Workspace,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Option<Deferred> {
+    // Closed, it stays a moment to fade; see `linger`.
+    let lengths = (motion::OPEN, motion::CLOSE);
+    let shown = motion::linger("flyout-shown", ws.flyout, lengths, window, cx)?;
+    let kind = shown.value;
+    // The sidebar itself came in its place: its rows are not drawn twice.
+    if shown.leaving && kind == Flyout::Chats && !(ws.left_hidden || ws.quiet) {
+        return None;
+    }
     let body = match kind {
         Flyout::Chats => crate::columns::sidebar::render(ws, cx),
         Flyout::Schedules => schedules(ws, cx),
@@ -46,7 +57,7 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Option<Deferre
         .occlude()
         .on_hover(cx.listener(|ws, inside: &bool, _, cx| ws.hover_flyout(None, *inside, cx)))
         .child(body);
-    Some(widgets::on_top(widgets::appear("flyout-fade", panel)))
+    Some(widgets::on_top(shown.dress(panel, motion::RISE)))
 }
 
 /// The timetable at a glance: a way to add a task and the next few.
