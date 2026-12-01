@@ -300,7 +300,7 @@ fn danger_button(p: &Palette) -> [(&'static str, String); 4] {
 
 /// Spreads the palette's few colors over the component library's many.
 fn config(p: &Palette, prefs: &Prefs) -> Value {
-    let hairline = format!("{}14", p.foreground);
+    let hairline = p.hairline();
     let chosen = format!("{}26", p.accent);
     let selected_text = format!("{}{SELECTED_TEXT}", p.accent);
     // A pressed or hovered primary is the accent a little sunk into the page, so the

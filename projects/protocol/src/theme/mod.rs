@@ -11,6 +11,14 @@ pub use color::Rgb;
 /// The theme a new config and an unknown id get.
 pub const DEFAULT: &str = "dusk";
 
+/// The least contrast a hairline keeps against the side columns and the page on either
+/// side of it: seen at a glance, still quiet. Dusk's own themes meet it at the alpha they
+/// shipped with.
+pub const HAIRLINE_CONTRAST: f32 = 1.12;
+
+/// The alpha a hairline starts from: the text colour at about 8%.
+const HAIRLINE_ALPHA: u8 = 0x14;
+
 /// A theme: its palette, in `#rrggbb`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
@@ -91,6 +99,35 @@ impl Theme {
         Rgb::parse(value).unwrap_or_default()
     }
 
+    /// The colour of a hairline, `#rrggbbaa`: the text colour at low alpha, the divider
+    /// between the columns and the page and around cards. Some themes keep the page so
+    /// close to the side columns that the line drawn at 8% melts into the page beside it;
+    /// those get the least alpha that keeps `HAIRLINE_CONTRAST` against both.
+    pub fn hairline(&self) -> String {
+        let (text, page, panel) = (
+            Self::rgb(self.foreground),
+            Self::rgb(self.background),
+            Self::rgb(self.panel),
+        );
+        let seen = |alpha: u8| {
+            let amount = f32::from(alpha) / 255.;
+            let (on_panel, on_page) = (panel.mix(text, amount), page.mix(text, amount));
+            [
+                on_panel.contrast(panel),
+                on_panel.contrast(page),
+                on_page.contrast(page),
+            ]
+            .iter()
+            .all(|ratio| *ratio >= HAIRLINE_CONTRAST)
+        };
+        // A theme no alpha up to a quarter can serve keeps the quarter; the test of the
+        // catalogue makes sure none needs it.
+        let alpha = (HAIRLINE_ALPHA..=0x40)
+            .find(|alpha| seen(*alpha))
+            .unwrap_or(0x40);
+        format!("{}{alpha:02x}", self.foreground)
+    }
+
     /// The few colours a list shows of the theme, from the page to its accents.
     pub fn swatches(&self) -> [&'static str; 5] {
         [
@@ -156,6 +193,38 @@ mod tests {
             assert_eq!(find(id).id, id, "{name}");
         }
         assert_eq!(super::legacy("dusk-light"), None);
+    }
+
+    #[test]
+    fn a_hairline_is_seen_beside_the_columns_and_the_page() {
+        for theme in THEMES {
+            let line = theme.hairline();
+            let alpha = u8::from_str_radix(&line[7..], 16).unwrap();
+            assert!(alpha < 0x40, "{} needs a heavy hairline: {line}", theme.id);
+            let (text, page, panel) = (
+                Theme::rgb(theme.foreground),
+                Theme::rgb(theme.background),
+                Theme::rgb(theme.panel),
+            );
+            let amount = f32::from(alpha) / 255.;
+            let (on_panel, on_page) = (panel.mix(text, amount), page.mix(text, amount));
+            for (ratio, what) in [
+                (on_panel.contrast(panel), "on the column"),
+                (on_panel.contrast(page), "beside the page"),
+                (on_page.contrast(page), "on the page"),
+            ] {
+                assert!(
+                    ratio >= super::HAIRLINE_CONTRAST,
+                    "{} hairline {what}: {ratio:.3}",
+                    theme.id
+                );
+            }
+        }
+        // Dusk's own themes keep the line they shipped with.
+        for id in ["dusk", "dusk-light", "dark", "solar-dusk", "eclipse"] {
+            let theme = find(id);
+            assert_eq!(theme.hairline(), format!("{}14", theme.foreground), "{id}");
+        }
     }
 
     #[test]
