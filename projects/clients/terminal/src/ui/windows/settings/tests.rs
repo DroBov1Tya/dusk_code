@@ -38,6 +38,7 @@ fn render(view: &mut SettingsView, width: u16, height: u16) -> String {
 fn secrets() -> SecretsInfo {
     SecretsInfo {
         keychain: true,
+        in_config: false,
         problem: None,
         entries: vec![
             SecretInfo {

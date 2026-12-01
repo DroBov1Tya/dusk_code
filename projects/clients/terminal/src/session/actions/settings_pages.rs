@@ -303,6 +303,7 @@ pub async fn load_wanted(client: &Client, app: &mut App) {
             let info = client.catalog().secrets().await;
             view.pages.secrets = Some(info.unwrap_or_else(|error| SecretsInfo {
                 keychain: true,
+                in_config: false,
                 problem: Some(format!("{error:#}")),
                 entries: Vec::new(),
             }));

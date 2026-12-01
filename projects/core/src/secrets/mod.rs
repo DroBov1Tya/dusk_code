@@ -45,6 +45,12 @@ pub fn open(paths: &Paths) -> Option<Arc<dyn SecretStore>> {
     Some(memory::for_folder(paths.config_root()))
 }
 
+/// Whether the install of `paths` keeps its keys in its config file by design, never in
+/// a keychain: an install outside the standard folder that did not ask for one.
+pub fn kept_in_config(paths: &Paths) -> bool {
+    keychain::service(paths).is_none()
+}
+
 pub trait SecretStore: Send + Sync {
     fn get(&self, name: &str) -> Result<Option<String>>;
     fn set(&self, name: &str, value: &str) -> Result<()>;

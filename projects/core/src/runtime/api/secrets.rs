@@ -68,6 +68,7 @@ impl Runtime {
         }
         SecretsInfo {
             keychain: store.is_some(),
+            in_config: store.is_none() && crate::secrets::kept_in_config(&self.launcher.paths),
             problem,
             entries,
         }
