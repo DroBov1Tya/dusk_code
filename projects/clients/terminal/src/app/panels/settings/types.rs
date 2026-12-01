@@ -126,6 +126,8 @@ pub enum SwitchKind {
     Saver(dusk_protocol::client::Saver),
     Notifications,
     SoundNotifications,
+    /// Off, the keys found in a chat are drawn as they are.
+    HideKeys,
 }
 
 /// One row of the agent tree, with what is needed to draw the traces to it.

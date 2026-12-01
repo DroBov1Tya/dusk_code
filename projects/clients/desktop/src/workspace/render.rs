@@ -42,6 +42,7 @@ impl Render for Workspace {
         crate::plugins::settle(self, window, cx);
         welcome::settle(self, window, cx);
         super::seen::settle(self, window, cx);
+        crate::pages::chat::keys::follow(self.status.hide_keys, cx);
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let (frame, theme_border) = (rail::color(cx), theme.border);

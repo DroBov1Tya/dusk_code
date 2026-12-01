@@ -1,6 +1,7 @@
 //! The settings view: its rows, selection and the actions a row gives.
 
 use super::editor::{FileEditor, flatten};
+use super::page_keys::HIDE_KEYS_ROW;
 use super::pages::{LineEdit, PageData, Picker};
 use super::types::{
     AgentRow, EditTarget, FileButton, McpRow, SettingCategory, SettingsHit, SwitchKind,
@@ -97,6 +98,8 @@ pub struct SettingsView {
     /// From the status, as `approvals`.
     pub notifications: bool,
     pub sound_notifications: bool,
+    /// Whether the keys found in a chat are drawn hidden; from the status.
+    pub hide_keys: bool,
     /// The mode whose tools are shown.
     pub mode: String,
     pub tools: Vec<ToolInfo>,
@@ -202,6 +205,7 @@ impl SettingsView {
             stable_prefix: settings.stable_prefix,
             notifications: status.notifications,
             sound_notifications: status.sound_notifications,
+            hide_keys: status.hide_keys,
             tools: settings.tools,
             skills: settings.skills,
             mcp: settings.mcp,
@@ -517,6 +521,11 @@ impl SettingsView {
                 (SwitchKind::Approvals(policy), policy.name().into(), false)
             }
             SettingCategory::Access => return None,
+            SettingCategory::Secrets if row == HIDE_KEYS_ROW => (
+                SwitchKind::HideKeys,
+                "hiding keys in chat".into(),
+                self.hide_keys,
+            ),
             SettingCategory::WebAccess
             | SettingCategory::Secrets
             | SettingCategory::AboutMe

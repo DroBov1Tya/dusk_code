@@ -10212,6 +10212,11 @@
             }
           ]
         },
+        "hide_keys": {
+          "default": true,
+          "description": "Whether clients draw the keys and tokens found in a chat's text hidden, each\nrevealed by a click (`text::find_keys`). Logs hide them whatever this says.",
+          "type": "boolean"
+        },
         "idle_screen_minutes": {
           "format": "uint32",
           "minimum": 0,
@@ -10821,6 +10826,11 @@
         {
           "const": "RecordReasoning",
           "description": "Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.",
+          "type": "string"
+        },
+        {
+          "const": "HideKeys",
+          "description": "Whether clients hide the keys and tokens found in a chat's text until clicked.",
           "type": "string"
         },
         {

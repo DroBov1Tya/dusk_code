@@ -12,6 +12,7 @@ pub mod dictation;
 pub mod dock;
 mod fireflies;
 mod glide;
+pub mod keys;
 pub mod links;
 mod marks;
 mod media;

@@ -16,7 +16,7 @@ use gpui_kit::{
 
 use super::Modal;
 use crate::{
-    pages::chat::links,
+    pages::chat::{keys, links},
     ui::{Type, clipboard, widgets},
     workspace::Workspace,
 };
@@ -136,12 +136,12 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
             text, next, more, ..
         } => {
             let id = SharedString::from(format!("source-text-{}", source.source_id));
+            // A file the chat read may hold keys, as an `.env` does: hidden as in the chat.
+            let (drawn, eye) = keys::plain(&id, text, false, cx);
             let shown = match look(&source.name) {
-                Look::Markdown => {
-                    links::markdown(id, text.clone(), links::Links::Web).into_any_element()
-                }
+                Look::Markdown => links::markdown(id, drawn, links::Links::Web).into_any_element(),
                 Look::Code(language) => {
-                    links::markdown(id, fenced(text, language), links::Links::Web)
+                    links::markdown(id, fenced(&drawn, language), links::Links::Web)
                         .into_any_element()
                 }
                 Look::Plain => div()
@@ -153,7 +153,7 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
                     )
                     .small()
                     .whitespace_normal()
-                    .child(text.clone())
+                    .child(drawn)
                     .into_any_element(),
             };
             let rest = next.map(|next| {
@@ -181,6 +181,7 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_col()
                 .gap_3()
+                .children(eye)
                 .child(shown)
                 .children(rest)
                 .into_any_element()

@@ -6,7 +6,8 @@
 use super::lines::{described, indented, manual_context_line, note, right, switch_row};
 use super::{Row, SettingsWindow};
 use crate::app::settings::{
-    AboutRow, LineTarget, PickFor, REMOVE_PROVIDERS_ROW, REMOVE_WORD, SOURCE_FORM_ROWS,
+    AboutRow, HIDE_KEYS_ROW, LineTarget, PickFor, REMOVE_PROVIDERS_ROW, REMOVE_WORD,
+    SOURCE_FORM_ROWS,
 };
 use crate::app::{HitTarget, Input, SettingCategory, SettingsHit};
 use crate::ui::windows::{
@@ -337,8 +338,18 @@ impl SettingsWindow<'_> {
 
     /// Which secrets the keychain holds; never a value.
     pub(super) fn secret_rows(&self, width: usize) -> Vec<Row> {
+        let hide = described(
+            switch_row(
+                vec![Span::raw("  hide keys in chat")],
+                self.view.hide_keys,
+                width,
+            ),
+            "    keys and tokens in messages show as their first characters; v on a selected \
+             message or a click shows them",
+            width,
+        );
         let Some(info) = &self.view.pages.secrets else {
-            return vec![note("  asking the keychain...")];
+            return vec![hide, note("  asking the keychain...")];
         };
         let mut lead = Vec::new();
         if !info.keychain {
@@ -373,7 +384,7 @@ impl SettingsWindow<'_> {
                 row.lines
                     .extend(self.line_box(LineTarget::Secret(secret.name.clone()), width));
                 let about = match (secret.editable, secret.set) {
-                    _ if removing == Some(index) => "    x again clears it",
+                    _ if removing == Some(HIDE_KEYS_ROW + 1 + index) => "    x again clears it",
                     (true, true) => "    enter replaces it, x clears it",
                     (true, false) => "    enter sets it",
                     (false, _) => "    kept with its provider",
@@ -390,6 +401,7 @@ impl SettingsWindow<'_> {
         ));
         let first = rows.remove(0);
         rows.insert(0, headed(first, lead));
+        rows.insert(HIDE_KEYS_ROW, hide);
         self.with_problem(rows, width)
     }
 

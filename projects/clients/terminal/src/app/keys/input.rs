@@ -196,6 +196,8 @@ impl App {
                 self.focus = Focus::Input;
                 None
             }
+            // Reveals or hides the message's keys; on one without, v types on.
+            KeyCode::Char('v') if self.transcript.toggle_keys(selected) => None,
             KeyCode::Char(c) => {
                 self.focus = Focus::Input;
                 self.input.insert(c.encode_utf8(&mut [0; 4]));

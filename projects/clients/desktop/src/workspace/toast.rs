@@ -64,7 +64,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                             .text_color(theme.popover_foreground)
                             .meta()
                             .cursor_pointer()
-                            .child(text.clone())
+                            .child(crate::pages::chat::keys::mask(text, cx).into_owned())
                             .on_click(cx.listener(|ws, _, _, cx| {
                                 ws.toast = None;
                                 cx.notify();

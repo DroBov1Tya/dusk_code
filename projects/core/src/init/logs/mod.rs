@@ -3,7 +3,8 @@
 //! line is plain text: time, level, source and message. `DUSKCODE_LOG` sets what is
 //! written the way `RUST_LOG` does, `info` when unset. A file over `MAX_BYTES` at start
 //! is kept as `.1` and a new one begun. Secrets never reach the logs: the config and
-//! every error that could quote one are redacted before they are logged.
+//! every error that could quote one are redacted before they are logged, and every line
+//! and span goes out with the keys and tokens in it hidden (`mask`).
 //!
 //! With `logging.traces` in the config, the same events and their spans also go to an
 //! OpenTelemetry collector. With `logging.enabled` off, nothing is written or sent; the
@@ -19,6 +20,8 @@ use std::{
     },
 };
 
+mod mask;
+
 use anyhow::{Context, Result, anyhow};
 use opentelemetry::trace::TracerProvider;
 use opentelemetry_otlp::{SpanExporter, WithExportConfig, WithHttpConfig};
@@ -31,6 +34,7 @@ use crate::{
     config::{Config, Traces},
     init::{create_private_dir, files::open_no_follow, paths::Paths},
 };
+use mask::{MaskedExporter, MaskedWriter};
 
 const MAX_BYTES: u64 = 10 * 1024 * 1024;
 const LEVEL_VARIABLE: &str = "DUSKCODE_LOG";
@@ -110,7 +114,7 @@ pub fn init(paths: &Paths, client: &'static str, file: &str, role: LogRole) -> R
         .with(core.map(|core| {
             fmt::layer()
                 .with_ansi(false)
-                .with_writer(Mutex::new(core))
+                .with_writer(Mutex::new(MaskedWriter(core)))
                 .with_filter(filter_fn(move |meta| {
                     enabled() && !is_client(meta.target())
                 }))
@@ -118,7 +122,7 @@ pub fn init(paths: &Paths, client: &'static str, file: &str, role: LogRole) -> R
         .with(
             fmt::layer()
                 .with_ansi(false)
-                .with_writer(Mutex::new(own))
+                .with_writer(Mutex::new(MaskedWriter(own)))
                 .with_filter(filter_fn(move |meta| enabled() && is_client(meta.target()))),
         )
         .with(exported)
@@ -140,7 +144,7 @@ fn tracer_provider(traces: &Traces) -> Result<SdkTracerProvider> {
             .build()
             .map_err(|_| anyhow!("cannot set up the trace exporter"))?;
         Ok(SdkTracerProvider::builder()
-            .with_batch_exporter(exporter)
+            .with_batch_exporter(MaskedExporter(exporter))
             .with_resource(Resource::builder().with_service_name(SERVICE).build())
             .build())
     })

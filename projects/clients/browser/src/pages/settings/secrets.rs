@@ -1,19 +1,30 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
+use super::{Setting, flip};
 use crate::{
     api,
-    ui::{Row, confirm, run},
+    state::state,
+    ui::{Row, Switch, confirm, run},
 };
-use dusk_protocol::client::SettingsRequest;
+use dusk_protocol::client::{SettingsRequest, Switch as Flag};
+use dusk_protocol::config::SettingRow;
 use leptos::prelude::*;
 
-/// Keys and tokens: whether each is set, never its value.
+/// Keys and tokens: whether each is set, never its value; and whether the keys found in
+/// a chat are drawn hidden.
 #[component]
 pub fn Secrets() -> impl IntoView {
     let info = RwSignal::new(None::<dusk_protocol::config::SecretsInfo>);
     let load = move || run(api::secrets(), move |s| info.set(Some(s)));
     load();
+    // The switch is part of the status, which the core sends again when it changes.
+    let status = state().status;
     view! {
+        {move || status.get().map(|s| view! {
+            <Setting row=SettingRow::HideKeys>
+                <Switch on=s.hide_keys change=move |on| flip(Flag::HideKeys, on, || ()) />
+            </Setting>
+        })}
         <p class="muted">"Values are never shown."</p>
         {move || info.get().map(|info| view! {
             {info.problem.clone().map(|p| view! { <p class="bad">{p}</p> })}

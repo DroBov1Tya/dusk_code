@@ -16,7 +16,7 @@ use super::{
     activity::{disclosure, disclosure_icon, fold_foot, long, step_muted},
 };
 use crate::{
-    pages::chat::transcript::Item,
+    pages::chat::{keys, transcript::Item},
     ui::{Type, widgets},
     workspace::Workspace,
 };
@@ -150,7 +150,7 @@ pub fn step(
         .mono_font
         .clone()
         .unwrap_or_else(|| "Menlo".to_owned());
-    let detail = tool.detail.trim().to_owned();
+    let detail = keys::mask(tool.detail.trim(), cx).into_owned();
     // Said as a person would; the tool's own name shows once the step is open.
     let summary = if tool.name == "load_skill" {
         "Skill"
@@ -228,8 +228,12 @@ pub fn step(
             font_size: Some(rems(0.78).into()),
             ..Default::default()
         };
+        // Output still coming may end in a key not yet whole.
+        let growing = tool.state == ToolState::Running;
         let block = |title: &'static str, text: &str| {
             let group = SharedString::from(format!("step-{title}-{shown}-{index}"));
+            let body = SharedString::from(format!("step-body-{title}-{shown}-{index}"));
+            let (drawn, eye) = keys::plain(&body, text, growing, cx);
             div()
                 .group(group.clone())
                 .flex()
@@ -241,6 +245,8 @@ pub fn step(
                         .items_center()
                         .gap_1()
                         .child(div().meta().text_color(muted).child(title))
+                        .children(eye)
+                        // The copy button copies the real text; a selection, what is drawn.
                         .child(widgets::copy(
                             SharedString::from(format!("step-copy-{title}-{shown}-{index}")),
                             &group,
@@ -248,18 +254,12 @@ pub fn step(
                             cx,
                         )),
                 )
-                .child(
-                    div().p_2().rounded_md().bg(surface).child(
-                        // Selectable so part of the command or output can be copied, not
-                        // only the whole through the button. The raw text is shown as is:
-                        // JSON and output, never markdown.
-                        gpui_kit::base::SelectableText::new(
-                            SharedString::from(format!("step-body-{title}-{shown}-{index}")),
-                            text.to_owned(),
-                        )
-                        .text_style(mono_meta.clone()),
-                    ),
-                )
+                .child(div().p_2().rounded_md().bg(surface).child(
+                    // Selectable so part of the command or output can be copied, not
+                    // only the whole through the button. The raw text is shown as is:
+                    // JSON and output, never markdown.
+                    gpui_kit::base::SelectableText::new(body, drawn).text_style(mono_meta.clone()),
+                ))
         };
         let mut details = div()
             .flex()

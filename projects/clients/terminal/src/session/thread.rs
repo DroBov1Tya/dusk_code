@@ -105,7 +105,8 @@ impl OpenThread {
         }
         // The terminal in front shows it already.
         if app.status.notifications && app.focused != Some(true) {
-            let title = app.title.clone().unwrap_or_else(|| "duskcode".to_owned());
+            let title = app.title.as_deref().unwrap_or("duskcode");
+            let title = crate::app::keys_hidden(app.status.hide_keys, title);
             dusk_core::app::notify::show(&title, body);
         }
     }

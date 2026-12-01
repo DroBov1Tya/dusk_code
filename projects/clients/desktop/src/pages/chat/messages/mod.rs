@@ -115,7 +115,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .chats
         .get_mut(&shown)
         .and_then(|chat| chat.take_changed());
-    sync(ws, &shown, &rows, changed_from, fresh);
+    sync(ws, &shown, &rows, changed_from, fresh, cx);
     if let Some(at) = jump {
         ws.jump = None;
         if let Some(item_ix) = at {
@@ -207,10 +207,19 @@ fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
 
 /// Tells the list what changed: a new chat is measured anew; rows that came or changed
 /// at the end, where streaming text grows, are measured again.
-fn sync(ws: &mut Workspace, shown: &str, rows: &[Row], changed_from: Option<usize>, fresh: bool) {
+fn sync(
+    ws: &mut Workspace,
+    shown: &str,
+    rows: &[Row],
+    changed_from: Option<usize>,
+    fresh: bool,
+    cx: &mut App,
+) {
     if ws.list_chat.as_deref() != Some(shown) {
         ws.list_chat = Some(shown.to_owned());
         ws.texts = Texts::default();
+        // Keys shown in a chat are hidden again once another is opened.
+        crate::pages::chat::keys::forget(cx);
         ws.list.reset(rows.len());
         ws.list.set_follow_mode(FollowMode::Tail);
         return;

@@ -261,7 +261,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 } else {
                     "up/down pgup/pgdn scroll  c copy  esc back to the sources"
                 },
-                source::lines(reader, width),
+                source::lines(reader, width, app.status.hide_keys),
                 None,
             )
         }

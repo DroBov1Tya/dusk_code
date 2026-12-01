@@ -24,6 +24,7 @@ use dusk_protocol::{
     tools::{Answered, Card},
 };
 
+#[derive(Clone)]
 pub enum Entry {
     /// A sent message; `open` shows its pasted blocks in full.
     User {
@@ -180,6 +181,10 @@ pub struct Transcript {
     asker: Option<String>,
     /// The shell runs and the messages the core holds; see `transcript::actions`.
     pub own: actions::Own,
+    /// The setting to hide keys is off: entries are drawn as they are.
+    keys_shown: bool,
+    /// Entries whose keys the user revealed; see `transcript::keys`.
+    revealed: HashSet<Key>,
 }
 
 /// The drawn lines of every entry but the last, kept while the width holds, so a frame
@@ -642,6 +647,9 @@ impl Transcript {
     }
 
     /// What the copy button of an entry copies: its whole text, folded or not.
+    /// Copy rule for keys: copying a whole message copies its real text, keys included,
+    /// since the user owns it; a selection copies what is drawn (`Layout::text`), so a
+    /// key still hidden there copies as its dots.
     pub fn text(&self, index: usize) -> Option<String> {
         Some(match self.entries.get(index)? {
             Entry::User { text, .. } => paste::plain(text),
@@ -758,7 +766,9 @@ impl Transcript {
 
     /// The nearest entry before or after `from` that folds or offers something.
     pub fn next_foldable(&self, from: usize, forward: bool) -> Option<usize> {
-        let stops = |index: &usize| self.is_foldable(*index) || self.offers(*index);
+        let stops = |index: &usize| {
+            self.is_foldable(*index) || self.offers(*index) || self.has_keys(*index)
+        };
         if forward {
             (from + 1..self.entries.len()).find(stops)
         } else {
@@ -769,7 +779,7 @@ impl Transcript {
     pub fn last_foldable(&self) -> Option<usize> {
         (0..self.entries.len())
             .rev()
-            .find(|&index| self.is_foldable(index) || self.offers(index))
+            .find(|&index| self.is_foldable(index) || self.offers(index) || self.has_keys(index))
     }
 }
 
@@ -879,7 +889,9 @@ fn plain(c: char) -> bool {
 }
 
 mod actions;
+mod keys;
 #[cfg(test)]
 mod tests;
 
 pub use actions::CommandRun;
+pub use keys::keys_hidden;

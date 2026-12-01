@@ -246,7 +246,10 @@ fn chat_row(ws: &Workspace, chat: &ArchivedChat, cx: &mut Context<Workspace>) ->
         widgets::count(chat.messages as usize, "message"),
         moment(chat.archived_at)
     );
-    let title = chat.title.clone().unwrap_or_else(|| "New chat".to_owned());
+    let title = chat.title.as_deref().map_or_else(
+        || "New chat".to_owned(),
+        |title| crate::pages::chat::keys::mask(title, cx).into_owned(),
+    );
     row(
         ws,
         Entry::Chat(chat.id.clone()),

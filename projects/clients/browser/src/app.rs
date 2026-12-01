@@ -164,7 +164,8 @@ fn Toast() -> impl IntoView {
             <div class="toast" class:good=move || toast.with(|t| t.as_ref().is_some_and(|t| !t.error))
                 role=move || if toast.with(|t| t.as_ref().is_some_and(|t| t.error)) { "alert" } else { "status" }
                 on:click=move |_| toast.set(None)>
-                {move || toast.get().map(|t| t.text).unwrap_or_default()}
+                // An error may quote a message; a toast has no room for an eye.
+                {move || toast.with(|t| t.as_ref().map(|t| crate::chat::keys::masked(&t.text))).unwrap_or_default()}
             </div>
         </Show>
     }

@@ -79,6 +79,8 @@ pub fn verdict(
                     .child(selectable(
                         format!("goal-reason-{shown}-{index}"),
                         &evaluation.reason,
+                        false,
+                        cx,
                     )),
             )
         })

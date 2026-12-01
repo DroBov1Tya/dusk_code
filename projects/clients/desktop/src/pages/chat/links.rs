@@ -38,6 +38,16 @@ pub fn markdown(id: impl Into<ElementId>, text: String, links: Links) -> TextVie
     }
 }
 
+/// Chat text as `markdown` with `Links::Paths`, its keys hidden unless shown under `name`.
+pub fn markdown_keyed(name: &str, text: &str, cx: &App) -> TextView {
+    let source = keyed(name, text, false, false, cx);
+    view(
+        TextView::markdown(SharedString::from(name.to_owned()), source),
+        Links::Paths,
+    )
+    .markdown_extensions(super::pull_link::extensions(false))
+}
+
 /// A view of a state kept apart, set up as `markdown` or, `marked`, as the model's own
 /// answer, its `{{tone: label}}` drawn as labels.
 pub fn kept(state: &Entity<TextViewState>, marked: bool) -> TextView {
@@ -92,7 +102,16 @@ fn is_web(url: &str) -> bool {
 /// label in the prose around them into one too. Fenced code is left alone, and our schemes
 /// are cut from anything the model wrote itself, so only what we made can carry them.
 pub fn linkify(text: &str, marked: bool) -> String {
-    let text = unschemed(text);
+    linkify_clean(&unschemed(text), marked)
+}
+
+/// `linkify` with the keys hidden as `keys::encode` draws them, for the chat's own text.
+pub fn keyed(name: &str, text: &str, marked: bool, growing: bool, cx: &App) -> String {
+    let text = super::keys::encode(name, &unschemed(text), growing, cx);
+    linkify_clean(&text, marked)
+}
+
+fn linkify_clean(text: &str, marked: bool) -> String {
     let prose = |out: &mut String, text: &str| {
         if marked {
             super::marks::encode(out, text);
@@ -132,6 +151,7 @@ pub fn linkify(text: &str, marked: bool) -> String {
 fn unschemed(text: &str) -> String {
     text.replace(FILE_SCHEME, "dusk-file-")
         .replace(super::marks::SCHEME, "dusk-mark-")
+        .replace(super::keys::SCHEME, "dusk-key-")
 }
 
 /// A relative path, with an optional `:line`, in the characters of file names.

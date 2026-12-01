@@ -34,7 +34,11 @@ pub fn tab_title(app: &App) -> String {
     } else {
         TITLE_IDLE
     };
-    format!("{mark} {}", app.title.as_deref().unwrap_or("duskcode"))
+    let title = app.title.as_deref().unwrap_or("duskcode");
+    format!(
+        "{mark} {}",
+        crate::app::keys_hidden(app.status.hide_keys, title)
+    )
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {

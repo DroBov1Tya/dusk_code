@@ -278,7 +278,11 @@ fn figure(
                                 .child(about(agent)),
                         ),
                 )
-                .child(div().small().truncate().child(headline(&agent.task)))
+                .child(
+                    div().small().truncate().child(
+                        crate::pages::chat::keys::mask(&headline(&agent.task), cx).into_owned(),
+                    ),
+                )
                 .child(
                     div()
                         .flex()
@@ -317,11 +321,10 @@ fn figure(
                         ),
                 )
                 .children(progress.and_then(|p| p.said).map(|said| {
-                    div()
-                        .meta()
-                        .text_color(muted)
-                        .truncate()
-                        .child(format!("\u{201C}{said}\u{201D}"))
+                    div().meta().text_color(muted).truncate().child(format!(
+                        "\u{201C}{}\u{201D}",
+                        crate::pages::chat::keys::mask(&said, cx)
+                    ))
                 })),
         )
         // One agent is stopped or put away from its own row; the row itself opens it. One

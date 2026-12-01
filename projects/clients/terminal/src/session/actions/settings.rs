@@ -416,6 +416,7 @@ pub async fn switch(
         SwitchKind::RecordReasoning => Switch::RecordReasoning,
         SwitchKind::Notifications => Switch::Notifications,
         SwitchKind::SoundNotifications => Switch::SoundNotifications,
+        SwitchKind::HideKeys => Switch::HideKeys,
         SwitchKind::Saver(saver) => Switch::Saver(saver),
     };
     match client.settings().switch(switch, on).await {

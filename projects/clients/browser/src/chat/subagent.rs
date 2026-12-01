@@ -27,7 +27,7 @@ pub fn SubagentWindow() -> impl IntoView {
                     <header class="window-head">
                         <div>
                             <h3>{name}</h3>
-                            <div class="muted">{task}</div>
+                            <div class="muted">{super::keys::masked(&task)}</div>
                             {move || parent_chat.with(|c| c.agent_chats.get(&context_id).and_then(|log| log.context_line()))
                                 .map(|context| view! { <div class="agent-context muted">{context}</div> })}
                         </div>

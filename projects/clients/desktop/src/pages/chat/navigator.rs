@@ -80,7 +80,7 @@ pub fn render(
                 Some(crate::pages::chat::transcript::Item::User { text, .. }) => text.as_str(),
                 _ => "",
             };
-            let words = super::messages::label(text);
+            let words = super::keys::mask(&super::messages::label(text), cx).into_owned();
             let preview = if words.is_empty() {
                 "Message".to_owned()
             } else if let Some((end, _)) = words.char_indices().nth(120) {

@@ -55,13 +55,19 @@ impl PullLinks {
     }
 }
 
-/// The text view's plugins with this one: `marked` with the answer's labels too. Built
-/// once, so the views keep their parsed documents across frames.
+/// The text view's plugins with this one and the keys' eyes: `marked` with the answer's
+/// labels too. Built once, so the views keep their parsed documents across frames.
 pub fn extensions(marked: bool) -> MarkdownExtensions {
-    static PLAIN: LazyLock<MarkdownExtensions> =
-        LazyLock::new(|| MarkdownExtensions::default().plugin(PullLink));
-    static MARKED: LazyLock<MarkdownExtensions> =
-        LazyLock::new(|| super::marks::extensions().plugin(PullLink));
+    static PLAIN: LazyLock<MarkdownExtensions> = LazyLock::new(|| {
+        MarkdownExtensions::default()
+            .plugin(PullLink)
+            .plugin(super::keys::KeyChip)
+    });
+    static MARKED: LazyLock<MarkdownExtensions> = LazyLock::new(|| {
+        super::marks::extensions()
+            .plugin(PullLink)
+            .plugin(super::keys::KeyChip)
+    });
     if marked {
         MARKED.clone()
     } else {
