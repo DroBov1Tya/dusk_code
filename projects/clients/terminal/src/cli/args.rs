@@ -9,6 +9,8 @@ pub enum Args {
         thread: Option<String>,
         /// Serve the web client beside the terminal one.
         web: Option<WebOptions>,
+        /// The layout of a small screen whatever the size.
+        compact: bool,
     },
     Remove(RemoveOptions),
     /// One prompt in, the answer out, without the screen.
@@ -67,6 +69,12 @@ pub fn parse_args() -> Args {
                 .long("thread")
                 .value_name("ID")
                 .help("Open a thread instead of starting a new one"),
+        )
+        .arg(
+            Arg::new("compact")
+                .long("compact")
+                .action(clap::ArgAction::SetTrue)
+                .help("Keep the layout of a small screen at any size, for a terminal inside an editor; DUSKCODE_COMPACT=1 does the same"),
         )
         .arg(
             Arg::new("web")
@@ -244,5 +252,7 @@ pub fn parse_args() -> Args {
         state_db: matches.get_one::<PathBuf>("state-db").cloned(),
         thread: matches.get_one::<String>("thread").cloned(),
         web,
+        compact: matches.get_flag("compact")
+            || std::env::var_os("DUSKCODE_COMPACT").is_some_and(|value| !value.is_empty()),
     }
 }
