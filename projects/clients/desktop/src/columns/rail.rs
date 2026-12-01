@@ -239,8 +239,12 @@ fn item(
         .justify_center()
         .rounded_lg()
         .cursor_pointer()
-        .when(active, |item| item.bg(selected))
-        .hover(move |item| item.bg(hover))
+        .child(
+            crate::ui::hover::wash(hover)
+                .chosen(active.then_some(selected))
+                .over_edge()
+                .rounded_lg(),
+        )
         .press(hover, cx)
         .focusable_row(cx)
         .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))

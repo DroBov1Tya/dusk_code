@@ -8,8 +8,20 @@ use gpui_kit::{
 };
 
 /// What `...` on a card offers: the file in the system's file manager, and its path.
-pub fn menu(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> Option<Stateful<Div>> {
-    let (path, at) = ws.audio.menu.clone()?;
+pub fn menu(
+    ws: &Workspace,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Option<Stateful<Div>> {
+    // Closed, it stays a moment to fade; see `linger`.
+    let shown = crate::ui::motion::linger(
+        "audio-menu-shown",
+        ws.audio.menu.clone(),
+        (crate::ui::motion::OPEN, crate::ui::motion::CLOSE),
+        window,
+        cx,
+    )?;
+    let (path, at) = shown.value.clone();
     const HEIGHT: f32 = 84.;
     let room = window.viewport_size().height - at.y;
     let top = if room < px(HEIGHT + 8.) {
@@ -21,47 +33,50 @@ pub fn menu(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> Opt
     let muted = theme.muted_foreground;
     let (reveal, copy) = (path.clone(), path);
     Some(
-        div()
-            .id("audio-menu")
-            .absolute()
-            .left(at.x)
-            .top(top)
-            .occlude()
-            .w(px(200.))
-            .p_1()
-            .flex()
-            .flex_col()
-            .rounded_lg()
-            .elevation(Level::Floating, cx)
-            .child(
-                widgets::menu_item("audio-menu-reveal", cx)
-                    .child(widgets::icon(IconName::FolderOpen, muted))
-                    .child(if cfg!(target_os = "macos") {
-                        "Show in Finder"
-                    } else {
-                        "Show in files"
-                    })
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.audio.menu = None;
-                        cx.reveal_path(&reveal);
-                        cx.notify();
-                    })),
-            )
-            .child(
-                widgets::menu_item("audio-menu-copy", cx)
-                    .child(widgets::icon(IconName::Copy, muted))
-                    .child("Copy path")
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.audio.menu = None;
-                        cx.write_to_clipboard(ClipboardItem::new_string(
-                            copy.display().to_string(),
-                        ));
-                        cx.notify();
-                    })),
-            )
-            .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
-                ws.audio.menu = None;
-                cx.notify();
-            })),
+        shown.dress(
+            div()
+                .id("audio-menu")
+                .absolute()
+                .left(at.x)
+                .top(top)
+                .occlude()
+                .w(px(200.))
+                .p_1()
+                .flex()
+                .flex_col()
+                .rounded_lg()
+                .elevation(Level::Floating, cx)
+                .child(
+                    widgets::menu_item("audio-menu-reveal", cx)
+                        .child(widgets::icon(IconName::FolderOpen, muted))
+                        .child(if cfg!(target_os = "macos") {
+                            "Show in Finder"
+                        } else {
+                            "Show in files"
+                        })
+                        .on_click(cx.listener(move |ws, _, _, cx| {
+                            ws.audio.menu = None;
+                            cx.reveal_path(&reveal);
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    widgets::menu_item("audio-menu-copy", cx)
+                        .child(widgets::icon(IconName::Copy, muted))
+                        .child("Copy path")
+                        .on_click(cx.listener(move |ws, _, _, cx| {
+                            ws.audio.menu = None;
+                            cx.write_to_clipboard(ClipboardItem::new_string(
+                                copy.display().to_string(),
+                            ));
+                            cx.notify();
+                        })),
+                )
+                .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
+                    ws.audio.menu = None;
+                    cx.notify();
+                })),
+            crate::ui::motion::RISE,
+        ),
     )
 }

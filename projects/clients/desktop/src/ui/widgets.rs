@@ -2,11 +2,11 @@
 
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
+use crate::ui::hover::wash;
 use crate::ui::motion;
 use crate::ui::press::Press;
 use gpui_kit::{
     component::{ActiveTheme, Icon},
-    prelude::FluentBuilder,
     *,
 };
 
@@ -20,7 +20,7 @@ pub fn heading(text: impl Into<SharedString>, cx: &App) -> Div {
     caption(text, cx)
 }
 
-/// A row that highlights under the pointer and when `active`.
+/// A row that highlights under the pointer and when `active`; both fills fade (`hover`).
 pub fn row(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
     let (hover, selected) = (theme.list_hover, theme.list_active);
@@ -35,15 +35,18 @@ pub fn row(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
         .h(px(crate::ui::ROW))
         .rounded_lg()
         .cursor_pointer()
-        .when(active, |row| row.bg(selected))
-        .hover(move |row| row.bg(hover))
+        .child(
+            wash(hover)
+                .chosen(active.then_some(selected))
+                .over_edge()
+                .rounded_lg(),
+        )
         .press(selected, cx)
         .focusable_row(cx)
 }
 
 /// A row of a menu or a window over the page. Its pointer color is the accent, as a menu's
-/// own surface is the very color a list's hover would be. Not `row` plus a second `hover`:
-/// a style can be given once.
+/// own surface is the very color a list's hover would be.
 pub fn menu_item(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
     let hover = cx.theme().accent;
     div()
@@ -57,7 +60,7 @@ pub fn menu_item(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
         .h(px(crate::ui::ROW))
         .rounded_lg()
         .cursor_pointer()
-        .hover(move |row| row.bg(hover))
+        .child(wash(hover).over_edge().rounded_lg())
         .press(hover.opacity(0.7), cx)
         .focusable_row(cx)
 }

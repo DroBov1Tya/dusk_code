@@ -91,7 +91,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .h(px(32.))
             .rounded_md()
             .cursor_pointer()
-            .hover(move |row| row.bg(hover))
+            .child(crate::ui::hover::wash(hover).rounded_md())
             .press(hover, cx)
             .child(widgets::icon(chevron, muted))
             .child(widgets::icon(IconName::Folder, muted))

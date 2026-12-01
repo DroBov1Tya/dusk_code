@@ -56,7 +56,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     )
                 })
                 .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.modal = None;
+                    ws.drop_modal();
                     ws.open_chat(&id, cx);
                 })),
         );
@@ -88,7 +88,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .child(found.snippet.clone()),
                 )
                 .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.modal = None;
+                    ws.drop_modal();
                     ws.jump = Some((id.clone(), words.clone()));
                     ws.open_chat(&id, cx);
                 })),

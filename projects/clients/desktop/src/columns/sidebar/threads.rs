@@ -188,12 +188,18 @@ pub fn chat_row(
             }),
         );
     if !fading {
-        return row.into_any_element();
+        return match ws.born.iter().find(|(born, _)| *born == thread.id) {
+            Some((_, since)) => {
+                let born = SharedString::from(format!("{prefix}-born-{}", thread.id));
+                motion::arrive(born, row, *since).into_any_element()
+            }
+            None => row.into_any_element(),
+        };
     }
-    // It leaves: slow at first, then gone, so its last frames do not linger.
+    // It leaves where it stands, fading from the first frame: the delete is answered.
     row.with_animation(
         SharedString::from(format!("{prefix}-fade-{}", thread.id)),
-        motion::once(crate::modal::FADE, motion::ease_in),
+        motion::once(crate::modal::FADE, motion::ease_away),
         |row, delta| row.opacity(1. - delta),
     )
     .into_any_element()

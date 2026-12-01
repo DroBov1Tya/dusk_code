@@ -313,7 +313,7 @@ impl Workspace {
             move |client| async move { client.projects().save(id, name, description, dir).await },
             move |ws, result, cx| match result {
                 Ok(project) => {
-                    ws.modal = None;
+                    ws.drop_modal();
                     ws.project = None;
                     // A new project may sort out of sight: the sidebar shows it.
                     if added {
@@ -364,7 +364,7 @@ impl Workspace {
             move |client| async move { client.projects().remove(&id).await },
             move |ws, result, cx| match result {
                 Ok(()) => {
-                    ws.modal = None;
+                    ws.drop_modal();
                     for chat in &chats {
                         ws.forget_chat(chat, cx);
                     }

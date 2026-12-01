@@ -167,13 +167,13 @@ impl Render for Workspace {
                             .children(right_dock),
                     ),
             )
-            .children(crate::columns::flyout::render(self, cx))
+            .children(crate::columns::flyout::render(self, window, cx))
             .children(modal)
             .children(chat_menu)
             .children(artifact_menu)
             .children(audio_menu)
             .children(plugins_menu)
-            .children(super::toast::render(self, cx))
+            .children(super::toast::render(self, window, cx))
             .children(crate::columns::fog::render(self, window, cx))
             // While the terminal's or the bottom dock's edge is held, the whole window
             // follows the pointer.
