@@ -16,7 +16,7 @@ use crate::app::{
     App, ListRow, ThreadList, keys_hidden, paste,
     thread_list::{Drawn, SEARCH_CHARS},
 };
-use crate::ui::layout::{self, Place, Shape};
+use crate::ui::layout::{self, Class, Place, Shape};
 use crate::ui::windows::{
     markdown,
     theme::{
@@ -115,7 +115,9 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, shape: Shape, app: &App, li
             .map(|spans| Line::from([vec![Span::raw(" ")], spans].concat())),
         );
     }
-    if let Some(thread_id) = list.chosen() {
+    // A short screen keeps its rows for the chats; `y` still copies the UID.
+    let uid_fits = shape.rows >= Class::Regular;
+    if let Some(thread_id) = list.chosen().filter(|_| uid_fits) {
         top.extend(
             wrap::chars(
                 &format!("UID (y copy): {thread_id}"),
