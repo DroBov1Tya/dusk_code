@@ -88,6 +88,7 @@ fn dot(job: &JobInfo, cx: &Context<Workspace>) -> AnyElement {
         dot.looping(std::time::Duration::from_millis(1400), |dot, phase| {
             dot.opacity(0.35 + 0.65 * (phase * std::f32::consts::TAU).cos().abs())
         })
+        .breathing()
         .into_any_element()
     } else {
         dot.into_any_element()

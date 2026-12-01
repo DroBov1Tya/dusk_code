@@ -46,6 +46,7 @@ pub enum SettingRow {
     Mist,
     IdleMinutes,
     Fireflies,
+    ReduceMotion,
     InterfaceSize,
     CodeSize,
     InterfaceFont,
@@ -60,7 +61,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 50] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -100,6 +101,7 @@ impl SettingRow {
         Self::Mist,
         Self::IdleMinutes,
         Self::Fireflies,
+        Self::ReduceMotion,
         Self::InterfaceSize,
         Self::CodeSize,
         Self::InterfaceFont,
@@ -151,6 +153,7 @@ impl SettingRow {
             | Self::Mist
             | Self::IdleMinutes
             | Self::Fireflies
+            | Self::ReduceMotion
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => P::Appearance,
@@ -204,6 +207,7 @@ impl SettingRow {
             Self::Mist => "Mist",
             Self::IdleMinutes => "Idle screen after, minutes",
             Self::Fireflies => "Fireflies",
+            Self::ReduceMotion => "Reduce motion",
             Self::InterfaceSize => "Interface size",
             Self::CodeSize => "Code size",
             Self::InterfaceFont => "Interface font",
@@ -290,6 +294,9 @@ impl SettingRow {
                  never"
             }
             Self::Fireflies => "A light over the message box for each subagent at work",
+            Self::ReduceMotion => {
+                "Rings, lights and transitions stand still; the system's setting does this too"
+            }
             Self::InterfaceSize => "Text in every column",
             Self::CodeSize => "Commands, paths and code",
             Self::InterfaceFont => "The font of the interface",
@@ -360,6 +367,7 @@ impl SettingRow {
             | Self::Sky
             | Self::Mist
             | Self::Fireflies
+            | Self::ReduceMotion
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => return None,

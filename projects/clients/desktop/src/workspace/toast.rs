@@ -34,7 +34,9 @@ impl Workspace {
 /// The note under the header, clear of the message box, while there is one; a click puts
 /// it away.
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
-    let (_, text) = ws.toast.as_ref()?;
+    let (since, text) = ws.toast.as_ref()?;
+    // A new note comes in as a menu does, so it is seen arriving, not just there.
+    let appear = SharedString::from(format!("toast-{since:?}"));
     let theme = cx.theme();
     Some(
         div()
@@ -44,7 +46,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
             .right_0()
             .flex()
             .justify_center()
-            .child(
+            .child(crate::ui::widgets::appear(
+                appear,
                 div()
                     .id("toast")
                     .max_w(px(480.))
@@ -60,6 +63,6 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         ws.toast = None;
                         cx.notify();
                     })),
-            ),
+            )),
     )
 }

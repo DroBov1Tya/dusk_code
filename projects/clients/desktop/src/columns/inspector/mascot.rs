@@ -602,7 +602,7 @@ fn frame(kind: Kind, seed: f32, window: &mut Window, cx: &mut App) -> Pose {
             memory.last = p;
             let moving = !kind.once() || ts < SETTLED || memory.from.is_some();
             if moving && !still {
-                crate::ui::looping::ask_redraw(1, window, cx);
+                crate::ui::looping::ask_frame(window, cx);
             }
             (p, memory)
         })

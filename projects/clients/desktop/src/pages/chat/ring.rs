@@ -44,8 +44,9 @@ fn track(cx: &App) -> Hsla {
 
 /// How full the context is: a ring the size of the marks beside the box, with the share
 /// in its middle; the counts and the cost on hover. Nearly full, it breathes: time to
-/// compact, said before the limit says it.
-pub fn context(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
+/// compact, said before the limit says it. The ring and its number run to a new share
+/// rather than jump; another chat's ring starts where that chat stands.
+pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Stateful<Div> {
     let size = super::composer::SIDE_MARK;
     let muted = cx.theme().muted_foreground;
     let (used, limit) = ws
@@ -57,6 +58,14 @@ pub fn context(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
     } else {
         (used as f32 / limit as f32).min(1.)
     };
+    let key = ws.shown.clone().unwrap_or_default();
+    let share = crate::ui::motion::toward(
+        SharedString::from(format!("context-share-{key}")),
+        share,
+        crate::ui::motion::FOLLOW,
+        window,
+        cx,
+    );
     let mut tip = format!(
         "Context: {} of {} tokens",
         widgets::short(used),
@@ -77,6 +86,7 @@ pub fn context(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
             let breath = (phase * TAU).sin() * 0.5 + 0.5;
             ring.opacity(0.5 + breath * 0.5)
         })
+        .breathing()
         .into_any_element()
     } else {
         ring.into_any_element()
@@ -116,9 +126,16 @@ pub fn plan_used(limits: &RateLimits) -> Option<f32> {
 /// The plan's limits as one small ring, when the provider reported a window of the plan;
 /// under the pointer it opens a card with every window. No ring otherwise: a limit per
 /// minute is a row of the card, not a meter to watch.
-pub fn limits(ws: &Workspace, size: f32, cx: &App) -> Option<AnyElement> {
+pub fn limits(ws: &Workspace, size: f32, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let limits = ws.status.limits.clone()?;
     let used = plan_used(&limits)?;
+    let shown = crate::ui::motion::toward(
+        "plan-limits-share",
+        used,
+        crate::ui::motion::FOLLOW,
+        window,
+        cx,
+    );
     let usage_page = ws.status.chatgpt_model;
     let said = SharedString::from(format!("Plan usage limits: {:.0}% used", used * 100.));
     Some(
@@ -138,7 +155,7 @@ pub fn limits(ws: &Workspace, size: f32, cx: &App) -> Option<AnyElement> {
                     .rounded_md()
                     .child(render(
                         size,
-                        used,
+                        shown,
                         crate::ui::usage::fill((used * 100.).round() as u8, cx),
                         track(cx),
                     )),

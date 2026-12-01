@@ -10,7 +10,7 @@ use gpui_kit::{
     *,
 };
 
-use crate::ui::looping::Loop;
+use crate::ui::{looping::Loop, motion};
 use crate::{
     pages::chat::transcript::Transcript,
     ui::{Type, widgets},
@@ -190,9 +190,10 @@ pub fn chat_row(
     if !fading {
         return row.into_any_element();
     }
+    // It leaves: slow at first, then gone, so its last frames do not linger.
     row.with_animation(
         SharedString::from(format!("{prefix}-fade-{}", thread.id)),
-        Animation::new(crate::modal::FADE).with_easing(ease_out_quint()),
+        motion::once(crate::modal::FADE, motion::ease_in),
         |row, delta| row.opacity(1. - delta),
     )
     .into_any_element()

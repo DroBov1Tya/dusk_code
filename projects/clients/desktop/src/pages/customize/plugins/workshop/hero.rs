@@ -106,9 +106,11 @@ pub fn render(
         cx,
     )
     // Each pick fades in as it comes, so the change is seen without a slide.
-    .with_animation(("hero", index), Animation::new(OPEN), |hero, delta| {
-        hero.opacity(0.35 + 0.65 * delta)
-    })
+    .with_animation(
+        ("hero", index),
+        crate::ui::motion::once(OPEN, crate::ui::motion::ease_out),
+        |hero, delta| hero.opacity(0.35 + 0.65 * delta),
+    )
 }
 
 /// A cover with its panel in one card: side by side 280 high with a hairline between,

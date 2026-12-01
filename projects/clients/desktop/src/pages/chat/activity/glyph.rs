@@ -8,7 +8,10 @@ use std::{
 
 use gpui_kit::*;
 
-use crate::ui::looping::Loop;
+use crate::ui::{
+    looping::Loop,
+    motion::{ease_in_out, ease_out},
+};
 
 pub const SIZE: f32 = 16.;
 const MIDDLE: f32 = SIZE / 2.;
@@ -44,19 +47,6 @@ fn fixed(paint: impl Fn(Point<Pixels>, &mut Window) + 'static) -> impl IntoEleme
         )
         .size_full(),
     )
-}
-
-fn ease_in_out(t: f32) -> f32 {
-    let t = t.clamp(0., 1.);
-    if t < 0.5 {
-        4. * t * t * t
-    } else {
-        1. - (-2. * t + 2.).powi(3) / 2.
-    }
-}
-
-fn ease_out(t: f32) -> f32 {
-    1. - (1. - t.clamp(0., 1.)).powi(3)
 }
 
 fn at(origin: Point<Pixels>, x: f32, y: f32) -> Point<Pixels> {
