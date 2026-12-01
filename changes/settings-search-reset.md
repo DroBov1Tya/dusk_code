@@ -1,2 +1,0 @@
-Added
-Settings have a search above the menu that finds pages and rows by name and description and opens the row it finds. A row whose value differs from the default has a dot and a Reset on hover, and each page can reset its changed settings at once after a confirmation; a reset removes the key from config.yml and leaves providers, secrets and memory alone. In the terminal, `/` searches the settings menu, `/settings <text>` opens the first match, and `/config key=value` sets a key of config.yml after checking it.

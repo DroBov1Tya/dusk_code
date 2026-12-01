@@ -1,2 +1,0 @@
-Added
-The terminal's tabs sit on the top line as in iTerm: each with its number, an activity mark, its chat's name and a close button, a + after them, at most 5; Ctrl+T, Ctrl+W, Ctrl+PgUp/PgDn and middle clicks work them, each tab keeps its own draft, scroll and open window, `t` in the thread list opens a chat in a new tab, and the tabs open again at the next start. The thread list moves to Ctrl+L.

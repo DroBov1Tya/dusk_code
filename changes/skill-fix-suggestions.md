@@ -1,2 +1,0 @@
-Added
-The agent now proposes a fix to a skill when it falls short: after you correct it or state a rule right after a skill was used, or the same error came back while a skill was in use, it suggests a small edit you see as a diff and can undo, once per skill and chat and only after the task. Built-in and store skills get a one-line suggestion instead of an edit. Settings > Memory > Skill fixes turns it off.
