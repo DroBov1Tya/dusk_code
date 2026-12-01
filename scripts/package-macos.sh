@@ -4,10 +4,12 @@
 # The app carries the resources of its version in Contents/Resources, so it runs on a
 # Mac where nothing else was installed. With DUSK_SIGN_IDENTITY set (the name of a code
 # signing certificate in a keychain, see scripts/make-signing-identity.sh) every release is
-# signed by the same certificate, so macOS keeps the permissions and keychain access the
-# user gave an earlier version. Without it the app is signed ad hoc, and macOS treats each
-# version as a new program. Neither is notarized: the first start asks once in Privacy &
-# Security.
+# signed by the same certificate, so macOS keeps the permissions (the microphone) the user
+# gave an earlier version, and the updater takes only a copy signed by it. Without it the
+# app is signed ad hoc, and macOS treats each version as a new program. The keychain is
+# another matter: without an Apple team id it knows a program by the hash of one build, so
+# the keys are kept through /usr/bin/security (projects/core/src/secrets/security_tool.rs).
+# Neither is notarized: the first start asks once in Privacy & Security.
 set -eu
 
 fail() { printf 'package-macos: %s\n' "$1" >&2; exit 1; }

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Makes the certificate releases of the desktop app are signed with, once. It is
 # self-signed: it does not stand for a Developer ID and does not notarize, it only lets
-# every release carry the same signature, so macOS keeps the permissions and keychain
-# access given to an earlier version.
+# every release carry the same signature, so macOS keeps the permissions given to an
+# earlier version and the updater can tell a release from a copy made by someone else.
 #   sh scripts/make-signing-identity.sh <out dir>
 # Writes <out dir>/duskcode-signing.p12 and its password, and prints what to store as the
 # repository secrets MACOS_SIGN_P12 (base64 of the .p12) and MACOS_SIGN_PASSWORD. Keep
