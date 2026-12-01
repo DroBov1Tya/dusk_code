@@ -486,6 +486,7 @@ mod skills;
 mod sources;
 mod stubs;
 mod tail;
+mod thinking;
 mod together;
 mod turns;
 mod waits;

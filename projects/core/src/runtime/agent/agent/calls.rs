@@ -4,7 +4,7 @@ use super::retry::{Bound, MAX_RETRY_DELAY, retry_delay};
 use super::wait::waits_out;
 use super::{Agent, Pace, StepEnd};
 use crate::plugins::{HookEvent, hooks::Outcome};
-use crate::runtime::agent::{Inbox, Stop, generation, repeats};
+use crate::runtime::agent::{Inbox, Stop, generation, repeats, thinking};
 use crate::runtime::{ThreadEvent, model_choice::Choice};
 use crate::state::AgentPhase;
 use crate::{
@@ -103,6 +103,38 @@ pub struct Called {
     pub chanted: Option<usize>,
 }
 
+/// What a running call streamed, told as a token estimate at most every `TELL_EVERY`.
+#[derive(Default)]
+struct Streamed {
+    reasoning: usize,
+    written: usize,
+    told: Option<Instant>,
+}
+
+/// How often a subagent's card hears what its running call streamed.
+const TELL_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
+
+impl Streamed {
+    /// Notes `event`; the estimated reasoning and other written tokens, when due.
+    fn observe(&mut self, event: &ModelEvent, now: Instant) -> Option<(u64, u64)> {
+        match event {
+            ModelEvent::Reasoning(text) => self.reasoning += text.len(),
+            ModelEvent::Text(text) => self.written += text.len(),
+            ModelEvent::ToolArguments { fragment, .. } => self.written += fragment.len(),
+            _ => return None,
+        }
+        if self
+            .told
+            .is_some_and(|told| now.duration_since(told) < TELL_EVERY)
+        {
+            return None;
+        }
+        self.told = Some(now);
+        let tokens = |bytes: usize| bytes.div_ceil(4) as u64;
+        Some((tokens(self.reasoning), tokens(self.written)))
+    }
+}
+
 impl Agent {
     /// Stores a chat's effort the model's refusal put back, and shows it.
     async fn keep_restored_effort(&self, effort: Option<Effort>) -> anyhow::Result<()> {
@@ -144,8 +176,12 @@ impl Agent {
         }
         let limits = self.config.current().limits();
         let idle = std::time::Duration::from_secs(limits.model_timeout_seconds.into());
+        // Reasoning that goes round is read as text is, whether or not this step reads
+        // the text: a call that thinks in a loop never gets to an answer.
+        let reasoning_repeats = limits.text_loops.then_some(limits.text_loop_repeats);
         let started = tokio::time::Instant::now();
         let mut attempt = 1;
+        let mut rethought = false;
         loop {
             let mut output = ModelOutput::default();
             let events = self.events.clone();
@@ -153,9 +189,15 @@ impl Agent {
             let mut chant = chant.map(repeats::Chant::new);
             // Wakes the call below once the text went round, which ends the stream.
             let went_round = tokio::sync::Notify::new();
+            let mut streamed_out = Streamed::default();
             let streamed = async {
-                let generating =
-                    generation::generate(&*choice.provider, request, &mut output, idle, |event| {
+                let generating = generation::generate_reading(
+                    &*choice.provider,
+                    request,
+                    &mut output,
+                    idle,
+                    reasoning_repeats,
+                    |event| {
                         if let Some(tokens_per_sec) = meter.observe(event, Instant::now()) {
                             self.emit(ThreadEvent::OutputRate {
                                 tokens_per_sec,
@@ -163,12 +205,19 @@ impl Agent {
                             });
                         }
                         let _ = events.send(ThreadEvent::Model(event.clone()));
+                        if self.depth > 0
+                            && let Some((reasoning, written)) =
+                                streamed_out.observe(event, Instant::now())
+                        {
+                            self.report_streamed(reasoning, written);
+                        }
                         if let (Some(chant), ModelEvent::Text(text)) = (chant.as_mut(), event)
                             && chant.push(text)
                         {
                             went_round.notify_one();
                         }
-                    });
+                    },
+                );
                 tokio::select! {
                     generated = generating => generated,
                     () = went_round.notified() => Err(anyhow!("the model's text went round")),
@@ -182,7 +231,45 @@ impl Agent {
                     window_ms: crate::runtime::agent::rate::WINDOW.as_millis() as u64,
                 });
             }
+            // The estimate goes once the call ends; the provider's count replaces it.
+            if streamed_out.told.is_some() && output.usage.is_none() {
+                self.report_streamed(0, 0);
+            }
             self.note_health(&choice.provider_name, &output, &generated);
+            let cut = match &generated {
+                Ok(Err(error)) if !output.answered() => thinking::overthought(error).copied(),
+                _ => None,
+            };
+            if let Some(cut) = cut {
+                warn!(
+                    model = request.model,
+                    attempt,
+                    cause = ?cut.cause,
+                    elapsed_ms = u64::try_from(cut.elapsed.as_millis()).unwrap_or(u64::MAX),
+                    reasoning_chars = cut.chars,
+                    effort = request.effort.map(Effort::name),
+                    "thread {}: model call cut while it thought",
+                    self.thread_id
+                );
+            }
+            // Thinking without end is tried again once, a level lower where an effort
+            // was asked for: the same request often thinks its way out the second time.
+            if let Some(cut) = cut
+                && !rethought
+                && limits.max_attempts > 1
+            {
+                rethought = true;
+                request.effort = request.effort.map(thinking::lower);
+                self.emit(ThreadEvent::Retrying {
+                    attempt,
+                    error: cut.to_string(),
+                    kind: crate::providers::ProviderErrorKind::TimedOut,
+                    wait_ms: 0,
+                    max_attempts: Some(attempt + 1),
+                });
+                attempt += 1;
+                continue;
+            }
             if request.effort == Some(Effort::Off)
                 && let Ok(Err(error)) = &mut generated
                 && is_unsupported_effort(error)
