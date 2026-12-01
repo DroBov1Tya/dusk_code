@@ -62,7 +62,7 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 - The terminal's /schedules panel makes (`n`) and edits (`e`) a scheduled task in any project with the desktop's repeat choices, and at start a report lists the tasks that ran while you were away, each opening its chat, until `g` says got it.
 
-- The terminal settings have an About me page: the @me profile's files with their send switches, and the snippets, opened or deleted from the list.
+- The terminal settings have an About me page: the `@me` profile's files with their send switches, and the snippets, opened or deleted from the list.
 
 - The terminal settings show Auto mode's arbiter under the approval modes: its model, and its review prompt in an editor with Ctrl+D back to the built-in one.
 
