@@ -57,6 +57,9 @@ impl ThreadInput {
 
     async fn deliver(&self, text: String, input: Input) -> Result<()> {
         ensure!(!self.inputs.is_closed(), "thread has ended");
+        // Every way a message reaches a chat ends here: a client, the timetable, a
+        // platform plugin. Nothing archived runs, so nothing is queued for it.
+        self.state.ensure_not_archived(&self.thread_id).await?;
         self.model.ensure_fits(&text, &self.config.current())?;
         // The answer to a restart's question needs no model: "Stop" must work without one.
         if self.model.current().is_none() && !self.decides(&text) {

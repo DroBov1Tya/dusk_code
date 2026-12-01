@@ -211,6 +211,19 @@ impl Threads<'_> {
         .await
     }
 
+    /// What archiving the chat would stop: its turn, its team, its jobs.
+    pub async fn archive_effect(
+        &self,
+        thread_id: &str,
+    ) -> Result<dusk_protocol::project::ArchiveEffect> {
+        let thread_id = thread_id.to_owned();
+        let request = Request::Thread(ThreadRequest::ArchiveEffect { thread_id });
+        match self.0.call(request).await? {
+            Response::ArchiveEffect(effect) => Ok(effect),
+            other => Err(unexpected(other)),
+        }
+    }
+
     /// Erases the chat for good: its records, its agents' threads and its folder.
     pub async fn delete(&self, thread_id: &str) -> Result<()> {
         let thread_id = thread_id.to_owned();

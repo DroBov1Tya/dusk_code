@@ -33,6 +33,10 @@ pub enum ProjectRequest {
     Archive {
         id: String,
     },
+    /// Answers with `Response::ArchiveEffect`: what archiving the project would stop.
+    ArchiveEffect {
+        id: String,
+    },
     /// Brings an archived project back with the chats it hid.
     Unarchive {
         id: String,

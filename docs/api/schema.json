@@ -673,6 +673,35 @@
       ],
       "type": "object"
     },
+    "ArchiveEffect": {
+      "description": "What archiving a chat or a project would stop, for the question a client asks first\nand the note it shows after. All zero when nothing runs there.",
+      "properties": {
+        "jobs": {
+          "description": "Background jobs still running.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "teams": {
+          "description": "Running teams. Each is ended at once, without its members' hand-overs; their\ntasks at work go back to open.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "turns": {
+          "description": "Turns under way, of the chats and of their agents.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "turns",
+        "teams",
+        "jobs"
+      ],
+      "type": "object"
+    },
     "ArchivedChat": {
       "description": "A chat archived on its own.",
       "properties": {
@@ -5678,6 +5707,27 @@
         },
         {
           "additionalProperties": false,
+          "description": "Answers with `Response::ArchiveEffect`: what archiving the project would stop.",
+          "properties": {
+            "ArchiveEffect": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ArchiveEffect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Brings an archived project back with the chats it hid.",
           "properties": {
             "Unarchive": {
@@ -8033,6 +8083,19 @@
           },
           "required": [
             "Archive"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What archiving a chat or a project would stop.",
+          "properties": {
+            "ArchiveEffect": {
+              "$ref": "#/$defs/ArchiveEffect"
+            }
+          },
+          "required": [
+            "ArchiveEffect"
           ],
           "type": "object"
         },
@@ -13433,7 +13496,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Hides the chat from every list: its turn, jobs and team stop first; its worktree,\nmessages, sources and plans stay. It is read but not sent to until it is\nrestored. Every client listing it hears `Event::ArchiveChanged`.",
+          "description": "Hides the chat from every list and stops its turn, jobs and team; its worktree,\nmessages, sources and plans stay. What the user sent that no turn took in is kept\nas unsent messages. It is read but not sent to until it is restored; a temporary\nchat is refused. Every client listing it hears `Event::ArchiveChanged`.",
           "properties": {
             "Archive": {
               "properties": {
@@ -13449,6 +13512,27 @@
           },
           "required": [
             "Archive"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Answers with `Response::ArchiveEffect`: what archiving the chat would stop.",
+          "properties": {
+            "ArchiveEffect": {
+              "properties": {
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ArchiveEffect"
           ],
           "type": "object"
         },

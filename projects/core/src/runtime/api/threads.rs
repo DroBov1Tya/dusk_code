@@ -152,6 +152,7 @@ impl Runtime {
     /// Explicitly queue one local message. Never called during startup or recovery.
     pub async fn resend_local_unsent(&self, thread_id: &str, id: &str) -> Result<()> {
         let launcher = self.of(thread_id).await;
+        launcher.state.ensure_not_archived(thread_id).await?;
         ensure!(self.model().is_some(), "provider is unavailable");
         launcher.state.promote_local_unsent(thread_id, id).await?;
         if let Some(mailbox) = launcher.mailboxes.get(thread_id).await {

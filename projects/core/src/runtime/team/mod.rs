@@ -118,6 +118,8 @@ impl Runner {
     /// mode, and it is a chat.
     async fn may_lead(&self, lead: &str) -> Result<()> {
         let launcher = &self.launcher;
+        // No team starts, or starts again, in an archived chat.
+        launcher.state.ensure_not_archived(lead).await?;
         ensure!(
             launcher.config.current().limits().plan_graph,
             "the team is switched off (limits.plan_graph); the plan is kept"

@@ -143,6 +143,10 @@ impl Launcher {
             let Some(parent) = thread.parent_thread_id.clone() else {
                 return Ok(());
             };
+            // No agent starts under an archived chat: its messages wait stored.
+            if self.state.thread_archived(&thread.id).await? {
+                return Ok(());
+            }
             let at_work = live.values().filter(|mailbox| mailbox.agent).count();
             if self.mailboxes.is_closed()
                 || at_work >= self.config.current().limits().max_agents_at_work
