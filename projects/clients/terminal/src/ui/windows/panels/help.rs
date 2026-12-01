@@ -107,6 +107,10 @@ pub const KEYS: &[(&str, &str)] = &[
         "in an agent's view: stop the agent; take a finished one off the list",
     ),
     (
+        "File changes",
+        "what a step changed in a file stands under it as a diff; Shift+Tab to the step, then Enter unfolds every line; /diff reads and stages them",
+    ),
+    (
         "Agents strip",
         "without the sidebar, the agents are rows over the box: a click opens one, +N more lists them all",
     ),

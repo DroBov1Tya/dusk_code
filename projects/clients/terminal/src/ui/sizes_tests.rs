@@ -310,6 +310,92 @@ fn agent_view(count: usize) -> App {
     )));
     app
 }
+/// A chat whose agent ran a command that changed files: `changes` are what the core's
+/// ledger holds for that step, newest first as the core lists them.
+fn edited(changes: Vec<dusk_protocol::project::FileChange>, failed: bool) -> App {
+    use dusk_protocol::{model::ToolCall, tools::ToolResult};
+    let mut app = test_app();
+    app.title = Some("Fix the flaky checkout test".into());
+    app.provider_available = true;
+    app.mode = "MAIN".into();
+    app.transcript
+        .add_user("Freeze the clock in the cart tests.");
+    app.apply(ThreadEvent::ToolStarted(ToolCall {
+        id: "call".into(),
+        name: "run_command".into(),
+        arguments: serde_json::json!({
+            "command": "apply the patch",
+            "description": "freeze the clock",
+        }),
+    }));
+    app.apply(ThreadEvent::ToolFinished {
+        call_id: "call".into(),
+        result: ToolResult {
+            is_error: failed,
+            content: if failed {
+                "error: the patch does not apply"
+            } else {
+                "ok"
+            }
+            .into(),
+            exit_code: Some(i32::from(failed)),
+            artifacts: Vec::new(),
+        },
+    });
+    app.apply(ThreadEvent::Model(ModelEvent::Text(
+        "The clock is frozen now.".into(),
+    )));
+    app.activity = Activity::Idle;
+    app.transcript.set_changes(changes);
+    app
+}
+
+/// The file changes the captures and tests draw, by name.
+fn change_sets() -> Vec<(&'static str, Vec<dusk_protocol::project::FileChange>)> {
+    use crate::ui::text::diff::tests::{MODIFIED, change, long};
+    use dusk_protocol::project::EditKind;
+    let removed = "@@ -1,3 +0,0 @@\n-pub fn now() -> Instant {\n-    Instant::now()\n-}\n";
+    let added = "@@ -3,0 +4,2 @@\n+\n+pub mod clock;\n";
+    vec![
+        (
+            "modify",
+            vec![change("src/cart.rs", EditKind::Modified, Some(MODIFIED))],
+        ),
+        (
+            "add",
+            vec![change("src/lib.rs", EditKind::Modified, Some(added))],
+        ),
+        (
+            "remove",
+            vec![change("src/time.rs", EditKind::Modified, Some(removed))],
+        ),
+        (
+            "new file",
+            vec![change(
+                "docs/clock-notes.md",
+                EditKind::Created,
+                Some(&long(40)),
+            )],
+        ),
+        (
+            "delete",
+            vec![change("src/time.rs", EditKind::Deleted, Some(removed))],
+        ),
+        // The ledger knows no rename: it is the old file deleted and the new one made.
+        (
+            "rename",
+            vec![
+                change("src/clock.rs", EditKind::Created, Some(&long(3))),
+                change("src/time.rs", EditKind::Deleted, Some(removed)),
+            ],
+        ),
+        (
+            "binary",
+            vec![change("assets/logo.png", EditKind::Modified, None)],
+        ),
+    ]
+}
+
 /// Every screen the client has, by name.
 /// What makes a screen's app anew, for each size it is drawn at.
 type Make = Box<dyn Fn() -> App>;
@@ -376,6 +462,7 @@ fn screens() -> Vec<(&'static str, Make)> {
                 app
             }),
         ),
+        ("diff failed", Box::new(|| edited(Vec::new(), true))),
         ("help", panel(|| Panel::Help)),
         ("effort", panel(|| Panel::Effort { selected: 1 })),
         (
@@ -678,6 +765,11 @@ fn screens() -> Vec<(&'static str, Make)> {
 
 #[test]
 fn every_screen_draws_at_every_size_without_a_panic_or_a_hit_off_screen() {
+    let mut all = screens();
+    for (name, changes) in change_sets() {
+        let _ = name;
+        all.push(("a diff", Box::new(move || edited(changes.clone(), false))));
+    }
     let mut failed = Vec::new();
     // The default hook would print each panic caught on this thread; they are gathered
     // here instead. Other tests' panics still go to the hook that was there.
@@ -691,7 +783,7 @@ fn every_screen_draws_at_every_size_without_a_panic_or_a_hit_off_screen() {
         }
     }));
     QUIET.with(|quiet| quiet.set(true));
-    for (name, make) in screens() {
+    for (name, make) in all {
         for failure in panics(make) {
             failed.push(format!("{name} at {failure}"));
         }
@@ -1002,6 +1094,107 @@ fn tab_hops_between_the_views() {
     }
     app.handle(press(crossterm::event::KeyCode::Tab));
     assert!(app.panel.is_none());
+}
+
+/// What a step changed stands under it as a diff at every size: the file and its counts,
+/// the marks without any colour, and a fold line that counts what is not shown. A step
+/// that failed changed nothing and shows no diff as applied.
+#[test]
+fn a_steps_changes_are_drawn_as_a_diff_at_every_size() {
+    for (name, changes) in change_sets() {
+        for (width, height) in [(30, 10), (50, 15), (100, 30)] {
+            let mut app = edited(changes.clone(), false);
+            // Scrolled to where the step is, on a screen too short to hold it all.
+            let screen = text(&mut app, width, height.max(60));
+            let word = match name {
+                "new file" => "new file",
+                "delete" => "deleted",
+                "rename" => "new file",
+                _ => "edit",
+            };
+            assert!(
+                screen.contains(word),
+                "{name} at {width}x{height}:\n{screen}"
+            );
+            match name {
+                "modify" => {
+                    assert!(
+                        screen.contains("+4") && screen.contains("\u{2212}2"),
+                        "{screen}"
+                    );
+                    assert!(screen.contains("+ ") && screen.contains("- "), "{screen}");
+                }
+                "add" => assert!(screen.contains("+ pub mod clock;"), "{screen}"),
+                "remove" => assert!(screen.contains("- pub fn now()"), "{screen}"),
+                "new file" => {
+                    // As many lines as the thread's width folds to, and the rest counted.
+                    let shown = screen.matches("+ line ").count();
+                    assert!([6, 14, 30].contains(&shown), "{name} at {width}:\n{screen}");
+                    let fold = format!("+{} more lines", 40 - shown);
+                    assert!(
+                        screen.contains(&fold),
+                        "{name} at {width}: {fold}\n{screen}"
+                    );
+                }
+                "delete" => assert!(screen.contains("\u{2212}3"), "{screen}"),
+                "rename" => assert!(
+                    screen.contains("deleted") && screen.contains("ock.rs"),
+                    "{screen}"
+                ),
+                _ => assert!(screen.contains("no diff kept"), "{screen}"),
+            }
+            // The real size draws too, and holds the end of the thread.
+            assert!(
+                text(&mut app, width, height).contains("frozen"),
+                "{name} {width}x{height}"
+            );
+        }
+    }
+    let mut failed = edited(Vec::new(), true);
+    let screen = text(&mut failed, 100, 30);
+    assert!(screen.contains('\u{2717}'), "{screen}");
+    assert!(
+        !screen.contains("edit ") && !screen.contains("+ "),
+        "{screen}"
+    );
+}
+
+/// The diff captures: `DUSK_SHOTS=dir cargo test -p dusk_terminal sizes_tests`.
+#[test]
+fn diff_shots() {
+    let Some(dir) = std::env::var_os("DUSK_SHOTS") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).expect("shots folder");
+    for (name, changes) in change_sets() {
+        for (width, height) in [(30, 10), (50, 15), (100, 30), (140, 40)] {
+            for open in [false, true] {
+                let mut app = edited(changes.clone(), false);
+                if open {
+                    // The step unfolded, as Enter on it does.
+                    for index in 0..app.transcript.entries.len() {
+                        if app.transcript.is_foldable(index) {
+                            app.transcript.toggle(index);
+                        }
+                    }
+                }
+                // Tall enough to see the whole block, and the real size beside it.
+                let state = if open { "-open" } else { "" };
+                let file = format!(
+                    "diff-{}{state}-{width}x{height}.txt",
+                    name.replace(' ', "-")
+                );
+                let whole = drawn(&mut app, width, 48).join("\n");
+                let real = drawn(&mut app, width, height).join("\n");
+                let rule = "-".repeat(width as usize);
+                let shot = format!(
+                    "as scrolled through:\n{rule}\n{whole}\n{rule}\n\nat {width}x{height}:\n{rule}\n{real}\n{rule}\n"
+                );
+                std::fs::write(dir.join(file), shot).expect("shot");
+            }
+        }
+    }
 }
 
 /// `F1` over a panel whose keys line is cut lists every key of it.

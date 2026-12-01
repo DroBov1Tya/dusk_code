@@ -110,10 +110,13 @@ impl App {
             }
             ThreadEvent::ToolFinished { .. } => {
                 self.jobs_stale = true;
+                self.changes_stale = true;
                 self.activity = Activity::Thinking;
             }
             ThreadEvent::TurnFinished(turn) => {
                 self.overview_stale = true;
+                self.changes_stale = true;
+                self.turn_to_sum = Some(turn.turn_id.clone());
                 self.turn_running = false;
                 self.last_turn_duration_ms = turn
                     .finished_at

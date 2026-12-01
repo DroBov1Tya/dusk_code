@@ -180,6 +180,43 @@ pub struct Transcript {
     asker: Option<String>,
     /// The shell runs and the messages the core holds; see `transcript::actions`.
     pub own: actions::Own,
+    /// What each step changed in the project's files, by its call, oldest first: the
+    /// core's change ledger, read again after a step ends.
+    changes: HashMap<String, Vec<dusk_protocol::project::FileChange>>,
+}
+
+impl Transcript {
+    /// Takes the thread's changes as the core lists them, newest first.
+    pub fn set_changes(&mut self, changes: Vec<dusk_protocol::project::FileChange>) {
+        self.changes.clear();
+        for change in changes.into_iter().rev() {
+            if let Some(call_id) = change.call_id.clone() {
+                self.changes.entry(call_id).or_default().push(change);
+            }
+        }
+    }
+
+    /// The files the step at `index` changed; none for an entry that is not a step.
+    pub fn changes_at(&self, index: usize) -> &[dusk_protocol::project::FileChange] {
+        match self.entries.get(index) {
+            Some(Entry::Tool { tool, .. }) => {
+                self.changes.get(&tool.call_id).map_or(&[], Vec::as_slice)
+            }
+            _ => &[],
+        }
+    }
+
+    /// Every change of the turn `turn_id`, oldest first.
+    pub fn turn_changes(&self, turn_id: &str) -> Vec<&dusk_protocol::project::FileChange> {
+        let mut changes: Vec<_> = self
+            .changes
+            .values()
+            .flatten()
+            .filter(|change| change.turn_id.as_deref() == Some(turn_id))
+            .collect();
+        changes.sort_by_key(|change| change.at);
+        changes
+    }
 }
 
 /// The drawn lines of every entry but the last, kept while the width holds, so a frame

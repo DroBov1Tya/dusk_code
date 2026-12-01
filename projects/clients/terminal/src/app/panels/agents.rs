@@ -225,6 +225,10 @@ impl App {
     /// An event of the agent thread `thread_id`: its card, its window if open, and the
     /// output rate of everything at work.
     pub fn apply_subagent(&mut self, thread_id: &str, event: ThreadEvent) {
+        // A step of an agent ended: what it changed is read for its view.
+        if matches!(event, ThreadEvent::ToolFinished { .. }) && self.shown_agent().is_some() {
+            self.changes_stale = true;
+        }
         match event {
             ThreadEvent::SubagentStarted {
                 thread_id: child,

@@ -13,3 +13,4 @@ mod thread;
 mod windows;
 
 pub use frame::{draw, tab_title};
+pub use text::diff::summary as changes_summary;

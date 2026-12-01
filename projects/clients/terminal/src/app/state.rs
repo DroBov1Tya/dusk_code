@@ -190,6 +190,10 @@ pub struct App {
     /// What the folder of a path being typed holds.
     pub paths: Option<PathPopup>,
     pub subagents: Vec<SubagentView>,
+    /// A step or a turn ended: the thread's file changes are read again.
+    pub changes_stale: bool,
+    /// The turn that just ended, whose changes are summed up once they are read.
+    pub turn_to_sum: Option<String>,
     /// What is being written to each agent, by its thread; kept while its view is away.
     pub agent_drafts: HashMap<String, Input>,
     /// How far each agent's view is scrolled up, kept the same way.
@@ -352,6 +356,8 @@ impl App {
             previews: Vec::new(),
             pictures: Default::default(),
             subagents: Vec::new(),
+            changes_stale: false,
+            turn_to_sum: None,
             agent_drafts: HashMap::new(),
             agent_scrolls: HashMap::new(),
             view_hits: Vec::new(),
@@ -436,6 +442,8 @@ impl App {
         self.agent_max_scroll = 0;
         self.mcp_max_scroll = 0;
         self.subagents.clear();
+        self.changes_stale = true;
+        self.turn_to_sum = None;
         self.agent_drafts.clear();
         self.agent_scrolls.clear();
         self.view_hits.clear();

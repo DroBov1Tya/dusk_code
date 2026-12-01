@@ -190,6 +190,8 @@ pub async fn open_agent(client: &Client, app: &mut App, thread_id: String) {
             // Where its view was left, when it was shown before.
             window.scroll = app.agent_scrolls.get(&thread_id).copied().unwrap_or(0);
             app.panel = Some(Panel::Agent(window));
+            // What its steps changed is read with the next frame.
+            app.changes_stale = true;
             if unknown {
                 read_agent_context(client, app, thread_id).await;
             }

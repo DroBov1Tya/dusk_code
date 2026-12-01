@@ -48,6 +48,10 @@ fn signature(transcript: &crate::app::Transcript, index: usize, browsed: Option<
     transcript.stamp(index).hash(&mut hash);
     pull_links::stamp().hash(&mut hash);
     transcript.is_hidden(index).hash(&mut hash);
+    // The changes of a step come a moment after it ends, and are told apart by their ids.
+    for change in transcript.changes_at(index) {
+        change.change_id.hash(&mut hash);
+    }
     transcript.is_folded_away(index).hash(&mut hash);
     (browsed == Some(index)).hash(&mut hash);
     (index > 0 && is_meta(&entries[index - 1]) && is_meta(&entries[index])).hash(&mut hash);

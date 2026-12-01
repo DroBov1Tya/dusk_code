@@ -18,7 +18,9 @@ use ratatui::DefaultTerminal;
 
 use super::{
     actions::{Flow, apply, set_update_note},
-    answers::{jobs_wanted, refresh_jobs, refresh_overview, refresh_system, system_open},
+    answers::{
+        jobs_wanted, refresh_changes, refresh_jobs, refresh_overview, refresh_system, system_open,
+    },
     tabs::{self, Held},
     thread::{OpenThread, close, send, show_skill_changes},
 };
@@ -249,6 +251,7 @@ pub async fn run(
         super::actions::load_wanted(client, &mut app).await;
         refresh_jobs(client, &mut app).await;
         refresh_overview(client, &mut app).await;
+        refresh_changes(client, &mut app).await;
         terminal.draw(|frame| ui::draw(frame, &mut app))?;
         let title = ui::tab_title(&app);
         if title != shown_title {
