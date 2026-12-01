@@ -150,6 +150,9 @@ fn shell_lines(code: &str) -> String {
 
 impl Workspace {
     pub fn run_code(&mut self, action: &RunCode, _: &mut Window, cx: &mut Context<Self>) {
+        if self.refuses_archived(cx) {
+            return;
+        }
         let Some(thread_id) = self.shown.clone() else {
             return;
         };

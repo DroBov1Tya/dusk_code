@@ -289,7 +289,7 @@ impl Workspace {
         pinned: bool,
         cx: &mut Context<Self>,
     ) {
-        if self.pins.busy {
+        if self.refuses_archived(cx) || self.pins.busy {
             return;
         }
         self.pins.busy = true;

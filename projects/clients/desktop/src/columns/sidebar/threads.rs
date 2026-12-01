@@ -170,7 +170,10 @@ pub fn chat_row(
                 .child(title),
         )
         .children(super::pulls::badge(thread, prefix, cx))
-        .child(archive_button(&group, &id, cx))
+        // A temporary chat is never archived: it goes when the core stops.
+        .when(!thread.temporary, |row| {
+            row.child(archive_button(&group, &id, cx))
+        })
         .when_some(place, |row, place| {
             row.child(
                 div()
@@ -366,6 +369,9 @@ impl Workspace {
     /// A new chat that holds `thread_id`'s history up to and including `message_id`,
     /// shown once the core has made it.
     pub fn fork_at(&mut self, thread_id: &str, message_id: &str, cx: &mut Context<Self>) {
+        if self.refuses_archived(cx) {
+            return;
+        }
         let cwd = self
             .threads
             .iter()

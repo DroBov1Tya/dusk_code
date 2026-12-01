@@ -82,6 +82,15 @@ pub enum Modal {
     /// Deleting several entries of the archive for good; asks first.
     DeleteArchived {
         entries: Vec<crate::pages::archive::Entry>,
+        /// Each project among them, by name, with what its removal takes and keeps.
+        removals: Vec<(String, dusk_protocol::project::ProjectRemoval)>,
+    },
+    /// Archiving a chat or a project in which something runs; asks first, saying what
+    /// stops.
+    Archive {
+        entry: crate::pages::archive::Entry,
+        name: String,
+        effect: dusk_protocol::project::ArchiveEffect,
     },
     /// Deleting a project with its chats; asks first, saying what goes.
     RemoveProject {
@@ -232,10 +241,15 @@ fn layer(
         Modal::Delete { title, .. } => {
             ("Delete chat".to_owned(), 480., chat_menu::delete(title, cx))
         }
-        Modal::DeleteArchived { entries } => (
+        Modal::DeleteArchived { entries, removals } => (
             "Delete from the archive".to_owned(),
+            520.,
+            crate::pages::archive::delete_dialog(entries, removals, cx),
+        ),
+        Modal::Archive { name, effect, .. } => (
+            "Archive".to_owned(),
             480.,
-            crate::pages::archive::delete_dialog(entries, cx),
+            crate::pages::archive::archive_dialog(name, effect, cx),
         ),
         Modal::RemoveProject { removal, .. } => (
             "Delete project".to_owned(),

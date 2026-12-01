@@ -10,6 +10,7 @@ use gpui_kit::{
         button::{Button, ButtonVariants},
         input::{Input, InputState},
     },
+    prelude::FluentBuilder,
     *,
 };
 
@@ -52,6 +53,8 @@ pub fn render(
     let pinned = theme::prefs(cx).pinned.contains(&thread_id);
     let (rename, pin, delete) = (thread_id.clone(), thread_id.clone(), thread_id.clone());
     let archive = thread_id.clone();
+    // A temporary chat is never archived: it goes when the core stops.
+    let temporary = (ws.threads.iter()).any(|thread| thread.id == thread_id && thread.temporary);
     let link = dusk_protocol::thread::thread_link(&thread_id);
     Some(
         shown.dress(
@@ -104,15 +107,19 @@ pub fn render(
                             ws.open_schedule_editor(None, window, cx);
                         })),
                 )
-                .child(
-                    widgets::menu_item("menu-archive", cx)
-                        .child(widgets::icon(
-                            Icon::default().path(crate::ui::icons::ARCHIVE),
-                            muted,
-                        ))
-                        .child("Archive")
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.archive_chat(&archive, cx))),
-                )
+                .when(!temporary, |menu| {
+                    menu.child(
+                        widgets::menu_item("menu-archive", cx)
+                            .child(widgets::icon(
+                                Icon::default().path(crate::ui::icons::ARCHIVE),
+                                muted,
+                            ))
+                            .child("Archive")
+                            .on_click(
+                                cx.listener(move |ws, _, _, cx| ws.archive_chat(&archive, cx)),
+                            ),
+                    )
+                })
                 // What cannot be undone stands apart.
                 .child(div().h(px(1.)).mx_2().my_1().bg(theme.border))
                 .child(
