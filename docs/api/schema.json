@@ -10820,7 +10820,7 @@
       "properties": {
         "gate_attempts": {
           "default": 0,
-          "description": "Times its gate failed on what the merge queue brought in, and it went back.",
+          "description": "Times its gate failed on what the merge queue brought in, and it went back, since\nthe lead last decided on its held merge.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -10857,7 +10857,7 @@
         },
         "sync_attempts": {
           "default": 0,
-          "description": "Times the merge queue sent it back to resolve a conflict with the team branch.",
+          "description": "Times the merge queue sent it back to resolve a conflict with the team branch,\nsince the lead last decided on its held merge.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"

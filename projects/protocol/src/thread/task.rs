@@ -85,10 +85,12 @@ pub struct TaskBranch {
     /// Its place in the team's merge queue from 1, while it waits to land there.
     #[serde(default)]
     pub queue: Option<u32>,
-    /// Times the merge queue sent it back to resolve a conflict with the team branch.
+    /// Times the merge queue sent it back to resolve a conflict with the team branch,
+    /// since the lead last decided on its held merge.
     #[serde(default)]
     pub sync_attempts: u32,
-    /// Times its gate failed on what the merge queue brought in, and it went back.
+    /// Times its gate failed on what the merge queue brought in, and it went back, since
+    /// the lead last decided on its held merge.
     #[serde(default)]
     pub gate_attempts: u32,
 }
