@@ -20,7 +20,8 @@ const BINARY: &str = "duskcode";
 pub struct Uninstall {
     guard: RemovalGuard,
     install_dir: PathBuf,
-    config_file: PathBuf,
+    /// Whose secrets go from the keychain.
+    paths: Paths,
     /// This program, resolved.
     pub exe: PathBuf,
     /// Links named duskcode that lead to it.
@@ -71,7 +72,7 @@ impl Uninstall {
         Ok(Uninstall {
             guard,
             install_dir,
-            config_file: paths.config_file(),
+            paths: paths.clone(),
             exe,
             links,
             data,
@@ -100,7 +101,7 @@ impl Uninstall {
             }
         };
         // While the config still names the providers.
-        if let Err(error) = crate::secrets::forget_all(&self.config_file) {
+        if let Err(error) = crate::secrets::forget_all(&self.paths) {
             keychain_failed(&error);
         }
         step(remove_path(&self.config));

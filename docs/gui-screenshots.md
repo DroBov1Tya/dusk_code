@@ -68,7 +68,8 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 
 Use a throwaway `HOME` with a copy of `config.yml` (mode 0600, folder 0700) and a project row
 inserted into `state.db`, so no real chat is shown; `duskcode run "..." ` in the project folder
-makes a chat to look at.
+makes a chat to look at. A throwaway HOME is not the standard install, so it does not use the
+keychain: put the provider keys the run needs in its copy of `config.yml`, where they stay.
 
 The window draws no frames of its own, so an animation or a picture decoded after the first
 draw shows only on a second `shot`: take one, `wait`, and take the one to keep.
