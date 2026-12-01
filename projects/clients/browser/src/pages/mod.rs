@@ -1,5 +1,6 @@
 //! The pages beside the chat.
 
+pub mod archive;
 pub mod artifacts;
 pub mod customize;
 pub mod project;

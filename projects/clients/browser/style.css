@@ -1220,3 +1220,9 @@ a.pr-chip:hover .pr-card, a.pr-chip:focus-visible .pr-card { display: flex; anim
 .proposal-brief[open] summary { display: none; }
 .proposal-actions { display: flex; gap: var(--s2); }
 button.proposal-state { align-self: flex-start; }
+
+/* The archive: its sections, and the bar that stands in an archived chat's composer. */
+.archive .search { width: 100%; margin: 8px 0 16px; }
+.archive-head { font-size: 13px; font-weight: 600; margin: 20px 0 8px; }
+.archive-group { font-size: 12px; margin: 12px 0 6px; }
+.archive-bar { display: flex; align-items: center; gap: 12px; margin: 8px 16px 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }

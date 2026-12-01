@@ -90,6 +90,7 @@ pub fn Sidebar() -> impl IntoView {
                     <NavButton label="Scheduled tasks" target=View::Schedules />
                     <NavButton label="Customize" target=View::Customize(Tab::Agents) />
                     <NavButton label="Artifacts" target=View::Artifacts />
+                    <NavButton label="Archive" target=View::Archive />
                     <NavButton label="Settings" target=View::Settings(Page::Appearance) />
                 </div>
                 <button class="nav-item" on:click=move |_| leptos::task::spawn_local(async {
@@ -169,7 +170,7 @@ fn ChatRow(thread: Thread) -> impl IntoView {
         }
     };
     let title = chat_title(&thread);
-    let open_id = id.clone();
+    let (open_id, archive_id) = (id.clone(), id.clone());
     let unread = thread.unread;
     let lit = {
         let working = working.clone();
@@ -184,6 +185,9 @@ fn ChatRow(thread: Thread) -> impl IntoView {
             <super::chat_pulls::ChatPulls id=thread.id.clone() />
             <Show when=working><span class="spinner" title="working"></span></Show>
             <Show when=lit><span class="unread-dot" title="unread"></span></Show>
+            <button class="icon hover" title="Archive chat" aria-label="Archive chat" on:click=move |_| {
+                crate::pages::archive::archive_chat(archive_id.clone())
+            }><Icon name=IconName::Archive /></button>
             <button class="icon hover" title="Delete chat" aria-label="Delete chat" on:click=move |_| {
                 let id = id.clone();
                 if confirm("Delete this chat for good?") {

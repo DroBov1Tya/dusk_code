@@ -28,6 +28,8 @@ pub enum View {
     Artifacts,
     Schedules,
     Project(String),
+    /// The chats and projects put away.
+    Archive,
 }
 
 /// A message over the page for a few seconds: an error, or news that something worked.
@@ -43,6 +45,8 @@ pub struct AppState {
     pub status: RwSignal<Option<Status>>,
     pub threads: RwSignal<Vec<Thread>>,
     pub projects: RwSignal<Vec<Project>>,
+    /// What is in the archive; its chats are shown to read only.
+    pub archive: RwSignal<dusk_protocol::project::Archive>,
     pub chats: RwSignal<HashMap<String, Chat>>,
     pub view: RwSignal<View>,
     navigation: RwSignal<u64>,
@@ -97,6 +101,7 @@ impl AppState {
             status: RwSignal::new(None),
             threads: RwSignal::new(Vec::new()),
             projects: RwSignal::new(Vec::new()),
+            archive: RwSignal::new(Default::default()),
             chats: RwSignal::new(HashMap::new()),
             view: RwSignal::new(
                 crate::pages::settings::address::view().unwrap_or(View::Chat(None)),
@@ -214,6 +219,10 @@ impl AppState {
                 Ok(projects) => self.projects.set(projects),
                 Err(error) => self.fail(error),
             }
+            match api::archived().await {
+                Ok(archive) => self.archive.set(archive),
+                Err(error) => self.fail(error),
+            }
         });
     }
 
@@ -274,8 +283,9 @@ impl AppState {
             // The page notices the closing socket itself.
             | Event::CoreStopping { .. }
             // The project page reads the repository when it opens.
-            | Event::GitChanged { .. }
-            | Event::ArchiveChanged { .. } => {}
+            | Event::GitChanged { .. } => {}
+            // Something went into the archive or out of it, here or in another client.
+            Event::ArchiveChanged { .. } => self.refresh(),
             Event::RepositoryStatus { project_id, status } => {
                 self.repository.set(Some((project_id, *status)))
             }
@@ -401,6 +411,9 @@ impl AppState {
             self.show(View::Chat(Some(thread_id)));
             return;
         }
+        let archived = self
+            .archive
+            .with_untracked(|archive| archive.hides(&thread_id));
         spawn_local(async move {
             let cwd = self.cwd_of(&thread_id);
             let history = match api::messages(&thread_id).await {
@@ -414,6 +427,10 @@ impl AppState {
                     .entry(thread_id.clone())
                     .or_insert_with(|| RwSignal::new(ChatData::from_history(&history)));
             });
+            // An archived chat is read, not opened: nothing in the archive runs.
+            if archived {
+                return self.show(View::Chat(Some(thread_id)));
+            }
             if let Err(error) = api::resume(&thread_id, cwd).await {
                 self.chats.update(|chats| {
                     chats.remove(&thread_id);

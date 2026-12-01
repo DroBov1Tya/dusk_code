@@ -45,6 +45,15 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
     let chat = chat_of(app, id.as_deref());
     let open = id.is_some();
     let menu_id = id.clone();
+    let composer_id = id.clone();
+    // An archived chat is read only: a bar to restore it stands in the composer's place.
+    let writable = {
+        let id = id.clone();
+        move || {
+            !id.as_deref()
+                .is_some_and(|id| app.archive.with(|archive| archive.hides(id)))
+        }
+    };
     if let Some(id) = id.clone() {
         skill_change::load(id, chat);
     }
@@ -83,7 +92,8 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
             <approval::AskUser chat id=id.clone() />
             {id.clone().map(|id| view! { <plan::PlanStrip id chat /> })}
             {id.clone().map(|id| view! { <goal::GoalStrip id chat /> })}
-            <Composer id chat />
+            {crate::pages::archive::restore_bar(id.clone())}
+            <Show when=writable><Composer id=composer_id.clone() chat /></Show>
         </div>
     }
 }
