@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use anyhow::{Result, bail, ensure};
 use reqwest::{
-    Client, RequestBuilder, Response, Url,
+    Client, RequestBuilder, Url,
     header::{ACCEPT, AUTHORIZATION, HeaderValue},
 };
 use serde::{Deserialize, Deserializer};
@@ -28,8 +28,6 @@ use super::{
     stream::{self, CompletionStream},
 };
 
-const MAX_ERROR_BYTES: usize = 64 * 1024;
-const ERROR_BODY_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_CATALOGUE_BYTES: usize = 4 * 1024 * 1024;
 const CATALOGUE_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct OpenAiCompatible {
@@ -131,11 +129,10 @@ impl OpenAiCompatible {
         if !status.is_success() {
             // A limit or a spent plan: the provider's own words say which, as does a used-up
             // window it reported.
+            let (failure, body) = http::refused_with_body(response, "completion").await;
             if matches!(status.as_u16(), 402 | 429) {
-                let (failure, _) = http::refused_with_reason(response, "completion").await;
                 bail!(self.account.explain(failure));
             }
-            let failure = http::status_failure(&response, http::refused("completion", status));
             if failure.kind.is_retryable() {
                 bail!(failure);
             }
@@ -143,11 +140,8 @@ impl OpenAiCompatible {
                 bail!(UnsupportedPictures);
             }
             if effort.is_some() && matches!(status.as_u16(), 400 | 422) {
-                // Inspect a bounded JSON error only; echoed provider text never reaches logs.
-                if tokio::time::timeout(ERROR_BODY_TIMEOUT, rejects_effort(response))
-                    .await
-                    .unwrap_or(false)
-                {
+                let error = body.as_ref().and_then(|body| body.get("error"));
+                if error.is_some_and(error_rejects_effort) {
                     if effort_off {
                         bail!(UnsupportedEffort);
                     }
@@ -169,16 +163,6 @@ impl OpenAiCompatible {
             None => request,
         }
     }
-}
-
-async fn rejects_effort(response: Response) -> bool {
-    let Ok(bytes) = crate::net::read_limited(response, MAX_ERROR_BYTES).await else {
-        return false;
-    };
-    serde_json::from_slice::<Value>(&bytes)
-        .ok()
-        .and_then(|body| body.get("error").cloned())
-        .is_some_and(|error| error_rejects_effort(&error))
 }
 
 /// Only an explicit unsupported parameter/value verdict qualifies. Authentication,

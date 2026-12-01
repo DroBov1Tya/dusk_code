@@ -170,8 +170,11 @@ async fn default_model(client: &Client, app: &mut App, name: String) {
         thread_id: None,
     };
     match client.command(command).await {
-        Ok(Answer::ModelSwitched { name }) => {
-            app.flash = Some(format!("Model for new chats: {name}"));
+        Ok(Answer::ModelSwitched { name, unlisted }) => {
+            app.flash = Some(match unlisted {
+                true => format!("Model for new chats: {name} (not in the provider's list)"),
+                false => format!("Model for new chats: {name}"),
+            });
             if let Some(view) = view(app) {
                 view.selected_model = Some(name);
             }

@@ -49,10 +49,13 @@ pub async fn answer(
         Ok(Answer::Providers { current, providers }) => {
             app.panel = Some(Panel::Models(ModelList::checked(current, providers)));
         }
-        Ok(Answer::ModelSwitched { name }) => {
+        Ok(Answer::ModelSwitched { name, unlisted }) => {
             app.panel = None;
             app.limit = client.status.borrow().input_limit;
-            app.flash = Some(format!("model {name}"));
+            app.flash = Some(match unlisted {
+                true => format!("model {name} (not in the provider's list)"),
+                false => format!("model {name}"),
+            });
             if let Some(own) = &mut app.own_model {
                 own.name.clone_from(&name);
                 own.limit = app.limit;

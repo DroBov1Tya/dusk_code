@@ -104,11 +104,13 @@ pub async fn answer(command: Command, runtime: &Runtime) -> Result<Answer> {
         Command::Model {
             name: Some(name),
             thread_id,
-        } => Ok(Answer::ModelSwitched {
-            name: model::switch(runtime, thread_id.as_deref(), &name)
-                .await?
-                .name(),
-        }),
+        } => {
+            let (choice, unlisted) = model::switch(runtime, thread_id.as_deref(), &name).await?;
+            Ok(Answer::ModelSwitched {
+                name: choice.name(),
+                unlisted,
+            })
+        }
         Command::Compact { .. } => bail!("/compact runs in a thread"),
         Command::Fork { .. } => bail!("/fork runs in a thread"),
         Command::Goal { .. } => bail!("/goal runs in a thread"),
