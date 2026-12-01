@@ -66,6 +66,7 @@ pub enum BalanceApi {
     Kimi,
     Openrouter,
     Litellm,
+    Nanogpt,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]

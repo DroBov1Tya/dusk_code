@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::config::{BalanceApi, ProviderConfig};
 
-use super::transport::http;
+use super::{limits::Account, transport::http, usage};
 
 pub use dusk_protocol::model::Balance;
 
@@ -24,6 +24,7 @@ pub fn api(settings: &ProviderConfig) -> Option<BalanceApi> {
             "api.deepseek.com" => Some(BalanceApi::Deepseek),
             "api.moonshot.ai" | "api.moonshot.cn" => Some(BalanceApi::Kimi),
             "openrouter.ai" => Some(BalanceApi::Openrouter),
+            "nano-gpt.com" | "api.nano-gpt.com" => Some(BalanceApi::Nanogpt),
             _ => None,
         }
     })
@@ -41,19 +42,61 @@ pub async fn fetch(settings: &ProviderConfig) -> Option<Result<Balance, String>>
 }
 
 async fn read(settings: &ProviderConfig, api: BalanceApi) -> Result<Balance> {
-    let base = http::base_url(&settings.base_url, settings.allow_http)?;
-    let path = match api {
-        BalanceApi::Deepseek => "/user/balance",
-        BalanceApi::Kimi => "/v1/users/me/balance",
-        BalanceApi::Openrouter => "/api/v1/key",
-        BalanceApi::Litellm => "/key/info",
+    let (path, ask) = match api {
+        BalanceApi::Deepseek => ("/user/balance", Ask::Get),
+        BalanceApi::Kimi => ("/v1/users/me/balance", Ask::Get),
+        BalanceApi::Openrouter => ("/api/v1/key", Ask::Get),
+        BalanceApi::Litellm => ("/key/info", Ask::Get),
+        // https://docs.nano-gpt.com/api-reference/endpoint/check-balance
+        BalanceApi::Nanogpt => ("/api/check-balance", Ask::PostWithApiKey),
     };
-    // Same scheme, host and port as the base URL, so the key goes nowhere else.
-    let url = base.join(path).context("invalid balance URL")?;
-    let mut request = http::client()?.get(url);
-    if !settings.api_key.0.is_empty() {
-        request = request.bearer_auth(&settings.api_key.0);
+    let (value, host) = ask_json(settings, path, ask, "the balance").await?;
+    let balance = parse(api, &value, &host)?;
+    // The key's own limits come in the same answer, so they cost no request of their own.
+    if api == BalanceApi::Openrouter {
+        Account::of(settings).note_polled(usage::openrouter(&value));
     }
+    Ok(balance)
+}
+
+/// How a provider's account endpoint is asked.
+#[derive(Clone, Copy)]
+pub(super) enum Ask {
+    /// GET with the key as a bearer token.
+    Get,
+    /// POST with the key in `x-api-key`, as NanoGPT's balance wants it.
+    PostWithApiKey,
+}
+
+/// The JSON answer of `path` on the provider's own host, and that host. `what` names
+/// what is read, for the error when the key may not read it.
+pub(super) async fn ask_json(
+    settings: &ProviderConfig,
+    path: &str,
+    ask: Ask,
+    what: &str,
+) -> Result<(Value, String)> {
+    let base = http::base_url(&settings.base_url, settings.allow_http)?;
+    // Same scheme, host and port as the base URL, so the key goes nowhere else.
+    let url = base.join(path).context("invalid account URL")?;
+    let client = http::client()?;
+    let key = &settings.api_key.0;
+    let request = match ask {
+        Ask::Get => {
+            let request = client.get(url);
+            match key.is_empty() {
+                true => request,
+                false => request.bearer_auth(key),
+            }
+        }
+        Ask::PostWithApiKey => {
+            let request = client.post(url);
+            match http::sensitive_header(key, "")? {
+                Some(value) => request.header("x-api-key", value),
+                None => request,
+            }
+        }
+    };
     let response = request
         .send()
         .await
@@ -61,7 +104,7 @@ async fn read(settings: &ProviderConfig, api: BalanceApi) -> Result<Balance> {
     let status = response.status();
     ensure!(
         status != StatusCode::UNAUTHORIZED && status != StatusCode::FORBIDDEN,
-        "the key may not read the balance"
+        "the key may not read {what}"
     );
     ensure!(status.is_success(), "the provider answered {status}");
     // Read with a cap while it arrives: the timeout bounds time, not memory.
@@ -70,7 +113,7 @@ async fn read(settings: &ProviderConfig, api: BalanceApi) -> Result<Balance> {
         .map_err(|error| error.about("the provider's answer"))?;
     let value: Value =
         serde_json::from_slice(&body).map_err(|_| anyhow!("the answer is not JSON"))?;
-    parse(api, &value, base.host_str().unwrap_or_default())
+    Ok((value, base.host_str().unwrap_or_default().to_owned()))
 }
 
 fn parse(api: BalanceApi, value: &Value, host: &str) -> Result<Balance> {
@@ -109,6 +152,15 @@ fn parse(api: BalanceApi, value: &Value, host: &str) -> Result<Balance> {
             ensure!(info.is_object(), unknown());
             Ok(Balance {
                 left,
+                currency: "USD".into(),
+            })
+        }
+        // `usd_balance` is a string with eight decimals; cents are enough to show.
+        BalanceApi::Nanogpt => {
+            let left = decimal(&value["usd_balance"]).ok_or_else(unknown)?;
+            let left: f64 = left.parse().map_err(|_| unknown())?;
+            Ok(Balance {
+                left: Some(format!("{left:.2}")),
                 currency: "USD".into(),
             })
         }
@@ -166,6 +218,12 @@ mod tests {
         let open = json!({"data": {"limit": null, "limit_remaining": null, "usage": 2.5}});
         let balance = parse(BalanceApi::Openrouter, &open, "openrouter.ai").unwrap();
         assert_eq!(balance.text(), "no limit");
+
+        // https://docs.nano-gpt.com/api-reference/endpoint/check-balance
+        let nano = json!({"usd_balance": "129.46956147", "nano_balance": "26.71801147",
+            "nanoDepositAddress": "nano_1gx3"});
+        let balance = parse(BalanceApi::Nanogpt, &nano, "nano-gpt.com").unwrap();
+        assert_eq!(balance.text(), "129.47 USD");
 
         let litellm = json!({"info": {"spend": 2.5, "max_budget": 10.0}});
         let balance = parse(BalanceApi::Litellm, &litellm, "proxy").unwrap();

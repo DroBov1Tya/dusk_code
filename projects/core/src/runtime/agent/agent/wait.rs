@@ -141,14 +141,17 @@ impl Agent {
             error.kind,
             ProviderErrorKind::RateLimited | ProviderErrorKind::Quota
         );
-        let pause = error
-            .retry_after
-            .or_else(|| limited.then(|| self.full_again_in()).flatten())
-            .unwrap_or_else(|| match error.kind {
-                ProviderErrorKind::Quota => QUOTA_PAUSE,
-                _ => (Duration::from_millis(u64::try_from(waited).unwrap_or(0)) / 2)
-                    .clamp(MIN_PAUSE, MAX_PAUSE),
-            });
+        // `retry-after` is capped at a minute, so a used-up window that resets later wins.
+        let full_again = limited.then(|| self.full_again_in()).flatten();
+        let pause = match (error.retry_after, full_again) {
+            (Some(asked), Some(full)) => Some(asked.max(full)),
+            (asked, full) => asked.or(full),
+        }
+        .unwrap_or_else(|| match error.kind {
+            ProviderErrorKind::Quota => QUOTA_PAUSE,
+            _ => (Duration::from_millis(u64::try_from(waited).unwrap_or(0)) / 2)
+                .clamp(MIN_PAUSE, MAX_PAUSE),
+        });
         // A provider that says "now" again and again must not spin the turn.
         pause.clamp(UNIT, MAX_AHEAD)
     }

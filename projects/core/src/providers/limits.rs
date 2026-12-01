@@ -1,5 +1,6 @@
-//! The rate limits of an account, as its provider last reported them in response headers.
-//! Kept in memory only and never asked for: they are read off the answers that come anyway.
+//! The rate limits of an account, as its provider last reported them: in the headers of
+//! the answers that come anyway, or from its usage endpoint when the provider is checked.
+//! Kept in memory only.
 
 use std::{
     collections::HashMap,
@@ -13,7 +14,11 @@ use sha2::{Digest, Sha256};
 
 use crate::config::{ProviderConfig, ProviderKind};
 
-pub use dusk_protocol::model::{PlanWindow, RateLimit, RateLimits};
+use super::errors::{ProviderError, ProviderErrorKind};
+
+pub use dusk_protocol::model::{
+    PlanWindow, RateLimit, RateLimits, WindowAmount, WindowKind, WindowSource,
+};
 
 /// No provider counts further than this; a larger number is not a limit.
 const MAX_COUNT: u64 = 1_000_000_000_000;
@@ -56,11 +61,26 @@ pub struct PlanUse {
     pub reset_at: Option<u64>,
 }
 
+/// One usage window as a provider's endpoint reports it, for [`Account::note_polled`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Polled {
+    pub kind: WindowKind,
+    /// The window's length when it has one, in minutes; a calendar month has none.
+    pub minutes: Option<u64>,
+    /// The share used, in percent; above 100 when the provider lets it run over.
+    pub used_percent: f64,
+    pub amount: Option<WindowAmount>,
+    /// The wait until it is empty again.
+    pub reset: Option<Duration>,
+}
+
 #[derive(Default)]
 struct Seen {
     requests: Option<Window>,
     tokens: Option<Window>,
     plan: [Option<Share>; 2],
+    /// What the usage endpoint said last; replaced as a whole by the next answer.
+    polled: Vec<Share>,
 }
 
 /// A plan's usage window as last seen.
@@ -69,6 +89,9 @@ struct Share {
     used_percent: u8,
     reset: Option<Instant>,
     observed: Instant,
+    kind: Option<WindowKind>,
+    amount: Option<WindowAmount>,
+    source: WindowSource,
 }
 
 struct Window {
@@ -143,6 +166,37 @@ impl Account {
         }
     }
 
+    /// Keeps the windows a usage endpoint reported, in place of those it reported before;
+    /// one that cannot be read is left out.
+    pub fn note_polled(&self, windows: Vec<Polled>) {
+        let now = Instant::now();
+        let polled = windows
+            .into_iter()
+            .filter_map(|window| {
+                let mut share = share(window.used_percent, window.minutes, window.reset, now)?;
+                share.kind = Some(window.kind);
+                share.amount = window.amount.filter(|amount| amount.limit > 0);
+                share.source = WindowSource::Endpoint;
+                Some(share)
+            })
+            .collect();
+        SEEN.lock().entry(self.0).or_default().polled = polled;
+    }
+
+    /// A limited or spent request's failure, saying which reported window is used up
+    /// and when it resets: "...returned HTTP 429 (the weekly limit is used up; it resets
+    /// in 3d 4h)". Any other failure, or one without a used-up window, is left as it is.
+    pub fn explain(&self, mut failure: ProviderError) -> ProviderError {
+        let limited = matches!(
+            failure.kind,
+            ProviderErrorKind::RateLimited | ProviderErrorKind::Quota
+        );
+        if let Some(spent) = limited.then(|| self.limits()?.spent_text()).flatten() {
+            failure.message = format!("{} ({spent})", failure.message);
+        }
+        failure
+    }
+
     /// Remembers the limits a response carries; one without them changes nothing.
     pub fn note(&self, headers: Headers, response: &HeaderMap) {
         let now = Instant::now();
@@ -187,6 +241,7 @@ impl Account {
             .plan
             .iter()
             .flatten()
+            .chain(&account.polled)
             .filter_map(|share| share.at(now))
             .collect();
         (requests.is_some() || tokens.is_some() || !plan.is_empty()).then_some(RateLimits {
@@ -214,7 +269,9 @@ impl Share {
             resets_in: self
                 .reset
                 .map(|reset| reset.duration_since(now).as_secs().max(1)),
-            ..PlanWindow::default()
+            kind: self.kind.clone(),
+            amount: self.amount,
+            source: Some(self.source),
         })
     }
 }
@@ -281,11 +338,14 @@ fn share(used: f64, minutes: Option<u64>, wait: Option<Duration>, now: Instant) 
         used_percent: used.round().min(100.) as u8,
         reset: wait.map(|wait| now + wait),
         observed: now,
+        kind: None,
+        amount: None,
+        source: WindowSource::Headers,
     })
 }
 
 /// The wait until a Unix time in seconds; zero when it has passed.
-fn until_unix(seconds: u64) -> Option<Duration> {
+pub(super) fn until_unix(seconds: u64) -> Option<Duration> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?;
@@ -546,6 +606,7 @@ mod tests {
                 minutes: Some(10_080),
                 used_percent: 72,
                 resets_in: None,
+                source: Some(WindowSource::Headers),
                 ..PlanWindow::default()
             }]
         );
@@ -587,6 +648,39 @@ mod tests {
                 .limits()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn a_limited_request_says_which_reported_window_is_used_up() {
+        let account = account("spent-window");
+        let failure = || ProviderError {
+            status: Some(429),
+            ..ProviderError::new(
+                ProviderErrorKind::RateLimited,
+                "provider completion request returned HTTP 429",
+            )
+        };
+        assert_eq!(account.explain(failure()).message, failure().message);
+        let polled = |kind, minutes, used_percent, hours: u64| Polled {
+            kind,
+            minutes,
+            used_percent,
+            amount: None,
+            reset: Some(Duration::from_secs(hours * 3600)),
+        };
+        account.note_polled(vec![
+            polled(WindowKind::Daily, Some(1_440), 40., 5),
+            polled(WindowKind::Weekly, Some(10_080), 100., 76),
+        ]);
+        let message = account.explain(failure()).message;
+        assert_eq!(
+            message,
+            "provider completion request returned HTTP 429 \
+             (the weekly limit is used up; it resets in 3d 3h)"
+        );
+        // A refusal for another reason is not blamed on a window.
+        let refused = ProviderError::new(ProviderErrorKind::Refused, "bad request");
+        assert_eq!(account.explain(refused).message, "bad request");
     }
 
     #[test]
