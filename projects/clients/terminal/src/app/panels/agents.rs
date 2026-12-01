@@ -490,14 +490,18 @@ impl App {
         let Some(Panel::Agent(window)) = &mut self.panel else {
             return Action::None;
         };
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let thread_id = window.thread_id.clone();
+        // The view's own keys carry Ctrl or are not typed: every plain key is the box's.
         match key.code {
             KeyCode::Esc if window.selection.take().is_some() => window.dragging = false,
             KeyCode::Esc => self.panel = None,
-            KeyCode::Char('s') if window.stop.is_some() => {
-                return Action::StopAgent(window.thread_id.clone());
+            KeyCode::Tab | KeyCode::F(3) => return self.hop_view(true),
+            KeyCode::BackTab => return self.hop_view(false),
+            KeyCode::Char('s') if ctrl && window.stop.is_some() => {
+                return Action::StopAgent(thread_id);
             }
-            KeyCode::Char('x') => {
-                let thread_id = window.thread_id.clone();
+            KeyCode::Char('x') if ctrl => {
                 if !self.clear_agent(&thread_id) {
                     self.flash = Some("Only a finished agent nothing waits on is cleared".into());
                     return Action::None;
@@ -506,25 +510,35 @@ impl App {
                 self.flash = Some("Cleared the agent off the list".into());
                 return Action::ClearAgents(vec![thread_id]);
             }
-            KeyCode::Up => window.scroll_by(1, true),
-            KeyCode::Down => window.scroll_by(1, false),
             KeyCode::PageUp => window.scroll_by(PAGE, true),
             KeyCode::PageDown => window.scroll_by(PAGE, false),
-            KeyCode::End => window.scroll = 0,
-            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            KeyCode::End if ctrl => window.scroll = 0,
+            KeyCode::Char('r') if ctrl => {
                 window.selection = None;
                 window.transcript.toggle_reasoning()
             }
-            _ => {}
+            _ => {
+                if let Some(action) = self.agent_box_key(&thread_id, key) {
+                    return action;
+                }
+            }
         }
         Action::None
     }
 
     pub fn agent_window_mouse(&mut self, mouse: MouseEvent) -> Action {
+        if !matches!(self.panel, Some(Panel::Agent(_))) {
+            return Action::None;
+        }
+        let (x, y) = (mouse.column, mouse.row);
+        if mouse.kind == MouseEventKind::Down(MouseButton::Left)
+            && let Some(action) = self.view_click(x, y)
+        {
+            return action;
+        }
         let Some(Panel::Agent(window)) = &mut self.panel else {
             return Action::None;
         };
-        let (x, y) = (mouse.column, mouse.row);
         match mouse.kind {
             MouseEventKind::ScrollUp => window.scroll_by(WHEEL, true),
             MouseEventKind::ScrollDown => window.scroll_by(WHEEL, false),

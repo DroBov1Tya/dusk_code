@@ -96,7 +96,19 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "F3, card click",
-        "open a subagent: its chat, actions and numbers",
+        "open a subagent: its chat, actions and numbers; /agent too. On a small screen its view takes the chat's place, with main first on its top line",
+    ),
+    (
+        "In an agent's view",
+        "type and Enter: write to the agent itself; Up over the empty box takes the message back; Tab, Shift+Tab or F3: the next view; Esc or a click on main: back to the chat",
+    ),
+    (
+        "Ctrl+S, Ctrl+X",
+        "in an agent's view: stop the agent; take a finished one off the list",
+    ),
+    (
+        "Agents strip",
+        "without the sidebar, the agents are rows over the box: a click opens one, +N more lists them all",
     ),
     ("F2", "show or hide the statistics sidebar"),
     (
@@ -107,7 +119,6 @@ pub const KEYS: &[(&str, &str)] = &[
         "c / r / o",
         "in /team: confirm the task that waits for you, retry a failed one, open its chat",
     ),
-    ("x", "in a finished subagent's window: take it off the list"),
     (
         "\u{2442} click",
         "the pull request mark on the top line: the chat's pull requests",

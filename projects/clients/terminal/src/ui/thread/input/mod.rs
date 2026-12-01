@@ -13,8 +13,8 @@ mod queue;
 use approval::approval_rows;
 use footer::status;
 use goal::goal_rows;
-pub use layout::layout;
-use layout::{show_cursor, text_width};
+use layout::show_cursor;
+pub use layout::{layout, text_width};
 use poll::{poll_rows, reply_rows};
 use queue::queue_rows;
 
@@ -38,7 +38,7 @@ use unicode_width::UnicodeWidthStr;
 
 const MAX_ROWS: usize = 10;
 
-const PROMPT: &str = " \u{203A} ";
+pub const PROMPT: &str = " \u{203A} ";
 
 /// Columns between the card's edge and its text on each side: the edge and one blank.
 const SIDE: u16 = 2;
@@ -56,6 +56,8 @@ pub struct Plan {
     pub poll: u16,
     pub goal: u16,
     pub queue: u16,
+    /// The subagents, where no rail shows them: a row each, or one that sums them up.
+    pub strip: u16,
     /// A blank row above the card, where there are rows to breathe.
     pub air: u16,
     /// The card's two edges, or the one rule of a box without a card; none when a
@@ -73,6 +75,7 @@ impl Plan {
             + self.poll
             + self.goal
             + self.queue
+            + self.strip
             + self.air
             + self.edges
             + self.text
@@ -101,6 +104,7 @@ pub fn plan(app: &App, width: u16, shape: Shape, available: u16) -> Plan {
         poll,
         goal: goal_rows(app),
         queue: queue_rows(app),
+        strip: crate::ui::thread::agents::strip_rows(app, shape),
         air: u16::from(roomy),
         edges: if card { 2 } else { 1 },
         text: rows.len().clamp(shape.box_rows().min(most), most) as u16,
@@ -117,6 +121,7 @@ pub fn plan(app: &App, width: u16, shape: Shape, available: u16) -> Plan {
     shed(|plan| &mut plan.goal, 0, &mut plan);
     shed(|plan| &mut plan.air, 0, &mut plan);
     shed(|plan| &mut plan.footer, 0, &mut plan);
+    shed(|plan| &mut plan.strip, 1, &mut plan);
     shed(|plan| &mut plan.text, 1, &mut plan);
     if asked && plan.height() > available {
         plan.text = 0;
@@ -125,6 +130,7 @@ pub fn plan(app: &App, width: u16, shape: Shape, available: u16) -> Plan {
     shed(|plan| &mut plan.approval, approval_least, &mut plan);
     shed(|plan| &mut plan.poll, poll_least, &mut plan);
     shed(|plan| &mut plan.reply, 0, &mut plan);
+    shed(|plan| &mut plan.strip, 0, &mut plan);
     // Fewer rows than a question needs: it scrolls in what there is.
     shed(|plan| &mut plan.poll, 0, &mut plan);
     shed(|plan| &mut plan.approval, 0, &mut plan);
@@ -152,6 +158,7 @@ impl InputView<'_> {
         let poll = take(plan.poll);
         let goal = take(plan.goal);
         let queue = take(plan.queue);
+        let strip = take(plan.strip);
         take(plan.air);
         let boxed = take(plan.edges + plan.text);
         let footer = take(plan.footer);
@@ -160,6 +167,7 @@ impl InputView<'_> {
         self.draw_poll(frame, poll, card);
         self.draw_goal(frame, goal);
         self.draw_queue(frame, queue);
+        crate::ui::thread::agents::draw_strip(frame, strip, self.app);
         if !footer.is_empty() {
             let approvals = self.app.status.approvals;
             self.draw_footer(

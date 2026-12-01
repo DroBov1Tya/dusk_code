@@ -177,6 +177,7 @@ fn forget_hits(app: &mut App) {
     app.input_area = None;
     app.command_popup = None;
     app.editor_hits.clear();
+    app.view_hits.clear();
     if let Some(poll) = &mut app.poll {
         poll.hits.clear();
     }

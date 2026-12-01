@@ -12,6 +12,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use super::{
+    input,
     loader::{Loader, agent_name, identity},
     theme::{
         ACCENT, DEEP, DOT, GUTTER, NEGATIVE, POSITIVE, RAISED, SELECTED, TEXT, TEXT_MUTED,
@@ -42,54 +43,61 @@ pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
         .subagents
         .iter()
         .find(|card| card.thread_id == thread_id);
-    let kind = card.map_or("agent", |card| card.agent.as_str());
+    let kind = card.map_or("agent".to_owned(), |card| card.agent.clone());
+    let finished = card.is_some_and(|card| !card.is_working());
     let title = Line::from(vec![
         Span::styled(format!(" {} ", agent_name(&thread_id)), bold(color)),
         Span::styled(format!("{DOT} {kind} "), fg(TEXT_SOFT)),
     ]);
-    let keys = match card.is_some_and(|card| !card.is_working()) {
+    let keys = match finished {
         true => {
-            "wheel/PgUp/PgDn scroll  click opens  drag copies  Ctrl+C copy  Ctrl+R thinking  \
-             x clear  esc close"
+            "enter send  tab next agent  PgUp/PgDn scroll  click opens  drag copies  \
+             Ctrl+R thinking  Ctrl+X clear  esc close"
         }
         false => {
-            "wheel/PgUp/PgDn scroll  click opens  drag copies  Ctrl+C copy  Ctrl+R thinking  \
-             s stop  esc close"
+            "enter send  tab next agent  PgUp/PgDn scroll  click opens  drag copies  \
+             Ctrl+R thinking  Ctrl+S stop  esc close"
         }
     };
     let place = Place::new(screen, shape, 140);
-    let (area, inner) = if place.windowed() {
-        // Room is left around the window, so a click beside it closes it.
-        let width = place.width.saturating_sub(4);
-        let height = screen.height.saturating_sub(6);
-        let area = Rect {
-            x: screen.x + (screen.width - width) / 2,
-            y: screen.y + (screen.height - height) / 2,
-            width,
-            height,
-        };
-        let (keys, _) = layout::keys_line(keys, width.saturating_sub(6) as usize);
-        let block = Block::bordered()
-            .style(Style::new().fg(TEXT).bg(DEEP))
-            .border_type(BorderType::Rounded)
-            .border_style(fg(TEXT_MUTED))
-            .title(title)
-            .title_bottom(
-                Line::from(Span::styled(format!(" {keys} "), fg(TEXT_SOFT))).right_aligned(),
-            );
-        let inner = block.inner(area);
-        frame.render_widget(Clear, area);
-        frame.render_widget(block, area);
-        (area, inner)
-    } else {
-        // A sheet has the whole screen: Esc closes it, there is no beside to click.
-        let placed = place.full(frame, title, keys);
-        frame.render_widget(
-            Block::new().style(Style::new().fg(TEXT).bg(DEEP)),
-            placed.inner,
-        );
-        (placed.area, placed.inner)
+    if !place.windowed() {
+        return view(frame, screen, shape, app, &thread_id);
+    }
+    // Room is left around the window, so a click beside it closes it.
+    let width = place.width.saturating_sub(4);
+    let height = screen.height.saturating_sub(6);
+    let area = Rect {
+        x: screen.x + (screen.width - width) / 2,
+        y: screen.y + (screen.height - height) / 2,
+        width,
+        height,
     };
+    let (keys, _) = layout::keys_line(keys, width.saturating_sub(6) as usize);
+    let block = Block::bordered()
+        .style(Style::new().fg(TEXT).bg(DEEP))
+        .border_type(BorderType::Rounded)
+        .border_style(fg(TEXT_MUTED))
+        .title(title)
+        .title_bottom(Line::from(Span::styled(format!(" {keys} "), fg(TEXT_SOFT))).right_aligned());
+    let whole = block.inner(area);
+    frame.render_widget(Clear, area);
+    frame.render_widget(block, area);
+    // The box to write to the agent, at the foot of its window.
+    let box_rows = box_rows(app, &thread_id, whole);
+    let inner = Rect {
+        height: whole.height.saturating_sub(box_rows),
+        ..whole
+    };
+    write_box(
+        frame,
+        Rect {
+            y: inner.bottom(),
+            height: box_rows,
+            ..whole
+        },
+        app,
+        &thread_id,
+    );
     let Some(Panel::Agent(agent_window)) = &mut app.panel else {
         return;
     };
@@ -106,7 +114,10 @@ pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
         0
     };
     let width = inner.width as usize;
-    let running = card.is_some_and(|card| card.is_working());
+    let running = app
+        .subagents
+        .iter()
+        .any(|card| card.thread_id == thread_id && card.is_working());
     agent_window.stop = None;
     if running && area.width > STOP.len() as u16 + 4 {
         let left = area.right() - STOP.len() as u16 - 2;
@@ -147,6 +158,141 @@ pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
         ..inner
     };
     conversation(frame, body, app);
+}
+
+/// Rows the box takes under the agent's chat in `area`: its rule, and the text being
+/// written, a third of the rows at most.
+fn box_rows(app: &mut App, thread_id: &str, area: Rect) -> u16 {
+    if area.height < 3 {
+        return 0;
+    }
+    let width = input::text_width(area.width, false);
+    let (rows, _) = input::layout(app.agent_draft(thread_id), width);
+    let most = (area.height / 3).clamp(1, 6) as usize;
+    1 + rows.len().clamp(1, most) as u16
+}
+
+/// The box to write to the agent: a rule that says whom it goes to, then the text. What
+/// is sent is the user's message in the agent's own thread.
+fn write_box(frame: &mut Frame, area: Rect, app: &mut App, thread_id: &str) {
+    if area.height < 2 {
+        return;
+    }
+    let cursor_allowed = app.screensaver.is_none() && !app.keys_open;
+    let name = agent_name(thread_id);
+    let width = area.width as usize;
+    // An approval is answered in the chat, where it is shown; said here so it is not
+    // waited on unseen.
+    let note = match (&app.flash, app.approvals.is_empty()) {
+        (Some(flash), _) => flash.clone(),
+        (None, false) => "an approval waits in main \u{00B7} esc".to_owned(),
+        (None, true) => String::new(),
+    };
+    let note = match note.is_empty() {
+        true => String::new(),
+        false => format!(
+            " {} ",
+            wrap::clip(&note, width.saturating_sub(8 + name.width()))
+        ),
+    };
+    let lead = format!(" to {name} ");
+    let rule = width.saturating_sub(lead.width() + note.width());
+    let top = Line::from(vec![
+        Span::styled(wrap::clip(&lead, width), bold(ACCENT)),
+        Span::styled("\u{2500}".repeat(rule), fg(TEXT_MUTED)),
+        Span::styled(note, fg(ACCENT)),
+    ]);
+    frame.render_widget(
+        Paragraph::new(top).style(Style::new().bg(DEEP)),
+        Rect { height: 1, ..area },
+    );
+    let text_area = Rect {
+        y: area.y + 1,
+        height: area.height - 1,
+        ..area
+    };
+    let draft = app.agent_draft(thread_id);
+    let prompt = Span::styled(input::PROMPT, bold(ACCENT));
+    let lines: Vec<Line> = if draft.text.is_empty() {
+        let hint = wrap::clip(
+            "write to this agent; it reads it at its next step",
+            width.saturating_sub(input::PROMPT.width()),
+        );
+        vec![Line::from(vec![prompt, Span::styled(hint, fg(TEXT_MUTED))])]
+    } else {
+        let (rows, _) = input::layout(draft, input::text_width(area.width, false));
+        rows.into_iter()
+            .enumerate()
+            .map(|(row, shown)| {
+                let lead = match row {
+                    0 => prompt.clone(),
+                    _ => Span::raw("   "),
+                };
+                Line::from([vec![lead], shown.spans].concat())
+            })
+            .collect()
+    };
+    let (_, cursor) = input::layout(draft, input::text_width(area.width, false));
+    let skip = (cursor.1 + 1).saturating_sub(text_area.height as usize);
+    frame.render_widget(
+        Paragraph::new(lines)
+            .style(Style::new().fg(TEXT).bg(DEEP))
+            .scroll((skip.min(u16::MAX as usize) as u16, 0)),
+        text_area,
+    );
+    let x = text_area.x + (input::PROMPT.width() + cursor.0) as u16;
+    let y = text_area.y + (cursor.1 - skip) as u16;
+    if cursor_allowed && x < text_area.right() && y < text_area.bottom() {
+        frame.set_cursor_position(ratatui::layout::Position::new(x, y));
+    }
+}
+
+/// The agent's view in place of the chat, on a screen too small for a window over it:
+/// the line of views with `main` first, the agent's chat, the strip of agents to hop
+/// between, and the box to write to it.
+fn view(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App, thread_id: &str) {
+    frame.render_widget(Clear, screen);
+    frame.render_widget(Block::new().style(Style::new().fg(TEXT).bg(DEEP)), screen);
+    // What the chat under it left to click is not on screen now.
+    app.view_hits.clear();
+    if screen.is_empty() {
+        return;
+    }
+    let top = Rect {
+        height: 1,
+        ..screen
+    };
+    let below = Rect {
+        y: screen.y + 1,
+        height: screen.height - 1,
+        ..screen
+    };
+    // The agent's chat keeps a row; the box comes before the strip.
+    let box_rows = box_rows(app, thread_id, below).min(below.height.saturating_sub(1));
+    let strip_rows = crate::ui::thread::agents::strip_rows(app, shape)
+        .min(below.height.saturating_sub(box_rows + 1));
+    let body = Rect {
+        height: below.height - box_rows - strip_rows,
+        ..below
+    };
+    let strip = Rect {
+        y: body.bottom(),
+        height: strip_rows,
+        ..below
+    };
+    let boxed = Rect {
+        y: strip.bottom(),
+        height: box_rows,
+        ..below
+    };
+    crate::ui::thread::agents::draw_views(frame, top, app);
+    if let Some(Panel::Agent(agent_window)) = &mut app.panel {
+        agent_window.area = screen;
+        agent_window.stop = None;
+    }
+    conversation(frame, body, app);
+    crate::ui::thread::agents::draw_strip(frame, strip, app);
+    write_box(frame, boxed, app, thread_id);
 }
 
 /// Three rows: how it stands and who asked it, its tokens, its task.
@@ -293,6 +439,9 @@ fn conversation(frame: &mut Frame, area: Rect, app: &mut App) {
         agent_window.drawn_text = text;
         agent_window.max_scroll = max_scroll;
         agent_window.scroll = scroll;
+        // Kept by agent, for when its view comes back after another or a resize.
+        app.agent_scrolls
+            .insert(agent_window.thread_id.clone(), scroll);
         agent_window.hits = hits;
         if let Some(selection) = agent_window.selection {
             let (start, end) = selection.ordered();

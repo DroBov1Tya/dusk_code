@@ -41,7 +41,7 @@ pub(super) fn show_cursor(frame: &mut Frame, app: &App, area: Rect, (column, row
 
 /// Columns of typed text in a box `width` wide: the prompt and a column for the cursor
 /// are kept, and a card's edges and air.
-pub(super) fn text_width(width: u16, card: bool) -> usize {
+pub fn text_width(width: u16, card: bool) -> usize {
     let sides = if card { 2 * SIDE as usize } else { 0 };
     (width as usize)
         .saturating_sub(PROMPT.width() + 1 + sides)

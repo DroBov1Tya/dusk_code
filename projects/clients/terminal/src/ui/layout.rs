@@ -241,10 +241,9 @@ pub struct Place {
     pub width: u16,
 }
 
-/// The panel's outside and the area its content is drawn in.
+/// The area a panel's content is drawn in.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Placed {
-    pub area: Rect,
     pub inner: Rect,
     /// The first of its lines shown, for a panel made of lines.
     pub skip: usize,
@@ -357,11 +356,7 @@ impl Place {
             let inner = block.inner(area);
             frame.render_widget(Clear, area);
             frame.render_widget(block, area);
-            return Placed {
-                area,
-                inner,
-                skip: 0,
-            };
+            return Placed { inner, skip: 0 };
         }
         // A sheet: the title on a raised line, the content, the keys on the deepest one.
         let height = rows.saturating_add(2).min(self.screen.height);
@@ -396,11 +391,7 @@ impl Place {
                 bottom,
             );
         }
-        Placed {
-            area,
-            inner,
-            skip: 0,
-        }
+        Placed { inner, skip: 0 }
     }
 }
 

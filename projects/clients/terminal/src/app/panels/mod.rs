@@ -1,6 +1,7 @@
 //! Panels shown over the transcript: threads to open with a preview of each, the
 //! settings, and the keys.
 
+mod agent_views;
 pub mod agents;
 pub mod archive;
 mod contents;
@@ -16,6 +17,7 @@ pub mod threads;
 pub mod work;
 mod workshop;
 
+pub use agent_views::{ViewHit, ViewTarget};
 pub use agents::{AgentWindow, SubagentView};
 pub use contents::ContentsView;
 pub use files::{FilesAction, FilesTab, FilesView, Viewer};

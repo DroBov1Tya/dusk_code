@@ -186,13 +186,50 @@ pub async fn open_agent(client: &Client, app: &mut App, thread_id: String) {
                 .find(|card| card.thread_id == thread_id);
             let parent = card.and_then(|card| card.parent.clone());
             let unknown = card.is_some_and(|card| card.limit == 0);
-            let window = AgentWindow::new(thread_id.clone(), parent, transcript);
+            let mut window = AgentWindow::new(thread_id.clone(), parent, transcript);
+            // Where its view was left, when it was shown before.
+            window.scroll = app.agent_scrolls.get(&thread_id).copied().unwrap_or(0);
             app.panel = Some(Panel::Agent(window));
             if unknown {
                 read_agent_context(client, app, thread_id).await;
             }
         }
         Err(error) => app.error(format!("cannot open the agent: {error:#}")),
+    }
+}
+
+/// Sends what the user wrote in an agent's view to that agent's own thread. The core
+/// stores it there: an agent at work reads it at its next step, a finished one starts a
+/// turn for it. Refused, the text goes back into the box.
+pub async fn write_agent(client: &Client, app: &mut App, thread_id: String, text: String) {
+    match client.threads().send(&thread_id, text.clone(), false).await {
+        Ok(()) => {
+            let working = app
+                .subagents
+                .iter()
+                .any(|agent| agent.thread_id == thread_id && agent.is_working());
+            app.flash = Some(
+                match working {
+                    true => "sent; the agent reads it at its next step",
+                    false => "sent; the agent starts on it",
+                }
+                .into(),
+            );
+        }
+        Err(error) => {
+            app.agent_draft(&thread_id).set(text);
+            app.flash = Some(format!("not sent: {error:#}"));
+        }
+    }
+}
+
+/// Up over the empty box of an agent's view: the newest message it has not read yet
+/// comes back into the box.
+pub async fn unqueue_agent(client: &Client, app: &mut App, thread_id: String) {
+    match client.threads().unqueue(&thread_id).await {
+        Ok(Some(text)) => app.agent_draft(&thread_id).set(text),
+        Ok(None) => app.flash = Some("nothing to take back: the agent has read it".into()),
+        Err(error) => app.flash = Some(format!("cannot take the message back: {error:#}")),
     }
 }
 

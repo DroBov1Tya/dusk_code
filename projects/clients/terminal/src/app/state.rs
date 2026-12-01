@@ -190,6 +190,12 @@ pub struct App {
     /// What the folder of a path being typed holds.
     pub paths: Option<PathPopup>,
     pub subagents: Vec<SubagentView>,
+    /// What is being written to each agent, by its thread; kept while its view is away.
+    pub agent_drafts: HashMap<String, Input>,
+    /// How far each agent's view is scrolled up, kept the same way.
+    pub agent_scrolls: HashMap<String, usize>,
+    /// The agents' strip and the views' line on the last drawn frame.
+    pub view_hits: Vec<super::ViewHit>,
     /// Finished subagents `/agents clear` put away; the team's roster does not bring them
     /// back until they work again.
     pub cleared_agents: std::collections::HashSet<String>,
@@ -346,6 +352,9 @@ impl App {
             previews: Vec::new(),
             pictures: Default::default(),
             subagents: Vec::new(),
+            agent_drafts: HashMap::new(),
+            agent_scrolls: HashMap::new(),
+            view_hits: Vec::new(),
             cleared_agents: Default::default(),
             tasks: Vec::new(),
             mcp: Vec::new(),
@@ -427,6 +436,9 @@ impl App {
         self.agent_max_scroll = 0;
         self.mcp_max_scroll = 0;
         self.subagents.clear();
+        self.agent_drafts.clear();
+        self.agent_scrolls.clear();
+        self.view_hits.clear();
         self.cleared_agents.clear();
         self.tasks.clear();
         self.goal = None;

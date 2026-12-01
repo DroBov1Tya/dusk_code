@@ -40,6 +40,9 @@ impl App {
             MouseEventKind::Moved => self.hover = self.entry_at(x, y),
             MouseEventKind::Down(MouseButton::Left) => {
                 self.flash = None;
+                if let Some(action) = self.view_click(x, y) {
+                    return action;
+                }
                 if let Some(action) = self.press_button(x, y) {
                     return action;
                 }

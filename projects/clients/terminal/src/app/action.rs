@@ -194,6 +194,13 @@ pub enum Action {
     Copy(String),
     /// Open the window of the subagent working in this thread.
     OpenAgent(String),
+    /// What the user wrote to a subagent in its view, for its own thread.
+    WriteAgent {
+        thread_id: String,
+        text: String,
+    },
+    /// Up over the empty box of an agent's view: its newest unread message comes back.
+    UnqueueAgent(String),
     /// Load the thread the threads panel points at, for its preview.
     Preview(String),
     /// What a later page of the settings asks of the core.

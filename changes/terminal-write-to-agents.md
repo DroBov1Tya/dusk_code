@@ -1,0 +1,2 @@
+Added
+In the terminal you can write to a subagent directly: its view has a box, and what you send goes to the agent's own thread, where it answers (an agent at work reads it at its next step, a finished one starts on it; Up takes an unread message back). Its chat is told what was said without being started by it. On a small screen the agents are a strip over the message box, each with a mark of what it does, and an agent's view takes the chat's place under a line that starts with `main`; Tab hops between the views. In an agent's view, stop is now Ctrl+S and clear Ctrl+X.
