@@ -219,10 +219,20 @@ impl App {
             }
             return self.interrupt_key();
         }
-        self.quit_armed = None;
+        // Ctrl+Q quits at once while nothing works; with a chat at work it asks first,
+        // as Ctrl+C does.
         if ctrl && key.code == KeyCode::Char('q') {
-            return Action::Quit;
+            let armed = self
+                .quit_armed
+                .take()
+                .is_some_and(|armed| armed.elapsed() <= QUIT_WINDOW);
+            if armed || !(self.working() || self.tabs_working()) {
+                return Action::Quit;
+            }
+            self.arm_quit("Ctrl+Q");
+            return Action::None;
         }
+        self.quit_armed = None;
         // A reply row takes Alt+1 to Alt+4 before tabs do, while it is shown.
         if self.panel.is_none()
             && alt

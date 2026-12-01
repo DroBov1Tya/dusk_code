@@ -19,9 +19,31 @@ impl App {
             self.panel = None;
         }
         self.input.take();
-        self.quit_armed = Some(Instant::now());
-        self.flash = Some("Ctrl+C again to quit".into());
+        self.arm_quit("Ctrl+C");
         Action::None
+    }
+
+    /// A first quit key asks for a second one; it says what quitting stops.
+    pub(super) fn arm_quit(&mut self, key: &str) {
+        self.quit_armed = Some(Instant::now());
+        self.flash = Some(match self.chats_working() {
+            0 => format!("{key} again to quit"),
+            1 => format!(
+                "A chat is working; {key} again quits and stops it. The next start offers to go on"
+            ),
+            working => format!(
+                "{working} chats are working; {key} again quits and stops them. The next start \
+                 offers to go on"
+            ),
+        });
+    }
+
+    /// Chats whose agent, or one it asked, is at work: the shown one and the other tabs.
+    fn chats_working(&self) -> usize {
+        let others = (self.tabs.iter().enumerate())
+            .filter(|&(index, tab)| index != self.tab && tab.working())
+            .count();
+        usize::from(self.working()) + others
     }
 
     pub(super) fn input_key(&mut self, key: KeyEvent) -> Action {
