@@ -80,6 +80,7 @@ impl RunCommand {
 
     async fn start_job(
         &self,
+        name: &str,
         command: &str,
         timeout: u64,
         context: &ToolContext,
@@ -92,6 +93,7 @@ impl RunCommand {
             .manager
             .start(
                 &owner.thread_id,
+                name,
                 command,
                 Launch {
                     cwd: &self.start_dir(&context.scope),
@@ -111,6 +113,7 @@ impl RunCommand {
     async fn run_here(
         &self,
         command: &str,
+        description: Option<&str>,
         timeout: u64,
         context: &ToolContext,
     ) -> Result<crate::tools::ToolResult> {
@@ -168,10 +171,15 @@ impl RunCommand {
                     .jobs
                     .as_ref()
                     .context("background jobs require a running thread")?;
+                // The words the model gave the call name the job, when they fit one.
+                let name = description
+                    .and_then(|words| dusk_protocol::thread::check_job_name(words).ok())
+                    .unwrap_or_default();
                 let id = owner
                     .manager
                     .adopt(
                         &owner.thread_id,
+                        &name,
                         command,
                         call_id.as_deref(),
                         running,
@@ -211,8 +219,10 @@ struct RunCommandArguments {
     /// Shell command line.
     command: String,
     /// What the command does, in a few words, shown to the user.
-    #[allow(dead_code, reason = "the clients read it from the call")]
     description: Option<String>,
+    /// With background=true, required: what the job does in 2-6 words, such as "Run the
+    /// test suite". The user's list of jobs shows it.
+    name: Option<String>,
     /// Kill the command after this many seconds. Defaults to 120.
     #[schemars(range(min = 1, max = MAX_TIMEOUT_SECONDS))]
     timeout_seconds: Option<u64>,
@@ -222,10 +232,19 @@ struct RunCommandArguments {
     background: bool,
 }
 
-/// The arguments and the timeout, checked.
+/// The arguments and the timeout, checked. A background command's name comes back
+/// tidied.
 fn parse(arguments: Value) -> Result<(RunCommandArguments, u64)> {
-    let arguments: RunCommandArguments = parse_arguments(arguments)?;
+    let mut arguments: RunCommandArguments = parse_arguments(arguments)?;
     ensure!(!arguments.command.trim().is_empty(), "command is empty");
+    if arguments.background {
+        let name = arguments
+            .name
+            .as_deref()
+            .context("name is required with background=true: say in 2-6 words what the job does")?;
+        arguments.name =
+            Some(dusk_protocol::thread::check_job_name(name).map_err(anyhow::Error::msg)?);
+    }
     let timeout = arguments.timeout_seconds.unwrap_or(DEFAULT_TIMEOUT_SECONDS);
     ensure!(
         (1..=MAX_TIMEOUT_SECONDS).contains(&timeout),
@@ -261,10 +280,10 @@ impl Tool for RunCommand {
             scope.cwd().display(),
             scope.workspace().display()
         ) + if self.jobs.is_some() {
-            " Set background=true to start a long command and continue immediately. Returns job_id after spawn; the result joins this agent automatically at a safe boundary, even after this turn ends. Jobs survive turn cancellation; use jobs(action=cancel) to stop one. At most 8 jobs per thread and 64 per runtime; commands are limited to 16 KiB. Incomplete jobs are never restarted after application restart."
+            " Set background=true with a name (2-6 words saying what it does, such as \"Run the test suite\") to start a long command and continue immediately. Returns job_id after spawn; the result joins this agent automatically at a safe boundary, even after this turn ends. Jobs survive turn cancellation; use jobs(action=cancel) to stop one. At most 8 jobs per thread and 64 per runtime; commands are limited to 16 KiB. Incomplete jobs are never restarted after application restart."
         } else {
             ""
-        } + if context.config.limits().stub_results {
+        } + if context.config.limits().sends_stubs() {
             STUB_SENTENCE
         } else {
             ""
@@ -301,12 +320,19 @@ impl Tool for RunCommand {
             context.approve_command(&arguments.command).await?;
             platform::login_path::load().await;
             if arguments.background {
+                let name = arguments.name.as_deref().unwrap_or_default();
                 let started = self
-                    .start_job(&arguments.command, timeout, &context)
+                    .start_job(name, &arguments.command, timeout, &context)
                     .await?;
                 return Ok(crate::tools::ToolResult::text(started));
             }
-            self.run_here(&arguments.command, timeout, &context).await
+            self.run_here(
+                &arguments.command,
+                arguments.description.as_deref(),
+                timeout,
+                &context,
+            )
+            .await
         })
     }
 }
@@ -454,6 +480,19 @@ mod tests {
 
     use super::*;
     use crate::testing::{temp_dir, tool_context, tool_context_with};
+
+    /// A background command must say what it does; a foreground one need not.
+    #[test]
+    fn a_background_command_needs_a_short_name() {
+        let parsed = |arguments| parse(arguments).map(|(arguments, _)| arguments.name);
+        assert!(parsed(json!({"command": "make", "background": true})).is_err());
+        assert!(parsed(json!({"command": "make", "background": true, "name": " "})).is_err());
+        let long = "a b c d e f g h i j";
+        assert!(parsed(json!({"command": "make", "background": true, "name": long})).is_err());
+        let named = parsed(json!({"command": "make", "background": true, "name": " Build  it "}));
+        assert_eq!(named.unwrap().as_deref(), Some("Build it"));
+        assert_eq!(parsed(json!({"command": "make"})).unwrap(), None);
+    }
 
     /// The description with stubs off is the one every cached prompt already holds.
     #[test]

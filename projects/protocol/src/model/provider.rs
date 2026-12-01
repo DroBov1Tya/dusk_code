@@ -65,6 +65,22 @@ fn yes() -> bool {
     true
 }
 
+/// What a client tells the user when removing or switching off provider `provider` moves
+/// `chats`, the chats whose own model runs on it, to the last chosen model; `None` when
+/// no chat runs on it.
+pub fn chats_moved_note(provider: &str, chats: &[String]) -> Option<String> {
+    match chats {
+        [] => None,
+        [chat] => Some(format!(
+            "The chat \"{chat}\" runs on {provider}; it will move to the last chosen model."
+        )),
+        _ => Some(format!(
+            "{} chats run on {provider}; they will move to the last chosen model.",
+            chats.len()
+        )),
+    }
+}
+
 /// How a configured provider's calls went, as the turns that used it since the core
 /// started found. Every field holds until the provider turns healthy or failing or fails
 /// for another reason, so the status is not sent again on every call.
@@ -268,6 +284,15 @@ pub struct Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_note_names_one_chat_and_counts_more() {
+        assert_eq!(chats_moved_note("qwen", &[]), None);
+        let one = chats_moved_note("qwen", &["Fix the build".into()]).unwrap();
+        assert!(one.contains("\"Fix the build\"") && one.contains("qwen"));
+        let two = chats_moved_note("qwen", &["a".into(), "b".into()]).unwrap();
+        assert!(two.starts_with("2 chats"));
+    }
 
     #[test]
     fn health_reads_as_answering_or_how_it_fails() {

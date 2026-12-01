@@ -4,13 +4,17 @@
 
 mod editor;
 mod lines;
+mod pages;
 mod rows;
+#[cfg(test)]
+mod tests;
 
 use super::{
     panels::window,
     theme::{DUSK, HAIRLINE, RAISED, bold, dim, fg},
 };
-use crate::app::{App, HitTarget, Panel, SettingCategory, SettingsHit, SettingsView};
+use crate::app::settings::ARBITER_MODEL_ROW;
+use crate::app::{App, HitTarget, Panel, SettingCategory, SettingsHit, SettingsView, THEME_ROWS};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -34,20 +38,37 @@ pub struct SettingsWindow<'a> {
     pub view: &'a mut SettingsView,
     /// Off while the idle screen plays over the window.
     pub cursor: bool,
+    /// When this run last asked for the newest release.
+    pub checked: Option<std::time::Instant>,
 }
 
 pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
     let cursor = app.screensaver.is_none();
+    let checked = app.update_checked;
     let Some(Panel::Settings(view)) = &mut app.panel else {
         return;
     };
-    SettingsWindow { view, cursor }.draw(frame, screen);
+    SettingsWindow {
+        view,
+        cursor,
+        checked,
+    }
+    .draw(frame, screen);
 }
 
 impl SettingsWindow<'_> {
     pub(super) fn hints(&self) -> &'static str {
+        if self.view.search.is_some() {
+            return " type to search  up/down choose  enter open  esc close ";
+        }
+        if self.view.confirm_reset {
+            return " D again: changed settings here back to the default  any other key: keep ";
+        }
+        if self.view.editor.is_none() && self.view.marked(self.view.selected) {
+            return " d this back to the default  D every changed one here  esc back ";
+        }
         match (self.view.category, &self.view.editor) {
-            (None, _) => " up/down choose  enter open  esc close ",
+            (None, _) => " up/down choose  enter open  / search  esc close ",
             (Some(SettingCategory::Models), _) if self.view.manual_context.is_some() => {
                 " digits enter token count  Ctrl+A select all  enter save  esc cancel "
             }
@@ -55,20 +76,57 @@ impl SettingsWindow<'_> {
                 " type the prefix  Ctrl+A select all  enter save  esc cancel "
             }
             (Some(SettingCategory::VersionControl), _) => " enter/click edit  esc back ",
-            (Some(SettingCategory::System), _) => " read every 2 s while open  esc back ",
+            (Some(SettingCategory::Advanced), _) if self.view.traces_input.is_some() => {
+                " type the address  Ctrl+A select all  enter save  esc cancel "
+            }
+            (Some(SettingCategory::Advanced), _) => {
+                " up/down choose  space/click switch  enter edit traces  esc back "
+            }
+            (Some(SettingCategory::Updates), _) => {
+                " up/down choose  space/click switch or check  esc back "
+            }
+            (Some(SettingCategory::System), _) => {
+                " enter on clear logs empties them  read every 2 s  esc back "
+            }
+            (Some(SettingCategory::Chat), _)
+                if self.view.selected == crate::app::settings::MODE_ROW =>
+            {
+                " up/down choose  enter pick a mode  esc back "
+            }
+            (Some(SettingCategory::Chat), _) => {
+                " up/down choose  left/right change  space/click switch  esc back "
+            }
+            (Some(SettingCategory::WebAccess), _) => {
+                " up/down choose  enter/click switch or edit  enter on the address copies it  esc back "
+            }
+            (Some(SettingCategory::Secrets), _) => {
+                " up/down choose  enter set  x clear  r read again  esc back "
+            }
+            (Some(SettingCategory::AboutMe), _) => {
+                " up/down choose  enter open or switch send  x delete a snippet  r read again  esc back "
+            }
+            (Some(SettingCategory::StoreSources), _) => {
+                " up/down choose  enter edit, check or add  x remove  r read again  esc back "
+            }
+            (Some(SettingCategory::Appearance), _) if self.view.selected >= THEME_ROWS => {
+                " up/down choose  enter/click wear  esc back "
+            }
             (Some(SettingCategory::Limits | SettingCategory::Appearance), _) => {
                 " up/down choose  left/right change  esc back "
             }
             (Some(SettingCategory::Models), _) => {
-                " up/down choose  enter/click apply  manual opens token count  esc back "
+                " up/down choose  enter/click pick or apply  manual opens token count  esc back "
             }
             (Some(SettingCategory::Personalize), _) => {
                 " up/down choose  space/click switch  left/right or click +/- size  esc back "
             }
-            (
-                Some(SettingCategory::Tools | SettingCategory::Updates | SettingCategory::Access),
-                _,
-            ) => " up/down choose  space/click switch  esc back ",
+            (Some(SettingCategory::Access), None) if self.view.selected >= ARBITER_MODEL_ROW => {
+                " up/down choose  enter edit  esc back "
+            }
+            (Some(SettingCategory::Access), None) => " up/down choose  space/click pick  esc back ",
+            (Some(SettingCategory::Tools | SettingCategory::Notifications), _) => {
+                " up/down choose  space/click switch  esc back "
+            }
             (Some(_), Some(_)) => " Ctrl+S save  Ctrl+R revert  Esc close  click another one ",
             (Some(SettingCategory::Agents), None) => {
                 " up/down choose  enter edit  space switch  left/right limit  r reload  esc back "
@@ -110,7 +168,7 @@ impl SettingsWindow<'_> {
                     ("  memory size, characters", self.view.memory.max_chars)
                 } else {
                     (
-                        "  project memory size, characters",
+                        "  work history size, characters",
                         self.view.work_history.max_chars,
                     )
                 };
@@ -175,27 +233,37 @@ impl SettingsWindow<'_> {
     pub fn draw(&mut self, frame: &mut Frame, screen: Rect) {
         self.view.hits.clear();
         let area = window(screen, 150);
-        let title = match self.view.category {
-            None => " settings ".to_owned(),
-            Some(SettingCategory::Tools) => {
+        let title = match (&self.view.search, self.view.category) {
+            (Some(input), _) => format!(" settings / search: {}_ ", input.text),
+            (None, None) => " settings ".to_owned(),
+            (None, Some(SettingCategory::Tools)) => {
                 format!(" settings / tools in {} mode ", self.view.mode)
             }
-            Some(category) => format!(" settings / {} ", category.name()),
+            (None, Some(category)) => format!(" settings / {} ", category.name()),
         };
+        let hints = self.page_hints().unwrap_or_else(|| self.hints().to_owned());
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(fg(HAIRLINE))
             .title(Line::from(Span::styled(title, bold(DUSK))))
-            .title_bottom(Line::from(Span::styled(self.hints(), dim())).right_aligned());
+            .title_bottom(Line::from(Span::styled(hints, dim())).right_aligned());
         let inner = block.inner(area);
         frame.render_widget(Clear, area);
         frame.render_widget(block, area);
         if inner.width < 10 || inner.height < 3 {
             return;
         }
+        if self.view.picker.is_some() {
+            return self.picker(frame, inner);
+        }
         let editable = matches!(
             self.view.category,
-            Some(SettingCategory::Agents | SettingCategory::Skills | SettingCategory::Mcp)
+            Some(
+                SettingCategory::Agents
+                    | SettingCategory::Skills
+                    | SettingCategory::Mcp
+                    | SettingCategory::Access
+            )
         );
         if self.view.editor.is_none() || !editable {
             return self.list(frame, inner);

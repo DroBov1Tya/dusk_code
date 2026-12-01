@@ -19,14 +19,18 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `project=N`, `thread=N` | chooses the Nth project or chat of the lists |
 | `center=chat\|review\|settings\|customize\|artifacts\|overview\|team` | switches the middle column (`connectors` still names Customize) (it does not load that page's data; use the click paths for that) |
 | `review` | opens the review page |
+| `settings=models\|voice\|chat\|approvals\|web\|secrets\|limits\|memory\|me\|vcs\|sources\|appearance\|notifications\|keyboard\|updates\|usage\|advanced\|plugins` | opens that settings page and loads what it shows (`llm` still names Models) |
+| `find=TEXT`, `hit=N` | types TEXT into the settings search, opens its Nth hit (a row is lit and scrolled to) |
 | `file=PATH[:LINE]` | opens a file in the viewer |
 | `fake=welcome`, `welcome=page:N`, `welcome=form`, `welcome=address:URL`, `welcome=connected:NAME` | the first run's welcome, its Nth page (1 Hello, 2 Model, 3 Access, 4 Tools, 5 Ready), the Model page, an address typed in it (`key=enter` connects), the Model page as after a connection to NAME |
 | `fake=providers` | two saved providers, to look at a row's switch and buttons |
 | `fake=models` | two providers with models, one long, each with a model hidden, and one model in use: `picker=more` opens More models as a click does (the provider in use unfolded, its search focused): a digit picks while the search is empty, other `key=` steps type into it; `settings=llm` shows each provider's switches |
 | `fake=tiers` | two providers with models and the subagent tiers in each state (chosen, the chat's model, a provider no longer connected), for `settings=llm` after its models loaded |
-| `fake=pulls` | four pull requests in Changes, one of each state and checks (a click on a count opens its window of checks), a chat of the chosen project with eight pull requests of its own, seven read and counted under its icon and one not read yet left out (`hover=` on the icon shows their card, faded at the bottom while it scrolls on), and a chat whose links to two of them are drawn as chips (`hover=` on one shows its card); needs `right=all` before it, since reading the column again replaces the fake |
+| `fake=pulls` | four pull requests in Changes, one of each state and checks (a click on a count opens its window of checks), a chat of the chosen project with eight pull requests of its own, seven read and one not read yet, all counted under its icon (the unread one listed with its state unknown) (`hover=` on the icon shows their card, faded at the bottom while it scrolls on), and a chat whose links to two of them are drawn as chips (`hover=` on one shows its card); needs `right=all` before it, since reading the column again replaces the fake |
+| `fake=chat-pulls` | the first chat of the chosen project made three pull requests, merged, open and closed, and a fourth whose state no forge told yet: the row's icon and count (`hover=` on it shows their card) |
 | `fake=branch` | the shown chat works on `agent/fix-login` in a worktree: the Changes module says so under the project's branch |
 | `fake=unread` | three loose chats at the top of the sidebar: one unread, one read, one unread whose agent works again |
+| `fake=jobs`, `fake=jobs-open` | four background jobs of the shown chat in the Jobs module, one in each state, by name; `-open` unfolds the failed one with its command and output (after `right=all`, since reading the column again replaces the fake) |
 | `fake=forge-signin`, `fake=forge-unserved` | the quiet line in Changes when the forge asks to sign in (its hint as a command to copy), or when no plugin serves the host |
 | `fake=plan-limits` | the ChatGPT plan's 5-hour and weekly windows in the limits ring |
 | `fake=store` | fills the Workshop with made-up listings of every tier and kind, packs and a failed source instead of the store's, drawn with the Workshop's real covers and screenshots (`dev/media/`, built in only with the feature) |
@@ -53,6 +57,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `press=X,Y` | `down` with no `up`: the pressed look of what is under the pointer |
 | `select=ROW:FROM-TO` | selects cells of a row of the shown terminal |
 | `sidebar=project\|recent` | lists the chats under their projects, or all by last activity |
+| `add-project=NAME:DIR` | after `modal=project`: fills the form with a name and a folder and saves it, as Save does |
 | `size=WxH` | resizes the window, as a drag of its edge would |
 | `shot=NAME` | saves `$DUSK_SHOT_DIR/NAME.png`, drawn at the window's scale (2x on a Retina screen) |
 | `fake=agentchat-N` | a subagent of the shown chat at work, whose chat window opens with N steps, each after a thought and an answer (`chat` first) |

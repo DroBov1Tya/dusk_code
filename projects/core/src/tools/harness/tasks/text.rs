@@ -18,9 +18,15 @@ pub const DESCRIPTION: &str = "\
     general when left out), `gate` (a command that must exit 0; the core runs it) or \
     `confirm` (the user must confirm), `brief` (to a peer: goal, ruled out, files and \
     why, how to check), `phase`, `tier` (its model: strong to design, review or debug, \
-    weak for mechanical or read-only work) and `effort`. Tasks of one add that share a file need an `after` \
-    between them; a cycle is refused. `run` takes `goal` (one sentence and how done is \
-    told) and starts the team: the core gives out one wave at a time (a wave starts \
+    weak for mechanical or read-only work), `effort` and `isolated` (its own git branch \
+    cut from the team branch, for code tasks that can run in parallel; the core's merge \
+    queue lands it on the team branch one task at a time, has its member resolve a \
+    conflict, and asks the user once at the end to merge the team branch; never merge \
+    branches yourself). Tasks of one add that share a file need an `after` between them \
+    unless both are isolated; a task that builds on another's work goes `after` it; a \
+    cycle is refused. \
+    `run` takes `goal` (one sentence and how done is told) and `isolate` (the default \
+    of every task), and starts the team: the core gives out one wave at a time (a wave starts \
     when the one before is all done or skipped), runs gates, has every change reviewed \
     by a fresh reviewer, and writes to you only when a task waits for you, fails or is \
     blocked, and when the team ends. End your turn and wait; never ask for status. \
@@ -55,14 +61,16 @@ pub fn schema() -> Value {
                     "kind": {"type": "string"},
                     "tier": {"type": "string", "enum": ["strong", "default", "weak"]},
                     "effort": {"type": "string", "enum": [
-                        "off", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]}
+                        "off", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]},
+                    "isolated": {"type": "boolean"}
                 },
                 "additionalProperties": false
             }},
             "id": {"type": "string"},
             "ids": {"type": "array", "items": {"type": "string"}},
             "text": {"type": "string"},
-            "goal": {"type": "string"}
+            "goal": {"type": "string"},
+            "isolate": {"type": "boolean"}
         },
         "additionalProperties": false,
         "required": ["action"]
@@ -264,6 +272,10 @@ fn status_words(task: &PlanTask) -> String {
     let note = || plain(&task.note, LINE_NOTE);
     match task.status {
         PlanStatus::Review => match (&task.waits_on, &task.gate) {
+            (Some(WaitsOn::Merge), _) => " merging".into(),
+            (Some(WaitsOn::Lead), _) if task.merge.is_some() => {
+                format!(" waits for you: {}", plain(&task.merge_note, LINE_NOTE))
+            }
             (Some(WaitsOn::Review(row)), _) => format!(" reviewed by {}", short_task_id(row)),
             (Some(WaitsOn::Lead), _) | (_, None) => " waits for you".into(),
             (_, Some(GoalCheck::UserConfirmation)) => " waits for the user".into(),
@@ -332,6 +344,13 @@ pub fn task(shown: &Shown<'_>, after: &[(String, Option<PlanStatus>)]) -> String
     }
     if !task.files.entries().is_empty() {
         text.push_str(&format!("\nFiles: {}", task.files.entries().join(", ")));
+    }
+    if let Some(branch) = &task.branch {
+        let merge = task.merge.map_or("in work", |merge| merge.name());
+        text.push_str(&format!("\nBranch: {} ({merge})", plain(branch, 200)));
+        if !task.merge_note.is_empty() {
+            text.push_str(&format!(": {}", plain(&task.merge_note, usize::MAX)));
+        }
     }
     let gate = match &task.gate {
         Some(GoalCheck::Command { command }) => format!("`{}` exits 0", plain(command, 400)),

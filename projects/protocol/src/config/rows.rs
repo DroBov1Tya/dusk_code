@@ -1,0 +1,490 @@
+//! The rows of the settings pages: their names, the line under each and the key of
+//! `config.yml` each one sets. Kept here so search finds the same rows in every client,
+//! and so the core knows which keys a reset may remove.
+
+use super::SettingsPage;
+
+/// A row of a settings page. A client draws the rows of the pages it has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SettingRow {
+    Model,
+    Effort,
+    ContextWindow,
+    ModelByName,
+    StrongModel,
+    DefaultModel,
+    WeakModel,
+    Mode,
+    AutoCompact,
+    CompactAt,
+    DropOldOutputs,
+    DropKeepTurns,
+    StubResults,
+    ShapeOutput,
+    CompactEarly,
+    StablePrefix,
+    Approvals,
+    ArbiterModel,
+    ArbiterPrompt,
+    ServeChats,
+    OtherDevices,
+    AgentsAtOnce,
+    Teams,
+    TeamAtOnce,
+    ModelTimeout,
+    Attempts,
+    WaitForProvider,
+    ResumeWithin,
+    Memory,
+    MemorySize,
+    WorkHistory,
+    WorkHistorySize,
+    SkillNudges,
+    BranchPrefix,
+    Theme,
+    Sky,
+    Mist,
+    IdleMinutes,
+    Fireflies,
+    InterfaceSize,
+    CodeSize,
+    InterfaceFont,
+    Notifications,
+    Sound,
+    DevBuilds,
+    LogFiles,
+    Traces,
+    KeepReasoning,
+    RecordChanges,
+}
+
+impl SettingRow {
+    /// Every row, page after page in the order of the menu.
+    pub const ALL: [Self; 49] = [
+        Self::Model,
+        Self::Effort,
+        Self::ContextWindow,
+        Self::ModelByName,
+        Self::StrongModel,
+        Self::DefaultModel,
+        Self::WeakModel,
+        Self::Mode,
+        Self::AutoCompact,
+        Self::CompactAt,
+        Self::DropOldOutputs,
+        Self::DropKeepTurns,
+        Self::StubResults,
+        Self::ShapeOutput,
+        Self::CompactEarly,
+        Self::StablePrefix,
+        Self::Approvals,
+        Self::ArbiterModel,
+        Self::ArbiterPrompt,
+        Self::ServeChats,
+        Self::OtherDevices,
+        Self::AgentsAtOnce,
+        Self::Teams,
+        Self::TeamAtOnce,
+        Self::ModelTimeout,
+        Self::Attempts,
+        Self::WaitForProvider,
+        Self::ResumeWithin,
+        Self::Memory,
+        Self::MemorySize,
+        Self::WorkHistory,
+        Self::WorkHistorySize,
+        Self::SkillNudges,
+        Self::BranchPrefix,
+        Self::Theme,
+        Self::Sky,
+        Self::Mist,
+        Self::IdleMinutes,
+        Self::Fireflies,
+        Self::InterfaceSize,
+        Self::CodeSize,
+        Self::InterfaceFont,
+        Self::Notifications,
+        Self::Sound,
+        Self::DevBuilds,
+        Self::LogFiles,
+        Self::Traces,
+        Self::KeepReasoning,
+        Self::RecordChanges,
+    ];
+
+    pub fn page(self) -> SettingsPage {
+        use SettingsPage as P;
+        match self {
+            Self::Model
+            | Self::Effort
+            | Self::ContextWindow
+            | Self::ModelByName
+            | Self::StrongModel
+            | Self::DefaultModel
+            | Self::WeakModel => P::Models,
+            Self::Mode
+            | Self::AutoCompact
+            | Self::CompactAt
+            | Self::DropOldOutputs
+            | Self::DropKeepTurns
+            | Self::StubResults
+            | Self::ShapeOutput
+            | Self::CompactEarly
+            | Self::StablePrefix => P::Chat,
+            Self::Approvals | Self::ArbiterModel | Self::ArbiterPrompt => P::Approvals,
+            Self::ServeChats | Self::OtherDevices => P::WebAccess,
+            Self::AgentsAtOnce
+            | Self::Teams
+            | Self::TeamAtOnce
+            | Self::ModelTimeout
+            | Self::Attempts
+            | Self::WaitForProvider
+            | Self::ResumeWithin => P::Limits,
+            Self::Memory
+            | Self::MemorySize
+            | Self::WorkHistory
+            | Self::WorkHistorySize
+            | Self::SkillNudges => P::Memory,
+            Self::BranchPrefix => P::VersionControl,
+            Self::Theme
+            | Self::Sky
+            | Self::Mist
+            | Self::IdleMinutes
+            | Self::Fireflies
+            | Self::InterfaceSize
+            | Self::CodeSize
+            | Self::InterfaceFont => P::Appearance,
+            Self::Notifications | Self::Sound => P::Notifications,
+            Self::DevBuilds => P::Updates,
+            Self::LogFiles | Self::Traces | Self::KeepReasoning | Self::RecordChanges => {
+                P::Advanced
+            }
+        }
+    }
+
+    /// The row's name.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Model => "Model for new chats",
+            Self::Effort => "Effort",
+            Self::ContextWindow => "Context window",
+            Self::ModelByName => "Use a model by name",
+            Self::StrongModel => "Strong",
+            Self::DefaultModel => "Default",
+            Self::WeakModel => "Weak",
+            Self::Mode => "Mode",
+            Self::AutoCompact => "Auto-compaction",
+            Self::CompactAt => "Compact at",
+            Self::DropOldOutputs => "Drop old tool outputs",
+            Self::DropKeepTurns => "Keep outputs of the last turns",
+            Self::StubResults => "Put away long results",
+            Self::ShapeOutput => "Trim command output",
+            Self::CompactEarly => "Compact between turns",
+            Self::StablePrefix => "Keep tool descriptions fixed",
+            Self::Approvals => "Approval mode",
+            Self::ArbiterModel => "Arbiter model",
+            Self::ArbiterPrompt => "Review prompt",
+            Self::ServeChats => "Serve the chats",
+            Self::OtherDevices => "Other devices",
+            Self::AgentsAtOnce => "Agents at work at once",
+            Self::Teams => "Teams",
+            Self::TeamAtOnce => "Team members at once",
+            Self::ModelTimeout => "Model timeout, seconds",
+            Self::Attempts => "Tries per call",
+            Self::WaitForProvider => "Wait for the provider",
+            Self::ResumeWithin => "Resume within, minutes",
+            Self::Memory => "Memory",
+            Self::MemorySize => "Memory size",
+            Self::WorkHistory => "Work history",
+            Self::WorkHistorySize => "Work history size",
+            Self::SkillNudges => "Skill fixes",
+            Self::BranchPrefix => "Branch prefix",
+            Self::Theme => "Theme",
+            Self::Sky => "Sky",
+            Self::Mist => "Mist",
+            Self::IdleMinutes => "Idle screen after, minutes",
+            Self::Fireflies => "Fireflies",
+            Self::InterfaceSize => "Interface size",
+            Self::CodeSize => "Code size",
+            Self::InterfaceFont => "Interface font",
+            Self::Notifications => "Notifications",
+            Self::Sound => "Sound",
+            Self::DevBuilds => "Dev builds",
+            Self::LogFiles => "Log files",
+            Self::Traces => "Traces",
+            Self::KeepReasoning => "Keep reasoning",
+            Self::RecordChanges => "Record file changes",
+        }
+    }
+
+    /// What the row does, in one line under its name.
+    pub fn hint(self) -> &'static str {
+        match self {
+            Self::Model => "The model a new chat starts with",
+            Self::Effort => "How hard the model thinks",
+            Self::ContextWindow => "How much of the model's window a request may fill",
+            Self::ModelByName => "For providers that don't list their models",
+            Self::StrongModel => "Subagents for design, review and hard debugging",
+            Self::DefaultModel => "Subagents for most of the work an agent hands off",
+            Self::WeakModel => "Subagents for mechanical work and read-only scouting",
+            Self::Mode => "What the chat may do and how it is told",
+            Self::AutoCompact => "Summarize older messages when the context fills up",
+            Self::CompactAt => "How full the context gets before it is summarized",
+            Self::DropOldOutputs => {
+                "When you send a message, earlier turns' tool outputs reach the model as one \
+                 line each. The chat still shows them; the agent may have to read one again"
+            }
+            Self::DropKeepTurns => "Turns whose tool outputs stay whole, the new one included",
+            Self::StubResults => {
+                "Long results from older steps reach the model as one line, when that saves \
+                 more than it costs the provider's cache"
+            }
+            Self::ShapeOutput => {
+                "Passing tests, progress and repeats are left out of cargo, pytest, npm and git \
+                 output"
+            }
+            Self::CompactEarly => {
+                "Past 60% full, the summary is written in the pause, not in the middle of a turn"
+            }
+            Self::StablePrefix => {
+                "Changes to memory and skills reach the tools after the next compaction, so the \
+                 provider's cache keeps working"
+            }
+            Self::Approvals => "Ask, Sandbox, Auto or Full access",
+            Self::ArbiterModel => "Judges the approvals in Auto mode; empty uses the chat's",
+            Self::ArbiterPrompt => "How the arbiter judges in Auto mode",
+            Self::ServeChats => "Opens the chats in a browser on this machine, beside this window",
+            Self::OtherDevices => {
+                "Off: only this machine. On: phones and computers on your network too"
+            }
+            Self::AgentsAtOnce => "Subagents that may run at the same time, in all chats",
+            Self::Teams => {
+                "In TEAM mode, a plan runs as a team of agents. Off, it stays a task list"
+            }
+            Self::TeamAtOnce => {
+                "Members of one team at work together, never more than the agents above"
+            }
+            Self::ModelTimeout => "How long a silent model call waits before it is given up on",
+            Self::Attempts => "Tries of one model call that wrote nothing, the first included",
+            Self::WaitForProvider => {
+                "When a provider is busy, out of quota or out of reach, wait and go on by \
+                 itself instead of failing"
+            }
+            Self::ResumeWithin => {
+                "A turn cut off by a restart goes on by itself if it was this recent; an older \
+                 one asks first"
+            }
+            Self::Memory => "What the agents remember between chats",
+            Self::MemorySize => "Characters kept; every request carries them",
+            Self::WorkHistory => "A summary of past work in each project",
+            Self::WorkHistorySize => "Characters kept for each project",
+            Self::SkillNudges => {
+                "After you correct the agent, it may propose a small fix to the skill it used"
+            }
+            Self::BranchPrefix => "The start of the branch names the agents create, such as dusk/",
+            Self::Theme => "The colors of every client: Dusk, GitHub, Dracula, Catppuccin and more",
+            Self::Sky => "While the agent works, the header glows and fills with stars",
+            Self::Mist => "Rises at the foot of the window left alone; a click clears it",
+            Self::IdleMinutes => {
+                "The idle time before the mist rises or the terminal's idle screen starts; 0 \
+                 never"
+            }
+            Self::Fireflies => "A light over the message box for each subagent at work",
+            Self::InterfaceSize => "Text in every column",
+            Self::CodeSize => "Commands, paths and code",
+            Self::InterfaceFont => "The font of the interface",
+            Self::Notifications => {
+                "Tell when a turn ends or a question waits, while the window is away"
+            }
+            Self::Sound => "A short sound with each notification",
+            Self::DevBuilds => "Every build of the main branch, before it is released",
+            Self::LogFiles => "Written on this machine only. Off, no traces are sent either",
+            Self::Traces => "The OpenTelemetry collector traces go to, from the next start",
+            Self::KeepReasoning => {
+                "Chats keep the model's reasoning and tool calls. Off, only its answers"
+            }
+            Self::RecordChanges => {
+                "Files a command changes are noted with their diffs, for the changes list"
+            }
+        }
+    }
+
+    /// The key of `config.yml` the row sets, as a dotted path; `None` for a row the app
+    /// keeps or the core does not save there. Resetting the row removes this key.
+    pub fn key(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Effort => "effort",
+            Self::StrongModel => "models.strong",
+            Self::DefaultModel => "models.default",
+            Self::WeakModel => "models.weak",
+            Self::Mode => "mode",
+            Self::AutoCompact => "limits.auto_compact",
+            Self::CompactAt => "limits.auto_compact_percent",
+            Self::DropOldOutputs => "limits.drop_old_outputs",
+            Self::DropKeepTurns => "limits.drop_keep_turns",
+            Self::StubResults => "limits.stub_results",
+            Self::ShapeOutput => "limits.shape_output",
+            Self::CompactEarly => "limits.compact_early",
+            Self::StablePrefix => "limits.stable_prefix",
+            Self::Approvals => "approvals",
+            Self::ArbiterModel => "arbiter.model",
+            Self::ArbiterPrompt => "arbiter.prompt",
+            Self::AgentsAtOnce => "limits.max_agents_at_work",
+            Self::Teams => "limits.plan_graph",
+            Self::TeamAtOnce => "limits.team_at_once",
+            Self::ModelTimeout => "limits.model_timeout_seconds",
+            Self::Attempts => "limits.max_attempts",
+            Self::WaitForProvider => "limits.wait_for_provider",
+            Self::ResumeWithin => "limits.resume_within_seconds",
+            Self::Memory => "memory.enabled",
+            Self::MemorySize => "memory.max_chars",
+            Self::WorkHistory => "work_history.enabled",
+            Self::WorkHistorySize => "work_history.max_chars",
+            Self::SkillNudges => "limits.skill_nudges",
+            Self::BranchPrefix => "version_control.branch_prefix",
+            Self::Theme => "appearance.theme",
+            Self::IdleMinutes => "appearance.idle_screen_minutes",
+            Self::Notifications => "notifications",
+            Self::Sound => "sound_notifications",
+            Self::DevBuilds => "update_channel",
+            Self::LogFiles => "logging.enabled",
+            Self::Traces => "logging.traces",
+            Self::KeepReasoning => "thread.record",
+            Self::RecordChanges => "limits.record_changes",
+            // The launcher keeps the chosen model too; it is changed by choosing one.
+            Self::Model
+            | Self::ContextWindow
+            | Self::ModelByName
+            | Self::ServeChats
+            | Self::OtherDevices
+            | Self::Sky
+            | Self::Mist
+            | Self::Fireflies
+            | Self::InterfaceSize
+            | Self::CodeSize
+            | Self::InterfaceFont => return None,
+        })
+    }
+
+    /// The row whose key this is.
+    pub fn of_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|row| row.key() == Some(key))
+    }
+
+    /// The keys a reset of the page removes.
+    pub fn page_keys(page: SettingsPage) -> Vec<String> {
+        Self::ALL
+            .into_iter()
+            .filter(|row| row.page() == page)
+            .filter_map(Self::key)
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+/// What a search of the settings found: a page, or a row on one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchHit {
+    Page(SettingsPage),
+    Row(SettingRow),
+}
+
+impl SearchHit {
+    pub fn page(self) -> SettingsPage {
+        match self {
+            Self::Page(page) => page,
+            Self::Row(row) => row.page(),
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Page(page) => page.label(),
+            Self::Row(row) => row.label(),
+        }
+    }
+}
+
+/// The pages and rows whose name or line holds every word of the query, whatever the
+/// case. Hits on a name come before hits on a line only; within each, menu order. An
+/// empty query finds nothing.
+pub fn search(query: &str) -> Vec<SearchHit> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let holds = |text: &str| {
+        let text = text.to_lowercase();
+        words.iter().all(|word| text.contains(word.as_str()))
+    };
+    let pages = SettingsPage::ALL
+        .into_iter()
+        .map(|page| (SearchHit::Page(page), page.label(), page.about()));
+    let rows = SettingRow::ALL
+        .into_iter()
+        .map(|row| (SearchHit::Row(row), row.label(), row.hint()));
+    let all: Vec<_> = pages.chain(rows).collect();
+    let order = |hit: &SearchHit| {
+        let page = SettingsPage::ALL
+            .iter()
+            .position(|page| *page == hit.page());
+        let row = match hit {
+            SearchHit::Page(_) => None,
+            SearchHit::Row(row) => SettingRow::ALL.iter().position(|r| r == row),
+        };
+        (page, row)
+    };
+    let mut named: Vec<SearchHit> = all
+        .iter()
+        .filter(|(_, label, _)| holds(label))
+        .map(|(hit, ..)| *hit)
+        .collect();
+    let mut lined: Vec<SearchHit> = all
+        .iter()
+        .filter(|(_, label, line)| !holds(label) && holds(&format!("{label} {line}")))
+        .map(|(hit, ..)| *hit)
+        .collect();
+    named.sort_by_key(order);
+    lined.sort_by_key(order);
+    named.extend(lined);
+    named
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_follow_the_pages() {
+        let pages: Vec<_> = SettingRow::ALL
+            .iter()
+            .map(|row| SettingsPage::ALL.iter().position(|p| *p == row.page()))
+            .collect();
+        assert!(pages.windows(2).all(|pair| pair[0] <= pair[1]));
+    }
+
+    #[test]
+    fn keys_are_unique() {
+        let keys: Vec<_> = SettingRow::ALL.iter().filter_map(|row| row.key()).collect();
+        let mut unique = keys.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(keys.len(), unique.len());
+    }
+
+    #[test]
+    fn search_finds_names_first() {
+        let hits = search("timeout");
+        assert_eq!(
+            hits.first(),
+            Some(&SearchHit::Row(SettingRow::ModelTimeout))
+        );
+        assert!(search("  ").is_empty());
+        // Every word must be there, in the name or the line.
+        assert_eq!(
+            search("SILENT model"),
+            vec![SearchHit::Row(SettingRow::ModelTimeout)]
+        );
+        assert!(search("limits").contains(&SearchHit::Page(SettingsPage::Limits)));
+    }
+}

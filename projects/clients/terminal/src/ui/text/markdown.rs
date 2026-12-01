@@ -4,19 +4,18 @@
 
 use dusk_protocol::thread::{self as protocol, Tone};
 use ratatui::{
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
 };
 
 use super::{
     format::printable,
     theme::{
-        self, ACCENT, BULLET, CODE_BAR, DUSK, GUTTER, TEXT, TEXT_MUTED, bold, dim, fg, thought,
+        self, ACCENT, BULLET, CODE, CODE_BAR, DUSK, GUTTER, TEXT, TEXT_MUTED, bold, dim, fg,
+        thought,
     },
     wrap,
 };
-
-const CODE: Color = Color::Rgb(206, 196, 240);
 
 pub fn render(text: &str, width: usize) -> Vec<Line<'static>> {
     let mut lines = Vec::new();

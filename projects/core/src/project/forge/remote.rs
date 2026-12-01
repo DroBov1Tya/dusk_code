@@ -24,6 +24,13 @@ impl Remote {
         Remote::parse(remote.trim())
     }
 
+    /// The page prefix of the remote's pull requests where the core knows it without a
+    /// forge's answer: github.com's `owner/repo`, the one forge the core asks by itself.
+    pub fn known_pull_prefix(&self) -> Option<String> {
+        let github = self.host == "github.com" && self.path.split('/').count() == 2;
+        github.then(|| format!("https://github.com/{}/pull/", self.path))
+    }
+
     pub fn parse(remote: &str) -> Option<Remote> {
         let page = git::web_page(remote)?;
         let (host, path) = page.strip_prefix("https://")?.split_once('/')?;
@@ -64,6 +71,13 @@ mod tests {
             r("https://gitlab.com/a/b/c/d").map(|r| r.1),
             Some("a/b/c/d".to_owned())
         );
+        let prefix = |s| Remote::parse(s).and_then(|r| r.known_pull_prefix());
+        assert_eq!(
+            prefix("git@github.com:o/r.git").as_deref(),
+            Some("https://github.com/o/r/pull/")
+        );
+        assert_eq!(prefix("https://gitlab.com/g/o/r"), None);
+        assert_eq!(prefix("https://github.example.com/o/r"), None);
         for bad in [
             // An `@` in the path never changes the host.
             "https://evil.com/a@github.com/o/r",

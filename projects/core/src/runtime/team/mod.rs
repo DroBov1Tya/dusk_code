@@ -11,7 +11,10 @@
 //! its files, `gate` is where a command gate starts, `review` has a fresh member check a
 //! task that changed files, `critic` checks the results against the request at the end,
 //! `lead_lines` is what the lead is told, `end` ends a team, `settle` recovers one after
-//! a restart, `events` tells the clients.
+//! a restart, `events` tells the clients. `integration` keeps the team branch isolated
+//! tasks land on, `branch` gives an isolated task a worktree of its own cut from it,
+//! `queue` lands its branch on the team branch once it passed, one task at a time, and
+//! `delivery` asks the user once at the end to take the team branch into theirs.
 //!
 //! The store gives out one wave at a time (`state::current_wave`): a wave starts when
 //! the one before is all done or skipped by the lead.
@@ -19,19 +22,23 @@
 //! Everything it needs to go on is in the database. `Teams` holds a lock and a few caches.
 
 mod allow;
+mod branch;
 mod card;
 mod clean;
 mod critic;
+mod delivery;
 mod dispatch;
 mod end;
 mod events;
 mod footer;
 mod gate;
 mod hand_in;
+mod integration;
 mod lead_lines;
 mod lease;
 mod member;
 mod outside;
+mod queue;
 mod review;
 mod settle;
 #[cfg(test)]
@@ -43,6 +50,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail, ensure};
+use dusk_protocol::config::bounds::MIN_TEAM_AT_ONCE;
 use dusk_protocol::thread::{MAX_TEAM_AT_ONCE, Team, TeamEnd, TeamStatus};
 use tokio::task::JoinHandle;
 use tracing::warn;
@@ -91,6 +99,9 @@ pub struct Teams {
     /// Each task's turns lost to the provider or the runner, uncounted so far. After a
     /// restart it counts again from nothing.
     task_infra_losses: parking_lot::Mutex<HashMap<String, u32>>,
+    /// The teams, by lead, whose merge queue works on its head now: one at a time each.
+    /// After a restart it is empty, and a pass starts the head again.
+    queues: parking_lot::Mutex<HashSet<String>>,
 }
 
 /// The team behind a chat's `tasks`: what its `run`, `stop` and `show` reach.
@@ -164,7 +175,7 @@ impl Runner {
 pub(crate) fn at_once_setting(limits: &Limits) -> u32 {
     u32::try_from(limits.team_members_at_once())
         .unwrap_or(MAX_TEAM_AT_ONCE)
-        .clamp(1, MAX_TEAM_AT_ONCE)
+        .clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE)
 }
 
 impl TeamRunner for Runner {
@@ -172,6 +183,7 @@ impl TeamRunner for Runner {
         &'a self,
         lead: &'a str,
         goal: &'a str,
+        isolate: Option<bool>,
         progress: Option<Progress>,
     ) -> BoxFuture<'a, Started> {
         Box::pin(async move {
@@ -181,6 +193,17 @@ impl TeamRunner for Runner {
             let now = timestamp_ms()?;
             self.start(lead, now).await?;
             self.launcher.state.set_team_goal(lead, goal).await?;
+            if let Some(isolate) = isolate {
+                self.launcher
+                    .state
+                    .set_team_worktrees(lead, isolate)
+                    .await?;
+            }
+            // Isolated tasks branch from the team branch, made from where the user's
+            // branch is now.
+            if let Err(error) = integration::prepare(&self.launcher, lead).await {
+                warn!("team of thread {lead}: no team branch: {error:#}");
+            }
             events::team(&self.launcher, lead, now, true).await;
             let given = dispatch::pass(&self.launcher, lead, now).await?;
             Ok(Started { given, gates })
@@ -220,6 +243,17 @@ impl Launcher {
         events::team(self, lead, now, false).await;
     }
 
+    /// Why a retry in the chat `lead` cannot start its ended team again, such as the chat
+    /// having left TEAM mode; `Ok` when it can, or when the team runs and needs no start.
+    pub async fn team_may_restart(&self, lead: &str) -> Result<()> {
+        match self.state.team_run(lead).await? {
+            Some(run) if run.status != TeamStatus::Running && !run.goal.trim().is_empty() => {
+                Runner::new(self.clone()).may_lead(lead).await
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// The user retried a task of the chat `lead`. A running team gives it out on this
     /// pass. One that ended, most often stalled on that very task, starts again toward
     /// its last goal, as the lead's `run` would: a retry is a restart, not only a task
@@ -239,7 +273,7 @@ impl Launcher {
         let runner = Runner::new(self.clone());
         let lead = lead.to_owned();
         tokio::spawn(async move {
-            if let Err(error) = runner.run(&lead, &goal, None).await {
+            if let Err(error) = runner.run(&lead, &goal, None, None).await {
                 warn!("team of thread {lead}: cannot start it again for a retry: {error:#}");
                 runner.launcher.team_changed(&lead).await;
             }

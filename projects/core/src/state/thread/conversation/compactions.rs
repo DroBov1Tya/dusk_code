@@ -1,6 +1,8 @@
 //! Compactions: summaries that replace the older messages of a thread in the model
 //! context. The messages themselves are never removed.
 
+use std::collections::HashMap;
+
 use anyhow::{Context, Result, ensure};
 use sqlx::{Row, sqlite::SqliteRow};
 
@@ -60,7 +62,17 @@ impl State {
     /// The messages the model context holds after a summary that covers messages up to
     /// `after`: the system messages and everything newer.
     pub async fn context_messages(&self, thread_id: &str, after: u64) -> Result<Vec<Message>> {
-        sqlx::query(
+        Ok(self.context_messages_sent(thread_id, after).await?.0)
+    }
+
+    /// `context_messages` with the files of the sources each message took to the model,
+    /// by message ID, read in the same query.
+    pub async fn context_messages_sent(
+        &self,
+        thread_id: &str,
+        after: u64,
+    ) -> Result<(Vec<Message>, HashMap<String, Vec<String>>)> {
+        let rows = sqlx::query(
             "SELECT * FROM messages WHERE thread_id = ? AND ((role = 'system' AND from_job_id IS NULL) OR sequence > ?)
              ORDER BY sequence",
         )
@@ -68,10 +80,19 @@ impl State {
         .bind(i64::try_from(after).context("sequence is too large")?)
         .fetch_all(&self.pool)
         .await
-        .context("list context messages")?
-        .into_iter()
-        .map(decode_message)
-        .collect()
+        .context("list context messages")?;
+        let mut messages = Vec::with_capacity(rows.len());
+        let mut sent = HashMap::new();
+        for row in rows {
+            let files: Option<String> = row.try_get("sources_json")?;
+            let message = decode_message(row)?;
+            if let Some(files) = files {
+                let files = serde_json::from_str(&files).context("decode the sources sent")?;
+                sent.insert(message.message_id.clone(), files);
+            }
+            messages.push(message);
+        }
+        Ok((messages, sent))
     }
 }
 

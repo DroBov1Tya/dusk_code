@@ -60,6 +60,10 @@ pub struct App {
     /// The shown tab, by index into `tabs`.
     pub tab: usize,
     pub tab_hits: Vec<TabHit>,
+    /// The pull request mark on the top line on the last frame; a click lists them.
+    pub pulls_mark: Option<ratatui::layout::Rect>,
+    /// The tab, by place on the strip, whose close waits for `y` as its chat works.
+    pub closing: Option<usize>,
     pub focus: Focus,
     pub panel: Option<Panel>,
     pub activity: Activity,
@@ -79,6 +83,8 @@ pub struct App {
     pub frame: usize,
     /// The idle screen, while it plays.
     pub screensaver: Option<crate::screensaver::Playing>,
+    /// When this run last asked for the newest release, for the updates settings.
+    pub update_checked: Option<std::time::Instant>,
     pub pressed: Option<Pressed>,
     /// The folder duskcode runs in, by name, for the status bar.
     pub folder: String,
@@ -143,6 +149,8 @@ pub struct App {
     pub entry_lines: Vec<(usize, usize)>,
     /// A short word for the status rule, such as "copied", until the next input.
     pub flash: Option<String>,
+    /// What `/settings <text>` looks for, until the settings arrive.
+    pub settings_query: Option<String>,
     /// Whether the terminal is in front, when it says; none until it does.
     pub focused: Option<bool>,
     /// The repository the client runs in, for the line under the box: the worktree's
@@ -150,6 +158,8 @@ pub struct App {
     pub git: Option<dusk_protocol::project::GitSummary>,
     /// The branch the open thread works on in a worktree, when it branched off.
     pub branch: Option<dusk_protocol::project::ThreadBranch>,
+    /// The open chat's own pull requests, the first linked first (`ThreadEvent::Pulls`).
+    pub pulls: Vec<dusk_protocol::project::ThreadPull>,
     /// When Ctrl+C last cleared the box; another soon after quits.
     pub quit_armed: Option<Instant>,
     pub command_popup: Option<Rect>,
@@ -240,6 +250,8 @@ impl App {
             tabs: vec![Tab::default()],
             tab: 0,
             tab_hits: Vec::new(),
+            pulls_mark: None,
+            closing: None,
             focus: Focus::Input,
             panel: None,
             activity: Activity::Idle,
@@ -252,6 +264,7 @@ impl App {
             transcript_area: None,
             frame: 0,
             screensaver: None,
+            update_checked: None,
             pressed: None,
             folder: std::env::current_dir()
                 .ok()
@@ -305,9 +318,11 @@ impl App {
             drawn_top: 0,
             entry_lines: Vec::new(),
             flash: None,
+            settings_query: None,
             focused: None,
             git: None,
             branch: None,
+            pulls: Vec::new(),
             quit_armed: None,
             command_popup: None,
             jobs: Vec::new(),
@@ -371,6 +386,7 @@ impl App {
         self.thread_id = thread_id;
         self.title = title;
         self.branch = None;
+        self.pulls.clear();
         self.poll = None;
         self.questions.clear();
         self.local_unsent.clear();

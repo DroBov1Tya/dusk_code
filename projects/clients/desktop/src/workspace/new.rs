@@ -46,6 +46,7 @@ impl Workspace {
             cx.notify()
         })
         .detach();
+        let settings_find = crate::pages::settings::SettingsFind::new(window, cx);
         let providers_page = crate::pages::settings::providers::State::new(window, cx);
         cx.subscribe_in(
             &providers_page.models_filter,
@@ -85,6 +86,14 @@ impl Workspace {
             }
         })
         .detach();
+        let traces_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("https://collector.example.com"));
+        cx.subscribe_in(&traces_input, window, |ws, _, event: &InputEvent, _, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                ws.save_traces(cx);
+            }
+        })
+        .detach();
         let composer = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx)
                 .auto_grow(2, 10)
@@ -109,6 +118,7 @@ impl Workspace {
         cx.observe_window_activation(window, |_, _, cx| cx.notify())
             .detach();
         let first = status.borrow().clone();
+        let legacy_theme = crate::ui::theme::follow(&first.theme, cx);
         let mut workspace = Self {
             core,
             home,
@@ -138,13 +148,16 @@ impl Workspace {
             right_screen: None,
             right_moves: 0,
             right_scroll: ScrollHandle::new(),
+            chats_scroll: ScrollHandle::new(),
+            reveal: None,
             modal: None,
-            settings_page: SettingsPage::Ai,
-            ai_tab: crate::pages::settings::ai::Tab::Llm,
+            settings_page: SettingsPage::Models,
+            settings_find,
             font_search,
             fonts: crate::ui::theme::font_families(cx),
             model_input,
             branch_input,
+            traces_input,
             web_port,
             outputs: Vec::new(),
             artifact_kind: None,
@@ -211,6 +224,7 @@ impl Workspace {
             terminal: crate::columns::terminal::Panel::new(cx),
             plugins: crate::plugins::Plugins::new(window, cx),
             jobs: Vec::new(),
+            job_open: None,
             sources: Vec::new(),
             settings: None,
             providers: Vec::new(),
@@ -249,6 +263,7 @@ impl Workspace {
             path_menu: false,
             system: None,
             update: None,
+            update_checked: None,
             unfolded: HashSet::new(),
             list: ListState::new(0, ListAlignment::Top, px(800.)),
             rows: Vec::new(),
@@ -264,6 +279,9 @@ impl Workspace {
         };
         workspace.pump_events(events, cx);
         workspace.pump_status(status, cx);
+        if let Some(id) = legacy_theme {
+            workspace.wear_theme(id, cx);
+        }
         workspace.watch_idle(cx);
         // The terminal panel is here: the agent may reach its shells and open new ones.
         workspace.core.run(|client| async move {

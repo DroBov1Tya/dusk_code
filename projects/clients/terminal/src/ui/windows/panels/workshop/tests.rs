@@ -52,6 +52,7 @@ fn packs() -> Vec<SkillPack> {
                 enabled: false,
             },
         ],
+        official: true,
     }]
 }
 

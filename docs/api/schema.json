@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 40,
+  "x-protocol": 41,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -2057,6 +2057,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "saved_tokens": {
+          "default": 0,
+          "description": "Estimated tokens each request carries less because old tool results are sent as\nstubs or command output shaped; zero when none was.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "sections": {
           "items": {
             "$ref": "#/$defs/ContextSection"
@@ -2257,6 +2264,26 @@
         {
           "const": "Session",
           "description": "Also yes to the same folder or program until the core stops.",
+          "type": "string"
+        }
+      ]
+    },
+    "DeliveryState": {
+      "description": "Where a team branch's delivery stands.",
+      "oneOf": [
+        {
+          "const": "pending_approval",
+          "description": "The user is asked: merge it, or keep it as a branch.",
+          "type": "string"
+        },
+        {
+          "const": "delivered",
+          "description": "Merged into the user's branch; the team's worktree and merged branches are gone.",
+          "type": "string"
+        },
+        {
+          "const": "kept",
+          "description": "Left as a branch for the user, by their word or because the merge could not run.",
           "type": "string"
         }
       ]
@@ -3620,6 +3647,11 @@
         "job_id": {
           "type": "string"
         },
+        "name": {
+          "default": "",
+          "description": "What the job does, in a few words: the name the model gave it, or the start of\nits command for a job started without one.",
+          "type": "string"
+        },
         "running": {
           "type": "boolean"
         },
@@ -3643,6 +3675,27 @@
         "running",
         "stoppable",
         "started_at"
+      ],
+      "type": "object"
+    },
+    "KeptBranch": {
+      "description": "A worktree of a chat that is kept, since removing it would lose work.",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "dir": {
+          "type": "string"
+        },
+        "why": {
+          "description": "Why it stays, such as \"2 uncommitted files\" or \"3 commits not merged\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch",
+        "dir",
+        "why"
       ],
       "type": "object"
     },
@@ -4471,6 +4524,14 @@
     "NodeText": {
       "description": "A skill's or an agent's file as a client edits it.",
       "properties": {
+        "files": {
+          "default": [],
+          "description": "The other files of its folder, relative to it, such as `references/api.md`; a\nnested skill's or agent's folder is not among them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "metadata": {
           "description": "The front matter fields with plain values, by name, such as `description` and\n`license`.",
           "items": {
@@ -5327,6 +5388,27 @@
       ],
       "type": "object"
     },
+    "ProjectRemoval": {
+      "description": "What goes when a project is removed: its chats, with everything they hold. A branch\nwith work on it is kept, with its worktree, and named here.",
+      "properties": {
+        "chats": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kept": {
+          "items": {
+            "$ref": "#/$defs/KeptBranch"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chats",
+        "kept"
+      ],
+      "type": "object"
+    },
     "ProjectRequest": {
       "description": "Projects, and the git state and files of one. Git and files are read only inside\na saved project's folder.",
       "oneOf": [
@@ -5373,6 +5455,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "What removing the project would delete, for the client to ask about first.",
+          "properties": {
+            "Removal": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Removal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Deletes the project with its chats and everything they hold; a branch with work\non it is kept. The project's folder and repository are not touched.",
           "properties": {
             "Remove": {
               "properties": {
@@ -6285,6 +6389,57 @@
         "options"
       ],
       "type": "object"
+    },
+    "QueueEntry": {
+      "description": "A task in the merge queue.",
+      "properties": {
+        "step": {
+          "$ref": "#/$defs/QueueStep"
+        },
+        "task_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "step"
+      ],
+      "type": "object"
+    },
+    "QueueStep": {
+      "description": "What the merge queue does with a task.",
+      "oneOf": [
+        {
+          "const": "waiting",
+          "description": "In line behind the head.",
+          "type": "string"
+        },
+        {
+          "const": "syncing",
+          "description": "The team branch comes into the task's branch, in its worktree.",
+          "type": "string"
+        },
+        {
+          "const": "gating",
+          "description": "The task's gate runs again on what the sync brought in.",
+          "type": "string"
+        },
+        {
+          "const": "merging",
+          "description": "The task's branch goes into the team branch as a merge commit.",
+          "type": "string"
+        },
+        {
+          "const": "resolving",
+          "description": "Back with its member: a conflict to resolve or a gate to fix. It enters the queue\nagain when it hands in.",
+          "type": "string"
+        },
+        {
+          "const": "held",
+          "description": "It failed to land twice; the lead decides.",
+          "type": "string"
+        }
+      ]
     },
     "RateLimit": {
       "description": "One limit: how much the account may use in the provider's period, and what is left.",
@@ -7652,6 +7807,18 @@
         {
           "additionalProperties": false,
           "properties": {
+            "ProjectRemoval": {
+              "$ref": "#/$defs/ProjectRemoval"
+            }
+          },
+          "required": [
+            "ProjectRemoval"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "Git": {
               "$ref": "#/$defs/GitInfo"
             }
@@ -8176,6 +8343,36 @@
         }
       ]
     },
+    "Saver": {
+      "description": "A switch that keeps the context a chat sends small, each a key of `limits`.",
+      "oneOf": [
+        {
+          "const": "DropOldOutputs",
+          "description": "`drop_old_outputs`: earlier turns' tool outputs go as stubs once the user writes.",
+          "type": "string"
+        },
+        {
+          "const": "StubResults",
+          "description": "`stub_results`: old long results go as stubs when that pays for the cache.",
+          "type": "string"
+        },
+        {
+          "const": "ShapeOutput",
+          "description": "`shape_output`: known commands' output is sent without passing tests and progress.",
+          "type": "string"
+        },
+        {
+          "const": "CompactEarly",
+          "description": "`compact_early`: compacts between turns past 60% of the input limit.",
+          "type": "string"
+        },
+        {
+          "const": "StablePrefix",
+          "description": "`stable_prefix`: tool descriptions stay fixed until the next compaction.",
+          "type": "string"
+        }
+      ]
+    },
     "Schedule": {
       "properties": {
         "enabled": {
@@ -8390,7 +8587,8 @@
           "$ref": "#/$defs/AgentTree"
         },
         "approvals": {
-          "$ref": "#/$defs/ApprovalPolicy"
+          "$ref": "#/$defs/ApprovalPolicy",
+          "description": "A copy of `Status.approvals` for clients of protocol 40 and older; read the status."
         },
         "arbiter": {
           "$ref": "#/$defs/Arbiter",
@@ -8412,7 +8610,33 @@
           "minimum": 0,
           "type": "integer"
         },
+        "changed": {
+          "default": [],
+          "description": "The keys of `SettingRow`s whose value differs from the default, for a client to\nmark them and offer a reset.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "compact_early": {
+          "default": true,
+          "description": "Whether the context is also compacted between turns (`limits.compact_early`).",
+          "type": "boolean"
+        },
+        "drop_keep_turns": {
+          "default": 1,
+          "description": "Turns whose outputs that keeps whole, within `bounds::MIN_DROP_KEEP_TURNS` and\n`bounds::MAX_DROP_KEEP_TURNS`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "drop_old_outputs": {
+          "default": false,
+          "description": "Whether earlier turns' tool outputs go to the model as stubs once the user writes\n(`limits.drop_old_outputs`).",
+          "type": "boolean"
+        },
         "idle_screen_minutes": {
+          "description": "A copy of `Status.idle_screen_minutes` for clients of protocol 40 and older; read\nthe status, which is sent again whenever it changes.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -8442,7 +8666,7 @@
           "$ref": "#/$defs/Memory"
         },
         "mode": {
-          "description": "The chat's mode, whose switches `tools` shows.",
+          "description": "The mode whose switches `tools` shows, as it was when these settings were read. The\nchosen mode itself is `Status.mode`.",
           "type": "string"
         },
         "model_timeout_seconds": {
@@ -8459,11 +8683,38 @@
           "type": "array"
         },
         "notifications": {
-          "description": "Whether clients notify at all; the bell is the TUI's notification.",
+          "description": "Whether clients notify at all; the bell is the TUI's notification. A copy of\n`Status.notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
+        },
+        "record_changes": {
+          "default": true,
+          "description": "Whether the files a command changes in the project are recorded, with their diffs.",
+          "type": "boolean"
+        },
+        "record_reasoning": {
+          "default": true,
+          "description": "Whether a chat keeps the model's reasoning and tool calls (`thread.record: full`);\noff keeps only its answers.",
+          "type": "boolean"
+        },
+        "resume_within_seconds": {
+          "default": 3600,
+          "description": "Seconds after its last activity within which a turn a restart cut off goes on by\nitself; an older one asks first.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "sandbox": {
           "description": "Commands can run confined on this machine.",
+          "type": "boolean"
+        },
+        "shape_output": {
+          "default": true,
+          "description": "Whether known commands' output is sent shaped (`limits.shape_output`).",
+          "type": "boolean"
+        },
+        "skill_nudges": {
+          "default": true,
+          "description": "Whether the agent is asked, once per skill and chat, to propose a fix to a skill\nin use after the user corrected it (`limits.skill_nudges`).",
           "type": "boolean"
         },
         "skills": {
@@ -8473,7 +8724,29 @@
           "type": "array"
         },
         "sound_notifications": {
-          "description": "Whether notifications ring the terminal bell; off stays silent.",
+          "description": "Whether notifications ring the terminal bell; off stays silent. A copy of\n`Status.sound_notifications` for clients of protocol 40 and older; read the status.",
+          "type": "boolean"
+        },
+        "stable_prefix": {
+          "default": true,
+          "description": "Whether tool descriptions stay fixed until the next compaction\n(`limits.stable_prefix`).",
+          "type": "boolean"
+        },
+        "stub_results": {
+          "default": true,
+          "description": "Whether old long results go as stubs when that pays (`limits.stub_results`).",
+          "type": "boolean"
+        },
+        "team_at_once": {
+          "default": 3,
+          "description": "Members of one team at work at once, within `bounds::MIN_TEAM_AT_ONCE` and\n`bounds::MAX_TEAM_AT_ONCE`, and never above `max_agents_at_work`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "teams": {
+          "default": true,
+          "description": "Whether teams run at all (`limits.plan_graph`); off, TEAM mode plans on a board\nlike any other mode.",
           "type": "boolean"
         },
         "tools": {
@@ -8483,12 +8756,25 @@
           },
           "type": "array"
         },
+        "traces_endpoint": {
+          "default": null,
+          "description": "The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no\ntraces. Read when the core starts.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "update_channel": {
           "$ref": "#/$defs/Channel"
         },
         "version_control": {
           "$ref": "#/$defs/VersionControl",
           "description": "Version control settings, shown as their own section."
+        },
+        "wait_for_provider": {
+          "default": true,
+          "description": "Whether a turn whose provider cannot serve it now waits and goes on by itself.",
+          "type": "boolean"
         },
         "work_history": {
           "$ref": "#/$defs/WorkHistory"
@@ -8537,6 +8823,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Brought within `config::bounds`, as every number below.",
           "properties": {
             "MaxAgentsAtWork": {
               "format": "uint",
@@ -8551,7 +8838,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the minutes saved, after the config's bounds.",
+          "description": "Answers with the minutes saved, after the bounds.",
           "properties": {
             "IdleScreenMinutes": {
               "format": "uint32",
@@ -8566,7 +8853,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the seconds saved, after the config's bounds.",
+          "description": "Answers with the seconds saved, after the bounds.",
           "properties": {
             "ModelTimeout": {
               "format": "uint32",
@@ -8581,7 +8868,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the tries saved, after the config's bounds.",
+          "description": "Answers with the tries saved, after the bounds.",
           "properties": {
             "MaxAttempts": {
               "format": "uint32",
@@ -8625,7 +8912,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Answers with the characters saved, after the config's bounds.",
+          "description": "Answers with the characters saved, after the bounds.",
           "properties": {
             "WorkHistoryChars": {
               "format": "uint",
@@ -8635,6 +8922,113 @@
           },
           "required": [
             "WorkHistoryChars"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Members of one team at work at once. Answers with the number saved, after the bounds.",
+          "properties": {
+            "TeamAtOnce": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "TeamAtOnce"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Seconds within which a turn a restart cut off goes on by itself. Answers with the\nseconds saved, after the bounds.",
+          "properties": {
+            "ResumeWithinSeconds": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "ResumeWithinSeconds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Turns whose tool outputs stay whole while old ones are dropped\n(`limits.drop_keep_turns`). Answers with the number saved, after the bounds.",
+          "properties": {
+            "DropKeepTurns": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "DropKeepTurns"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers\nstay as `config.yml` has them. Used from the next start.",
+          "properties": {
+            "TracesEndpoint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "TracesEndpoint"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "ClearLogs",
+          "description": "Deletes the log files. Answers with the bytes freed.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes these keys of `config.yml`, each a `SettingRow` key, so each takes its\ndefault again. Providers, secrets and memory are kept.",
+          "properties": {
+            "Reset": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "Reset"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sets one key of `config.yml`, as a dotted path, to a value written as in the file.\nRefused unless the file still loads with it. Answers with the value saved.",
+          "properties": {
+            "Config": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Config"
           ],
           "type": "object"
         },
@@ -8866,6 +9260,27 @@
           },
           "required": [
             "ProviderEnabled"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The titles of the chats whose own model runs on a provider, for a client to warn\nbefore it removes or switches the provider off: they move to the last chosen model.\nAnswers with `Response::Names`.",
+          "properties": {
+            "ProviderChats": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ProviderChats"
           ],
           "type": "object"
         },
@@ -9216,6 +9631,11 @@
         "name": {
           "type": "string"
         },
+        "official": {
+          "default": false,
+          "description": "Made by duskcode: the built-in pack, or one the store installed from the official\nlist as its owners' work, as the store's record says. A pack's own text, such as a\nskill's `source`, never makes it so.",
+          "type": "boolean"
+        },
         "skills": {
           "items": {
             "$ref": "#/$defs/PackSkill"
@@ -9458,6 +9878,16 @@
           "description": "Where pictures of messages and tool results are kept.",
           "type": "string"
         },
+        "auto_compact_at": {
+          "default": 80,
+          "description": "The share of the input limit, in percent, at which the core compacts a chat's\ncontext on its own; none while auto-compaction is off.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "available_update": {
           "description": "The newer release found on the update channel.",
           "type": [
@@ -9597,6 +10027,11 @@
         },
         "sound_notifications": {
           "type": "boolean"
+        },
+        "theme": {
+          "default": "",
+          "description": "The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.",
+          "type": "string"
         },
         "updated_builtin": {
           "description": "Shipped files this start brought to the build's version.",
@@ -10079,6 +10514,44 @@
           "const": "AutoCompact",
           "description": "Whether the core compacts a chat's context on its own as it fills up.",
           "type": "string"
+        },
+        {
+          "const": "WaitForProvider",
+          "description": "Whether a turn whose provider cannot serve it now waits and goes on by itself.",
+          "type": "string"
+        },
+        {
+          "const": "RecordChanges",
+          "description": "Whether the files a command changes are recorded.",
+          "type": "string"
+        },
+        {
+          "const": "SkillNudges",
+          "description": "Whether the agent is asked to propose a fix to a skill the user corrected it on.",
+          "type": "string"
+        },
+        {
+          "const": "Teams",
+          "description": "Whether teams run at all.",
+          "type": "string"
+        },
+        {
+          "const": "RecordReasoning",
+          "description": "Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One of the switches that keep a chat's context small.",
+          "properties": {
+            "Saver": {
+              "$ref": "#/$defs/Saver"
+            }
+          },
+          "required": [
+            "Saver"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -10163,6 +10636,17 @@
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskBranch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "brief": {
           "default": "",
@@ -10331,6 +10815,59 @@
       ],
       "type": "object"
     },
+    "TaskBranch": {
+      "description": "The branch of an isolated task: its member works in a worktree of its own, and the\ncore merges the branch back once the task passes.",
+      "properties": {
+        "gate_attempts": {
+          "default": 0,
+          "description": "Times its gate failed on what the merge queue brought in, and it went back, since\nthe lead last decided on its held merge.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "merge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskMerge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` while the work goes on."
+        },
+        "name": {
+          "description": "Such as `agent/team-77aa01bc`.",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "description": "Why a merge waits for the lead: the conflicting files, or what stopped it.",
+          "type": "string"
+        },
+        "queue": {
+          "default": null,
+          "description": "Its place in the team's merge queue from 1, while it waits to land there.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sync_attempts": {
+          "default": 0,
+          "description": "Times the merge queue sent it back to resolve a conflict with the team branch,\nsince the lead last decided on its held merge.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
     "TaskDuty": {
       "description": "What a task of a plan is for.",
       "oneOf": [
@@ -10396,6 +10933,31 @@
       ],
       "type": "object"
     },
+    "TaskMerge": {
+      "description": "Where the merge of an isolated task's branch into the team branch stands.",
+      "oneOf": [
+        {
+          "const": "waiting",
+          "description": "The task passed and waits in the team's merge queue.",
+          "type": "string"
+        },
+        {
+          "const": "conflict",
+          "description": "The team branch conflicts with it; its member resolves it, else the lead decides.",
+          "type": "string"
+        },
+        {
+          "const": "held",
+          "description": "It could not land, as after two failed tries; the lead decides.",
+          "type": "string"
+        },
+        {
+          "const": "merged",
+          "description": "Merged into the team branch.",
+          "type": "string"
+        }
+      ]
+    },
     "TaskOwner": {
       "description": "The member thread that holds a task.",
       "properties": {
@@ -10448,6 +11010,18 @@
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamBranch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The integration branch its isolated tasks land on, its merge queue and the\ndelivery into the user's branch; `None` without isolated tasks, and from older\ncores."
         },
         "ended_at": {
           "default": null,
@@ -10506,6 +11080,82 @@
         "at_once",
         "used",
         "members"
+      ],
+      "type": "object"
+    },
+    "TeamBranch": {
+      "description": "The integration branch of a team that has isolated tasks.",
+      "properties": {
+        "delivery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamDelivery"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where taking the branch into the user's branch stands; `None` while the team\nworks."
+        },
+        "into": {
+          "description": "The user's branch it was made from and is delivered into.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Such as `dusk/team/77aa01bc`.",
+          "type": "string"
+        },
+        "queue": {
+          "description": "The tasks that passed and wait to land, in order; the first is the head, which\nsays what the queue does with it. Tasks back with their member or held for the\nlead follow, so a client can mark them.",
+          "items": {
+            "$ref": "#/$defs/QueueEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "into",
+        "queue"
+      ],
+      "type": "object"
+    },
+    "TeamDelivery": {
+      "description": "The one question at the end of a team: take its branch into the user's.",
+      "properties": {
+        "commits": {
+          "description": "Commits on the team branch that the user's branch lacks.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "Files those commits change.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "description": "Why it was not delivered, or what was done: program text.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/DeliveryState"
+        },
+        "tasks": {
+          "description": "The tasks that landed on the team branch, by id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "state",
+        "commits",
+        "files",
+        "tasks"
       ],
       "type": "object"
     },
@@ -11889,6 +12539,22 @@
         },
         {
           "additionalProperties": false,
+          "description": "Finished agents of the chat, by thread, that the user took off its agent list:\nthey stay off until they work again. Told when a client puts them away and when\nthe chat opens.",
+          "properties": {
+            "AgentsCleared": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "AgentsCleared"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Something for the user arrived in the chat (true), or a client showed it to them\n(false): its `Thread::unread` changed. Every client listing the chat hears it.",
           "properties": {
             "Unread": {
@@ -12037,7 +12703,7 @@
       ]
     },
     "ThreadPull": {
-      "description": "A pull request of a chat: one a message in it links. Kept once merged or closed.",
+      "description": "A pull request of a chat: one a message, a tool result or an agent of it links, or one\nmade from the branch it works on. Kept once merged or closed.",
       "properties": {
         "number": {
           "format": "uint64",
@@ -12053,10 +12719,15 @@
               "type": "null"
             }
           ],
-          "description": "The pull request as the core last read it; `None` until the first read."
+          "description": "The pull request as the core last read it; `None` until the first read, when its\nstate is unknown: one the forge said it has no such is not listed."
         },
         "repository": {
           "description": "As the forge names it, such as `owner/repo`.",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "description": "Its page, known before a read; empty when the core kept none (an older row).",
           "type": "string"
         }
       },
@@ -12712,6 +13383,34 @@
           },
           "required": [
             "Pins"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Takes finished agents, threads below the chat, off its agent list for good: they\ncome back when they work again. The chat's clients hear `ThreadEvent::AgentsCleared`.",
+          "properties": {
+            "ClearAgents": {
+              "properties": {
+                "agents": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id",
+                "agents"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ClearAgents"
           ],
           "type": "object"
         },
@@ -14840,6 +15539,31 @@
           },
           "required": [
             "SetTeamAtOnce"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Answers the ended team's one question: `approve` merges its team branch into the\nuser's branch, else the branch is kept as it is. Answers with `Response::Done`;\nthe team's event says how it went.",
+          "properties": {
+            "DeliverTeam": {
+              "properties": {
+                "approve": {
+                  "type": "boolean"
+                },
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id",
+                "approve"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DeliverTeam"
           ],
           "type": "object"
         }

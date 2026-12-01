@@ -4,7 +4,7 @@ use anyhow::{Context, Result, ensure};
 use sqlx::Row;
 use uuid::Uuid;
 
-use super::{Message, State, messages, timestamp_ms};
+use super::{Message, State, messages, sources, timestamp_ms};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingMessage {
@@ -14,6 +14,8 @@ pub struct PendingMessage {
     /// The agent's thread for a message another agent sent; `None` for a client's.
     pub from_thread_id: Option<String>,
     pub from_job_id: Option<String>,
+    /// The user's own message, which takes the chat's sources with it.
+    pub from_user: bool,
     /// When it was stored, in Unix ms.
     pub created_at: i64,
 }
@@ -30,9 +32,15 @@ pub enum Delivery {
 }
 
 impl State {
-    /// Stores what a client sent; once this returns, the message survives a crash.
+    /// Stores a message the core itself queues, such as the goal's next round; once this
+    /// returns, the message survives a crash. It takes no source with it.
     pub async fn add_pending(&self, thread_id: &str, content: &str) -> Result<PendingMessage> {
         self.add_pending_from(thread_id, content, None).await
+    }
+
+    /// The same for what the user wrote: it takes the chat's sources to the model.
+    pub async fn add_user_pending(&self, thread_id: &str, content: &str) -> Result<PendingMessage> {
+        self.store_pending(thread_id, content, None, true).await
     }
 
     /// The same for a message another agent sent; `from` is that agent's thread.
@@ -42,19 +50,30 @@ impl State {
         content: &str,
         from: Option<&str>,
     ) -> Result<PendingMessage> {
+        self.store_pending(thread_id, content, from, false).await
+    }
+
+    async fn store_pending(
+        &self,
+        thread_id: &str,
+        content: &str,
+        from: Option<&str>,
+        from_user: bool,
+    ) -> Result<PendingMessage> {
         ensure!(!content.trim().is_empty(), "message is empty");
         let request_uid = Uuid::now_v7().to_string();
         let created_at = timestamp_ms()?;
         let pending_id = sqlx::query_scalar(
             "INSERT INTO pending_messages (thread_id, request_uid, content, created_at,
-                from_thread_id)
-             VALUES (?, ?, ?, ?, ?) RETURNING pending_id",
+                from_thread_id, from_user)
+             VALUES (?, ?, ?, ?, ?, ?) RETURNING pending_id",
         )
         .bind(thread_id)
         .bind(&request_uid)
         .bind(content)
         .bind(created_at)
         .bind(from)
+        .bind(from_user)
         .fetch_one(&self.pool)
         .await
         .context("store sent message")?;
@@ -64,6 +83,7 @@ impl State {
             content: content.to_owned(),
             from_thread_id: from.map(str::to_owned),
             from_job_id: None,
+            from_user,
             created_at,
         })
     }
@@ -169,7 +189,8 @@ impl State {
 
     pub async fn pending_messages(&self, thread_id: &str) -> Result<Vec<PendingMessage>> {
         let rows = sqlx::query(
-            "SELECT pending_id, request_uid, content, from_thread_id, from_job_id, created_at
+            "SELECT pending_id, request_uid, content, from_thread_id, from_job_id, from_user,
+                created_at
              FROM pending_messages
              WHERE thread_id = ? ORDER BY pending_id",
         )
@@ -185,6 +206,7 @@ impl State {
                     content: row.try_get("content")?,
                     from_thread_id: row.try_get("from_thread_id")?,
                     from_job_id: row.try_get("from_job_id")?,
+                    from_user: row.try_get("from_user")?,
                     created_at: row.try_get("created_at")?,
                 })
             })
@@ -261,6 +283,10 @@ impl State {
                 .await?
             }
         };
+        // Taken in now, the user's message takes the chat's sources with it.
+        if removed > 0 && pending.from_user {
+            sources::send_with(&mut transaction, thread_id, &message, pending.created_at).await?;
+        }
         // The user's message answers what the goal waited on, and goes on with a paused one.
         if removed > 0 && message.from_job_id.is_none() && message.from_thread_id.is_none() {
             sqlx::query(

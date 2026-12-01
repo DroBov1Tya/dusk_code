@@ -2,7 +2,7 @@
 //! context gauge, the activity of the turn, and the plan's line and its members while
 //! the chat has a plan.
 
-use dusk_protocol::thread::{AUTO_COMPACT_PERCENT, ThreadTokens, clock_words, plural};
+use dusk_protocol::thread::{ThreadTokens, clock_words, plural};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -57,7 +57,9 @@ impl Sidebar<'_> {
             (self.app.tokens.context as f64 / self.app.limit as f64).clamp(0.0, 1.0)
         };
         let percent = share * 100.0;
-        let near_compaction = percent >= AUTO_COMPACT_PERCENT as f64;
+        // Where the user set auto-compaction to start; off, nothing marks a point.
+        let compact_at = self.app.status.auto_compact_at;
+        let near_compaction = compact_at.is_some_and(|at| percent >= at as f64);
         let ThreadTokens { model_calls, .. } = self.app.tokens;
         let elapsed = self
             .app
@@ -93,13 +95,13 @@ impl Sidebar<'_> {
         };
         let filled = ((width as f64) * share).round() as usize;
         // The gauge warms toward its end, and a notch marks where compaction starts.
-        let notch = width * AUTO_COMPACT_PERCENT as usize / 100;
+        let notch = compact_at.map(|at| width * at as usize / 100);
         let gauge: Vec<Span> = (0..width)
             .map(|cell| {
                 let color = match cell {
                     _ if cell < filled && near_compaction => NEGATIVE,
                     _ if cell < filled => dusk(cell as f64 / width.max(1) as f64),
-                    _ if cell == notch => TEXT_MUTED,
+                    _ if Some(cell) == notch => TEXT_MUTED,
                     _ => HAIRLINE,
                 };
                 Span::styled(GAUGE, fg(color))
@@ -182,5 +184,37 @@ impl Sidebar<'_> {
                 .block(Block::new().padding(Padding::horizontal(PAD))),
             area,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::test_app;
+    use ratatui::{Terminal, backend::TestBackend};
+
+    /// The Overview drawn 40 columns wide, as lines of text.
+    fn drawn(compact_at: Option<u64>) -> Vec<String> {
+        let mut app = test_app();
+        app.limit = 100_000;
+        app.tokens.context = 70_000;
+        app.status.auto_compact_at = compact_at;
+        let mut terminal = Terminal::new(TestBackend::new(40, BASE_HEIGHT)).expect("terminal");
+        terminal
+            .draw(|frame| Sidebar { app: &mut app }.overview(frame, frame.area()))
+            .expect("draw");
+        let buffer = terminal.backend().buffer();
+        (0..BASE_HEIGHT)
+            .map(|y| (0..40).map(|x| buffer[(x, y)].symbol()).collect())
+            .collect()
+    }
+
+    /// The warning follows the user's threshold and goes with auto-compaction off.
+    #[test]
+    fn compacting_soon_follows_the_threshold_set() {
+        let soon = |lines: &[String]| lines.iter().any(|line| line.contains("compacting soon"));
+        assert!(soon(&drawn(Some(60))));
+        assert!(!soon(&drawn(Some(80))));
+        assert!(!soon(&drawn(None)));
     }
 }

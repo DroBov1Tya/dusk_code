@@ -10,8 +10,9 @@ use dusk_protocol::{
     model::{ModelEvent, ToolCall},
     system::now_ms,
     thread::{
-        LogEntry, LogKind, Overview, PlanCounts, Task, TaskDuty, TaskStatus, Team, TeamEnd,
-        TeamMember, TeamStatus, TeamUsed, ThreadEvent, agent_name,
+        DeliveryState, LogEntry, LogKind, Overview, PlanCounts, QueueEntry, QueueStep, Task,
+        TaskDuty, TaskStatus, Team, TeamBranch, TeamDelivery, TeamEnd, TeamMember, TeamStatus,
+        TeamUsed, ThreadEvent, agent_name,
     },
 };
 use gpui_kit::*;
@@ -55,6 +56,7 @@ fn plan() -> Vec<Made> {
             "backend-engineer",
             true,
             json!({ "depends_on": ["t1"], "files": ["src/entry.rs"],
+                    "branch": { "name": "agent/team-entry", "merge": "merged" },
                     "gate": { "kind": "command", "command": "cargo test -p cache" },
                     "result": "Status: done\nResult: Entry carries a deadline (src/entry.rs)\n\
                                Checked: cargo test -p cache, 14 passed\n\
@@ -68,6 +70,10 @@ fn plan() -> Vec<Made> {
             "backend-engineer",
             true,
             json!({ "depends_on": ["t2"], "files": ["src/cache.rs"],
+                    "branch": { "name": "agent/team-cache", "merge": "conflict",
+                                "note": "merge conflict: the team branch conflicts with \
+                                         yours in src/cache.rs",
+                                "sync_attempts": 1 },
                     "brief": "get() compares the deadline with the clock and removes an entry past it.",
                     "acceptance": "Reading an expired key returns None and frees it",
                     "gate": { "kind": "command", "command": "cargo test -p cache" },
@@ -235,9 +241,39 @@ fn team(lead: &str, ended: bool, plan: &[Made]) -> Team {
         started_at: Some(now_ms() - if ended { 60 } else { 23 } * 60_000),
         ended_at: ended.then(|| now_ms() - 3 * 60_000),
         winding_since: None,
+        branch: Some(branch(ended)),
         goal: "Expired cache entries are gone on read and by the sweep; cargo test -p cache \
                passes"
             .into(),
+    }
+}
+
+/// The team branch: tasks in its merge queue while the team runs, the one question
+/// once it ended.
+fn branch(ended: bool) -> TeamBranch {
+    let entry = |id: &str, step| QueueEntry {
+        task_id: id.into(),
+        step,
+    };
+    TeamBranch {
+        name: "dusk/team/5f3c9a2e".into(),
+        into: "main".into(),
+        queue: match ended {
+            false => vec![
+                entry("t6", QueueStep::Gating),
+                entry("t7", QueueStep::Waiting),
+                entry("t3", QueueStep::Resolving),
+                entry("t4", QueueStep::Held),
+            ],
+            true => Vec::new(),
+        },
+        delivery: ended.then(|| TeamDelivery {
+            state: DeliveryState::PendingApproval,
+            commits: 9,
+            files: 6,
+            tasks: vec!["t1".into(), "t2".into(), "t6".into()],
+            note: String::new(),
+        }),
     }
 }
 
@@ -298,7 +334,7 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             result: dusk_protocol::tools::ToolResult::text("The team started.".into()),
         });
         for task in &tasks {
-            chat.apply(ThreadEvent::TaskChanged(task.clone()));
+            chat.apply(ThreadEvent::TaskChanged(Box::new(task.clone())));
         }
         for made in made.iter().filter(|made| made.owned) {
             // The core announces each member as it gives it its task.

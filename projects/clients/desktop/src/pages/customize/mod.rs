@@ -66,6 +66,11 @@ pub fn render(
             .child(widgets::muted("Loading...", cx));
     };
     ws.ensure_store(cx);
+    // The Skills shelf groups by pack; the Workshop reads them otherwise.
+    if ws.shelf == Shelf::Skills && ws.workshop.packs.is_none() && !ws.workshop.packs_asked {
+        ws.workshop.packs_asked = true;
+        ws.load_packs(cx);
+    }
     let counts = [
         (Shelf::Connectors, "Connectors", settings.mcp.len()),
         (Shelf::Skills, "Skills", settings.skills.len()),
@@ -112,6 +117,9 @@ pub fn render(
                 })
                 .on_click(cx.listener(move |ws, _, _, cx| {
                     ws.shelf = shelf;
+                    if shelf == Shelf::Skills {
+                        ws.load_packs(cx);
+                    }
                     cx.notify();
                 })),
         );
@@ -122,7 +130,7 @@ pub fn render(
         Some(_) => plugins::workshop::render(ws, &query, window, cx),
         None => match ws.shelf {
             Shelf::Connectors => mcp::render(&settings, &ws.mcp_restarting, &query, cx),
-            Shelf::Skills => skills::installed(&settings, &query, cx),
+            Shelf::Skills => skills::installed(ws, &settings, &query, cx),
             Shelf::Plugins => plugins::installed(ws, &query, cx),
             Shelf::Tools => tools::render(&settings, &query, cx),
             Shelf::Agents => graph::render(ws, &settings.agents, cx),
@@ -217,6 +225,11 @@ impl Workspace {
                 Ok(Answer::Settings(settings)) => {
                     ws.settings = Some(*settings);
                     ws.follow_compact_percent(cx);
+                    // The packs change with the skills: a folder added by hand, a store
+                    // install or a switch.
+                    if ws.shelf == Shelf::Skills {
+                        ws.load_packs(cx);
+                    }
                     cx.notify();
                 }
                 Ok(_) => ws.fail(anyhow::anyhow!("the core gave no settings"), cx),

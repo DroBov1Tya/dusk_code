@@ -99,6 +99,20 @@ pub async fn merge_recorded(project: &Project, branch: &str) -> Result<GitOutcom
     merge_with(project, branch, &["--no-ff"]).await
 }
 
+/// `merge_recorded` with `message` as the merge commit's, such as one that names the
+/// task it lands.
+pub async fn merge_titled(project: &Project, branch: &str, message: &str) -> Result<GitOutcome> {
+    let message = format!("--message={}", check::message(message)?);
+    merge_with(project, branch, &["--no-ff", &message]).await
+}
+
+/// Moves the current branch up to `branch` only when that needs no merge commit; git
+/// refuses otherwise and nothing changes.
+pub async fn fast_forward(project: &Project, branch: &str) -> Result<GitOutcome> {
+    let branch = check::branch(branch)?;
+    done(project, &["merge", "--ff-only", "--end-of-options", branch]).await
+}
+
 async fn merge_with(project: &Project, branch: &str, options: &[&str]) -> Result<GitOutcome> {
     let branch = check::branch(branch)?;
     let mut args = vec!["merge", "--no-edit"];

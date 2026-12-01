@@ -42,6 +42,10 @@ const MAX_TAGS: usize = 6;
 const MAX_TAG_CHARS: usize = 24;
 const MAX_DEPTH: usize = 8;
 const MAX_NODES: usize = 1000;
+/// The most files a node's window lists.
+const MAX_FILES: usize = 50;
+/// The most folder entries read to find them, so a huge data tree is not walked whole.
+const MAX_VISITED: usize = 5000;
 /// Folders that hold dependencies or build output, never nodes, and can be huge.
 const SKIPPED: [&str; 6] = [
     "node_modules",
@@ -329,7 +333,51 @@ pub fn read_node_text(directory: &Path, file: &str, name: &str) -> Result<NodeTe
         name: name.to_owned(),
         metadata: metadata(&text),
         text,
+        files: files(directory, file, name),
     })
+}
+
+/// The other files of a node's folder, relative to it and sorted: never through a link,
+/// never into a nested node's folder or a skipped one, at most `MAX_FILES` of the first
+/// `MAX_VISITED` entries.
+fn files(directory: &Path, file: &str, name: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut visited = 0;
+    let mut folders = vec![(directory.join(name), String::new(), 0)];
+    while let Some((folder, prefix, depth)) = folders.pop() {
+        let Ok(entries) = fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            visited += 1;
+            if visited > MAX_VISITED {
+                folders.clear();
+                break;
+            }
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let Some(entry_name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            if entry_name.starts_with('.') {
+                continue;
+            }
+            let relative = format!("{prefix}{entry_name}");
+            if kind.is_file() && relative != file {
+                found.push(relative);
+            } else if kind.is_dir()
+                && depth < MAX_DEPTH
+                && !SKIPPED.contains(&entry_name.as_str())
+                && !entry.path().join(file).exists()
+            {
+                folders.push((entry.path(), format!("{relative}/"), depth + 1));
+            }
+        }
+    }
+    found.sort();
+    found.truncate(MAX_FILES);
+    found
 }
 
 /// Replaces the node's file with `text` once it reads as a node. The file is written
@@ -412,5 +460,29 @@ mod tests {
         let edited = good.replace("Write.", "Write more.");
         let saved = save_node_text(&directory, SKILL_FILE, "notes", &edited).unwrap();
         assert_eq!(saved.text, edited);
+    }
+
+    #[test]
+    fn a_node_lists_its_own_files_only() {
+        let directory = temp_dir("graph_files");
+        let skill = directory.join("notes");
+        fs::create_dir_all(skill.join("references")).unwrap();
+        fs::create_dir_all(skill.join("inner")).unwrap();
+        fs::create_dir_all(skill.join(".git")).unwrap();
+        let text = "---\nname: notes\ndescription: Taking notes\n---\nWrite.\n";
+        fs::write(skill.join(SKILL_FILE), text).unwrap();
+        fs::write(skill.join("LICENSE.md"), "MIT").unwrap();
+        fs::write(skill.join("references").join("api.md"), "api").unwrap();
+        fs::write(skill.join(".git").join("HEAD"), "x").unwrap();
+        // A nested skill is a node of its own, not a file of this one.
+        fs::write(skill.join("inner").join(SKILL_FILE), text).unwrap();
+        let outside = temp_dir("graph_files_outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.txt"), "x").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, skill.join("link")).unwrap();
+
+        let node = read_node_text(&directory, SKILL_FILE, "notes").unwrap();
+        assert_eq!(node.files, ["LICENSE.md", "references/api.md"]);
     }
 }

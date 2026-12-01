@@ -1,6 +1,7 @@
 //! Requests that change the settings.
 
 use super::Server;
+use crate::config::{Config, RecordMode};
 use anyhow::{Result, ensure};
 use dusk_protocol::{
     client::{Response, SettingsRequest, Switch},
@@ -42,6 +43,29 @@ impl Server {
                 let saved = runtime.config().current().work_history().max_chars;
                 return Ok(Response::Number(saved as u64));
             }
+            SettingsRequest::TeamAtOnce(at_once) => {
+                runtime.set_default_team_at_once(at_once)?;
+                let saved = runtime.config().current().limits().team_at_once;
+                return Ok(Response::Number(saved as u64));
+            }
+            SettingsRequest::ResumeWithinSeconds(seconds) => {
+                runtime.set_resume_within_seconds(seconds)?;
+                let saved = runtime.config().current().limits().resume_within_seconds;
+                return Ok(Response::Number(saved.into()));
+            }
+            SettingsRequest::DropKeepTurns(turns) => {
+                self.save(|config| config.set_drop_keep_turns(turns))?;
+                let saved = runtime.config().current().limits().drop_keep_turns;
+                return Ok(Response::Number(saved.into()));
+            }
+            SettingsRequest::TracesEndpoint(endpoint) => {
+                runtime.set_traces_endpoint(endpoint.as_deref())?
+            }
+            SettingsRequest::ClearLogs => return Ok(Response::Number(runtime.clear_logs()?)),
+            SettingsRequest::Reset(keys) => runtime.reset_settings(&keys)?,
+            SettingsRequest::Config { key, value } => {
+                return Ok(Response::Text(runtime.set_config_key(&key, &value)?));
+            }
             SettingsRequest::Switch { switch, on } => self.switch(switch, on)?,
             SettingsRequest::BranchPrefix(prefix) => runtime.set_branch_prefix(&prefix)?,
             SettingsRequest::Arbiter(arbiter) => runtime.set_arbiter(arbiter)?,
@@ -72,6 +96,9 @@ impl Server {
             SettingsRequest::RemoveProvider { name } => runtime.remove_provider(&name)?,
             SettingsRequest::ProviderEnabled { name, enabled } => {
                 runtime.set_provider_enabled(&name, enabled)?;
+            }
+            SettingsRequest::ProviderChats { name } => {
+                return Ok(Response::Names(runtime.provider_chats(&name).await?));
             }
             SettingsRequest::ModelsHidden {
                 provider,
@@ -132,6 +159,23 @@ impl Server {
             Switch::Notifications => runtime.set_notifications(on),
             Switch::SoundNotifications => runtime.set_sound_notifications(on),
             Switch::AutoCompact => runtime.set_auto_compact(on),
+            Switch::WaitForProvider => self.save(|config| config.set_wait_for_provider(on)),
+            Switch::RecordChanges => self.save(|config| config.set_record_changes(on)),
+            Switch::SkillNudges => self.save(|config| config.set_skill_nudges(on)),
+            Switch::Teams => self.save(|config| config.set_teams(on)),
+            Switch::RecordReasoning => self.save(|config| {
+                config.set_record(match on {
+                    true => RecordMode::Full,
+                    false => RecordMode::Answer,
+                })
+            }),
+            Switch::Saver(saver) => self.save(|config| config.set_saver(saver, on)),
         }
+    }
+
+    /// Saves a switch that only the config file holds; every turn reads it as it starts.
+    fn save(&self, change: impl FnOnce(&mut Config)) -> Result<()> {
+        self.runtime.config().update(change)?;
+        Ok(())
     }
 }

@@ -26,6 +26,13 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         mode: config.mode().to_owned(),
         approvals: config.approvals(),
         idle_screen_minutes: config.appearance().idle_screen_minutes,
+        theme: dusk_protocol::theme::find(&config.appearance().theme)
+            .id
+            .to_owned(),
+        auto_compact_at: config
+            .limits()
+            .auto_compact
+            .then_some(config.limits().auto_compact_percent),
         notifications: config.notifications(),
         sound_notifications: config.sound_notifications(),
         // Read before the statuses: a server that settles in between still shows.
@@ -59,6 +66,8 @@ pub fn blank_status() -> Status {
         mode: String::new(),
         approvals: dusk_protocol::config::ApprovalPolicy::Ask,
         idle_screen_minutes: 0,
+        theme: String::new(),
+        auto_compact_at: None,
         notifications: false,
         sound_notifications: false,
         mcp: Vec::new(),

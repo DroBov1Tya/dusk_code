@@ -21,7 +21,7 @@ const MAX_LISTED: usize = 20;
 const LEFT_BEHIND: &str = "Work left uncommitted when the branch was abandoned";
 
 /// What git needs of a folder; the rest of a project does not matter to it.
-pub(super) fn folder(dir: &Path) -> Project {
+pub(crate) fn folder(dir: &Path) -> Project {
     Project {
         id: String::new(),
         name: String::new(),
@@ -101,7 +101,7 @@ pub async fn start(
 
 /// `agent/<name>`, the name cut to plain characters, or the thread's own when none
 /// is given; a number is added while git has the name already.
-fn free_name(name: Option<&str>, thread_id: &str, taken: &[String]) -> Result<String> {
+pub(crate) fn free_name(name: Option<&str>, thread_id: &str, taken: &[String]) -> Result<String> {
     let wanted = name.unwrap_or(thread_id);
     let mut slug: String = wanted
         .chars()
@@ -372,6 +372,7 @@ pub async fn merge(
     ready_for_merge(origin, &worktree.base).await?;
     let (ahead, behind) = git::apart(dir, &worktree.base, &worktree.branch).await?;
     if ahead == 0 {
+        fold_graph(state, worktree).await;
         let note = finish(state, worktree).await?;
         return Ok(Done::Finished(format!(
             "{} has no commits that {} lacks: nothing to merge. {note}",
@@ -434,6 +435,7 @@ pub async fn merge(
         worktree.base,
         origin.display()
     );
+    fold_graph(state, worktree).await;
     // The merge commit is there; a worktree that cannot go is a note, not a failure.
     Ok(match finish(state, worktree).await {
         Ok(note) => Done::Finished(printable(&format!("{merged} {note}"))),
@@ -443,6 +445,18 @@ pub async fn merge(
             worktree.dir
         ))),
     })
+}
+
+/// What threads wrote about files on the branch goes into the graph merged into, before
+/// the record and the branch's copy go. The merge is done, so a failure is only logged.
+async fn fold_graph(state: &State, worktree: &ThreadWorktree) {
+    if let Err(error) = crate::project::graph::fold(state, worktree).await {
+        tracing::warn!(
+            "cannot fold the project graph of {} into {}: {error:#}",
+            worktree.branch,
+            worktree.base
+        );
+    }
 }
 
 /// Removes the worktree. Uncommitted work is committed to the branch first, and a branch
@@ -603,7 +617,7 @@ async fn top(dir: &Path) -> Result<PathBuf> {
 
 /// Whether a file still has the lines git marks a conflict with. A file that cannot be
 /// read, such as one deleted on a side, has none.
-fn has_markers(path: &Path) -> bool {
+pub(crate) fn has_markers(path: &Path) -> bool {
     std::fs::read(path).is_ok_and(|bytes| {
         String::from_utf8_lossy(&bytes)
             .lines()
@@ -611,7 +625,7 @@ fn has_markers(path: &Path) -> bool {
     })
 }
 
-async fn conflicts(dir: &Path) -> Result<Vec<String>> {
+pub(crate) async fn conflicts(dir: &Path) -> Result<Vec<String>> {
     Ok(git::info(&folder(&top(dir).await?))
         .await?
         .changes
@@ -621,7 +635,7 @@ async fn conflicts(dir: &Path) -> Result<Vec<String>> {
         .collect())
 }
 
-fn listed(files: &[String]) -> String {
+pub(crate) fn listed(files: &[String]) -> String {
     let mut shown: Vec<&str> = files.iter().take(MAX_LISTED).map(String::as_str).collect();
     let more = files.len().saturating_sub(MAX_LISTED);
     let more = format!("and {more} more");

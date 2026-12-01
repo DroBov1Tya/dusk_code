@@ -113,6 +113,9 @@ pub async fn report(
         sections.push(section);
     }
     let estimated = sections.iter().map(|section| section.tokens).sum();
+    let saved_tokens = conversation
+        .as_ref()
+        .map_or(0, |conversation| conversation.saved_tokens());
     let total = conversation.map_or(estimated, |conversation| conversation.tokens(specs));
     let sources = source_totals(&sections);
     let compactions = match thread_id {
@@ -125,6 +128,7 @@ pub async fn report(
         sections,
         sources,
         compactions,
+        saved_tokens,
     })
 }
 
@@ -138,7 +142,15 @@ fn thread_sections(conversation: &Conversation) -> Vec<ContextSection> {
     let mut results: BTreeMap<String, (usize, u64)> = BTreeMap::new();
     let mut tool_names = BTreeMap::new();
     for message in &conversation.messages {
-        let tokens = conversation.sent_tokens(message);
+        // A message's sources are counted on their own line.
+        let attached = conversation.source_tokens(message);
+        if attached > 0 {
+            let entry = messages
+                .entry("sources sent with your messages")
+                .or_default();
+            *entry = (entry.0 + 1, entry.1 + attached);
+        }
+        let tokens = conversation.sent_tokens(message) - attached;
         for call in &message.tool_calls {
             tool_names.insert(call.id.clone(), call.name.clone());
         }

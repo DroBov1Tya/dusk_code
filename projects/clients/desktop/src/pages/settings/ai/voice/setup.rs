@@ -92,15 +92,11 @@ impl Workspace {
 
     /// Takes an unconfigured microphone or reader to the Voice settings.
     pub fn open_voice_setup(&mut self, cx: &mut Context<Self>) {
-        use crate::{
-            pages::settings::{SettingsPage, ai::Tab},
-            workspace::Center,
-        };
+        use crate::{pages::settings::SettingsPage, workspace::Center};
 
         self.modal = None;
         self.center = Center::Settings;
-        self.settings_page = SettingsPage::Ai;
-        self.ai_tab = Tab::Voice;
+        self.settings_page = SettingsPage::Voice;
         self.load_voice(cx);
         self.load_voice_models(cx);
         self.load_settings(cx);

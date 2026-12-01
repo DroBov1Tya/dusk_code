@@ -82,6 +82,20 @@ pub enum Panel {
     },
     /// One source open to read, opened from the list of sources.
     Source(Box<SourceReader>),
+    /// A skill diff, a shell block to run, what's new or the welcome; see `panels::sheet`.
+    Sheet(Box<super::sheet::Sheet>),
+    /// The team's tasks, the activity log or the pull requests.
+    Work(Box<super::work::WorkPanel>),
+    /// `/projects`: the projects, their form and the question before a deletion.
+    Projects(Box<super::ProjectsView>),
+    /// `/files`: the project's files, this chat's changes and the outputs.
+    Files(Box<super::FilesView>),
+    /// The form of a scheduled task, opened from `/schedules`.
+    ScheduleEdit(Box<super::ScheduleEditor>),
+    /// The tasks that ran while the user was away.
+    Away(Box<super::AwayView>),
+    /// A store listing's files, opened from the Workshop.
+    Contents(Box<super::ContentsView>),
 }
 
 /// What the plans panel asks `y` for.
@@ -105,6 +119,8 @@ pub struct SourceReader {
     pub next: Option<u64>,
     /// The line kept in view while scrolling.
     pub row: usize,
+    /// A picture source, as read and decoded; none for text or while it is read.
+    pub picture: Option<std::sync::Arc<image::RgbaImage>>,
 }
 
 impl SourceReader {
@@ -162,6 +178,8 @@ pub struct DiffView {
     /// One file is open, scrolled to `scroll`.
     pub open: bool,
     pub scroll: usize,
+    /// The git actions on the project's folder.
+    pub git: super::GitBar,
 }
 
 /// The thread's background jobs and the output of the chosen one, read again every second
@@ -169,6 +187,8 @@ pub struct DiffView {
 pub struct JobsView {
     pub jobs: Vec<JobInfo>,
     pub selected: usize,
+    /// The chosen job is unfolded to its command and output.
+    pub open: bool,
     /// What the chosen job printed, as read at the last refresh.
     pub output: String,
     /// The choice or the jobs changed: read again at once.
@@ -187,6 +207,8 @@ pub struct ModelList {
     pub removing: Option<String>,
     /// What `/` typed to filter the list by model or provider name; `None` when not filtering.
     pub filter: Option<String>,
+    /// One provider's models, checks and a new key: `providers.rs`.
+    pub view: super::providers::ProvidersView,
 }
 
 /// A row of the model list: a provider, which can be checked again or removed, or one of
@@ -213,6 +235,7 @@ impl ModelList {
             selected: 0,
             removing: None,
             filter: None,
+            view: Default::default(),
         }
     }
 
@@ -223,6 +246,7 @@ impl ModelList {
             selected: 0,
             removing: None,
             filter: None,
+            view: Default::default(),
         };
         list.selected = list
             .rows()
@@ -282,9 +306,12 @@ impl ModelList {
 
 pub struct ThreadList {
     pub threads: Vec<Thread>,
+    /// Among `rows()`.
     pub selected: usize,
     /// The selected thread at a glance, once loaded.
     pub preview: Option<Preview>,
+    /// Search, pins, the Recent view, rename and delete; see `panels::threads`.
+    pub view: super::threads::ListView,
 }
 
 /// What a thread is about without its whole history: how it began and how it stands.
@@ -445,6 +472,8 @@ pub struct Connection {
     pub error: Option<String>,
     /// Visible list or field rows on the last drawn frame.
     pub field_areas: [Option<Rect>; Connection::ROWS],
+    /// What the last check of the form found: `providers.rs`.
+    pub check: Option<super::providers::FormCheck>,
 }
 
 impl Connection {

@@ -6,7 +6,7 @@
 //! the thread that asks, a member's moves name the owner thread, and a review is passed
 //! only by the one its gate names.
 
-use dusk_protocol::thread::GoalCheck;
+use dusk_protocol::thread::{GoalCheck, TaskMerge};
 
 use super::{
     State,
@@ -18,6 +18,7 @@ use super::{
         BlockedOn, LEASE_MS, MAX_ATTEMPTS, MAX_MODEL, MAX_NOTE, MAX_REWORKS, PlanStatus, PlanTask,
         WaitsOn, capped,
     },
+    queue::QUEUE_TRIES,
     timestamp_ms,
 };
 
@@ -30,6 +31,8 @@ pub struct Claim<'a> {
     pub at_once: u32,
     /// The model the member answers on, as resolved now.
     pub model: Option<&'a str>,
+    /// It works on a branch of its own: it holds no file against another such task.
+    pub isolated: bool,
     /// Unix ms; the lease runs from it.
     pub now: i64,
 }
@@ -45,6 +48,8 @@ pub enum PassedBy {
     User,
     /// The core: a fresh reviewer approved it.
     Review,
+    /// The core: the branch of a task that passed is merged.
+    Merge,
 }
 
 /// Two entries of `files` overlap. The same rule as `files::overlaps`.
@@ -59,7 +64,8 @@ macro_rules! overlap {
 }
 
 /// A task holds its files while it is at work or in review, and while its member is
-/// blocked half way through it.
+/// blocked half way through it. Two tasks on branches of their own hold none against
+/// each other: each works in its own worktree, and their merges come one at a time.
 macro_rules! holds_files {
     () => {
         "(o.status IN ('claimed', 'running', 'review')
@@ -93,7 +99,7 @@ impl State {
         let claimed = sqlx::query(concat!(
             "UPDATE tasks AS t SET status = 'claimed', owner_thread_id = ?3, lease_until = ?4,
                  attempts = attempts + 1, model = ?5, waits_on = NULL, updated_at = ?6,
-                 resumes = resumes + (t.last_owner_thread_id IS ?3)
+                 resumes = resumes + (t.last_owner_thread_id IS ?3), isolated = ?8
              WHERE t.task_id = ?1 AND t.thread_id = ?2 AND t.status = 'open'
                AND t.skipped = 0
                AND NOT EXISTS (
@@ -103,7 +109,7 @@ impl State {
                AND NOT EXISTS (
                    SELECT 1 FROM tasks o, json_each(o.files) theirs, json_each(t.files) mine
                    WHERE o.thread_id = t.thread_id AND o.task_id != t.task_id
-                     AND ",
+                     AND NOT (?8 AND o.isolated IS 1) AND ",
             holds_files!(),
             " AND ",
             overlap!(),
@@ -121,6 +127,7 @@ impl State {
         .bind(claim.model)
         .bind(claim.now)
         .bind(i64::from(claim.at_once))
+        .bind(claim.isolated)
         .execute(&mut *transaction)
         .await?
         .rows_affected();
@@ -567,7 +574,12 @@ impl State {
         }
         let held = found.waits_on == Some(WaitsOn::Lead);
         let reviewed = matches!(found.waits_on, Some(WaitsOn::Review(_)));
+        let merging = found.waits_on == Some(WaitsOn::Merge);
         let refused = match (by, &found.gate) {
+            (PassedBy::Merge, _) if merging => None,
+            (PassedBy::Merge, _) => Some("no merge of it waits"),
+            // Passed once already: only its merge is left.
+            (_, _) if merging => Some("it passed; the core merges its branch"),
             (PassedBy::Review, _) if reviewed => None,
             (PassedBy::Review, _) => Some("no review of it runs"),
             // A gate run twice, as after a stop, does not pass what a reviewer checks.
@@ -589,10 +601,67 @@ impl State {
         if let Some(why) = refused {
             return Err(PlanError::Gate { task: task_id, why });
         }
+        // A task on a branch of its own is done once the branch is merged: until then it
+        // waits in review for the core's merge, and the wave after it waits too.
+        let unmerged = found.isolated == Some(true)
+            && found.branch.is_some()
+            && found.merge != Some(TaskMerge::Merged)
+            && by != PassedBy::Merge;
+        let update = match unmerged {
+            // It enters the team's merge queue at the back. A merge the lead held and now
+            // accepts starts its tries again: else the next conflict or gate failure holds
+            // it at once. A gate the queue owes it still runs. ?4 is `QUEUE_TRIES + 1`
+            // (`PlanTask::sync_tries`): each count moves on to its next multiple.
+            true => {
+                "UPDATE tasks SET waits_on = 'merge', merge = 'waiting', merge_note = '',
+                     queue_step = NULL, updated_at = ?1, queued_at = ?1,
+                     sync_attempts = CASE WHEN waits_on = 'lead'
+                         THEN (sync_attempts + ?4 - 1) / ?4 * ?4 ELSE sync_attempts END,
+                     gate_attempts = CASE WHEN waits_on = 'lead'
+                         THEN (gate_attempts + ?4 - 1) / ?4 * ?4 ELSE gate_attempts END
+                 WHERE task_id = ?2 AND thread_id = ?3 AND status = 'review'"
+            }
+            false => {
+                "UPDATE tasks SET status = 'done', done = 1, waits_on = NULL,
+                     merge = CASE WHEN branch IS NULL THEN merge ELSE 'merged' END,
+                     merge_note = '', queue_step = NULL, queue_gate = 0, updated_at = ?1
+                 WHERE task_id = ?2 AND thread_id = ?3 AND status = 'review'"
+            }
+        };
+        let query = sqlx::query(update).bind(now).bind(&task_id).bind(&root);
+        let query = match unmerged {
+            true => query.bind(QUEUE_TRIES + 1),
+            false => query,
+        };
+        let moved = query.execute(&mut *transaction).await?.rows_affected();
+        if moved == 0 {
+            return Err(refusal(&mut transaction, &root, &task_id, None, PlanStatus::Done).await);
+        }
+        finish(transaction, &root, &task_id).await
+    }
+
+    /// A task that waits for its merge waits for the lead instead: the merge conflicted
+    /// (`TaskMerge::Conflict`) or could not run (`TaskMerge::Held`), as `note` says. The
+    /// lead's accept tries the merge again, its reject sends the task back to resolve it.
+    pub async fn hold_merge(
+        &self,
+        thread: &str,
+        task: &str,
+        merge: TaskMerge,
+        note: &str,
+    ) -> Result<PlanTask, PlanError> {
+        capped("the note", note, MAX_NOTE)?;
+        let now = timestamp_ms()?;
+        let mut transaction = self.pool.begin().await?;
+        let root = root_of(&mut transaction, thread).await?;
+        let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
-            "UPDATE tasks SET status = 'done', done = 1, waits_on = NULL, updated_at = ?
-             WHERE task_id = ? AND thread_id = ? AND status = 'review'",
+            "UPDATE tasks SET waits_on = 'lead', merge = ?, merge_note = ?, queue_step = NULL,
+                 updated_at = ?
+             WHERE task_id = ? AND thread_id = ? AND status = 'review' AND waits_on = 'merge'",
         )
+        .bind(merge.name())
+        .bind(note)
         .bind(now)
         .bind(&task_id)
         .bind(&root)
@@ -600,8 +669,36 @@ impl State {
         .await?
         .rows_affected();
         if moved == 0 {
-            return Err(refusal(&mut transaction, &root, &task_id, None, PlanStatus::Done).await);
+            return Err(refusal(&mut transaction, &root, &task_id, None, PlanStatus::Review).await);
         }
+        finish(transaction, &root, &task_id).await
+    }
+
+    /// Records the branch of a task and the worktree its member works in; `None` once
+    /// the worktree is removed. The branch stays named, so the task finds it again.
+    pub async fn set_task_branch(
+        &self,
+        thread: &str,
+        task: &str,
+        branch: &str,
+        worktree: Option<&str>,
+    ) -> Result<PlanTask, PlanError> {
+        capped("the branch", branch, MAX_MODEL)?;
+        let now = timestamp_ms()?;
+        let mut transaction = self.pool.begin().await?;
+        let root = root_of(&mut transaction, thread).await?;
+        let task_id = locate(&mut transaction, &root, task).await?;
+        sqlx::query(
+            "UPDATE tasks SET branch = ?, worktree = ?, updated_at = ?
+             WHERE task_id = ? AND thread_id = ?",
+        )
+        .bind(branch)
+        .bind(worktree)
+        .bind(now)
+        .bind(&task_id)
+        .bind(&root)
+        .execute(&mut *transaction)
+        .await?;
         finish(transaction, &root, &task_id).await
     }
 
@@ -619,12 +716,19 @@ impl State {
         let mut transaction = self.pool.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
+        // The lead's reject of a held merge starts its queue tries again, as its accept
+        // does (`pass_task`); ?7 is `QUEUE_TRIES + 1`.
         let moved = sqlx::query(
             "UPDATE tasks SET
                  status = CASE WHEN reworks < ?1 THEN 'running' ELSE 'failed' END,
                  lease_until = CASE WHEN reworks < ?1 THEN ?2 END,
-                 reworks = MIN(reworks + 1, ?1), waits_on = NULL, note = ?3, updated_at = ?4
-             WHERE task_id = ?5 AND thread_id = ?6 AND status = 'review'",
+                 reworks = MIN(reworks + 1, ?1), waits_on = NULL, note = ?3, updated_at = ?4,
+                 sync_attempts = CASE WHEN waits_on = 'lead'
+                     THEN (sync_attempts + ?7 - 1) / ?7 * ?7 ELSE sync_attempts END,
+                 gate_attempts = CASE WHEN waits_on = 'lead'
+                     THEN (gate_attempts + ?7 - 1) / ?7 * ?7 ELSE gate_attempts END
+             WHERE task_id = ?5 AND thread_id = ?6 AND status = 'review'
+               AND waits_on IS NOT 'merge'",
         )
         .bind(i64::from(MAX_REWORKS))
         .bind(now.saturating_add(LEASE_MS))
@@ -632,6 +736,7 @@ impl State {
         .bind(now)
         .bind(&task_id)
         .bind(&root)
+        .bind(QUEUE_TRIES + 1)
         .execute(&mut *transaction)
         .await?
         .rows_affected();
@@ -779,7 +884,11 @@ async fn release(
 }
 
 /// Commits and answers with the task as it is now.
-async fn finish(mut transaction: Tx<'_>, root: &str, task_id: &str) -> Result<PlanTask, PlanError> {
+pub(super) async fn finish(
+    mut transaction: Tx<'_>,
+    root: &str,
+    task_id: &str,
+) -> Result<PlanTask, PlanError> {
     let task = load(&mut transaction, root, task_id).await?;
     transaction.commit().await?;
     Ok(task)
@@ -800,7 +909,7 @@ async fn finish_all(
 
 /// Why a move matched no row: the task is another thread's, or its status has no such
 /// move. The transaction is dropped by the caller, so nothing it wrote stays.
-async fn refusal(
+pub(super) async fn refusal(
     transaction: &mut Tx<'_>,
     root: &str,
     task_id: &str,
@@ -846,13 +955,15 @@ async fn why_not_claimed(
     let held: Option<(String, String)> = sqlx::query_as(concat!(
         "SELECT o.task_id, theirs.value
          FROM tasks t, json_each(t.files) mine, tasks o, json_each(o.files) theirs
-         WHERE t.task_id = ? AND o.thread_id = t.thread_id AND o.task_id != t.task_id AND ",
+         WHERE t.task_id = ? AND o.thread_id = t.thread_id AND o.task_id != t.task_id
+           AND NOT (? AND o.isolated IS 1) AND ",
         holds_files!(),
         " AND ",
         overlap!(),
         " LIMIT 1"
     ))
     .bind(task_id)
+    .bind(claim.isolated)
     .fetch_optional(&mut **transaction)
     .await?;
     let at_work: i64 = sqlx::query_scalar(

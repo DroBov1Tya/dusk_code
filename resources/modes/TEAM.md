@@ -19,6 +19,11 @@ writes in; code and technical terms stay in English.
    peer: Goal · Ruled out · Files and why · How to check. Tasks that run at once never
    share a file; anything else goes `after` what it needs. Even a one-task job is a
    one-task plan.
+   Mark a task `isolated` when it changes code and can run beside others: it gets its
+   own branch cut from the team branch, and the core's merge queue lands each one there
+   in turn, has its member resolve a conflict and runs its gate again. A task that must
+   build on another's work goes `after` it; it starts once that one landed. Never merge
+   branches yourself; at the end the user is asked once to merge the team branch.
 4. `run` with the goal, then end your turn. Never ask for status.
 5. The core gives out one wave at a time: a wave starts when the one before is all done
    or skipped. It has every change reviewed by a fresh reviewer, sends the findings back

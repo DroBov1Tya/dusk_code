@@ -7,8 +7,9 @@ mod efforts;
 mod keys;
 mod more;
 
+pub use efforts::EFFORTS;
 use efforts::efforts;
-use more::all_models;
+pub use more::all_models;
 
 use gpui_kit::{
     component::{
@@ -140,7 +141,7 @@ pub fn render(
                 ),
         );
     let side = match picker {
-        Picker::Model | Picker::Mode | Picker::Access => None,
+        Picker::Model | Picker::Mode | Picker::Access | Picker::DefaultModel => None,
         Picker::Effort => Some(efforts(
             effort,
             max_height,
@@ -175,9 +176,11 @@ pub fn render(
             .snap_to_window_with_margin(Edges::all(px(8.)))
             .child(crate::ui::widgets::appear(
                 "model-menu-open",
-                popup.on_mouse_down_out(cx.listener(|ws, _, _, cx| {
+                popup.on_mouse_down_out(cx.listener(|ws, _, window, cx| {
                     ws.picker = None;
                     ws.picker_closed = Some(std::time::Instant::now());
+                    // Typing goes on in the message, not in the hidden search.
+                    ws.leave_models_search_after_click(window, cx);
                     cx.notify();
                 })),
             )),

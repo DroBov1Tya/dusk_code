@@ -131,6 +131,7 @@ fn thread(request: &Thread) -> Access<'_> {
         | Thread::StopAgent { thread_id }
         | Thread::Rename { thread_id, .. }
         | Thread::Pin { thread_id, .. }
+        | Thread::ClearAgents { thread_id, .. }
         | Thread::DismissProposal { thread_id, .. } => of(Area::ThreadWrite, thread_id),
         Thread::Approve { thread_id, .. } => of(Area::ThreadApprove, thread_id),
         Thread::RunCommand { thread_id, .. } | Thread::StopRun { thread_id, .. } => {
@@ -167,7 +168,8 @@ fn work(request: &Work) -> Access<'_> {
         | Work::RemoveOldPlans { thread_id }
         | Work::ConfirmTask { thread_id, .. }
         | Work::RetryTask { thread_id, .. }
-        | Work::StopTeam { thread_id } => of(Area::ThreadWrite, thread_id),
+        | Work::StopTeam { thread_id }
+        | Work::DeliverTeam { thread_id, .. } => of(Area::ThreadWrite, thread_id),
         // How many members work at once, a setting of the team, so it sits with the approval
         // mode.
         Work::SetTeamAtOnce { thread_id, .. } => of(Area::ThreadApprovals, thread_id),
@@ -227,6 +229,13 @@ fn settings(request: &Settings) -> Area {
         | Settings::AutoCompactPercent(_)
         | Settings::MemoryChars(_)
         | Settings::WorkHistoryChars(_)
+        | Settings::TeamAtOnce(_)
+        | Settings::ResumeWithinSeconds(_)
+        | Settings::DropKeepTurns(_)
+        | Settings::TracesEndpoint(_)
+        | Settings::ClearLogs
+        | Settings::Reset(_)
+        | Settings::Config { .. }
         | Settings::Switch { .. }
         | Settings::BranchPrefix(_)
         | Settings::Arbiter(_)
@@ -239,6 +248,7 @@ fn settings(request: &Settings) -> Area {
         | Settings::ReconnectProvider { .. }
         | Settings::RemoveProvider { .. }
         | Settings::ProviderEnabled { .. }
+        | Settings::ProviderChats { .. }
         | Settings::ModelsHidden { .. }
         | Settings::RemoveAllProviders
         | Settings::SetSecret { .. }
@@ -279,6 +289,7 @@ fn project(request: &Project) -> Area {
         Project::WriteFile { .. } => Area::FileWrite,
         Project::List
         | Project::Save { .. }
+        | Project::Removal { .. }
         | Project::Remove { .. }
         | Project::Git { .. }
         | Project::Diff { .. }

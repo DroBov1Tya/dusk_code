@@ -38,17 +38,10 @@ pub async fn answer(
             ), Tone::Info);
         }
         Ok(Answer::Threads(threads)) => {
-            let current = app.thread_id.as_deref();
-            let selected = threads
-                .iter()
-                .position(|thread| Some(thread.id.as_str()) == current)
-                .unwrap_or(0);
-            let first = threads.get(selected).map(|thread| thread.id.clone());
-            app.panel = Some(Panel::Threads(ThreadList {
-                threads,
-                selected,
-                preview: None,
-            }));
+            let pinned = super::prefs::Prefs::load().pinned;
+            let list = ThreadList::new(threads, app.thread_id.as_deref(), pinned);
+            let first = list.chosen();
+            app.panel = Some(Panel::Threads(list));
             if let Some(thread_id) = first {
                 preview(client, app, thread_id).await;
             }
@@ -68,8 +61,19 @@ pub async fn answer(
             app.provider_available = true;
         }
         Ok(Answer::Settings(settings)) => match &mut app.panel {
-            Some(Panel::Settings(view)) => view.refresh(*settings),
-            _ => app.panel = Some(Panel::Settings(Box::new(SettingsView::new(*settings)))),
+            Some(Panel::Settings(view)) => {
+                view.refresh(*settings, &client.status.borrow());
+                if let Some(query) = app.settings_query.take() {
+                    view.find(&query);
+                }
+            }
+            _ => {
+                let mut view = SettingsView::new(*settings, &client.status.borrow());
+                if let Some(query) = app.settings_query.take() {
+                    view.find(&query);
+                }
+                app.panel = Some(Panel::Settings(Box::new(view)));
+            }
         },
         Ok(Answer::Effort { current, changed }) => {
             app.effort = current;
@@ -111,6 +115,7 @@ pub async fn answer(
         Ok(Answer::Jobs(jobs)) if !jobs.is_empty() => {
             app.panel = Some(Panel::Jobs(JobsView {
                 selected: jobs.len() - 1,
+                open: false,
                 jobs,
                 output: String::new(),
                 stale: true,
@@ -118,6 +123,7 @@ pub async fn answer(
         }
         Ok(Answer::Jobs(_)) => app.flash = Some("no background jobs in this thread".into()),
         Ok(Answer::Update(info)) => {
+            app.update_checked = Some(std::time::Instant::now());
             app.panel = Some(Panel::Update {
                 info: Some(info),
                 note: None,
@@ -180,7 +186,7 @@ pub async fn refresh_jobs(client: &Client, app: &mut App) {
         view.jobs = app.jobs.clone();
         view.selected = view.selected.min(view.jobs.len().saturating_sub(1));
         view.stale = false;
-        view.output = match view.jobs.get(view.selected) {
+        view.output = match view.jobs.get(view.selected).filter(|_| view.open) {
             Some(job) => client
                 .work()
                 .job_output(&thread_id, &job.job_id)

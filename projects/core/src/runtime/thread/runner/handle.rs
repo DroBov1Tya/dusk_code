@@ -67,7 +67,7 @@ impl ThreadInput {
             }
             return Ok(());
         }
-        self.state.add_pending(&self.thread_id, &text).await?;
+        self.state.add_user_pending(&self.thread_id, &text).await?;
         // Stored either way: a thread that has just ended takes it in on its next start.
         let _ = self.inputs.send(input);
         Ok(())

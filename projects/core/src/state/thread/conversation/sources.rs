@@ -1,9 +1,11 @@
 //! The record of what is attached to a chat; the files are in its workspace.
 
-use anyhow::{Context, Result};
-use sqlx::{Row, sqlite::SqliteRow};
+use std::collections::HashMap;
 
-use super::{State, timestamp_ms};
+use anyhow::{Context, Result};
+use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
+
+use super::{Message, State, timestamp_ms};
 
 pub use dusk_protocol::thread::Source;
 
@@ -57,6 +59,17 @@ impl State {
             .execute(&self.pool)
             .await
             .context("update the source size")?;
+        Ok(())
+    }
+
+    /// The source goes with the user's next message, though it was sent before.
+    pub async fn send_source_again(&self, thread_id: &str, id: &str) -> Result<()> {
+        sqlx::query("UPDATE sources SET delivered = 0 WHERE thread_id = ? AND source_id = ?")
+            .bind(thread_id)
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .context("send the source again")?;
         Ok(())
     }
 
@@ -118,14 +131,171 @@ impl State {
         .context("list the plans")
     }
 
-    pub async fn mark_sources_delivered(&self, ids: &[String]) -> Result<()> {
-        for id in ids {
-            sqlx::query("UPDATE sources SET delivered = 1 WHERE source_id = ?")
-                .bind(id)
-                .execute(&self.pool)
-                .await
-                .context("mark the source delivered")?;
+    /// The sources each message took to the model, by message ID, from the files
+    /// `context_messages_sent` read. A source removed since is left out.
+    pub async fn sent_sources(
+        &self,
+        thread_id: &str,
+        sent: HashMap<String, Vec<String>>,
+    ) -> Result<HashMap<String, Vec<Source>>> {
+        if sent.is_empty() {
+            return Ok(HashMap::new());
         }
-        Ok(())
+        let kept = self.sources(thread_id).await?;
+        let mut carried = HashMap::new();
+        for (message_id, files) in sent {
+            let sources: Vec<Source> = kept
+                .iter()
+                .filter(|source| files.contains(&source.file))
+                .cloned()
+                .collect();
+            if !sources.is_empty() {
+                carried.insert(message_id, sources);
+            }
+        }
+        Ok(carried)
+    }
+}
+
+/// Gives the user's `message` the chat's sources it takes to the model: each pinned one,
+/// and each not sent yet that was attached by `sent_at`, when the user sent it. They are
+/// marked sent, so no later message takes an unpinned one again.
+pub(super) async fn send_with(
+    transaction: &mut Transaction<'_, Sqlite>,
+    thread_id: &str,
+    message: &Message,
+    sent_at: i64,
+) -> Result<()> {
+    let files: Vec<String> = sqlx::query_scalar(
+        "UPDATE sources SET delivered = 1
+         WHERE thread_id = ? AND (pinned = 1 OR (delivered = 0 AND created_at <= ?))
+         RETURNING file",
+    )
+    .bind(thread_id)
+    .bind(sent_at)
+    .fetch_all(&mut **transaction)
+    .await
+    .context("mark the sources sent")?;
+    if files.is_empty() {
+        return Ok(());
+    }
+    let json = serde_json::to_string(&files).context("encode the sources sent")?;
+    sqlx::query("UPDATE messages SET sources_json = ? WHERE message_id = ?")
+        .bind(json)
+        .bind(&message.message_id)
+        .execute(&mut **transaction)
+        .await
+        .context("store the sources sent")?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{state::State, testing::temp_dir};
+
+    /// A database from 0.78.0, where every source named plan.md was taken for a plan.
+    async fn marked_by_0058(path: &std::path::Path) {
+        let older: Vec<_> = sqlx::migrate!("src/state/db/migrations")
+            .iter()
+            .filter(|migration| migration.version <= 58)
+            .cloned()
+            .collect();
+        let migrator = sqlx::migrate::Migrator {
+            migrations: std::borrow::Cow::Owned(older),
+            ..sqlx::migrate::Migrator::DEFAULT
+        };
+        tokio::fs::create_dir_all(path.parent().unwrap())
+            .await
+            .unwrap();
+        let options = sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(path)
+            .create_if_missing(true)
+            .foreign_keys(true);
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await
+            .unwrap();
+        migrator.run(&pool).await.unwrap();
+        let mut sequence = 0;
+        for (thread, called, attached) in [
+            ("tool", true, false),
+            ("attached", true, true),
+            ("editor", false, false),
+        ] {
+            sqlx::query("INSERT INTO threads (id, source, created_at) VALUES (?, 'test', 1)")
+                .bind(thread)
+                .execute(&pool)
+                .await
+                .unwrap();
+            if attached {
+                sequence += 1;
+                insert_message(
+                    &pool,
+                    thread,
+                    sequence,
+                    "user",
+                    "see <source>plan.md</source>",
+                    None,
+                )
+                .await;
+            }
+            if called {
+                sequence += 1;
+                let calls = r#"[{"id":"c1","name":"plan_edit","arguments":{}}]"#;
+                insert_message(&pool, thread, sequence, "assistant", "", Some(calls)).await;
+            }
+            sqlx::query(
+                "INSERT INTO sources (source_id, thread_id, name, file, bytes, created_at)
+                 VALUES (?1, ?1, 'plan.md', 'f-plan.md', 1, 5)",
+            )
+            .bind(thread)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        sqlx::raw_sql("UPDATE sources SET plan_written_at = created_at WHERE name = 'plan.md'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        pool.close().await;
+    }
+
+    async fn insert_message(
+        pool: &sqlx::SqlitePool,
+        thread: &str,
+        sequence: i64,
+        role: &str,
+        content: &str,
+        calls: Option<&str>,
+    ) {
+        sqlx::query(
+            "INSERT INTO messages (message_id, thread_id, sequence, role, content,
+                 tool_calls_json, content_tokens, tool_calls_tokens, reasoning_tokens, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 2)",
+        )
+        .bind(format!("m{sequence}"))
+        .bind(thread)
+        .bind(sequence)
+        .bind(role)
+        .bind(content)
+        .bind(calls)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    /// Only a plan.md that plan_edit wrote and the user never attached stays a plan.
+    #[tokio::test]
+    async fn an_attached_plan_md_is_no_plan_after_the_upgrade() {
+        let path = temp_dir("source_plans_by_writer").join("state.db");
+        marked_by_0058(&path).await;
+        let state = State::open(&path).await.unwrap();
+        assert_eq!(state.plans("tool").await.unwrap().len(), 1);
+        for thread in ["attached", "editor"] {
+            assert!(state.plans(thread).await.unwrap().is_empty(), "{thread}");
+            assert_eq!(state.sources(thread).await.unwrap().len(), 1, "{thread}");
+        }
+        state.close().await;
     }
 }

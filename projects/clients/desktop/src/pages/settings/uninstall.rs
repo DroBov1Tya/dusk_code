@@ -1,4 +1,4 @@
-//! Taking duskcode off the machine: a section on the Advanced page and a window of three
+//! Taking duskcode off the machine: the danger zone of the Advanced page and a window of three
 //! steps. The last one asks for a word typed. The removal is the core's, the one
 //! `duskcode remove` runs, done from inside the app once its core has stopped; the app
 //! then says so and closes itself.
@@ -17,7 +17,7 @@ use gpui_kit::{
 };
 
 use super::line;
-use crate::{modal::Modal, ui::widgets, workspace::Workspace};
+use crate::{modal::Modal, workspace::Workspace};
 
 /// What must be typed on the last step.
 const WORD: &str = "REMOVE";
@@ -58,16 +58,26 @@ enum Phase {
 /// How long the last word stays before the app closes.
 const FAREWELL: Duration = Duration::from_millis(2500);
 
-/// The section at the end of the Advanced page.
-pub fn section(cx: &mut Context<Workspace>) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .pt_4()
-        .child(widgets::caption("Remove duskcode", cx).px_0().pt_0())
-        .child(super::list(
-            [line(
+/// The last group of the Advanced page: what cannot be undone, apart from the rest.
+pub fn danger_zone(cx: &mut Context<Workspace>) -> Div {
+    super::group(
+        "Danger zone",
+        [
+            line(
+                "Remove all providers",
+                "Forgets every provider and its key. Chats stay.",
+                cx,
+            )
+            .child(
+                Button::new("provider-remove-all")
+                    .danger()
+                    .label("Remove all...")
+                    .on_click(cx.listener(|ws, _, _, cx| {
+                        ws.modal = Some(Modal::RemoveProviders);
+                        cx.notify();
+                    })),
+            ),
+            line(
                 "Remove duskcode from this computer",
                 "The programs, settings, API keys and chats. You are asked several times.",
                 cx,
@@ -81,9 +91,10 @@ pub fn section(cx: &mut Context<Workspace>) -> Div {
                         ws.modal = Some(Modal::Uninstall(Uninstall::new(window, cx)));
                         cx.notify();
                     })),
-            )],
-            cx,
-        ))
+            ),
+        ],
+        cx,
+    )
 }
 
 pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {

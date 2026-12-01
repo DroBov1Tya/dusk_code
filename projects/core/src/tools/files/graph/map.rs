@@ -119,16 +119,36 @@ async fn folder_of(scope: &ToolScope, path: &str) -> Result<Option<String>> {
 }
 
 /// `path` relative to the project with `/`, checked as the other file tools check it;
-/// `None` for the project itself.
+/// `None` for the project itself. In a worktree, a path in the project's own folder
+/// means the same file in the worktree.
 pub(super) async fn inside(scope: &ToolScope, path: &str) -> Result<Option<String>> {
+    located(scope, path, true).await
+}
+
+/// `inside` for a file whose facts are written: in a worktree it must be named where
+/// the thread works, since its facts are about the worktree's version.
+pub(super) async fn inside_worktree(scope: &ToolScope, path: &str) -> Result<Option<String>> {
+    located(scope, path, false).await
+}
+
+async fn located(scope: &ToolScope, path: &str, project_too: bool) -> Result<Option<String>> {
     ensure!(
         path.chars().count() <= MAX_PATH_CHARS,
         "`path` is longer than {MAX_PATH_CHARS} characters"
     );
     let trimmed = path.trim();
-    let relative = Path::new(trimmed)
-        .strip_prefix(scope.cwd())
-        .ok()
+    let given = Path::new(trimmed);
+    let mut relative = given.strip_prefix(scope.cwd()).ok();
+    if relative.is_none() && scope.project_dir() != scope.cwd() {
+        relative = given.strip_prefix(scope.project_dir()).ok();
+        ensure!(
+            relative.is_none() || project_too,
+            "`{trimmed}` is in the project's own folder, outside this worktree; give the \
+             file's path here, in {}",
+            scope.cwd().display()
+        );
+    }
+    let relative = relative
         .and_then(|inside| inside.to_str())
         .unwrap_or(trimmed);
     project_path(scope, relative).await

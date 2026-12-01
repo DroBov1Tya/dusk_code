@@ -88,23 +88,55 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .child(disk),
             )
             .child(
-                div().flex().child(
-                    Button::new("usage-refresh")
-                        .outline()
-                        .icon(IconName::RefreshCw)
-                        .label("Measure again")
-                        .on_click(
-                            cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Usage, cx)),
-                        ),
-                ),
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        Button::new("usage-refresh")
+                            .outline()
+                            .icon(IconName::RefreshCw)
+                            .label("Measure again")
+                            .on_click(
+                                cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Usage, cx)),
+                            ),
+                    )
+                    .child(
+                        Button::new("usage-reveal")
+                            .outline()
+                            .icon(IconName::Folder)
+                            .label("Show in Finder")
+                            .tooltip("The folder with the database, pictures and logs")
+                            .on_click(cx.listener(|ws, _, _, cx| ws.reveal_data(cx))),
+                    )
+                    .child(
+                        Button::new("usage-clear-logs")
+                            .ghost()
+                            .icon(IconName::Delete)
+                            .label("Clear logs")
+                            .tooltip("Empties the log files; chats and pictures stay")
+                            .disabled(report.logs_bytes == 0)
+                            .on_click(cx.listener(|ws, _, _, cx| ws.clear_logs(cx))),
+                    ),
             );
     }
     let Some(update) = &ws.update else {
         return body.child(widgets::muted("Asking GitHub...", cx).px_0());
     };
-    let behind = update
-        .commits_behind
-        .map_or("unknown".to_owned(), |count| format!("{count} commits"));
+    let ahead = match (update.newer, update.commits_behind) {
+        (false, _) => "Nothing newer on this channel".to_owned(),
+        (true, Some(count)) => format!(
+            "{} ahead of this one",
+            widgets::count(count as usize, "commit")
+        ),
+        (true, None) => "Newer than this one".to_owned(),
+    };
+    let checked =
+        ws.update_checked
+            .map_or_else(String::new, |at| match at.elapsed().as_secs() / 60 {
+                0 => "Checked just now".to_owned(),
+                minutes => format!("Checked {} ago", widgets::count(minutes as usize, "minute")),
+            });
     let dev = update.channel == dusk_protocol::release::Channel::Dev;
     let tag = update.latest.clone();
     let notes = format!("{RELEASES}{tag}");
@@ -116,14 +148,15 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                 cx,
             )
             .child(figure(update.current.clone())),
-            line("Latest", &format!("{behind} ahead of this one"), cx)
-                .child(figure(update.latest.clone())),
-            line(
-                "Dev builds",
-                "Every build of the main branch, before it is released",
-                cx,
-            )
-            .child(
+            line("Latest", &ahead, cx).child(figure(update.latest.clone())),
+            line("Last check", &checked, cx).child(
+                Button::new("update-check")
+                    .outline()
+                    .icon(IconName::RefreshCw)
+                    .label("Check again")
+                    .on_click(cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Updates, cx))),
+            ),
+            super::setting(ws, dusk_protocol::config::SettingRow::DevBuilds, cx).child(
                 gpui_kit::component::switch::Switch::new("update-dev")
                     .checked(dev)
                     .on_click(cx.listener(|ws, on: &bool, _, cx| ws.set_channel(*on, cx))),
@@ -230,6 +263,7 @@ impl Workspace {
                 |ws, result, cx| match result {
                     Ok(Answer::Update(info)) => {
                         ws.update = Some(info);
+                        ws.update_checked = Some(std::time::Instant::now());
                         cx.notify();
                     }
                     Ok(_) => {}
@@ -237,9 +271,15 @@ impl Workspace {
                 },
             ),
             SettingsPage::AboutMe => self.load_about_me(cx),
-            SettingsPage::Ai => self.load_ai_tab(cx),
+            SettingsPage::Models => self.load_models(cx),
+            SettingsPage::Voice => {
+                if self.voice.is_none() {
+                    self.load_voice(cx);
+                }
+                self.load_voice_models(cx);
+            }
             SettingsPage::Secrets => self.load_secrets(cx),
-            SettingsPage::Workshop => self.load_repositories(cx),
+            SettingsPage::StoreSources => self.load_repositories(cx),
             _ => {}
         }
     }
@@ -259,9 +299,32 @@ impl Workspace {
             |ws, result, cx| match result {
                 Ok(Answer::Update(info)) => {
                     ws.update = Some(info);
+                    ws.update_checked = Some(std::time::Instant::now());
                     cx.notify();
                 }
                 Ok(_) => {}
+                Err(error) => ws.fail(error, cx),
+            },
+        );
+    }
+
+    /// Opens the folder the records and logs are kept in.
+    fn reveal_data(&mut self, cx: &mut Context<Self>) {
+        match dusk_core::app::Paths::from_home() {
+            Ok(paths) => cx.reveal_path(paths.config_root()),
+            Err(error) => self.fail(error, cx),
+        }
+    }
+
+    fn clear_logs(&mut self, cx: &mut Context<Self>) {
+        self.core.call(
+            cx,
+            |client| async move { client.settings().clear_logs().await },
+            |ws, result, cx| match result {
+                Ok(freed) => {
+                    ws.toast(format!("Cleared {} of logs", short_size(freed)), cx);
+                    ws.load_page(SettingsPage::Usage, cx);
+                }
                 Err(error) => ws.fail(error, cx),
             },
         );

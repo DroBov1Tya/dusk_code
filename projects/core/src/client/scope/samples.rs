@@ -125,6 +125,10 @@ fn threads() -> Vec<T> {
         },
         T::Pins { thread_id: id() },
         T::Seen { thread_id: id() },
+        T::ClearAgents {
+            thread_id: id(),
+            agents: vec![word()],
+        },
     ]
 }
 
@@ -206,6 +210,10 @@ fn work() -> Vec<W> {
             thread_id: id(),
             at_once: 1,
         },
+        W::DeliverTeam {
+            thread_id: id(),
+            approve: false,
+        },
     ]
 }
 
@@ -223,6 +231,16 @@ fn settings() -> Vec<S> {
         S::AutoCompactPercent(70),
         S::MemoryChars(1),
         S::WorkHistoryChars(1),
+        S::TeamAtOnce(1),
+        S::ResumeWithinSeconds(60),
+        S::DropKeepTurns(1),
+        S::TracesEndpoint(Some(word())),
+        S::ClearLogs,
+        S::Reset(vec![word()]),
+        S::Config {
+            key: word(),
+            value: word(),
+        },
         S::Switch {
             switch: Switch::Memory,
             on: true,
@@ -252,6 +270,7 @@ fn settings() -> Vec<S> {
             name: word(),
             enabled: true,
         },
+        S::ProviderChats { name: word() },
         S::ModelsHidden {
             provider: word(),
             models: vec![word()],
@@ -327,6 +346,7 @@ fn projects() -> Vec<P> {
             description: word(),
             dir: "/".into(),
         },
+        P::Removal { id: word() },
         P::Remove { id: word() },
         P::Git { id: word() },
         P::Diff {

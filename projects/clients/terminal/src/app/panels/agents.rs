@@ -423,8 +423,8 @@ impl App {
     }
 
     /// `/agents clear`: takes the finished subagents off the list, but not one a request
-    /// of the user's waits on; gives how many went.
-    pub fn clear_agents(&mut self) -> usize {
+    /// of the user's waits on; gives the threads that went.
+    pub fn clear_agents(&mut self) -> Vec<String> {
         let asked: Vec<String> = self
             .approvals
             .iter()
@@ -438,9 +438,48 @@ impl App {
             .collect();
         self.subagents
             .retain(|view| !gone.contains(&view.thread_id));
-        let count = gone.len();
-        self.cleared_agents.extend(gone);
-        count
+        self.cleared_agents.extend(gone.iter().cloned());
+        gone
+    }
+
+    /// `x` in a finished agent's window: takes that one agent off the list, as
+    /// `/agents clear` does all; not one at work or one a request of the user's waits on.
+    pub fn clear_agent(&mut self, thread_id: &str) -> bool {
+        let asked = self
+            .approvals
+            .iter()
+            .any(|asked| asked.thread_id.as_deref() == Some(thread_id));
+        let finished = self
+            .subagents
+            .iter()
+            .any(|view| view.thread_id == thread_id && !view.is_working());
+        if asked || !finished {
+            return false;
+        }
+        self.subagents.retain(|view| view.thread_id != thread_id);
+        self.cleared_agents.insert(thread_id.to_owned());
+        true
+    }
+
+    /// Agents put away by another client, or before the chat was opened: they leave the
+    /// list unless they work or a request of the user's waits on them.
+    pub fn agents_cleared(&mut self, agents: Vec<String>) {
+        let asked: Vec<String> = self
+            .approvals
+            .iter()
+            .filter_map(|asked| asked.thread_id.clone())
+            .collect();
+        for thread_id in agents {
+            let working = self
+                .subagents
+                .iter()
+                .any(|view| view.thread_id == thread_id && view.is_working());
+            if working || asked.contains(&thread_id) {
+                continue;
+            }
+            self.subagents.retain(|view| view.thread_id != thread_id);
+            self.cleared_agents.insert(thread_id);
+        }
     }
 
     pub fn agents_at_work(&self) -> bool {
@@ -456,6 +495,16 @@ impl App {
             KeyCode::Esc => self.panel = None,
             KeyCode::Char('s') if window.stop.is_some() => {
                 return Action::StopAgent(window.thread_id.clone());
+            }
+            KeyCode::Char('x') => {
+                let thread_id = window.thread_id.clone();
+                if !self.clear_agent(&thread_id) {
+                    self.flash = Some("Only a finished agent nothing waits on is cleared".into());
+                    return Action::None;
+                }
+                self.panel = None;
+                self.flash = Some("Cleared the agent off the list".into());
+                return Action::ClearAgents(vec![thread_id]);
             }
             KeyCode::Up => window.scroll_by(1, true),
             KeyCode::Down => window.scroll_by(1, false),

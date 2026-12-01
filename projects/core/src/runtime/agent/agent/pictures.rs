@@ -81,7 +81,7 @@ impl Agent {
         }
     }
 
-    pub(super) fn takes_pictures(&self) -> bool {
+    pub(crate) fn takes_pictures(&self) -> bool {
         let refused = self.pictures_refused.lock();
         let current = self.model.current();
         current.is_none_or(|choice| refused.as_ref() != Some(&choice.model.id))
@@ -111,21 +111,26 @@ impl Agent {
         }
     }
 
-    /// Reports a context past the input limit to the client and returns why.
+    /// Reports a context past the input limit to the client and returns why. `in_turn`:
+    /// a running turn checks it, which with auto-compaction off fails with the hint, so
+    /// the client is not told it a second time here.
     pub(super) fn context_too_large(
         &self,
         conversation: &Conversation,
         specs: &[ToolSpec],
         attached: u64,
+        in_turn: bool,
     ) -> Option<String> {
         let tokens = conversation.tokens(specs) + attached;
         let limit = Some(self.input_limit()).filter(|&limit| tokens > limit)?;
         let auto_compact_off = !self.config.current().limits().auto_compact;
-        self.emit(ThreadEvent::ContextTooLarge {
-            tokens,
-            limit,
-            auto_compact_off,
-        });
+        if !(in_turn && auto_compact_off) {
+            self.emit(ThreadEvent::ContextTooLarge {
+                tokens,
+                limit,
+                auto_compact_off,
+            });
+        }
         Some(format!(
             "the context is about {tokens} tokens, past the input limit of {limit}"
         ))

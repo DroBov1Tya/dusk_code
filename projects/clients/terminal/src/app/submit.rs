@@ -29,8 +29,10 @@ impl App {
             "/plan" => return Action::OpenPlan,
             "/plans" => return Action::OpenPlans,
             "/overview" => return Action::Overview,
+            "/team" | "/log" | "/pulls" => return self.open_work(trimmed),
             "/schedules" => return Action::Schedule(ScheduleAction::Open),
-            "/files" => return Action::ChangedFiles,
+            "/files" => return Action::Files(super::FilesAction::Open),
+            "/projects" => return Action::Project(super::ProjectAction::Open),
             "/link" => {
                 return match &self.thread_id {
                     Some(id) => Action::Copy(dusk_protocol::thread::thread_link(id)),
@@ -40,7 +42,7 @@ impl App {
                     }
                 };
             }
-            "/diff" => return Action::Diff,
+            "/diff" => return Action::Git(super::GitAction::Open),
             "/me" => return Action::OpenMe,
             "/pins" => return Action::Pin(super::PinAsk::List),
             "/pin" => return Action::Pin(super::PinAsk::Last),
@@ -70,7 +72,7 @@ impl App {
         }
         if trimmed == "/tab" || trimmed.starts_with("/tab ") {
             return match TabMove::parse(&trimmed["/tab".len()..]) {
-                Some(step) => Action::Tab(step),
+                Some(step) => self.tab_action(step),
                 None => {
                     self.flash =
                         Some("Use /tab, /tab 2, /tab next, /tab prev or /tab close".into());
@@ -99,6 +101,43 @@ impl App {
                 }
             };
         }
+        if trimmed == "/theme" || trimmed.starts_with("/theme ") {
+            let name = trimmed["/theme".len()..].trim();
+            if name.is_empty() {
+                // The settings open at the theme row and its list.
+                self.settings_query = Some("theme".to_owned());
+                return Action::Command(dusk_protocol::client::Command::Settings);
+            }
+            let plain = |text: &str| text.to_lowercase().replace([' ', '-'], "");
+            return match dusk_protocol::theme::THEMES
+                .iter()
+                .find(|theme| plain(theme.id) == plain(name) || plain(theme.name) == plain(name))
+            {
+                Some(theme) => Action::SetTheme(theme.id.to_owned()),
+                None => {
+                    self.flash = Some(format!("No theme {name}; /theme lists them"));
+                    Action::None
+                }
+            };
+        }
+        if let Some(query) = trimmed.strip_prefix("/settings ") {
+            // Opened at the first hit once the settings arrive.
+            self.settings_query = Some(query.trim().to_owned());
+            return Action::Command(dusk_protocol::client::Command::Settings);
+        }
+        if trimmed == "/config" || trimmed.starts_with("/config ") {
+            return match trimmed["/config".len()..].split_once('=') {
+                Some((key, value)) if !key.trim().is_empty() => Action::SetConfig {
+                    key: key.trim().to_owned(),
+                    value: value.trim().to_owned(),
+                },
+                _ => {
+                    self.flash =
+                        Some("Use /config key=value, such as limits.max_attempts=3".into());
+                    Action::None
+                }
+            };
+        }
         if let Some(name) = trimmed.strip_prefix("/disconnect ") {
             return Action::Disconnect(name.trim().to_owned());
         }
@@ -114,15 +153,19 @@ impl App {
             };
         }
         if trimmed == "/agents clear" {
-            let count = self.clear_agents();
-            self.flash = Some(match count {
+            let gone = self.clear_agents();
+            self.flash = Some(match gone.len() {
                 0 => "No finished subagents to clear".into(),
                 count => format!(
                     "Cleared {}",
                     dusk_protocol::thread::plural(count as u64, "finished subagent")
                 ),
             });
-            return Action::None;
+            // Kept by the core, so they stay away after a restart.
+            return match gone.is_empty() {
+                true => Action::None,
+                false => Action::ClearAgents(gone),
+            };
         }
         if trimmed == "/access" || trimmed.starts_with("/access ") {
             let name = trimmed["/access".len()..].trim();

@@ -112,7 +112,29 @@ fn Shell(auth: RwSignal<Auth>) -> impl IntoView {
 
 /// The workspace over `app`, whatever fills it.
 fn page(app: AppState) -> impl IntoView {
+    // Before the first `apply` keeps the id in place of the old name.
+    let legacy = StoredValue::new(theme::legacy());
     Effect::new(move |_| theme::apply(&app.theme.get()));
+    // The core's choice, as each status brings it; a status that does not reach the
+    // settings names none. A theme picked here by its old name outweighs the core's
+    // default once and is kept in the core, so the upgrade does not drop it.
+    Effect::new(move |_| {
+        let named = app
+            .status
+            .with(|status| status.as_ref().map(|status| status.theme.clone()));
+        let Some(id) = named.filter(|id| !id.is_empty()) else {
+            return;
+        };
+        if let Some(old) = legacy.try_update_value(Option::take).flatten()
+            && id == dusk_protocol::theme::DEFAULT
+        {
+            crate::ui::run(crate::api::config("appearance.theme", old), |_| ());
+            return;
+        }
+        if app.theme.get_untracked() != id {
+            app.theme.set(id);
+        }
+    });
     crate::chat::seen::watch(app);
     let welcome = Welcome::new();
     welcome.ask();
@@ -138,8 +160,10 @@ fn Toast() -> impl IntoView {
     let toast = state().toast;
     view! {
         <Show when=move || toast.get().is_some()>
-            <div class="toast" role="alert" on:click=move |_| toast.set(None)>
-                {move || toast.get().unwrap_or_default()}
+            <div class="toast" class:good=move || toast.with(|t| t.as_ref().is_some_and(|t| !t.error))
+                role=move || if toast.with(|t| t.as_ref().is_some_and(|t| t.error)) { "alert" } else { "status" }
+                on:click=move |_| toast.set(None)>
+                {move || toast.get().map(|t| t.text).unwrap_or_default()}
             </div>
         </Show>
     }

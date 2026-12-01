@@ -1,11 +1,16 @@
 //! What the keys, the paste and the mouse do in the settings panel.
 
+use super::chat::MODE_ROW;
 use super::types::{FileButton, HitTarget, McpRow, SettingCategory};
-use super::view::{LIMIT_ROWS, PAGE, WHEEL};
+use super::view::{LIMIT_ROWS, MANUAL_ROW, PAGE, THEME_ROWS, WHEEL};
 use crate::app::panels::{Panel, step};
 use crate::app::{Action, App, Input};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use dusk_protocol::{client::Command, config::ContextPolicy};
+use dusk_protocol::{
+    client::Command,
+    config::{ContextPolicy, bounds::MAX_IDLE_SCREEN_MINUTES},
+    theme::THEMES,
+};
 
 impl App {
     pub fn settings_key(&mut self, key: KeyEvent) -> Action {
@@ -13,33 +18,32 @@ impl App {
             return Action::None;
         };
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        if let Some(input) = &mut view.branch_input {
+        // The picker or the one-line box of a later page takes every key while open.
+        if let Some(action) = view.overlay_key(key) {
+            return action;
+        }
+        // One line of text: the branch prefix, or where traces go.
+        if view.branch_input.is_some() || view.traces_input.is_some() {
+            let traces = view.traces_input.is_some();
             match key.code {
-                KeyCode::Esc => view.branch_input = None,
-                KeyCode::Enter => return Action::SetBranchPrefix(input.text.trim().to_owned()),
-                KeyCode::Char('a') if ctrl => input.select_all(),
-                KeyCode::Char(c) if !ctrl && c.is_ascii_graphic() => {
-                    input.insert(c.encode_utf8(&mut [0; 4]))
+                KeyCode::Esc => {
+                    view.branch_input = None;
+                    view.traces_input = None;
                 }
-                KeyCode::Backspace => input.backspace(),
-                KeyCode::Delete => input.delete(),
-                KeyCode::Left => {
-                    input.mark(false);
-                    input.left();
+                KeyCode::Enter => {
+                    let input = view.traces_input.as_ref().or(view.branch_input.as_ref());
+                    let text = input.map(|input| input.text.trim().to_owned());
+                    let text = text.unwrap_or_default();
+                    return match traces {
+                        true => Action::SetTraces(text),
+                        false => Action::SetBranchPrefix(text),
+                    };
                 }
-                KeyCode::Right => {
-                    input.mark(false);
-                    input.right();
+                _ => {
+                    if let Some(input) = view.traces_input.as_mut().or(view.branch_input.as_mut()) {
+                        edit_line(input, key.code, ctrl);
+                    }
                 }
-                KeyCode::Home => {
-                    input.mark(false);
-                    input.home();
-                }
-                KeyCode::End => {
-                    input.mark(false);
-                    input.end();
-                }
-                _ => {}
             }
             return Action::None;
         }
@@ -84,6 +88,13 @@ impl App {
             }
             return Action::None;
         }
+        if view.editor.is_some()
+            && ctrl
+            && key.code == KeyCode::Char('d')
+            && let Some(action) = view.arbiter_default_action()
+        {
+            return action;
+        }
         if let Some(editor) = &mut view.editor {
             let text = &mut editor.text;
             match key.code {
@@ -114,30 +125,83 @@ impl App {
         }
         let up = matches!(key.code, KeyCode::Up) || (ctrl && key.code == KeyCode::Char('p'));
         let down = matches!(key.code, KeyCode::Down) || (ctrl && key.code == KeyCode::Char('n'));
+        // The search: typing narrows the hits, Enter opens the chosen one.
+        if let Some(input) = &mut view.search {
+            match key.code {
+                _ if up || down => {
+                    let count = view.len();
+                    step(&mut view.selected, count, down);
+                }
+                KeyCode::Esc => {
+                    view.search = None;
+                    view.selected = 0;
+                }
+                KeyCode::Enter => {
+                    if let Some(hit) = view.hits().get(view.selected).copied() {
+                        view.open_hit(hit);
+                    }
+                }
+                code => {
+                    let before = input.text.clone();
+                    match code {
+                        KeyCode::Char(c) if !ctrl => input.insert(c.encode_utf8(&mut [0; 4])),
+                        code => edit_line(input, code, ctrl),
+                    }
+                    if input.text != before {
+                        view.selected = 0;
+                        view.top = 0;
+                    }
+                }
+            }
+            return Action::None;
+        }
+        if let Some(action) = view.page_key(key) {
+            view.confirm_reset = false;
+            return action;
+        }
+        // A second D resets the category; any other key forgets the first.
+        let confirmed = std::mem::take(&mut view.confirm_reset);
         match (view.category, key.code) {
+            (_, KeyCode::Char('/')) => view.open_search(""),
+            (Some(_), KeyCode::Char('d')) => return view.reset_row(),
+            (Some(_), KeyCode::Char('D')) => {
+                let keys = view.changed_here();
+                if confirmed && !keys.is_empty() {
+                    return Action::ResetSettings(keys);
+                }
+                view.confirm_reset = !keys.is_empty();
+            }
             _ if up || down => {
                 let count = view.len();
                 step(&mut view.selected, count, down);
             }
             (Some(SettingCategory::Models), KeyCode::Enter | KeyCode::Char(' '))
-                if view.selected == 5 =>
+                if view.selected == MANUAL_ROW =>
             {
                 view.edit_manual_context()
             }
             (Some(SettingCategory::VersionControl), KeyCode::Enter) => view.edit_branch_prefix(),
+            (Some(SettingCategory::Advanced), KeyCode::Enter | KeyCode::Char(' '))
+                if view.selected == 1 =>
+            {
+                view.edit_traces()
+            }
             (Some(SettingCategory::Models), KeyCode::Enter | KeyCode::Char(' ')) => {
                 return view.model_action(view.selected).unwrap_or(Action::None);
             }
             (None, KeyCode::Esc) => self.panel = None,
             (None, KeyCode::Enter | KeyCode::Right) => {
                 view.category = SettingCategory::ALL.get(view.selected).copied();
+                view.pages.problem = None;
                 view.selected = 0;
                 view.top = 0;
             }
             (Some(category), KeyCode::Esc | KeyCode::Left | KeyCode::Backspace)
                 if !(key.code == KeyCode::Left
                     && (category == SettingCategory::Limits
+                        || category == SettingCategory::Chat && view.selected != MODE_ROW
                         || category == SettingCategory::Appearance
+                            && view.selected < THEME_ROWS
                         || category == SettingCategory::Agents && view.selected < LIMIT_ROWS
                         || category == SettingCategory::Personalize
                             && matches!(view.selected, 1 | 3))) =>
@@ -147,6 +211,7 @@ impl App {
                     .position(|item| *item == category)
                     .unwrap_or(0);
                 view.category = None;
+                view.pages.problem = None;
                 view.top = 0;
             }
             (
@@ -159,9 +224,25 @@ impl App {
             (
                 Some(SettingCategory::Appearance),
                 KeyCode::Left | KeyCode::Right | KeyCode::Char('-' | '+'),
-            ) => {
+            ) if view.selected == 1 => {
+                let more = matches!(key.code, KeyCode::Right | KeyCode::Char('+'));
+                let at = THEMES
+                    .iter()
+                    .position(|theme| theme.id == view.theme)
+                    .unwrap_or(0);
+                let next = if more {
+                    (at + 1) % THEMES.len()
+                } else {
+                    (at + THEMES.len() - 1) % THEMES.len()
+                };
+                return Action::SetTheme(THEMES[next].id.to_owned());
+            }
+            (
+                Some(SettingCategory::Appearance),
+                KeyCode::Left | KeyCode::Right | KeyCode::Char('-' | '+'),
+            ) if view.selected == 0 => {
                 let minutes = if matches!(key.code, KeyCode::Right | KeyCode::Char('+')) {
-                    view.idle_screen_minutes.saturating_add(1)
+                    (view.idle_screen_minutes + 1).min(MAX_IDLE_SCREEN_MINUTES)
                 } else {
                     view.idle_screen_minutes.saturating_sub(1)
                 };
@@ -173,6 +254,13 @@ impl App {
             ) => {
                 let more = matches!(key.code, KeyCode::Right | KeyCode::Char('+'));
                 return view.limit_action(more);
+            }
+            (
+                Some(SettingCategory::Chat),
+                KeyCode::Left | KeyCode::Right | KeyCode::Char('-' | '+'),
+            ) => {
+                let more = matches!(key.code, KeyCode::Right | KeyCode::Char('+'));
+                return view.chat_action(more);
             }
             (
                 Some(SettingCategory::Personalize),
@@ -231,7 +319,15 @@ impl App {
 
     pub fn settings_paste(&mut self, pasted: &str) {
         if let Some(Panel::Settings(view)) = &mut self.panel
-            && let Some(input) = &mut view.branch_input
+            && let Some(line) = &mut view.line
+        {
+            let text: String = pasted.chars().filter(char::is_ascii_graphic).collect();
+            line.input.insert(&text);
+            line.error = None;
+            return;
+        }
+        if let Some(Panel::Settings(view)) = &mut self.panel
+            && let Some(input) = view.traces_input.as_mut().or(view.branch_input.as_mut())
         {
             input.insert(
                 &pasted
@@ -265,6 +361,15 @@ impl App {
         };
         let (x, y) = (mouse.column, mouse.row);
         match mouse.kind {
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if view.picker.is_some() => {
+                if let Some(picker) = &mut view.picker {
+                    let count = picker.shown().len();
+                    let down = mouse.kind == MouseEventKind::ScrollDown;
+                    for _ in 0..WHEEL {
+                        step(&mut picker.selected, count, down);
+                    }
+                }
+            }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 if view.manual_context.is_some() {
                     return Action::None;
@@ -287,12 +392,18 @@ impl App {
                     .find(|hit| y == hit.row && x >= hit.left && x < hit.right)
                     .map(|hit| hit.target);
                 match hit {
+                    Some(HitTarget::Pick(index)) => return view.pick(Some(index)),
+                    // A click beside an open picker closes it.
+                    _ if view.picker.is_some() => view.picker = None,
                     Some(HitTarget::Button(button)) => return view.press(button),
                     Some(HitTarget::MemorySize { row, more }) => {
                         view.selected = row;
                         return view.memory_size_action(row, more);
                     }
                     Some(HitTarget::Switch(row)) => {
+                        if let Some(action) = view.page_switch(row) {
+                            return action;
+                        }
                         view.selected = row;
                         return view.switch(row).unwrap_or(Action::None);
                     }
@@ -303,6 +414,35 @@ impl App {
             _ => {}
         }
         Action::None
+    }
+}
+
+/// What a key does in a one-line box of printable ASCII.
+pub(super) fn edit_line(input: &mut Input, code: KeyCode, ctrl: bool) {
+    match code {
+        KeyCode::Char('a') if ctrl => input.select_all(),
+        KeyCode::Char(c) if !ctrl && c.is_ascii_graphic() => {
+            input.insert(c.encode_utf8(&mut [0; 4]))
+        }
+        KeyCode::Backspace => input.backspace(),
+        KeyCode::Delete => input.delete(),
+        KeyCode::Left => {
+            input.mark(false);
+            input.left();
+        }
+        KeyCode::Right => {
+            input.mark(false);
+            input.right();
+        }
+        KeyCode::Home => {
+            input.mark(false);
+            input.home();
+        }
+        KeyCode::End => {
+            input.mark(false);
+            input.end();
+        }
+        _ => {}
     }
 }
 

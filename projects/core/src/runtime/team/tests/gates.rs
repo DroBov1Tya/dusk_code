@@ -169,7 +169,9 @@ async fn a_retry_after_the_team_ended_runs_the_team_again() {
     })
     .await;
     if rig.ended().await.is_none() {
-        rig.runtime.stop_team(&rig.lead).await.unwrap();
+        // The team may end by itself between the look and the stop: then there is
+        // nothing left to stop, which is as good.
+        let _ = rig.runtime.stop_team(&rig.lead).await;
     }
     until("the team ended", || async { rig.ended().await.is_some() }).await;
     assert_ne!(rig.ended().await, Some(TeamEnd::Done));
@@ -189,6 +191,32 @@ async fn a_retry_after_the_team_ended_runs_the_team_again() {
     })
     .await;
     assert_eq!(rig.status(&ids[0]).await, PlanStatus::Done);
+}
+
+/// A Retry whose restart is refused says why, and leaves the task as it was.
+#[tokio::test]
+async fn a_retry_the_ended_team_cannot_run_says_why() {
+    let rig = unasked("team_gate_retry_refused").await;
+    let ids = rig.plan(&[gated("one", command("exit 4"))]).await;
+    rig.run().await;
+    until("the task failed", || async {
+        rig.status(&ids[0]).await == PlanStatus::Failed
+    })
+    .await;
+    if rig.ended().await.is_none() {
+        rig.runtime.stop_team(&rig.lead).await.unwrap();
+    }
+    until("the team ended", || async { rig.ended().await.is_some() }).await;
+
+    rig.state().set_chat_mode(&rig.lead, "MAIN").await.unwrap();
+    let refused = rig
+        .runtime
+        .retry_task(&rig.lead, &ids[0])
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("TEAM mode"), "{refused}");
+    assert_eq!(rig.status(&ids[0]).await, PlanStatus::Failed);
 }
 
 #[tokio::test]
@@ -258,7 +286,7 @@ async fn one_yes_at_run_covers_exactly_the_listed_gates() {
     let (progress, asked) = yes_once(&rig);
     let started = rig
         .runner()
-        .run(&rig.lead, GOAL, Some(progress.clone()))
+        .run(&rig.lead, GOAL, None, Some(progress.clone()))
         .await
         .unwrap();
     assert_eq!(started.gates, GatesYes::Allowed);
@@ -291,7 +319,7 @@ async fn one_yes_at_run_covers_exactly_the_listed_gates() {
     // The next run asks for the changed line alone.
     let again = rig
         .runner()
-        .run(&rig.lead, GOAL, Some(progress))
+        .run(&rig.lead, GOAL, None, Some(progress))
         .await
         .unwrap();
     assert_eq!(again.gates, GatesYes::Allowed);

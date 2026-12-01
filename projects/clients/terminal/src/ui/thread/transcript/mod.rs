@@ -2,9 +2,11 @@
 //! summaries fold into one line each and stack tightly, so the conversation stays in view.
 
 mod blocks;
+mod command;
 mod diagram;
 mod lines;
 mod proposal;
+pub mod pull_links;
 mod shown;
 mod suggested;
 
@@ -43,6 +45,7 @@ fn signature(transcript: &crate::app::Transcript, index: usize, browsed: Option<
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     let entries = &transcript.entries;
     transcript.stamp(index).hash(&mut hash);
+    pull_links::stamp().hash(&mut hash);
     transcript.is_hidden(index).hash(&mut hash);
     transcript.is_folded_away(index).hash(&mut hash);
     (browsed == Some(index)).hash(&mut hash);
@@ -114,7 +117,7 @@ fn welcome(frame: &mut Frame, area: Rect) {
         Line::default(),
         Line::from(Span::styled("Write a message to begin.", Style::new())),
         Line::from(Span::styled(
-            "Ctrl+T opens a thread you had before, F1 shows every key.",
+            "Ctrl+L opens a thread you had before, Ctrl+T a new tab, F1 every key.",
             dim(),
         )),
     ];
@@ -148,6 +151,7 @@ impl TranscriptView<'_> {
             return;
         }
         self.app.transcript.set_live(self.live_step());
+        pull_links::set(&self.app.pulls);
         let width = area.width as usize;
         let browsed = match self.app.focus {
             Focus::Browse(index) => Some(index),
@@ -326,6 +330,14 @@ impl TranscriptView<'_> {
         if self.app.transcript.running_command_at(index).is_some() {
             let before_copy = offered.len().saturating_sub(1);
             offered.insert(before_copy, (Button::Background, " background ", TEXT_SOFT));
+        }
+        // Fork, run, stop, diff and undo come before copy too.
+        let before_copy = offered
+            .iter()
+            .position(|(button, ..)| *button == Button::Copy)
+            .unwrap_or(offered.len());
+        for (at, (button, label)) in self.app.entry_offers(index).into_iter().enumerate() {
+            offered.insert(before_copy + at, (button, label, TEXT_SOFT));
         }
         let Some(&(from, to)) = self.app.entry_lines.get(index) else {
             return;

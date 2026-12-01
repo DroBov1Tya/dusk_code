@@ -9,6 +9,7 @@ use crate::app::{
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use dusk_protocol::{
     client::Command,
+    config::bounds::MIN_TEAM_AT_ONCE,
     release::InstallStage,
     thread::{MAX_TEAM_AT_ONCE, PlanFile},
 };
@@ -20,6 +21,21 @@ impl App {
         }
         if matches!(self.panel, Some(Panel::Workshop(_))) {
             return self.workshop_key(key);
+        }
+        if let Some(action) = self.providers_key(key) {
+            return action;
+        }
+        if matches!(self.panel, Some(Panel::Threads(_))) {
+            return self.threads_key(key);
+        }
+        if matches!(self.panel, Some(Panel::Sheet(_))) {
+            return self.sheet_key(key);
+        }
+        if matches!(self.panel, Some(Panel::Work(_))) {
+            return self.work_key(key);
+        }
+        if self.panel.as_ref().is_some_and(super::folders::owns) {
+            return self.folders_key(key);
         }
         let busy = self.is_busy();
         let Some(panel) = &mut self.panel else {
@@ -245,6 +261,11 @@ impl App {
                 match key.code {
                     _ if up || down => {
                         step(&mut view.selected, view.jobs.len(), down);
+                        view.open = false;
+                        view.stale = true;
+                    }
+                    KeyCode::Enter => {
+                        view.open = !view.open;
                         view.stale = true;
                     }
                     KeyCode::Char('x') => {
@@ -258,28 +279,6 @@ impl App {
                         }
                     }
                     KeyCode::Char('r') => view.stale = true,
-                    KeyCode::Esc => self.panel = None,
-                    _ => {}
-                }
-                return Action::None;
-            }
-            Panel::Diff(view) => {
-                match key.code {
-                    _ if view.open && (up || down) => {
-                        view.scroll = if up {
-                            view.scroll.saturating_sub(1)
-                        } else {
-                            view.scroll + 1
-                        }
-                    }
-                    KeyCode::PageUp if view.open => view.scroll = view.scroll.saturating_sub(15),
-                    KeyCode::PageDown if view.open => view.scroll += 15,
-                    _ if up || down => step(&mut view.selected, view.files.len(), down),
-                    KeyCode::Enter if !view.open => {
-                        view.open = true;
-                        view.scroll = 0;
-                    }
-                    KeyCode::Esc | KeyCode::Left if view.open => view.open = false,
                     KeyCode::Esc => self.panel = None,
                     _ => {}
                 }
@@ -509,6 +508,13 @@ impl App {
                         });
                     }
                     KeyCode::Char('d') => *removing = true,
+                    KeyCode::Char('n') => return Action::Schedule(ScheduleAction::New),
+                    KeyCode::Char('e') => {
+                        return id.map_or(Action::None, |id| {
+                            Action::Schedule(ScheduleAction::Edit(id))
+                        });
+                    }
+                    KeyCode::Char('w') => return Action::Schedule(ScheduleAction::Away),
                     KeyCode::Esc => self.panel = None,
                     _ => {}
                 }
@@ -566,7 +572,7 @@ impl App {
                     edit.at_once = edit
                         .at_once
                         .saturating_add_signed(by)
-                        .clamp(1, MAX_TEAM_AT_ONCE);
+                        .clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE);
                     edit.error = None;
                     return Action::None;
                 }
@@ -604,6 +610,9 @@ impl App {
                     _ if stopping || retrying => {}
                     (KeyCode::Char('r'), _) if !failed.is_empty() => view.retrying = true,
                     (KeyCode::Char('s'), Some(_)) => view.stopping = true,
+                    (KeyCode::Char('t'), _) => return self.open_work("/team"),
+                    (KeyCode::Char('l'), _) => return self.open_work("/log"),
+                    (KeyCode::Char('p'), _) => return self.open_work("/pulls"),
                     (KeyCode::Char('a'), Some(team)) => {
                         view.at_once = Some(AtOnceEdit {
                             at_once: team.at_once,
@@ -614,39 +623,15 @@ impl App {
                     _ => {}
                 }
             }
-            Panel::Threads(list) => match key.code {
-                KeyCode::Char('y') => {
-                    return list
-                        .threads
-                        .get(list.selected)
-                        .map_or(Action::None, |thread| Action::Copy(thread.id.clone()));
-                }
-                _ if up || down => {
-                    step(&mut list.selected, list.threads.len(), down);
-                    let shown = list.preview.as_ref().map(|preview| &preview.thread_id);
-                    return match list.threads.get(list.selected) {
-                        Some(thread) if shown != Some(&thread.id) => {
-                            Action::Preview(thread.id.clone())
-                        }
-                        _ => Action::None,
-                    };
-                }
-                KeyCode::Enter => {
-                    let chosen = list
-                        .threads
-                        .get(list.selected)
-                        .map(|thread| thread.id.clone());
-                    self.panel = None;
-                    return chosen.map_or(Action::None, Action::OpenThread);
-                }
-                KeyCode::Char('n') => {
-                    self.panel = None;
-                    return Action::Command(Command::New);
-                }
-                KeyCode::Esc => self.panel = None,
-                _ => {}
-            },
             Panel::Settings(_) | Panel::Workshop(_) => {}
+            Panel::Threads(_) | Panel::Sheet(_) | Panel::Work(_) => {}
+            // `folders_key` takes these.
+            Panel::Diff(_)
+            | Panel::Projects(_)
+            | Panel::Files(_)
+            | Panel::ScheduleEdit(_)
+            | Panel::Away(_)
+            | Panel::Contents(_) => {}
         }
         Action::None
     }
@@ -708,6 +693,7 @@ mod tests {
             started_at: None,
             ended_at: None,
             winding_since: None,
+            branch: None,
             goal: String::new(),
         }
     }
@@ -721,6 +707,7 @@ mod tests {
             sections: Vec::new(),
             sources: Vec::new(),
             compactions: 0,
+            saved_tokens: 0,
         };
         app.panel = Some(Panel::Overview(Box::new(OverviewView::new(
             Overview::default(),
@@ -950,6 +937,7 @@ mod team_tests {
             started_at: None,
             ended_at: None,
             winding_since: None,
+            branch: None,
             goal: String::new(),
         }
     }
@@ -1013,7 +1001,7 @@ mod team_tests {
                 steps: Vec::new(),
             })),
         });
-        assert_eq!(app.clear_agents(), 1);
+        assert_eq!(app.clear_agents().len(), 1);
         app.team_heard(roster, false);
         let listed: Vec<&str> = app.subagents.iter().map(|c| c.thread_id.as_str()).collect();
         assert_eq!(listed, ["m1", "m3"]);

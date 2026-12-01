@@ -12,10 +12,9 @@ use unicode_width::UnicodeWidthStr;
 
 use super::connection::connection;
 use super::context::context;
-use super::diff;
 use super::help::help;
 use super::jobs::jobs;
-use super::models::models;
+use super::models::{model_hints, models};
 use super::overview::overview;
 use super::paste::draw_paste;
 use super::plugins::plugins;
@@ -42,24 +41,30 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Some(Panel::Update { .. }) => return draw_update(frame, screen, app),
         Some(Panel::Agent(_)) => return agent_window::draw(frame, screen, app),
         Some(Panel::Settings(_)) => return settings::draw(frame, screen, app),
+        Some(Panel::Sheet(_)) => return super::sheet::draw(frame, screen, app),
+        Some(Panel::Work(_)) => return super::work::draw(frame, screen, app),
+        Some(ref panel) if super::folder_sheet::owns(panel) => {
+            return super::folder_sheet::draw(frame, screen, app);
+        }
         _ => {}
     }
     let Some(panel) = &app.panel else {
         return;
     };
     let mut connection_rows = Vec::new();
+    let mut model_rows = Vec::new();
     let (title, hints, lines, selected) = match panel {
         Panel::Threads(list) => return draw_threads(frame, screen, app, list),
-        Panel::Settings(_) => return,
+        Panel::Settings(_) | Panel::Sheet(_) => return,
         Panel::Connect(form) => {
             let (lines, selected, rows) = connection(form, screen.width.saturating_sub(8) as usize);
             connection_rows = rows;
             let hints = match form.preset {
                 None => "up/down choose  enter pick  esc cancel",
                 Some(preset) if preset.needs_key() => {
-                    "up/down/tab focus  enter next/save  ctrl+o key page  esc back"
+                    "up/down/tab focus  enter next/save  ctrl+k check  ctrl+o key  esc back"
                 }
-                Some(_) => "up/down/tab focus  enter next/save  esc back",
+                Some(_) => "up/down/tab focus  enter next/save  ctrl+k check  esc back",
             };
             ("connect provider", hints, lines, Some(selected))
         }
@@ -87,7 +92,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 (Some(_), _) => "left/right choose  enter do it  esc cancel",
                 (None, Some(_)) => "up/down choose  enter on/off  i install/update  esc back",
                 (None, None) => {
-                    "type to narrow  enter open/install  tab category  ctrl+o order  \
+                    "type to narrow  enter open/install  ctrl+f files  tab category  ctrl+o order  \
                      ctrl+u update all  ctrl+r reload  esc back"
                 }
             };
@@ -110,7 +115,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             let (lines, row) = schedules(tasks, *selected, *removing);
             (
                 "scheduled tasks",
-                "enter run now  space on/off  d remove  esc close",
+                "enter run now  n new  e edit  space on/off  d remove  w while away  esc close",
                 lines,
                 Some(row),
             )
@@ -213,15 +218,15 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             selected,
             removing,
         } => {
-            let room = screen.width.saturating_sub(34).min(44) as usize;
+            let room = screen.width.saturating_sub(48).min(44) as usize;
             let lines = sources
                 .iter()
                 .enumerate()
                 .map(|(index, source)| {
                     let (mark, when) = match (source.pinned, source.delivered) {
-                        (true, _) => (ON, "every message"),
-                        (false, false) => (DOT, "next message"),
-                        (false, true) => (DOT, "kept"),
+                        (true, _) => (ON, "sent with every message"),
+                        (false, false) => (DOT, "goes with your next message"),
+                        (false, true) => (DOT, "sent once"),
                     };
                     selectable(
                         vec![
@@ -264,7 +269,11 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             let width = screen.width.saturating_sub(8).min(72) as usize;
             (
                 "background jobs",
-                "up/down choose  x stop  r read again  esc close",
+                if view.open {
+                    "up/down choose  enter fold  x stop  r read again  esc close"
+                } else {
+                    "up/down choose  enter open  x stop  r read again  esc close"
+                },
                 jobs(view, width),
                 Some(view.selected),
             )
@@ -300,37 +309,22 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             };
             ("overview", hints, overview(app, view), None)
         }
-        Panel::Diff(view) => {
-            let width = screen.width.saturating_sub(8).min(116) as usize;
-            let (lines, hints) = match view.open {
-                true => (
-                    diff::file(view, width),
-                    "up/down pgup/pgdn scroll  esc back to the files",
-                ),
-                false => (
-                    diff::list(view, width),
-                    "up/down choose  enter open  esc close",
-                ),
-            };
-            (
-                "changes",
-                hints,
-                lines,
-                (!view.open).then_some(view.selected),
-            )
-        }
         Panel::Models(list) => {
             let width = screen.width.saturating_sub(8).min(72) as usize;
-            let (lines, row) = models(list, &app.status.provider_health, width);
-            let hints = match list.filter {
-                Some(_) => "type to filter  enter choose  esc clear",
-                None => "enter choose  / filter  c connect  t on/off  d remove  r check  esc close",
-            };
-            ("model", hints, lines, Some(row))
+            let (lines, row, rows) = models(list, &app.status.provider_health, width);
+            model_rows = rows;
+            ("model", model_hints(list), lines, Some(row))
         }
-        Panel::Paste(_) | Panel::Agent(_) | Panel::Update { .. } => return,
+        Panel::Paste(_) | Panel::Agent(_) | Panel::Update { .. } | Panel::Work(_) => return,
+        // `folder_sheet` draws these.
+        Panel::Diff(_)
+        | Panel::Projects(_)
+        | Panel::Files(_)
+        | Panel::ScheduleEdit(_)
+        | Panel::Away(_)
+        | Panel::Contents(_) => return,
     };
-    let cap = if matches!(app.panel, Some(Panel::Diff(_) | Panel::Source(_))) {
+    let cap = if matches!(app.panel, Some(Panel::Source(_))) {
         120
     } else {
         76
@@ -350,14 +344,12 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         // The context scrolls by its top row rather than following a selection.
         Some(Panel::Context { row, .. }) => (*row).min(lines.len().saturating_sub(inner)),
         Some(Panel::Overview(view)) => view.row.min(lines.len().saturating_sub(inner)),
-        Some(Panel::Diff(view)) if view.open => view.scroll.min(lines.len().saturating_sub(inner)),
         Some(Panel::Source(reader)) => reader.row.min(lines.len().saturating_sub(inner)),
         _ => selected.map_or(0, |row| (row + 1).saturating_sub(inner)),
     };
     match &mut app.panel {
         Some(Panel::Context { row, .. }) => *row = skip,
         Some(Panel::Overview(view)) => view.row = skip,
-        Some(Panel::Diff(view)) if view.open => view.scroll = skip,
         Some(Panel::Source(reader)) => reader.row = skip,
         _ => {}
     }
@@ -374,6 +366,9 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 ));
             }
         }
+    }
+    if let Some(Panel::Models(list)) = &mut app.panel {
+        list.view.place(area, skip, inner, model_rows);
     }
     let block = Block::bordered()
         .border_type(BorderType::Rounded)

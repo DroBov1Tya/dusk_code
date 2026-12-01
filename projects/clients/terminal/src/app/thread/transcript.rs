@@ -95,6 +95,8 @@ pub enum Entry {
         card: dusk_protocol::thread::RunCard,
         seen: i64,
     },
+    /// A shell block of an answer the user ran, and its output once it ended.
+    Command(CommandRun),
 }
 
 /// A Workshop card's plain text, for the copy button: its heading and a line a listing.
@@ -132,6 +134,8 @@ pub struct Local {
     pub local_id: Option<String>,
     pub text: String,
     pub tone: Tone,
+    /// A shell block of an answer the user ran, with its output once it ended.
+    pub run: Option<CommandRun>,
 }
 
 /// Which entry of which item: what keeps an entry's open state and whether it is hidden
@@ -174,6 +178,8 @@ pub struct Transcript {
     pub images: super::images::Images,
     /// The thread that asked an agent window's agent: its messages read as requests.
     asker: Option<String>,
+    /// The shell runs and the messages the core holds; see `transcript::actions`.
+    pub own: actions::Own,
 }
 
 /// The drawn lines of every entry but the last, kept while the width holds, so a frame
@@ -258,6 +264,7 @@ impl Transcript {
     }
 
     pub fn apply(&mut self, event: ThreadEvent) {
+        self.own.heard(&event);
         self.log.apply(event, now_ms());
         self.sync();
     }
@@ -274,6 +281,7 @@ impl Transcript {
     /// The user's own message, shown as it is sent; one that answers the agent's question
     /// keeps the question beside it.
     pub fn add_user(&mut self, text: &str) {
+        self.own.sent();
         self.log.add_user(text.to_owned(), None, now_ms());
         self.sync();
     }
@@ -294,6 +302,7 @@ impl Transcript {
             local_id,
             text,
             tone,
+            run: None,
         };
         self.log.push(Item::Local(local), now_ms());
         self.sync();
@@ -574,6 +583,7 @@ impl Transcript {
                 text: text.clone(),
                 tone: Tone::Error,
             },
+            Item::Local(Local { run: Some(run), .. }) => Entry::Command(run.clone()),
             Item::Local(local) => Entry::Notice {
                 text: local.text.clone(),
                 tone: local.tone,
@@ -651,10 +661,22 @@ impl Transcript {
             Entry::Suggestion(card) => card_text(card),
             Entry::Proposal { proposal, .. } => format!("{}\n{}", proposal.title, proposal.brief),
             Entry::Run { card, .. } => format!("{} \u{00B7} {}", card.title, card.line()),
-            Entry::Tool { tool, .. } => match tool.state {
-                ToolState::Running => tool.arguments.clone(),
-                _ => tool.output.clone(),
+            Entry::Command(run) => match &run.result {
+                Some(Ok(output)) => format!("$ {}\n{}", run.command, output.trim_end()),
+                _ => run.command.clone(),
             },
+            // The pictures a step showed copy with it: their titles and captions.
+            Entry::Tool { tool, pictures, .. } => {
+                let said = match tool.state {
+                    ToolState::Running => tool.arguments.clone(),
+                    _ => tool.output.clone(),
+                };
+                std::iter::once(said)
+                    .chain(pictures.iter().map(Card::text))
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n\n")
+            }
         })
     }
 
@@ -734,19 +756,20 @@ impl Transcript {
         }
     }
 
-    /// The nearest foldable entry before or after `from`.
+    /// The nearest entry before or after `from` that folds or offers something.
     pub fn next_foldable(&self, from: usize, forward: bool) -> Option<usize> {
+        let stops = |index: &usize| self.is_foldable(*index) || self.offers(*index);
         if forward {
-            (from + 1..self.entries.len()).find(|&index| self.is_foldable(index))
+            (from + 1..self.entries.len()).find(stops)
         } else {
-            (0..from).rev().find(|&index| self.is_foldable(index))
+            (0..from).rev().find(stops)
         }
     }
 
     pub fn last_foldable(&self) -> Option<usize> {
         (0..self.entries.len())
             .rev()
-            .find(|&index| self.is_foldable(index))
+            .find(|&index| self.is_foldable(index) || self.offers(index))
     }
 }
 
@@ -826,15 +849,12 @@ pub fn skill_line(change: &SkillChange) -> String {
             })
             .collect()
     };
-    // The terminal has no Undo; it says where to find one.
-    let state = if change.undone {
-        "undone"
-    } else if change.can_undo {
-        "undo in the app"
-    } else {
-        "previous text not kept"
-    };
-    format!("{} ({state})", change.label(clean))
+    // Undo and the diff are buttons of the row; only what stops them is said.
+    match (change.undone, change.can_undo) {
+        (true, _) => format!("{} (undone)", change.label(clean)),
+        (false, true) => change.label(clean),
+        (false, false) => format!("{} (previous text not kept)", change.label(clean)),
+    }
 }
 
 fn skill_entry(change: &SkillChange) -> Entry {
@@ -858,5 +878,8 @@ fn plain(c: char) -> bool {
         )
 }
 
+mod actions;
 #[cfg(test)]
 mod tests;
+
+pub use actions::CommandRun;

@@ -9,7 +9,11 @@
 //! one inline when the last is older than it accepts (`refresh_within`). Refreshes of one
 //! folder run one at a time, and each stops reading files at its time budget: the rest
 //! wait for the next one, so a huge repository never holds a turn.
+//!
+//! A thread's worktree has a graph of its own once asked (`branch`): refreshed the same
+//! way against the worktree's files, so the project's facts stay as they are.
 
+mod branch;
 #[cfg(test)]
 mod tests;
 mod walk;
@@ -23,12 +27,10 @@ use std::{
 
 use anyhow::{Context, Result};
 
+pub use branch::{fold, owner};
 pub use walk::{MAX_READ_BYTES, measure};
 
-use crate::{
-    project::episodes::saved_dir,
-    state::{State, graph::WalkedFile},
-};
+use crate::state::{State, graph::WalkedFile};
 
 /// How long a background refresh may read files.
 const BACKGROUND_BUDGET: Duration = Duration::from_secs(10);
@@ -59,7 +61,8 @@ fn last_of(dir: &Path) -> Last {
     Arc::clone(folders.entry(dir.to_owned()).or_default())
 }
 
-/// Refreshes the graph of `dir` in the background when it is a saved project's folder.
+/// Refreshes the graph of `dir` in the background when it is a saved project's folder
+/// or a worktree's that has one.
 /// Asked again while one runs, it runs once more after it, never twice at once.
 pub fn refresh_soon(state: Arc<State>, dir: PathBuf, skip: Vec<PathBuf>) {
     let Ok(handle) = tokio::runtime::Handle::try_current() else {
@@ -75,7 +78,7 @@ pub fn refresh_soon(state: Arc<State>, dir: PathBuf, skip: Vec<PathBuf>) {
 }
 
 /// Refreshes the graph of `dir` unless a refresh that started within `age` finished;
-/// `None` when the folder is not a saved project's. While a background refresh runs it
+/// `None` when the folder has no graph (`owner`). While a background refresh runs it
 /// waits for it at most `budget`, then answers with what is stored.
 pub async fn refresh_within(
     state: &State,
@@ -96,7 +99,7 @@ async fn refresh_since(
     wait: Option<Duration>,
     budget: Duration,
 ) -> Result<Option<Refreshed>> {
-    let Some(project) = saved_dir(state, dir).await? else {
+    let Some(owner) = owner(state, dir, false).await? else {
         return Ok(None);
     };
     let last = last_of(dir);
@@ -111,7 +114,7 @@ async fn refresh_since(
         return Ok(Some(Refreshed::default()));
     }
     let started = Instant::now();
-    let refreshed = refresh(state, &project, dir, skip, budget).await?;
+    let refreshed = refresh(state, &owner.key, dir, skip, budget).await?;
     // A refresh that left files for later is not a full one.
     if refreshed.pending == 0 {
         *last = Some(started);
@@ -120,8 +123,8 @@ async fn refresh_since(
 }
 
 /// Lists the files of `dir`, reads those whose stamp moved until `budget` runs out, and
-/// stores the result for `project`. A folder that cannot be listed whole is left as it
-/// was stored.
+/// stores the result for the graph keyed `project`. A folder that cannot be listed whole
+/// is left as it was stored.
 pub async fn refresh(
     state: &State,
     project: &str,

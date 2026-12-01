@@ -31,6 +31,9 @@ pub fn context(report: &ContextReport) -> Vec<Line<'static>> {
             dim(),
         )),
     ];
+    if let Some(saved) = report.saved_line() {
+        lines.push(Line::from(Span::styled(format!(" {saved}"), dim())));
+    }
     for section in &report.sections {
         lines.push(Line::default());
         lines.push(Line::from(vec![

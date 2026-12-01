@@ -16,6 +16,22 @@ pub struct ContextReport {
     /// How many times the thread's context was compacted.
     #[serde(default)]
     pub compactions: u32,
+    /// Estimated tokens each request carries less because old tool results are sent as
+    /// stubs or command output shaped; zero when none was.
+    #[serde(default)]
+    pub saved_tokens: u64,
+}
+
+impl ContextReport {
+    /// The line every client shows under its context numbers once something was saved.
+    pub fn saved_line(&self) -> Option<String> {
+        (self.saved_tokens > 0).then(|| {
+            format!(
+                "Saved about {} tokens in this chat",
+                super::short_count(self.saved_tokens)
+            )
+        })
+    }
 }
 
 /// One source category's share of the request; only categories with tokens are listed.

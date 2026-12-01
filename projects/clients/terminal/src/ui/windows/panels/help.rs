@@ -1,10 +1,11 @@
-//! The keys and commands.
+//! The keys, then the commands as the box offers them, so the two never drift apart.
 
 use ratatui::text::{Line, Span};
 
-use crate::ui::windows::theme::{TEXT_SOFT, fg};
+use crate::app::commands;
+use crate::ui::windows::theme::{DUSK, TEXT_SOFT, bold, fg};
 
-pub const KEYS: [(&str, &str); 48] = [
+pub const KEYS: &[(&str, &str)] = &[
     (
         "Enter",
         "send; while the agent works it waits above the box",
@@ -26,6 +27,10 @@ pub const KEYS: [(&str, &str); 48] = [
         "Up / Down",
         "over the empty box: the newest queued message back to edit, else earlier ones sent",
     ),
+    (
+        "Up",
+        "over the empty box: a message sent while compacting comes back from the core",
+    ),
     ("Tab", "switch the mode: main, plan, orchestrator, team"),
     ("Shift+Tab", "walk thinking, tools and summaries"),
     ("Enter / Space", "fold or unfold the selected one"),
@@ -41,84 +46,99 @@ pub const KEYS: [(&str, &str); 48] = [
     ("Shift+PgUp/Dn", "scroll subagent cards"),
     ("Alt+PgUp/Dn", "scroll MCP tools"),
     (
-        "Ctrl+T /resume /sessions",
-        "threads, with a preview of each",
+        "Ctrl+L",
+        "threads, with a preview of each; t opens one in a new tab",
     ),
     (
-        "/model",
-        "choose the model; /model provider/name uses one the server does not list",
-    ),
-    ("/connect", "add a provider URL and optional API key"),
-    (
-        "/schedules",
-        "the scheduled tasks: run now, switch on or off, remove",
+        "Ctrl+L, then",
+        "/ search, r rename, d delete, p pin to the top, a every project's chats",
     ),
     (
-        "/schedule",
-        "a task in this folder's project: /schedule daily 09:00 <prompt>",
+        "Shift+Tab, then",
+        "f fork from the message, r run a shell block, s stop it, d skill diff, u undo; y confirms",
     ),
-    ("/settings", "concurrent agent limit, tools and skills"),
-    (
-        "/resend",
-        "view saved local messages; Enter explicitly sends one",
-    ),
-    ("/plan", "read and edit this chat's pinned plan"),
-    ("/plans", "this chat's plans; delete old ones"),
-    ("/files", "the files this chat's commands changed"),
-    (
-        "/link",
-        "copy this chat's link, for a message in another chat",
-    ),
-    ("/diff", "review the changes in this chat's folder"),
-    (
-        "/disconnect",
-        "forget a provider and its key: /disconnect name",
-    ),
-    (
-        "/me",
-        "what @me says about you; its files are set in the GUI",
-    ),
-    ("/snippet", "write a snippet for @name: /snippet name"),
-    (
-        "/tier",
-        "subagent models by tier: /tier strong provider/model, /tier weak unset",
-    ),
-    (
-        "/access",
-        "this chat's access: ask, sandbox, auto, full, default",
-    ),
-    ("/agents clear", "take the finished subagents off the list"),
     ("Ctrl+N", "new thread"),
     (
-        "Alt+T / Alt+W",
-        "a new tab; close this tab, its thread goes on",
+        "Ctrl+T, Alt+T",
+        "a new tab, at most 5; the + on the top line too",
     ),
     (
-        "Alt+Left/Right",
-        "the previous or next tab; Alt+1..9 one by number, a click too",
+        "Ctrl+W, Alt+W",
+        "close this tab, the chat goes on; y confirms if it works",
     ),
     (
-        "/tab",
-        "tabs: /tab, /tab 2, /tab next, /tab prev, /tab close",
+        "Ctrl+PgUp/PgDn",
+        "the previous or next tab; Alt+Left/Right too",
+    ),
+    (
+        "Alt+1..5",
+        "a tab by number; a click shows one, \u{00D7} or a middle click closes",
     ),
     ("Ctrl+O", "settings categories"),
+    (
+        "x, Ctrl+D",
+        "in settings: x twice removes a secret, source or snippet; Ctrl+D resets the review prompt",
+    ),
+    (
+        "Enter, /model",
+        "on a provider: its models, each to hide or show (a, h: all)",
+    ),
+    (
+        "x / n, /model",
+        "check the provider; reconnect it with a new key, its chats stay",
+    ),
+    (
+        "Ctrl+K",
+        "in /connect: check the server, nothing saved; Enter checks, then saves",
+    ),
     (
         "F3, card click",
         "open a subagent: its chat, actions and numbers",
     ),
     ("F2", "show or hide the statistics sidebar"),
-    ("/compact", "summarize the context to free it"),
-    ("/context", "what the context holds, part by part"),
+    (
+        "t / l / p",
+        "in /overview: the team's tasks, the activity log, the pull requests",
+    ),
+    (
+        "c / r / o",
+        "in /team: confirm the task that waits for you, retry a failed one, open its chat",
+    ),
+    ("x", "in a finished subagent's window: take it off the list"),
+    (
+        "\u{2442} click",
+        "the pull request mark on the top line: the chat's pull requests",
+    ),
+    (
+        "/projects keys",
+        "enter new chat there, a add, e edit and variables, d delete",
+    ),
+    (
+        "/diff keys",
+        "s stage, a all, c commit, x discard, f fetch, l pull, p push, b branch, w switch",
+    ),
+    (
+        "/files keys",
+        "tab files, changes, outputs; enter read; o open; d delete an output",
+    ),
+    (
+        "/schedules keys",
+        "n new, e edit, w while you were away; ctrl+s saves the form",
+    ),
+    ("Workshop Ctrl+F", "the chosen listing's files, to read"),
     ("Ctrl+C", "clear the box, or copy a selection; twice quits"),
 ];
 
 pub fn help() -> Vec<Line<'static>> {
-    KEYS.iter()
-        .map(|(keys, what)| {
-            Line::from(vec![
-                Span::styled(format!(" {keys:>14}  "), fg(TEXT_SOFT)),
-                Span::raw(*what),
-            ])
-        })
-        .collect()
+    let line = |name: &'static str, what: &'static str| {
+        Line::from(vec![
+            Span::styled(format!(" {name:>14}  "), fg(TEXT_SOFT)),
+            Span::raw(what),
+        ])
+    };
+    let mut lines: Vec<_> = KEYS.iter().map(|(keys, what)| line(keys, what)).collect();
+    lines.push(Line::default());
+    lines.push(Line::from(Span::styled(" commands", bold(DUSK))));
+    lines.extend(commands().map(|(name, what)| line(name, what)));
+    lines
 }

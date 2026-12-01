@@ -1,13 +1,15 @@
-//! Settings: every page of the desktop app, each a view over the same core settings.
+//! Settings > Memory: what is remembered between chats, each project's work history, and
+//! whether the agent proposes fixes to the skills it used.
 
-use crate::{
-    api,
-    state::state,
-    ui::{Row, Switch, run},
-};
+use super::Setting;
+use crate::ui::Switch;
+use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
-    config::{ContextPolicy, ContextPreset, Settings},
+    config::{
+        Settings,
+        bounds::{MAX_MEMORY_CHARS, MIN_MEMORY_CHARS},
+    },
 };
 use leptos::prelude::*;
 
@@ -18,57 +20,27 @@ pub fn Memory(
     panel: RwSignal<Option<Settings>>,
     reload: impl Fn() + Clone + Send + Sync + 'static,
 ) -> impl IntoView {
-    let app = state();
-    let _ = app;
+    // A size means nothing while its feature is off, so its row is off too.
     view! {
-        <h2>"Memory and context"</h2>
-        <p class="muted">"What is remembered between chats, and how much context is kept."</p>
         {move || panel.get().map(|p| {
-            let (a, b, c, d) = (reload.clone(), reload.clone(), reload.clone(), reload.clone());
+            let (a, b, c, d, e) = (reload.clone(), reload.clone(), reload.clone(), reload.clone(), reload.clone());
             view! {
-                <Row name="Memory" hint="Notes the agents keep about you and your work">
+                <Setting row=SettingRow::Memory>
                     <Switch on=p.memory.enabled change=move |on| flip(Flag::Memory, on, a.clone()) />
-                </Row>
-                {number_row("Memory size", "Characters of memory in each request", p.memory.max_chars, SettingsRequest::MemoryChars, b)}
-                <Row name="Work history" hint="A short record of recent work in new chats">
+                </Setting>
+                <fieldset class="plain" disabled=!p.memory.enabled>
+                    {number_row(SettingRow::MemorySize, p.memory.max_chars, (MIN_MEMORY_CHARS, MAX_MEMORY_CHARS), SettingsRequest::MemoryChars, b)}
+                </fieldset>
+                <Setting row=SettingRow::WorkHistory>
                     <Switch on=p.work_history.enabled change=move |on| flip(Flag::WorkHistory, on, c.clone()) />
-                </Row>
-                {number_row("Work history size", "Characters of history", p.work_history.max_chars, SettingsRequest::WorkHistoryChars, d)}
-                <ContextPicker />
+                </Setting>
+                <fieldset class="plain" disabled=!p.work_history.enabled>
+                    {number_row(SettingRow::WorkHistorySize, p.work_history.max_chars, (MIN_MEMORY_CHARS, MAX_MEMORY_CHARS), SettingsRequest::WorkHistoryChars, d)}
+                </fieldset>
+                <Setting row=SettingRow::SkillNudges>
+                    <Switch on=p.skill_nudges change=move |on| flip(Flag::SkillNudges, on, e.clone()) />
+                </Setting>
             }
         })}
-    }
-}
-
-#[component]
-pub fn ContextPicker() -> impl IntoView {
-    let app = state();
-    let current = move || {
-        app.status
-            .with(|s| s.as_ref().and_then(|s| s.context_policy))
-    };
-    let pick = move |ev| {
-        let value = event_target_value(&ev);
-        let policy = match value.as_str() {
-            "auto" => ContextPolicy::Auto,
-            other => match ContextPreset::ALL.iter().find(|p| p.name() == other) {
-                Some(preset) => ContextPolicy::Fixed(*preset),
-                None => return,
-            },
-        };
-        run(api::number(SettingsRequest::ContextPolicy(policy)), |_| ());
-    };
-    let selected = move || match current() {
-        Some(ContextPolicy::Fixed(p)) => p.name().to_owned(),
-        Some(ContextPolicy::Manual(n)) => format!("manual {n}"),
-        _ => "auto".to_owned(),
-    };
-    view! {
-        <Row name="Context size" hint="The largest request to the model">
-            <select prop:value=selected on:change=pick>
-                <option value="auto">"Auto (the model's window)"</option>
-                {ContextPreset::ALL.map(|p| view! { <option value=p.name()>{p.name()}</option> })}
-            </select>
-        </Row>
     }
 }

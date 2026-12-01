@@ -136,7 +136,9 @@ impl App {
             ThreadEvent::TurnFailed(failure) => tracing::warn!("{}", failure.text()),
             ThreadEvent::TitleChanged { title } => self.title = Some(title),
             ThreadEvent::Pins(pins) => self.pins = pins,
+            ThreadEvent::AgentsCleared(agents) => self.agents_cleared(agents),
             ThreadEvent::Branch(branch) => self.branch = branch,
+            ThreadEvent::Pulls(pulls) => self.pulls = pulls,
             ThreadEvent::CompactionStarted => {
                 self.compacting = true;
                 self.activity = Activity::Compacting;
@@ -180,8 +182,8 @@ impl App {
                     .iter_mut()
                     .find(|known| known.task_id == task.task_id)
                 {
-                    Some(known) => *known = task,
-                    None => self.tasks.push(task),
+                    Some(known) => *known = *task,
+                    None => self.tasks.push(*task),
                 }
                 self.overview_stale = true;
             }

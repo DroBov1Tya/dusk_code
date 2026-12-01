@@ -3,6 +3,7 @@
 use super::blocks::{
     answered, fold_mark, folded, from_agent, indent, job, plain, tokens, tool, user,
 };
+use super::pull_links::mark;
 use super::{proposal, shown, spinner, suggested};
 use crate::app::{App, Entry, ImageSpot, Tone, Transcript};
 use crate::ui::thread::{
@@ -164,6 +165,7 @@ pub(super) fn hidden_line(entry: &Entry, text: &str) -> Line<'static> {
         Entry::Suggestion(_) => "Workshop card",
         Entry::Proposal { .. } => "proposed session",
         Entry::Run { .. } => "run",
+        Entry::Command(_) => "command output",
     };
     let lines = text.lines().count().max(1);
     Line::from(vec![
@@ -208,7 +210,7 @@ pub(super) fn entry_lines(
             answered: answers, ..
         } => answered(answers, width),
         Entry::Job { result, open } => job(result, *open, width),
-        Entry::Answer(text) if ends_turn => markdown::render(text.trim_end(), width)
+        Entry::Answer(text) if ends_turn => markdown::render(&mark(text.trim_end()), width)
             .into_iter()
             .map(|line| {
                 let mut spans = vec![Span::styled(format!(" {USER_BAR} "), fg(ACCENT))];
@@ -216,7 +218,7 @@ pub(super) fn entry_lines(
                 Line::from(spans).style(line.style)
             })
             .collect(),
-        Entry::Answer(text) => indent(markdown::render(text.trim_end(), width), "   "),
+        Entry::Answer(text) => indent(markdown::render(&mark(text.trim_end()), width), "   "),
         Entry::Reasoning { text, open } => {
             let marker = live.map_or(fold_mark(*open), |app| spinner(app));
             let header = Line::from(vec![
@@ -270,6 +272,7 @@ pub(super) fn entry_lines(
             proposal, state, ..
         } => proposal::render(proposal, state, width),
         Entry::Run { card, seen } => run_line(card, *seen, width),
+        Entry::Command(run) => super::command::lines(run, width),
         Entry::Notice { text, tone, .. } | Entry::Skill { text, tone, .. } => {
             let (mark, style) = match tone {
                 Tone::Info => (DOT, dim()),

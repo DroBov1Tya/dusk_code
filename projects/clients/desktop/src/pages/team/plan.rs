@@ -2,12 +2,12 @@
 //! waves of a long plan folded into one column that a click unfolds.
 
 use dusk_protocol::thread::{
-    TaskStatus,
+    TaskMerge, TaskStatus,
     team_layout::{Folded, Lit, Pick, Plan, Related, TaskNode},
 };
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
-use super::graph;
+use super::{graph, waves};
 use crate::{
     ui::{Type, elevation, elevation::Level, widgets},
     workspace::Workspace,
@@ -82,6 +82,10 @@ fn node(task: &TaskNode, lit: Option<Lit>, cx: &mut Context<Workspace>) -> State
     let pick = Pick::Task(task.task_id.clone());
     let (over, open) = (pick.clone(), pick);
     let done = task.status == TaskStatus::Done;
+    let merging = task
+        .branch
+        .as_ref()
+        .is_some_and(|branch| !matches!(branch.merge, None | Some(TaskMerge::Merged)));
     let owner = match &task.owner {
         Some((_, name)) => div()
             .flex_none()
@@ -182,8 +186,9 @@ fn node(task: &TaskNode, lit: Option<Lit>, cx: &mut Context<Workspace>) -> State
             .text_color(muted)
             .child(owner)
             .child(div().flex_1().min_w_0().truncate().child(word))
-            // A fresh reviewer's check rides on the task it checks, as a chip.
-            .when_some(task.review.clone(), |row, review| {
+            // A fresh reviewer's check rides on the task it checks, as a chip; a merge
+            // that waits says more and takes its place.
+            .when_some(task.review.clone().filter(|_| !merging), |row, review| {
                 let color = match review.starts_with("reviewed") {
                     true => muted,
                     false if review.starts_with("reviewing") => accent,
@@ -197,6 +202,21 @@ fn node(task: &TaskNode, lit: Option<Lit>, cx: &mut Context<Workspace>) -> State
                         .bg(color.opacity(0.12))
                         .text_color(color)
                         .child(review),
+                )
+            })
+            // A merge of its own branch that runs or waits for the lead; the branch
+            // itself shows in its card and on hover.
+            .when_some(task.branch.as_ref().filter(|_| merging), |row, branch| {
+                // The node is narrow: the word without "merge" before it.
+                let word = match branch.merge {
+                    Some(TaskMerge::Conflict) => "conflict",
+                    Some(TaskMerge::Held) => "held",
+                    _ => "merging",
+                };
+                row.child(
+                    waves::branch_chip_as("team", &task.task_id, branch, word, cx)
+                        .px_1()
+                        .text_size(rems(0.7)),
                 )
             })
             .when(task.reworks > 0, |row| {

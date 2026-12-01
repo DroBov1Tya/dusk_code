@@ -31,6 +31,20 @@ impl State {
         Ok(())
     }
 
+    /// The titles of the chats whose own model runs on provider `provider`, oldest first;
+    /// an untitled chat by its id.
+    pub async fn chats_on_provider(&self, provider: &str) -> Result<Vec<String>> {
+        sqlx::query_scalar(
+            "SELECT COALESCE(NULLIF(title, ''), id) FROM threads
+             WHERE parent_thread_id IS NULL AND substr(model, 1, length(?1) + 1) = ?1 || '/'
+             ORDER BY created_at, id",
+        )
+        .bind(provider)
+        .fetch_all(&self.pool)
+        .await
+        .context("find the chats on a provider")
+    }
+
     /// Chats with no model of their own keep `model` and `effort` from now on: before
     /// chats kept their own, every chat ran on the saved ones.
     pub async fn keep_chat_models(&self, model: &str, effort: Option<Effort>) -> Result<()> {
@@ -113,6 +127,16 @@ mod tests {
         // An agent follows its chat and keeps nothing of its own here.
         state.set_chat_model("agent", "other/model").await.unwrap();
         assert_eq!(state.chat_model("agent").await.unwrap(), None);
+
+        // Only chats count, by the provider part of the name alone.
+        state.set_title("two", "Second").await.unwrap();
+        assert_eq!(state.chats_on_provider("qwen").await.unwrap(), ["one"]);
+        assert_eq!(
+            state.chats_on_provider("deepseek").await.unwrap(),
+            ["Second"]
+        );
+        assert!(state.chats_on_provider("other").await.unwrap().is_empty());
+        assert!(state.chats_on_provider("qwe").await.unwrap().is_empty());
 
         // A chat from before the record keeps what every chat ran on; others stay theirs.
         state.create_thread("old", "test").await.unwrap();

@@ -333,6 +333,7 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
         started_at: None,
         ended_at: None,
         winding_since: None,
+        branch: None,
         goal: String::new(),
         status: match ended {
             true => TeamStatus::Ended(TeamEnd::Stalled),
@@ -362,7 +363,7 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     chat.agents.clear();
     chat.team = None;
     for task in &tasks {
-        chat.apply(ThreadEvent::TaskChanged(task.clone()));
+        chat.apply(ThreadEvent::TaskChanged(Box::new(task.clone())));
     }
     if value != "team-empty" {
         for (number, made) in &owners {

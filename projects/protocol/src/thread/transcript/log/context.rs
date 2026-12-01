@@ -54,6 +54,7 @@ mod tests {
             sections: Vec::new(),
             sources: Vec::new(),
             compactions: 1,
+            saved_tokens: 0,
         };
         chat.context_report(&report);
         assert_eq!(

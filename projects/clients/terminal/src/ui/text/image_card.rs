@@ -3,7 +3,7 @@
 
 use dusk_protocol::tools::Card;
 use image::{
-    Rgba,
+    Rgba, RgbaImage,
     imageops::{self, FilterType},
 };
 use ratatui::{
@@ -79,41 +79,13 @@ pub fn render(
     let mut spot = None;
     let preview = match transcript.images.thumbnail(artifact) {
         Some(image) => {
-            let scale = (thumbnail_width as f64 / image.width() as f64)
-                .min((THUMBNAIL_HEIGHT * 2) as f64 / image.height() as f64);
-            let w = ((image.width() as f64 * scale).floor() as u32).max(1);
-            let h = ((image.height() as f64 * scale).floor() as u32).max(1);
-            let image = imageops::resize(&*image, w, h, FilterType::Lanczos3);
+            let (lines, width, height) = half_blocks(&image, thumbnail_width, THUMBNAIL_HEIGHT);
             spot = Some(Preview {
                 row: 0,
-                width: w as u16,
-                height: h.div_ceil(2) as u16,
+                width,
+                height,
             });
-            (0..h)
-                .step_by(2)
-                .map(|y| {
-                    let mut spans = Vec::with_capacity(w as usize + 1);
-                    for x in 0..w {
-                        let upper = pixel(*image.get_pixel(x, y));
-                        let lower = if y + 1 < h {
-                            pixel(*image.get_pixel(x, y + 1))
-                        } else {
-                            Color::Rgb(BACKGROUND[0], BACKGROUND[1], BACKGROUND[2])
-                        };
-                        spans.push(Span::styled(
-                            "\u{2580}",
-                            Style::new()
-                                .fg(upper)
-                                .bg(lower)
-                                .remove_modifier(Modifier::DIM | Modifier::BOLD),
-                        ));
-                    }
-                    spans.push(Span::raw(
-                        " ".repeat(thumbnail_width.saturating_sub(w as usize)),
-                    ));
-                    Line::from(spans)
-                })
-                .collect::<Vec<_>>()
+            lines
         }
         None => wrap::words(
             vec![Span::styled(
@@ -171,6 +143,44 @@ pub fn render(
         })
         .collect();
     (lines, spot)
+}
+
+/// A picture fitted into `width` by `height` cells, two pixels a cell, one above the
+/// other; each line padded to `width`. Gives the lines and the cells the picture covers.
+pub fn half_blocks(
+    image: &RgbaImage,
+    width: usize,
+    height: usize,
+) -> (Vec<Line<'static>>, u16, u16) {
+    let scale = (width as f64 / image.width().max(1) as f64)
+        .min((height * 2) as f64 / image.height().max(1) as f64);
+    let w = ((image.width() as f64 * scale).floor() as u32).max(1);
+    let h = ((image.height() as f64 * scale).floor() as u32).max(1);
+    let image = imageops::resize(image, w, h, FilterType::Lanczos3);
+    let lines = (0..h)
+        .step_by(2)
+        .map(|y| {
+            let mut spans = Vec::with_capacity(w as usize + 1);
+            for x in 0..w {
+                let upper = pixel(*image.get_pixel(x, y));
+                let lower = if y + 1 < h {
+                    pixel(*image.get_pixel(x, y + 1))
+                } else {
+                    Color::Rgb(BACKGROUND[0], BACKGROUND[1], BACKGROUND[2])
+                };
+                spans.push(Span::styled(
+                    "\u{2580}",
+                    Style::new()
+                        .fg(upper)
+                        .bg(lower)
+                        .remove_modifier(Modifier::DIM | Modifier::BOLD),
+                ));
+            }
+            spans.push(Span::raw(" ".repeat(width.saturating_sub(w as usize))));
+            Line::from(spans)
+        })
+        .collect();
+    (lines, w as u16, h.div_ceil(2) as u16)
 }
 
 fn plain(text: &str) -> String {

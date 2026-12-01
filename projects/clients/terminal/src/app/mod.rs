@@ -24,23 +24,35 @@ pub use hits::{
     TranscriptHit,
 };
 pub use keys::EFFORTS;
+pub use panels::providers;
+pub use panels::settings;
 pub use panels::{
     AgentRow, AgentWindow, AtOnceEdit, Connection, DiffView, FileButton, FileEditor, HitTarget,
     JobsView, McpRow, ModelList, OverviewView, Panel, PlansAsk, PluginRow, Preset, Preview,
     SecretEntry, SettingCategory, SettingsHit, SettingsView, SourceReader, SubagentView,
-    SwitchKind, ThreadList,
+    SwitchKind, THEME_ROWS, ThreadList,
+};
+pub use panels::{
+    AwayView, ContentsView, Field, FilesAction, FilesTab, FilesView, FormField, GitAction, GitAsk,
+    GitBar, GitLine, GitProject, ProjectAction, ProjectForm, ProjectRow, ProjectsView,
+    ScheduleEditor, Viewer,
 };
 pub use panels::{
     Choice, Confirm, PackPage, Reviewed, Row, Step, Workshop, choices, order_word, reviewed_first,
 };
+pub use panels::{EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel, work};
+pub use panels::{sheet, threads as thread_list, threads::ListRow};
 pub use state::{App, OwnModel, compact_number};
 #[cfg(test)]
 pub(crate) use tabs::tests::app as test_app;
-pub use tabs::{Tab, TabHit, TabMove};
+pub use tabs::{MAX_TABS, PLUS, Strip, Tab, TabHit, TabMove, TabTarget};
 #[cfg(test)]
 pub(crate) use thread::approval::tests::batch as approval_batch;
 pub use thread::approval::{ApprovalHit, Asked};
 pub use thread::goal::{GoalButton, GoalHit, buttons as goal_buttons};
+pub use thread::offers::allow_runs;
 pub use thread::poll::{Poll, PollHit, PollTarget};
 pub use thread::queue::{QueueButton, QueueHit};
+pub use thread::requests::ChatAction;
+pub use thread::transcript::{CommandRun, skill_line};
 pub use thread::transcript::{Entry, ImageSpot, Layout, ShownPreview, Tone, Transcript};

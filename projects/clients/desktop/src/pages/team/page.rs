@@ -13,7 +13,7 @@ use gpui_kit::{
     *,
 };
 
-use super::{Layer, people, plan};
+use super::{Layer, people, plan, queue};
 use crate::{ui, ui::Type, workspace::Workspace};
 
 pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
@@ -163,6 +163,14 @@ fn team(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .child(div().meta().text_color(muted).child(team.used_line()))
                 .child(div().meta().text_color(muted).child(at_once)),
         );
+        // Isolated tasks land on the team branch one at a time; once the team is over,
+        // the user is asked once to merge it.
+        if let Some(branch) = &team.branch {
+            body = body.child(div().pb_2().child(queue::strip(branch, &chat.tasks, cx)));
+            if let Some(delivery) = &branch.delivery {
+                body = body.child(queue::card(branch, delivery, &chat.tasks, cx));
+            }
+        }
     }
     let tab = |id: &'static str, label: &'static str, layer: Layer, cx: &mut Context<Workspace>| {
         let on = page.layer == layer;

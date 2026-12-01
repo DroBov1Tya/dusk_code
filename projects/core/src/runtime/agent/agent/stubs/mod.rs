@@ -27,6 +27,21 @@ use text::{Stored, index_line, stub_text};
 /// The tools whose results are put away: they hold nearly all tool tokens, and what they
 /// did fits in a line. Questions, agents, plans, goals, MCP tools and the rest never are.
 const STUBBED_TOOLS: [&str; 4] = ["run_command", "read_file", "search_files", "read_history"];
+/// The tools whose old outputs `limits.drop_old_outputs` drops, MCP tools besides: what
+/// they returned can be read back or run again. Plans, questions, skills, agents, memory
+/// and sources never are, so what the user said or set up stays in view.
+const DROPPED_TOOLS: [&str; 10] = [
+    "run_command",
+    "read_file",
+    "search_files",
+    "read_history",
+    "terminal",
+    "jobs",
+    "project_graph",
+    "changes",
+    "recall",
+    "branch",
+];
 /// A result this large is old after `BIG_KEEP_STEPS` steps: carrying it costs more than
 /// reading it back.
 const BIG_RESULT_TOKENS: u64 = 4_000;
@@ -47,7 +62,7 @@ const INDEX_INTRO: &str =
 /// A stored result old enough to put away, and the call it answers.
 struct Candidate<'a> {
     result: &'a Message,
-    tool: &'static str,
+    tool: &'a str,
     arguments: &'a Value,
 }
 
@@ -101,6 +116,53 @@ impl Agent {
             return Ok(());
         }
         self.put_away(conversation, limits, When::Now).await
+    }
+
+    /// When the user's own message starts a turn (`limits.drop_old_outputs`): the outputs
+    /// of tool calls from turns before the newest `drop_keep_turns` go as stubs from now
+    /// on, whatever their size or the cache. Nothing else of the context changes, and a
+    /// failure leaves the outputs whole.
+    pub(super) async fn drop_old_outputs(&self, conversation: &mut Conversation, limits: &Limits) {
+        if !limits.drop_old_outputs || !conversation.user_wrote() {
+            return;
+        }
+        let Some(before) = kept_turns_start(conversation, limits.drop_keep_turns) else {
+            return;
+        };
+        let calls = calls_of(&conversation.messages);
+        let candidates: Vec<Candidate> = conversation
+            .messages
+            .iter()
+            .filter(|message| message.role == MessageRole::Tool && message.sequence < before)
+            .filter(|message| !conversation.stubs.contains_key(&message.message_id))
+            .filter_map(|result| {
+                let (_, call) = calls.get(result.message_id.as_str())?;
+                let mcp = self.tools.kind_of(&call.name) == Some(crate::tools::ToolKind::Mcp);
+                (mcp || DROPPED_TOOLS.contains(&call.name.as_str())).then_some(Candidate {
+                    result,
+                    tool: &call.name,
+                    arguments: &call.arguments,
+                })
+            })
+            .collect();
+        let Some(first) = candidates.first() else {
+            return;
+        };
+        let ends = self
+            .state
+            .call_ends(&self.thread_id, first.result.sequence)
+            .await;
+        let dropped = match ends.map(|ends| plan(conversation, &candidates, &ends)) {
+            Ok(Some(planned)) => self.write(conversation, planned).await,
+            Ok(None) => Ok(()),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = dropped {
+            warn!(
+                "thread {}: old outputs stay whole: {error:#}",
+                self.thread_id
+            );
+        }
     }
 
     /// The index a compaction's summary through `through` ends with: a line for each of
@@ -232,6 +294,31 @@ fn frontier(conversation: &Conversation) -> u64 {
         .map(|message| message.sequence)
         .max()
         .unwrap_or(0)
+}
+
+/// The first message of the newest `keep` turns the user started, or `None` while there
+/// are no more turns than that. A turn starts at the user's own message; messages they
+/// sent in a row start one turn.
+fn kept_turns_start(conversation: &Conversation, keep: u32) -> Option<u64> {
+    let own = |message: &Message| {
+        message.role == MessageRole::User
+            && message.from_thread_id.is_none()
+            && message.from_job_id.is_none()
+    };
+    let mut starts = Vec::new();
+    let mut after_own = false;
+    for message in &conversation.messages {
+        if message.role == MessageRole::System {
+            continue;
+        }
+        let is_own = own(message);
+        if is_own && !after_own {
+            starts.push(message.sequence);
+        }
+        after_own = is_own;
+    }
+    let keep = usize::try_from(keep.max(1)).unwrap_or(usize::MAX);
+    starts.len().checked_sub(keep).map(|at| starts[at])
 }
 
 /// The results after `after`, in order, that may be put away: of a tool on the list, at

@@ -21,7 +21,7 @@ pub(super) async fn task(launcher: &Launcher, lead: &str, task: &PlanTask) {
         return;
     };
     match launcher.state.present_task(task.clone()).await {
-        Ok(shown) => mailbox.emit(ThreadEvent::TaskChanged(shown)),
+        Ok(shown) => mailbox.emit(ThreadEvent::TaskChanged(Box::new(shown))),
         Err(error) => warn!("cannot show task {}: {error}", task.task_id),
     }
 }

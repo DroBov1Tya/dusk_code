@@ -14,16 +14,19 @@ For the file format, see `skill-creator`.
 
 ## Change a skill
 
-Do it when the method that worked differs from the skill's description or steps, or was
-clearly more efficient (fewer calls, fewer tokens, fewer failures), and:
-- you ran it yourself in this work and checked the result;
-- the cause is a failed step, a missing step, or a verified faster way.
+Do it, once the task is done, when one of these happened in this work:
+- the user corrected you on something the skill covers, or stated a rule for it ("always
+  sign the tag"): their words in this chat are the evidence;
+- a step of the skill failed, was missing or is outdated, and you checked the way that
+  worked;
+- you ran a clearly more efficient way (fewer calls, tokens or failures) and checked it.
 
 Not when the user only said it could be better, the change is style, or you did not run
-the new way.
+the new way. A `[skill check]` note from dusk means such a signal was seen: decide, then
+edit or say nothing.
 
-Edit the smallest part: replace the wrong step, keep the rest and the front matter, keep
-`description` true. For each line added, look for one to cut. For a skill that came from
+Edit the smallest part, a few lines: replace the wrong step, keep the rest and the front
+matter, keep `description` true. The user sees the change as a diff and can undo it. For each line added, look for one to cut. For a skill that came from
 elsewhere (a `source` that is not dusk's), note the change in its `changes:` field.
 
 ## Create a skill

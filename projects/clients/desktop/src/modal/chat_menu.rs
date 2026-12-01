@@ -363,6 +363,18 @@ impl Workspace {
         cx.notify();
     }
 
+    /// What the window keeps of a chat the core deleted.
+    pub(crate) fn forget_chat(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.chats.remove(id);
+        self.drafts.forget(id);
+        if self.shown.as_deref() == Some(id) {
+            self.drafts.new_chat();
+            self.shown = None;
+            self.access_next = None;
+        }
+        theme::change(cx, |prefs| prefs.pinned.retain(|pinned| pinned != id));
+    }
+
     fn delete_chat(&mut self, cx: &mut Context<Self>) {
         let Some(Modal::Delete { thread_id, .. }) = &self.modal else {
             return;
@@ -374,14 +386,7 @@ impl Workspace {
             move |client| async move { client.threads().delete(&thread_id).await },
             move |ws, result, cx| match result {
                 Ok(()) => {
-                    ws.chats.remove(&id);
-                    ws.drafts.forget(&id);
-                    if ws.shown.as_deref() == Some(id.as_str()) {
-                        ws.drafts.new_chat();
-                        ws.shown = None;
-                        ws.access_next = None;
-                    }
-                    theme::change(cx, |prefs| prefs.pinned.retain(|pinned| *pinned != id));
+                    ws.forget_chat(&id, cx);
                     ws.modal = None;
                     // The row fades out first; the list is read again after.
                     ws.fading.insert(id.clone());

@@ -68,11 +68,19 @@ impl FileEditor {
         match &self.target {
             EditTarget::Skill(name) | EditTarget::Agent(name) | EditTarget::Mcp(Some(name)) => name,
             EditTarget::Mcp(None) => "new MCP server",
+            EditTarget::ArbiterPrompt => "review prompt",
         }
     }
 
     pub fn changed(&self) -> bool {
         self.text.text != self.original
+    }
+
+    /// Holds `text` as saved, after the core kept it.
+    pub fn reload(&mut self, text: String) {
+        self.text = Input::holding(text.clone());
+        self.original = text;
+        self.error = None;
     }
 }
 

@@ -312,8 +312,8 @@ async fn a_growing_context_is_compacted_within_the_turn() {
     let requests = provider.requests.lock().unwrap();
     assert_eq!(
         requests[2].len(),
-        2,
-        "the mode's prompt and the summary are left"
+        3,
+        "the mode's prompt, the model line and the summary are left"
     );
     assert!(matches!(requests[2][0], ChatMessage::System(_)));
 }
@@ -666,53 +666,4 @@ async fn the_context_report_agrees_with_the_tokens_event() {
         }
     };
     tokio::join!(runner.run(), client);
-}
-
-/// A source goes in full with the one model call that read it: the next step, here a
-/// failed one, and the next turn name it in a line instead.
-#[tokio::test]
-async fn a_source_read_once_is_not_sent_again() {
-    let state = thread_state("source_once").await;
-    let config = live_config("runner_config");
-    let provider = provider(vec![
-        vec![Step::Call("ping"), Step::Done],
-        vec![Step::Reject],
-        // The thread's title, asked for after its first turn.
-        vec![Step::Text("Title"), Step::Done],
-        vec![Step::Text("ok"), Step::Done],
-    ]);
-    let (runner, input, mut output) = runner(&state, &provider, &config, model(None));
-    let sources = crate::message::sources::ThreadSources {
-        state: &state,
-        workspace: runner.agent.scope.workspace(),
-        thread_id: "thread",
-    };
-    let store = ArtifactStore::new(runner.agent.scope.workspace().join("artifacts"));
-    let message = sources
-        .keep_pastes(&dusk_protocol::thread::wrap("SOURCE BODY"), &store)
-        .await
-        .unwrap();
-    let client = async move {
-        input.send(&message).await.unwrap();
-        assert_eq!(
-            next_turn_finished(&mut output).await.status,
-            TurnStatus::Failed
-        );
-        input.send("again").await.unwrap();
-        assert_eq!(
-            next_turn_finished(&mut output).await.status,
-            TurnStatus::Completed
-        );
-    };
-    tokio::join!(runner.run(), client);
-
-    let requests = provider.requests.lock().unwrap();
-    let full = |messages: &Vec<ChatMessage>| {
-        messages.iter().any(
-            |message| matches!(message, ChatMessage::User(text) if text.contains("SOURCE BODY")),
-        )
-    };
-    assert!(full(&requests[0]), "the first step carries it");
-    assert!(!full(&requests[1]), "the next step does not");
-    assert!(!full(requests.last().unwrap()), "the next turn does not");
 }

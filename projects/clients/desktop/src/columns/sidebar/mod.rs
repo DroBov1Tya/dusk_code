@@ -8,6 +8,8 @@ mod pulls;
 mod recent;
 mod threads;
 
+pub use projects::Reveal;
+
 use gpui_kit::{
     component::{
         ActiveTheme, Icon, IconName, Sizable,
@@ -81,6 +83,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .id("chats")
                 .flex_1()
                 .min_h_0()
+                .track_scroll(&ws.chats_scroll)
                 .overflow_y_scroll()
                 .pb_4()
                 .child(switch(ws, cx))
@@ -90,6 +93,16 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     Order::Recent => recent::render(ws, cx),
                 }),
         )
+}
+
+impl Workspace {
+    /// Lists the chats in `order`, from the top: an offset kept from a long list of
+    /// recent chats would leave the projects scrolled out of sight.
+    pub fn list_chats_by(&mut self, order: Order, cx: &mut Context<Self>) {
+        crate::ui::theme::change(cx, |prefs| prefs.chats_by = order);
+        self.chats_scroll.set_offset(Point::default());
+        cx.notify();
+    }
 }
 
 /// The words that choose the order, and beside them the way to add a project.
@@ -115,10 +128,7 @@ fn switch(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let word = |id: &'static str, label: &'static str, to: Order, cx: &mut Context<Workspace>| {
         crate::ui::controls::text_choice(id, label, order == to, cx)
             .small()
-            .on_click(cx.listener(move |_, _, _, cx| {
-                crate::ui::theme::change(cx, |prefs| prefs.chats_by = to);
-                cx.notify();
-            }))
+            .on_click(cx.listener(move |ws, _, _, cx| ws.list_chats_by(to, cx)))
     };
     div()
         .flex()

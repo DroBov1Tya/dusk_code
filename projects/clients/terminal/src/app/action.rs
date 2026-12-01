@@ -62,7 +62,24 @@ pub enum Action {
     SetMaxAttempts(u32),
     SetAutoCompactPercent(u64),
     SetIdleMinutes(u32),
+    /// Wears the theme of this id in every client.
+    SetTheme(String),
     SetBranchPrefix(String),
+    /// Members of one team at work at once, for teams that start from now.
+    SetDefaultTeamAtOnce(u32),
+    /// Minutes within which a turn cut off by a restart goes on by itself.
+    SetResumeMinutes(u32),
+    /// Turns whose tool outputs stay whole while old ones are dropped.
+    SetDropKeepTurns(u32),
+    /// The collector traces go to from the next start; empty sends none.
+    SetTraces(String),
+    /// Removes these keys of `config.yml`, so they take their defaults.
+    ResetSettings(Vec<String>),
+    /// `/config key=value`: sets one key of `config.yml` as typed.
+    SetConfig {
+        key: String,
+        value: String,
+    },
     /// `/plan`: open the chat's pinned plan in the editor.
     OpenPlan,
     /// `/plans`: list the chat's plans to delete old ones.
@@ -79,20 +96,28 @@ pub enum Action {
     RetryTasks(Vec<String>),
     /// Let this many members of the chat's running team work at once.
     SetTeamAtOnce(u32),
-    /// `/files`: what this chat's commands changed in the project.
-    ChangedFiles,
-    /// `/diff`: the folder's changes line by line.
-    Diff,
+    /// `/projects` and the keys of its panel.
+    Project(super::ProjectAction),
+    /// `/diff` and its git actions.
+    Git(super::GitAction),
+    /// `/files`: the project's files, this chat's changes and the outputs.
+    Files(super::FilesAction),
+    /// A store listing's files, or one of them by path, for the contents panel.
+    Contents(Option<String>),
     /// `/me`: what `@me` says about the user, in the editor.
     OpenMe,
     /// `/snippet name`: a snippet for `@name`, new or as it is.
     OpenSnippet(String),
     SaveMe(String),
     SaveSnippet(String, String),
+    /// `/agents clear` put these finished agents away: the core keeps it.
+    ClearAgents(Vec<String>),
     /// Switches a provider on or off; its key stays.
     ProviderEnabled(String, bool),
     /// `/disconnect name`: forget a provider.
     Disconnect(String),
+    /// Check, reconnect or hide the models of a provider: `providers.rs`.
+    Provider(super::providers::ProviderAsk),
     /// The plan as the editor saved it; empty text removes it.
     SavePlan(String),
     /// `/pins`, `/pin` and `/unpin N`: the chat's pinned messages.
@@ -156,6 +181,8 @@ pub enum Action {
     /// A command the core answers for the client, such as the threads for /resume.
     Command(Command),
     OpenThread(String),
+    /// Open a thread in a tab of its own, or show the tab that holds it.
+    OpenInTab(String),
     /// Download a release and put it in place of the running binary.
     InstallUpdate(String),
     /// Open a page in the system's browser.
@@ -169,6 +196,12 @@ pub enum Action {
     OpenAgent(String),
     /// Load the thread the threads panel points at, for its preview.
     Preview(String),
+    /// What a later page of the settings asks of the core.
+    Settings(super::settings::SettingsAsk),
+    /// The chats list, the transcript's entries and the first run; see `thread::requests`.
+    Chats(super::ChatAction),
+    /// What the team's panels ask: confirm a task, read the log or the pull requests.
+    Work(super::WorkAction),
 }
 
 /// Every command the box offers, as the core lists them.
@@ -193,20 +226,50 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         ("/plan", "read and edit this chat's pinned plan"),
         ("/plans", "this chat's plans; delete old ones"),
         (
+            "/schedules",
+            "the scheduled tasks: new, edit, run now, switch on or off, remove",
+        ),
+        (
+            "/schedule",
+            "a task in this folder's project: /schedule daily 09:00 <prompt>",
+        ),
+        (
             "/overview",
             "how the chat's work stands: plan, tokens, changes, activity, log",
+        ),
+        (
+            "/team",
+            "the plan's tasks: a card each, confirm one that waits for you, retry a failed one",
+        ),
+        (
+            "/log",
+            "the chat's activity log, newest first, older pages on demand",
+        ),
+        (
+            "/pulls",
+            "the chat's pull requests with their checks; enter opens one in the browser",
         ),
         ("/pins", "this chat's pinned messages, numbered"),
         (
             "/pin",
             "pin the agent's last answer; /unpin N takes pin N away",
         ),
-        ("/files", "the files this chat's commands changed"),
+        (
+            "/files",
+            "the project's files, the ones this chat changed, and the outputs, to read",
+        ),
+        (
+            "/projects",
+            "the projects: switch, add with variables, delete",
+        ),
         (
             "/link",
             "copy this chat's link, for a message in another chat",
         ),
-        ("/diff", "review the changes in this chat's folder"),
+        (
+            "/diff",
+            "review the changes in this chat's folder; stage, commit, pull, push",
+        ),
         (
             "/disconnect",
             "forget a provider and its key: /disconnect name",
@@ -224,6 +287,14 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/tier",
             "subagent models: /tier strong provider/model, /tier weak unset",
+        ),
+        (
+            "/config",
+            "set a key of config.yml: /config limits.max_attempts=3",
+        ),
+        (
+            "/theme",
+            "the themes, to wear one in every client; /theme <name> wears it",
         ),
     ];
     COMMANDS.iter().chain(LOCAL.iter())

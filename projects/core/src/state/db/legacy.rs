@@ -575,16 +575,31 @@ mod tests {
              ALTER TABLE threads DROP COLUMN owner;
              ALTER TABLE threads DROP COLUMN unread;
              ALTER TABLE threads DROP COLUMN pulls_scanned;
+             DROP TABLE graph_branch_touched;
+             DROP TABLE graph_branches;
              DROP TABLE thread_worktrees;
              ALTER TABLE tasks DROP COLUMN retries;
              ALTER TABLE tasks DROP COLUMN retried_at;
+             ALTER TABLE messages DROP COLUMN sources_json;
+             ALTER TABLE pending_messages DROP COLUMN from_user;
              DROP TABLE thread_pulls;
              DROP TABLE agent_models;
              ALTER TABLE tasks DROP COLUMN tier;
              ALTER TABLE tasks DROP COLUMN effort;
+             ALTER TABLE tasks DROP COLUMN isolated;
+             ALTER TABLE tasks DROP COLUMN branch;
+             ALTER TABLE tasks DROP COLUMN worktree;
+             ALTER TABLE tasks DROP COLUMN merge;
+             ALTER TABLE tasks DROP COLUMN merge_note;
+             ALTER TABLE tasks DROP COLUMN queued_at;
+             ALTER TABLE tasks DROP COLUMN queue_step;
+             ALTER TABLE tasks DROP COLUMN sync_attempts;
+             ALTER TABLE tasks DROP COLUMN gate_attempts;
+             ALTER TABLE tasks DROP COLUMN queue_gate;
              ALTER TABLE threads DROP COLUMN mode;
              ALTER TABLE threads DROP COLUMN model;
              ALTER TABLE threads DROP COLUMN effort;
+             ALTER TABLE threads DROP COLUMN cleared_at;
              DELETE FROM _sqlx_migrations WHERE version >= 12;
              UPDATE _sqlx_migrations SET checksum = X'00' WHERE version = 2;
              INSERT INTO _sqlx_migrations (version, description, success, checksum,
@@ -668,18 +683,33 @@ mod tests {
              ALTER TABLE threads DROP COLUMN owner;
              ALTER TABLE threads DROP COLUMN unread;
              ALTER TABLE threads DROP COLUMN pulls_scanned;
+             DROP TABLE graph_branch_touched;
+             DROP TABLE graph_branches;
              DROP TABLE thread_worktrees;
              ALTER TABLE tasks DROP COLUMN retries;
              ALTER TABLE tasks DROP COLUMN retried_at;
+             ALTER TABLE messages DROP COLUMN sources_json;
+             ALTER TABLE pending_messages DROP COLUMN from_user;
              DROP TABLE thread_pulls;
              ALTER TABLE goals DROP COLUMN round_fingerprint;
              ALTER TABLE goals DROP COLUMN same_rounds;
              DROP TABLE agent_models;
              ALTER TABLE tasks DROP COLUMN tier;
              ALTER TABLE tasks DROP COLUMN effort;
+             ALTER TABLE tasks DROP COLUMN isolated;
+             ALTER TABLE tasks DROP COLUMN branch;
+             ALTER TABLE tasks DROP COLUMN worktree;
+             ALTER TABLE tasks DROP COLUMN merge;
+             ALTER TABLE tasks DROP COLUMN merge_note;
+             ALTER TABLE tasks DROP COLUMN queued_at;
+             ALTER TABLE tasks DROP COLUMN queue_step;
+             ALTER TABLE tasks DROP COLUMN sync_attempts;
+             ALTER TABLE tasks DROP COLUMN gate_attempts;
+             ALTER TABLE tasks DROP COLUMN queue_gate;
              ALTER TABLE threads DROP COLUMN mode;
              ALTER TABLE threads DROP COLUMN model;
              ALTER TABLE threads DROP COLUMN effort;
+             ALTER TABLE threads DROP COLUMN cleared_at;
              DELETE FROM _sqlx_migrations WHERE version >= 13;
              UPDATE _sqlx_migrations SET checksum = X'00' WHERE version IN (2, 7);",
         )
@@ -776,7 +806,7 @@ mod tests {
         let left: i64 = sqlx::query_scalar(
             "SELECT (SELECT count(*) FROM _sqlx_migrations
                      WHERE version >= 17
-                       AND description NOT IN ('thread folders', 'agent phases', 'agent efforts', 'projects', 'thread approvals', 'item usage', 'usage cost', 'project env', 'thread files', 'schedules', 'schedule model', 'thread auto title', 'turn failure', 'turn waits', 'changes', 'result stubs', 'shaped results', 'episodes', 'project graph', 'plan graph', 'teams', 'pinned messages', 'drop project graph', 'chat mode', 'thread owner', 'skill changes', 'query indexes', 'thread unread', 'thread pulls', 'subagent models', 'goal stall', 'goal evaluator', 'goal verdicts', 'team no budget', 'team flow', 'team wind down', 'team resume', 'thread worktrees', 'chat model', 'task retries', 'source plans'))
+                       AND description NOT IN ('thread folders', 'agent phases', 'agent efforts', 'projects', 'thread approvals', 'item usage', 'usage cost', 'project env', 'thread files', 'schedules', 'schedule model', 'thread auto title', 'turn failure', 'turn waits', 'changes', 'result stubs', 'shaped results', 'episodes', 'project graph', 'plan graph', 'teams', 'pinned messages', 'drop project graph', 'chat mode', 'thread owner', 'skill changes', 'query indexes', 'thread unread', 'thread pulls', 'subagent models', 'goal stall', 'goal evaluator', 'goal verdicts', 'team no budget', 'team flow', 'team wind down', 'team resume', 'thread worktrees', 'chat model', 'task retries', 'source plans', 'source plans by writer', 'agent cleared', 'sent sources', 'graph branches', 'task branches', 'pull urls', 'job names', 'team queue'))
                   + (SELECT count(*) FROM sqlite_master
                      WHERE name IN ('codex_sessions', 'message_attachments'))
                   + (SELECT count(*) FROM pragma_table_info('pending_messages')

@@ -282,16 +282,27 @@ fn agent_item(
             .text_color(muted)
             .child(card.title.clone().unwrap_or_else(|| "A sound".to_owned()))
             .into_any_element(),
-        Item::Image { card: picture, .. } => div()
-            .meta()
-            .text_color(muted)
-            .child(
-                picture
-                    .title
-                    .clone()
-                    .unwrap_or_else(|| "A picture".to_owned()),
-            )
-            .into_any_element(),
+        // A picture reads as its title, selectable; its copy button takes the caption too.
+        Item::Image { card: picture, .. } => {
+            let words = picture.text();
+            let title = picture.title.as_deref().unwrap_or("A picture");
+            div()
+                .group(group.clone())
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .meta()
+                .text_color(muted)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(selectable(key("picture").to_string(), title)),
+                )
+                .when(!words.is_empty(), |row| row.child(copy(&words, cx)))
+                .into_any_element()
+        }
         Item::Notice(text) | Item::Summary(text) => {
             notice(&key("notice"), div().meta().text_color(muted), text, cx).into_any_element()
         }
@@ -468,13 +479,28 @@ impl Workspace {
         );
     }
 
-    /// Takes one finished subagent off the list, or every finished one, for as long as the
-    /// chat is open here; one an approval waits on stays. Its thread stays in the core.
+    /// Takes one finished subagent off the list, or every finished one; one an approval
+    /// waits on stays. The core keeps it away until it works again, after a restart too.
     pub fn clear_agents(&mut self, only: Option<&str>, cx: &mut Context<Self>) {
-        let Some(chat) = self.shown.clone().and_then(|id| self.chats.get_mut(&id)) else {
+        let Some(chat_id) = self.shown.clone() else {
+            return;
+        };
+        let Some(chat) = self.chats.get_mut(&chat_id) else {
             return;
         };
         let gone = chat.clear_agents(only);
+        if !gone.is_empty() {
+            let (thread_id, agents) = (chat_id.clone(), gone.clone());
+            self.core.call(
+                cx,
+                move |client| async move { client.threads().clear_agents(&thread_id, agents).await },
+                |ws, result, cx| {
+                    if let Err(error) = result {
+                        ws.fail(error, cx);
+                    }
+                },
+            );
+        }
         // The chat of an agent just put away has nothing left to show.
         if let Some(Modal::AgentChat { agent, .. }) = &self.modal
             && gone.contains(agent)

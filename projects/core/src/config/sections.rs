@@ -163,6 +163,15 @@ pub struct Limits {
     /// stub would save little.
     #[serde(default = "default_stub_min_tokens")]
     pub stub_min_tokens: u64,
+    /// Whether, when the user sends a message, the outputs of tool calls from earlier
+    /// turns go to the model as stubs, whatever their size or the cache. The chat still
+    /// shows them whole, and the full text stays stored.
+    #[serde(default)]
+    pub drop_old_outputs: bool,
+    /// Turns, the one the message starts included, whose outputs `drop_old_outputs` keeps
+    /// whole.
+    #[serde(default = "default_drop_keep_turns")]
+    pub drop_keep_turns: u32,
     /// Whether a compaction summarizes only the older part of the context and keeps the
     /// newest messages word for word, so the step in hand is not retold from a summary.
     #[serde(default = "yes")]
@@ -180,8 +189,7 @@ pub struct Limits {
     #[serde(default = "default_auto_compact_percent")]
     pub auto_compact_percent: u64,
     /// Whether the context is also compacted between turns once it passes 60% of the input
-    /// limit, so the summary is written in the pause and not in the middle of a turn. Off
-    /// until the evals show the cached share and the wall time do not get worse.
+    /// limit, so the summary is written in the pause and not in the middle of a turn.
     #[serde(default = "yes")]
     pub compact_early: bool,
     /// Whether the output of a command whose program is known (cargo, pytest, npm, git
@@ -199,35 +207,31 @@ pub struct Limits {
     #[serde(default = "yes")]
     pub project_graph: bool,
     /// Whether the core writes down what ended a problem in a saved project (a repeated
-    /// error that then passed, a verification that passed) for the `recall` tool. Off
-    /// until the evals show recalled notes help.
+    /// error that then passed, a verification that passed) for the `recall` tool.
     #[serde(default = "yes")]
     pub episodes: bool,
     /// Whether a call that ends a repeated failure asks the model for a one-line lesson
     /// at the end of its answer, stored with the episode.
     #[serde(default = "yes")]
     pub episode_lesson: bool,
+    /// Whether the agent is asked, once per skill and chat, to propose a fix to a skill
+    /// in use when the user corrected it, stated a rule, or the same error came back.
+    #[serde(default = "yes")]
+    pub skill_nudges: bool,
     /// The kill switch of teams. On, a chat in TEAM mode gets the plan form of `tasks`
     /// (tasks that depend on each other, and `run`, which has the core start the team).
     /// Off, TEAM mode has the board like any other mode and no team runs.
     #[serde(default = "yes")]
     pub plan_graph: bool,
-    /// Whether a team member gets its own prompt, tool set, task card and a one-line
-    /// hand-in, instead of today's subagent prompt. Off until the evals show it helps.
-    #[serde(default)]
-    pub task_packets: bool,
-    /// Whether each writing member works in its own git worktree and branch. Off until
-    /// the evals show the pass rate does not fall.
-    #[serde(default)]
-    pub member_worktrees: bool,
-    /// Whether members of a team may message each other (`message`, and `task` for
-    /// them). Off until the evals show it helps.
-    #[serde(default)]
-    pub peer_messages: bool,
-    /// Whether a task may name a procedure that hands its steps out one at a time. Off
-    /// until the evals show it helps.
-    #[serde(default)]
-    pub procedures: bool,
+    /// Older configs had switches for team parts that were never built; read and dropped.
+    #[serde(default, skip_serializing)]
+    task_packets: Option<bool>,
+    #[serde(default, skip_serializing)]
+    member_worktrees: Option<bool>,
+    #[serde(default, skip_serializing)]
+    peer_messages: Option<bool>,
+    #[serde(default, skip_serializing)]
+    procedures: Option<bool>,
     /// Members of one team that work at once; never above `max_agents_at_work`.
     #[serde(default = "default_team_at_once")]
     pub team_at_once: usize,
@@ -295,6 +299,8 @@ impl Default for Limits {
             stub_results: true,
             stub_keep_steps: default_stub_keep_steps(),
             stub_min_tokens: default_stub_min_tokens(),
+            drop_old_outputs: false,
+            drop_keep_turns: default_drop_keep_turns(),
             compact_tail: true,
             compact_tail_tokens: default_compact_tail_tokens(),
             auto_compact: true,
@@ -305,11 +311,12 @@ impl Default for Limits {
             project_graph: true,
             episodes: true,
             episode_lesson: true,
+            skill_nudges: true,
             plan_graph: true,
-            task_packets: false,
-            member_worktrees: false,
-            peer_messages: false,
-            procedures: false,
+            task_packets: None,
+            member_worktrees: None,
+            peer_messages: None,
+            procedures: None,
             team_at_once: default_team_at_once(),
             team_max_steps: None,
             team_max_tokens: None,
@@ -328,6 +335,12 @@ impl Limits {
     pub fn team_members_at_once(&self) -> usize {
         self.team_at_once.min(self.max_agents_at_work)
     }
+
+    /// Whether a context is loaded with the stubs the thread holds: either switch that
+    /// makes them puts them in what the model is sent.
+    pub fn sends_stubs(&self) -> bool {
+        self.stub_results || self.drop_old_outputs
+    }
 }
 
 fn default_max_agents_at_work() -> usize {
@@ -336,16 +349,8 @@ fn default_max_agents_at_work() -> usize {
 
 /// Long enough for a reasoning model's pauses, short enough not to hang a turn.
 pub const DEFAULT_MODEL_TIMEOUT_SECONDS: u32 = 120;
-/// The floor and the ceiling a model call's quiet can be set to.
-pub const MIN_MODEL_TIMEOUT_SECONDS: u32 = 5;
-pub const MAX_MODEL_TIMEOUT_SECONDS: u32 = 3600;
-/// One try is a valid choice: the user asked for no retries.
-pub const MIN_ATTEMPTS: u32 = 1;
-pub const MAX_ATTEMPTS: u32 = 20;
-/// Long enough for a router or Wi-Fi to come back; one hour at most, so a turn ends.
+/// Long enough for a router or Wi-Fi to come back.
 pub const DEFAULT_RETRY_UNREACHABLE_SECONDS: u32 = 300;
-pub const MIN_RETRY_UNREACHABLE_SECONDS: u32 = 10;
-pub const MAX_RETRY_UNREACHABLE_SECONDS: u32 = 3600;
 
 fn default_model_timeout_seconds() -> u32 {
     DEFAULT_MODEL_TIMEOUT_SECONDS
@@ -359,20 +364,11 @@ fn default_retry_unreachable_seconds() -> u32 {
     DEFAULT_RETRY_UNREACHABLE_SECONDS
 }
 
-/// An hour: a restart in the middle of work resumes it, a chat left for the day asks.
-pub const DEFAULT_RESUME_WITHIN_SECONDS: u32 = 3600;
-/// A minute at least, so a quick restart never asks; a week at most.
-pub const MIN_RESUME_WITHIN_SECONDS: u32 = 60;
-pub const MAX_RESUME_WITHIN_SECONDS: u32 = 7 * 24 * 3600;
+pub use dusk_protocol::config::bounds::DEFAULT_RESUME_WITHIN_SECONDS;
 
 fn default_resume_within_seconds() -> u32 {
     DEFAULT_RESUME_WITHIN_SECONDS
 }
-
-/// Two of the same error is normal; the ladder starts later, and stops before a turn
-/// burns itself out.
-pub const MIN_FAILURE_RUNG: u32 = 2;
-pub const MAX_FAILURE_RUNG: u32 = 50;
 
 fn default_failure_note_at() -> u32 {
     3
@@ -414,19 +410,11 @@ fn default_no_progress_replan_at() -> u32 {
     30
 }
 
-/// Steps in a row with nothing new have to span a few at least, and stay well short of a
-/// turn that burns itself out.
-pub const MIN_NO_PROGRESS_STEPS: u32 = 3;
-pub const MAX_NO_PROGRESS_STEPS: u32 = 500;
-
 /// A judge per stall candidate, the look after a redirect waiting longer each time:
 /// three reach far into a turn.
 fn default_loop_judge_calls() -> u32 {
     3
 }
-
-pub const MIN_LOOP_JUDGE_CALLS: u32 = 1;
-pub const MAX_LOOP_JUDGE_CALLS: u32 = 10;
 
 /// Gemini CLI's count: ten times one piece of text within a few hundred characters is
 /// no longer prose.
@@ -434,21 +422,10 @@ fn default_text_loop_repeats() -> u32 {
     10
 }
 
-/// Fewer and a refrain or a list in prose would be cut.
-pub const MIN_TEXT_LOOP_REPEATS: u32 = 5;
-pub const MAX_TEXT_LOOP_REPEATS: u32 = 100;
-
 /// One round that changed nothing can be a look around; three is a goal going nowhere.
 fn default_goal_stall_rounds() -> u32 {
     3
 }
-
-/// Two steps at least, so the result the model is reading is never put away under it.
-pub const MIN_STUB_KEEP_STEPS: u32 = 2;
-pub const MAX_STUB_KEEP_STEPS: u32 = 50;
-/// Below 50 tokens a stub is about as long as the result.
-pub const MIN_STUB_MIN_TOKENS: u64 = 50;
-pub const MAX_STUB_MIN_TOKENS: u64 = 4000;
 
 fn default_stub_keep_steps() -> u32 {
     8
@@ -458,7 +435,10 @@ fn default_stub_min_tokens() -> u64 {
     200
 }
 
-/// Below 2,000 tokens a tail holds about one step; above 64,000 it is most of a window.
+fn default_drop_keep_turns() -> u32 {
+    dusk_protocol::config::bounds::DEFAULT_DROP_KEEP_TURNS
+}
+
 fn default_auto_compact_percent() -> u64 {
     AUTO_COMPACT_PERCENT
 }
@@ -475,26 +455,12 @@ pub fn clamp_auto_compact_percent(percent: u64) -> u64 {
     percent.clamp(MIN_AUTO_COMPACT_PERCENT, MAX_AUTO_COMPACT_PERCENT)
 }
 
-pub const MIN_COMPACT_TAIL_TOKENS: u64 = 2_000;
-pub const MAX_COMPACT_TAIL_TOKENS: u64 = 64_000;
-
 fn default_compact_tail_tokens() -> u64 {
     16_000
 }
 
-/// Members of a team at work at once. The floor keeps a plan able to finish one task.
-pub const MIN_TEAM_AT_ONCE: usize = 1;
-pub const MAX_TEAM_AT_ONCE: usize = 8;
-/// A gate is a check such as a build and its tests; the top is a command's own longest.
-pub const MIN_TEAM_GATE_SECONDS: u64 = 10;
-pub const MAX_TEAM_GATE_SECONDS: u64 = 600;
-pub const MIN_TEAM_MAX_GATE_RUNS: u32 = 1;
-pub const MAX_TEAM_MAX_GATE_RUNS: u32 = 1_000;
-pub const MIN_TEAM_WRAP_SECONDS: u64 = 10;
-pub const MAX_TEAM_WRAP_SECONDS: u64 = 1_800;
-
 fn default_team_at_once() -> usize {
-    3
+    dusk_protocol::config::bounds::DEFAULT_TEAM_AT_ONCE as usize
 }
 
 fn default_team_gate_seconds() -> u64 {
@@ -642,26 +608,33 @@ pub struct Traces {
 }
 
 /// How the client looks and behaves on screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Appearance {
     /// Minutes with no input and no work before the idle screen plays; 0 never.
     #[serde(default = "default_idle_screen_minutes")]
     pub idle_screen_minutes: u32,
+    /// The id of the theme every client wears, from `dusk_protocol::theme`. An unknown
+    /// one is kept as written and shown as the default, so a newer build's choice
+    /// survives an older one.
+    #[serde(default = "default_theme")]
+    pub theme: String,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
             idle_screen_minutes: default_idle_screen_minutes(),
+            theme: default_theme(),
         }
     }
 }
 
-impl Appearance {
-    /// A day is past any idle a user would wait for.
-    pub const MAX_IDLE_SCREEN_MINUTES: u32 = 24 * 60;
+fn default_theme() -> String {
+    dusk_protocol::theme::DEFAULT.to_owned()
+}
 
+impl Appearance {
     pub(super) fn is_default(&self) -> bool {
         *self == Self::default()
     }

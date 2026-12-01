@@ -12,19 +12,42 @@ use crate::config::{
 pub enum SettingsRequest {
     /// Answers with the input limit it gives.
     ContextPolicy(ContextPolicy),
+    /// Brought within `config::bounds`, as every number below.
     MaxAgentsAtWork(usize),
-    /// Answers with the minutes saved, after the config's bounds.
+    /// Answers with the minutes saved, after the bounds.
     IdleScreenMinutes(u32),
-    /// Answers with the seconds saved, after the config's bounds.
+    /// Answers with the seconds saved, after the bounds.
     ModelTimeout(u32),
-    /// Answers with the tries saved, after the config's bounds.
+    /// Answers with the tries saved, after the bounds.
     MaxAttempts(u32),
     /// The share of the input limit, in percent, at which a chat's context is compacted.
     /// Answers with the percent saved, after the bounds of 60 to 80.
     AutoCompactPercent(u64),
     MemoryChars(usize),
-    /// Answers with the characters saved, after the config's bounds.
+    /// Answers with the characters saved, after the bounds.
     WorkHistoryChars(usize),
+    /// Members of one team at work at once. Answers with the number saved, after the bounds.
+    TeamAtOnce(u32),
+    /// Seconds within which a turn a restart cut off goes on by itself. Answers with the
+    /// seconds saved, after the bounds.
+    ResumeWithinSeconds(u32),
+    /// Turns whose tool outputs stay whole while old ones are dropped
+    /// (`limits.drop_keep_turns`). Answers with the number saved, after the bounds.
+    DropKeepTurns(u32),
+    /// The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers
+    /// stay as `config.yml` has them. Used from the next start.
+    TracesEndpoint(Option<String>),
+    /// Deletes the log files. Answers with the bytes freed.
+    ClearLogs,
+    /// Removes these keys of `config.yml`, each a `SettingRow` key, so each takes its
+    /// default again. Providers, secrets and memory are kept.
+    Reset(Vec<String>),
+    /// Sets one key of `config.yml`, as a dotted path, to a value written as in the file.
+    /// Refused unless the file still loads with it. Answers with the value saved.
+    Config {
+        key: String,
+        value: String,
+    },
     Switch {
         switch: Switch,
         on: bool,
@@ -71,6 +94,12 @@ pub enum SettingsRequest {
     ProviderEnabled {
         name: String,
         enabled: bool,
+    },
+    /// The titles of the chats whose own model runs on a provider, for a client to warn
+    /// before it removes or switches the provider off: they move to the last chosen model.
+    /// Answers with `Response::Names`.
+    ProviderChats {
+        name: String,
     },
     /// Hides models of a saved provider from the model menus, or shows them again. A
     /// hidden model stays usable where it is already chosen.
@@ -131,6 +160,34 @@ pub enum Switch {
     SoundNotifications,
     /// Whether the core compacts a chat's context on its own as it fills up.
     AutoCompact,
+    /// Whether a turn whose provider cannot serve it now waits and goes on by itself.
+    WaitForProvider,
+    /// Whether the files a command changes are recorded.
+    RecordChanges,
+    /// Whether the agent is asked to propose a fix to a skill the user corrected it on.
+    SkillNudges,
+    /// Whether teams run at all.
+    Teams,
+    /// Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.
+    RecordReasoning,
+    /// One of the switches that keep a chat's context small.
+    Saver(Saver),
+}
+
+/// A switch that keeps the context a chat sends small, each a key of `limits`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Saver {
+    /// `drop_old_outputs`: earlier turns' tool outputs go as stubs once the user writes.
+    DropOldOutputs,
+    /// `stub_results`: old long results go as stubs when that pays for the cache.
+    StubResults,
+    /// `shape_output`: known commands' output is sent without passing tests and progress.
+    ShapeOutput,
+    /// `compact_early`: compacts between turns past 60% of the input limit.
+    CompactEarly,
+    /// `stable_prefix`: tool descriptions stay fixed until the next compaction.
+    StablePrefix,
 }
 
 /// Which provider a check asks: one typed in a form and not saved yet, or a saved one.

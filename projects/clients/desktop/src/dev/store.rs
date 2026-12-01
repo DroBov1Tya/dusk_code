@@ -499,6 +499,7 @@ fn packs() -> Vec<SkillPack> {
                 ],
                 usize::MAX,
             ),
+            official: true,
         },
         SkillPack {
             name: "duskcode-engineering".into(),
@@ -514,6 +515,7 @@ fn packs() -> Vec<SkillPack> {
                 ],
                 1,
             ),
+            official: true,
         },
         SkillPack {
             name: "team-notes".into(),
@@ -522,6 +524,7 @@ fn packs() -> Vec<SkillPack> {
             builtin: false,
             enabled: false,
             skills: skills(&["team-notes/standup", "team-notes/retro"], usize::MAX),
+            official: false,
         },
     ]
 }

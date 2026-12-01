@@ -2,22 +2,35 @@
 //! of each action lives in the file of its area:
 //!
 //! - `thread`: the thread on screen, its turns, agents and access mode;
-//! - `work`: what a thread works on: plan, changes, sources, jobs;
+//! - `work`: what a thread works on: plan, sources, jobs;
 //! - `settings`: providers, plugins and the values of the settings panel;
+//! - `settings_pages`: what the later settings pages ask: web access, secrets, sources;
+//! - `providers`: one provider's check, new key and hidden models, and the connect form's check;
 //! - `store`: the Workshop's list of the plugin store, installs and removals;
 //! - `files`: the files the app edits in place: @me, snippets, skills, agents, MCP servers;
 //! - `panels`: commands answered in a panel, and the update window;
-//! - `browser`: pages opened in the system's browser.
+//! - `browser`: pages opened in the system's browser;
+//! - `projects`, `git`, `browse`, `contents`: projects, git on the diff, the files panel
+//!   and a store listing's files.
 
+mod browse;
 mod browser;
+mod chats;
+mod contents;
 mod files;
+mod git;
 mod panels;
+mod projects;
+mod providers;
 mod settings;
+mod settings_pages;
 mod store;
 mod thread;
 mod work;
 
 pub use panels::set_update_note;
+pub use projects::here;
+pub use settings_pages::load_wanted;
 
 use anyhow::Result;
 use dusk_core::client::Client;
@@ -80,11 +93,12 @@ pub async fn apply(
             name,
             base_url,
             api_key,
-        } => settings::connect(client, app, open, terminal, kind, name, base_url, api_key).await?,
+        } => providers::connect(client, app, open, terminal, kind, name, base_url, api_key).await?,
         Action::SetContextPolicy(policy) => settings::set_context_policy(client, app, policy).await,
         Action::SetAgentLimit(limit) => settings::set_agent_limit(client, app, limit).await,
         Action::Schedule(action) => super::schedules::apply(client, app, action).await,
         Action::Disconnect(name) => settings::disconnect(client, app, open, terminal, name).await?,
+        Action::Provider(ask) => providers::apply(client, app, terminal, ask).await?,
         Action::ProviderEnabled(name, on) => {
             settings::provider_enabled(client, app, open, terminal, name, on).await?
         }
@@ -100,14 +114,30 @@ pub async fn apply(
         Action::RetryTasks(ids) => work::retry_tasks(client, app, ids).await,
         Action::SetTeamAtOnce(at_once) => work::set_team_at_once(client, app, at_once).await,
         Action::Overview => work::overview(client, app).await,
-        Action::Diff => work::diff(client, app).await,
-        Action::ChangedFiles => work::changed_files(client, app).await,
+        Action::Project(action) => projects::apply(client, app, open, action).await,
+        Action::Git(action) => git::apply(client, app, action).await,
+        Action::Files(action) => browse::apply(client, app, action).await,
+        Action::Contents(path) => contents::apply(client, app, path).await,
         Action::SavePlan(text) => work::save_plan(client, app, text).await,
         Action::Access(name) => thread::access(client, app, name).await,
         Action::Tier(ask) => settings::tier(client, app, ask).await,
         Action::Pin(ask) => thread::pin(client, app, ask).await,
+        Action::ClearAgents(agents) => thread::clear_agents(client, app, agents).await,
         Action::SetBranchPrefix(prefix) => settings::set_branch_prefix(client, app, prefix).await,
         Action::SetIdleMinutes(minutes) => settings::set_idle_minutes(client, app, minutes).await,
+        Action::SetTheme(id) => settings::set_theme(client, app, id).await,
+        Action::SetDefaultTeamAtOnce(at_once) => {
+            settings::set_team_at_once(client, app, at_once).await
+        }
+        Action::SetResumeMinutes(minutes) => {
+            settings::set_resume_minutes(client, app, minutes).await
+        }
+        Action::SetDropKeepTurns(turns) => settings::set_drop_keep_turns(client, app, turns).await,
+        Action::SetTraces(endpoint) => settings::set_traces(client, app, endpoint).await,
+        Action::ResetSettings(keys) => settings::reset(client, app, open, keys).await,
+        Action::SetConfig { key, value } => {
+            settings::set_config(client, app, open, key, value).await
+        }
         Action::SetModelTimeout(seconds) => settings::set_model_timeout(client, app, seconds).await,
         Action::SetMaxAttempts(attempts) => settings::set_max_attempts(client, app, attempts).await,
         Action::SetAutoCompactPercent(percent) => {
@@ -156,9 +186,14 @@ pub async fn apply(
         Action::StopAgent(thread_id) => thread::stop_agent(client, app, thread_id).await,
         Action::OpenThread(thread_id) if app.thread_id.as_deref() == Some(&thread_id) => {}
         Action::OpenThread(thread_id) => thread::open_thread(client, app, open, thread_id).await,
+        // The tabs took it before.
+        Action::OpenInTab(_) => {}
         Action::Preview(thread_id) => preview(client, app, thread_id).await,
         Action::OpenAgent(thread_id) => thread::open_agent(client, app, thread_id).await,
         Action::Copy(text) => copy(app, text),
+        Action::Settings(ask) => settings_pages::apply(client, app, open, ask).await,
+        Action::Chats(action) => chats::apply(client, app, open, action).await,
+        Action::Work(action) => work::apply(client, app, action).await,
     }
     Ok(Flow::Go)
 }

@@ -14,7 +14,7 @@ use dusk_protocol::{
 };
 use tracing::warn;
 
-use super::{allow, critic, dispatch, events, gate, lead_lines};
+use super::{allow, branch, critic, delivery, dispatch, events, gate, lead_lines};
 use crate::{
     runtime::{Launcher, agent::Input},
     state::{
@@ -73,8 +73,11 @@ async fn end_for(
     for task in &returned {
         events::task(launcher, lead, task).await;
     }
+    let mut kept = branch::wind_down(launcher, lead).await;
+    // The team branch is offered to the user once, with where its work is.
+    kept.push_str(&delivery::offer(launcher, lead).await);
     events::team(launcher, lead, now, true).await;
-    tell(launcher, &run, why, kind, now).await;
+    tell(launcher, &run, why, kind, &kept, now).await;
     Ok(returned)
 }
 
@@ -237,6 +240,7 @@ async fn tell(
     run: &TeamRun,
     why: TeamEnd,
     kind: Option<ProviderErrorKind>,
+    kept: &str,
     now: i64,
 ) {
     let lead = &run.thread_id;
@@ -277,7 +281,7 @@ async fn tell(
     let critic = critic::end_words(&plan, run);
     let line = format!(
         "Team ended: {reason}. {done} of {} tasks{skipped}; {} steps, {} tokens, {} min.{left}\
-         {critic}",
+         {kept}{critic}",
         work.len(),
         team.used.steps,
         tokens(team.used.tokens),

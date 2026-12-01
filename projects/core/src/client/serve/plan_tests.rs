@@ -13,8 +13,8 @@ use crate::{
 use dusk_protocol::{
     client::{Request, ThreadRequest, WorkRequest},
     thread::{
-        GoalCheck, PLAN_PAGE_DONE, PlanPage, Task, TaskStatus, Team, TeamEnd, TeamStatus,
-        ThreadEvent, WaitsOn,
+        GoalCheck, PLAN_PAGE_DONE, PlanPage, TaskStatus, Team, TeamEnd, TeamStatus, ThreadEvent,
+        WaitsOn,
     },
 };
 use tokio::sync::mpsc;
@@ -108,6 +108,7 @@ impl Rig {
             owner: member,
             at_once: 8,
             model: Some("model-a"),
+            isolated: false,
             now: NOW,
         };
         state.claim_task("lead", task, claim).await.unwrap();
@@ -258,6 +259,7 @@ async fn what_a_task_waits_for_is_shown() {
         owner: "m1",
         at_once: 8,
         model: None,
+        isolated: false,
         now: NOW,
     };
     rig.state()
@@ -402,6 +404,7 @@ async fn a_user_confirms_only_a_task_in_review_that_waits_for_the_user() {
         owner: "m1",
         at_once: 8,
         model: None,
+        isolated: false,
         now: NOW,
     };
     rig.state()
@@ -451,10 +454,7 @@ async fn a_user_confirms_only_a_task_in_review_that_waits_for_the_user() {
     let heard = drained(&mut events);
     assert!(matches!(
         heard.as_slice(),
-        [ThreadEvent::TaskChanged(Task {
-            status: TaskStatus::Done,
-            ..
-        })]
+        [ThreadEvent::TaskChanged(task)] if task.status == TaskStatus::Done
     ));
     let again = rig.ask(confirm(&ids[4])).await.unwrap_err();
     assert!(again.contains("it cannot become done"), "{again}");
@@ -543,14 +543,8 @@ async fn the_user_retries_only_a_failed_task_of_the_chat() {
     let heard = drained(&mut events);
     assert!(matches!(
         heard.as_slice(),
-        [
-            ThreadEvent::TaskChanged(Task {
-                status: TaskStatus::Open,
-                retries: 1,
-                ..
-            }),
-            ..
-        ]
+        [ThreadEvent::TaskChanged(task), ..]
+            if task.status == TaskStatus::Open && task.retries == 1
     ));
     let other = rig.state().plan_task("other", &theirs[0]).await.unwrap();
     assert_eq!(other.retries, 0);
@@ -611,6 +605,7 @@ async fn stopping_a_team_ends_it_and_gives_its_work_back() {
         owner: "m0",
         at_once: 8,
         model: None,
+        isolated: false,
         now: NOW,
     };
     rig.state()

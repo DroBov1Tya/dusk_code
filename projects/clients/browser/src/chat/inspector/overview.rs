@@ -8,9 +8,10 @@ use crate::{
     state::state,
     ui::{Icon, IconName, compact, confirm, run, sleep, tone_text},
 };
+use dusk_protocol::config::bounds::MIN_TEAM_AT_ONCE;
 use dusk_protocol::thread::{
-    ContextReport, EVENTS_PAGE, LogEntry, LogKind, MAX_TEAM_AT_ONCE, OVERVIEW_LOG, Overview,
-    PlanCounts, Task, Team, ThreadTokens, plural,
+    ContextReport, DeliveryState, EVENTS_PAGE, LogEntry, LogKind, MAX_TEAM_AT_ONCE, OVERVIEW_LOG,
+    Overview, PlanCounts, QueueStep, Task, Team, TeamDelivery, ThreadTokens, Tone, plural,
 };
 use leptos::prelude::*;
 
@@ -128,6 +129,9 @@ pub fn OverviewTab(id: String, wide: RwSignal<bool>) -> impl IntoView {
                         {progress(a.plan, a.team.as_ref(), id.get_value(), form)}
                         {a.team.as_ref().and_then(|team| {
                             tasks.with(|tasks| members(team, tasks, id.get_value()))
+                        })}
+                        {a.team.as_ref().and_then(|team| {
+                            tasks.with(|tasks| merge_queue(team, tasks, id.get_value()))
                         })}
                         {usage.get().and_then(|usage| tokens(usage, a.plan))}
                         <section class="ov-sec">
@@ -256,7 +260,11 @@ fn TeamControls(thread: String, at_once: u32, form: AtOnceForm) -> impl IntoView
         );
     };
     let step = move |by: i32| {
-        asked.update(|n| *n = n.saturating_add_signed(by).clamp(1, MAX_TEAM_AT_ONCE));
+        asked.update(|n| {
+            *n = n
+                .saturating_add_signed(by)
+                .clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE)
+        });
         error.set(None);
     };
     let form = move || {
@@ -265,7 +273,7 @@ fn TeamControls(thread: String, at_once: u32, form: AtOnceForm) -> impl IntoView
                 <div class="ov-at-once">
                     <span class="muted">"Members at once"</span>
                     <button class="ghost" aria-label="Fewer"
-                        prop:disabled=move || asked.get() <= 1
+                        prop:disabled=move || asked.get() <= MIN_TEAM_AT_ONCE
                         on:click=move |_| step(-1)>"\u{2212}"</button>
                     <b>{move || asked.get()}</b>
                     <button class="ghost" aria-label="More"
@@ -326,6 +334,88 @@ fn members(team: &Team, tasks: &[Task], parent: String) -> Option<AnyView> {
     Some(
         view! { <section class="ov-sec"><Head title="Members" aside=aside />{rows}</section> }
             .into_any(),
+    )
+}
+
+/// The team branch isolated tasks land on: its merge queue in order, and once the team
+/// is over the one question whether to merge it into the user's branch.
+fn merge_queue(team: &Team, tasks: &[Task], thread: String) -> Option<AnyView> {
+    let branch = team.branch.as_ref()?;
+    let title_of = |id: &str| {
+        tasks
+            .iter()
+            .find(|task| task.task_id == id)
+            .map_or_else(|| id.to_owned(), Task::title)
+    };
+    let rows = branch
+        .queue
+        .iter()
+        .map(|entry| {
+            let class = tone_text(match entry.step {
+                QueueStep::Held | QueueStep::Resolving => Tone::Warning,
+                QueueStep::Waiting => Tone::Neutral,
+                _ => Tone::Info,
+            });
+            let place = branch
+                .position(&entry.task_id)
+                .map_or_else(String::new, |place| format!("{place}. "));
+            view! {
+                <p class="ov-queue">
+                    <span class="cut">{format!("{place}{}", title_of(&entry.task_id))}</span>
+                    <span class=class>{entry.step.word()}</span>
+                </p>
+            }
+        })
+        .collect_view();
+    let delivery = branch.delivery.as_ref().map(|delivery| {
+        let tasks_line = delivery
+            .tasks
+            .iter()
+            .map(|id| title_of(id))
+            .collect::<Vec<_>>()
+            .join(" \u{00B7} ");
+        let head = match delivery.state {
+            DeliveryState::PendingApproval => TeamDelivery::question(branch),
+            DeliveryState::Delivered => format!("Merged into {}", branch.into),
+            DeliveryState::Kept => format!("Kept as {}", branch.name),
+        };
+        let pending = delivery.state == DeliveryState::PendingApproval;
+        let thread = StoredValue::new(thread.clone());
+        let answer = move |approve: bool| {
+            let id = thread.get_value();
+            run(
+                async move { api::deliver_team(&id, approve).await },
+                |()| {},
+            );
+        };
+        view! {
+            <div class="ov-delivery">
+                <p><b>{head}</b></p>
+                <p class="muted small">{delivery.summary()}</p>
+                <p class="small cut">{tasks_line}</p>
+                {(!delivery.note.is_empty()).then(|| {
+                    view! { <p class="muted small">{delivery.note.clone()}</p> }
+                })}
+                {pending.then(|| view! {
+                    <div class="ov-actions">
+                        <button class="ghost" on:click=move |_| answer(false)>"Keep branch"</button>
+                        <button class="primary" on:click=move |_| answer(true)>"Approve"</button>
+                    </div>
+                })}
+            </div>
+        }
+    });
+    let aside = format!("{} from {}", branch.name, branch.into);
+    Some(
+        view! {
+            <section class="ov-sec">
+                <Head title="Merge queue" aside=aside />
+                {branch.queue.is_empty().then(|| view! { <p class="muted small">"empty"</p> })}
+                {rows}
+                {delivery}
+            </section>
+        }
+        .into_any(),
     )
 }
 

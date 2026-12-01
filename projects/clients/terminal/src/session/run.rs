@@ -50,6 +50,7 @@ pub async fn run(
     client: &mut Client,
     mut terminal: DefaultTerminal,
     thread: Option<String>,
+    tabs_file: PathBuf,
 ) -> Result<()> {
     let status = client.status.borrow_and_update().clone();
     let mut app = App::new(status.clone());
@@ -58,8 +59,11 @@ pub async fn run(
     let mut open = None;
     let mut held = Held::new();
     let mut seen = super::seen::Seen::default();
+    let mut saved_tabs = super::saved_tabs::SavedTabs::new(tabs_file.clone());
+    tabs::restore(client, &mut app, &mut open, &mut held, saved_tabs.read()).await;
+    super::schedules::away(client, &mut app, tabs_file.with_file_name("schedules-seen")).await;
     if let Some(thread_id) = thread {
-        open = Some(OpenThread::resume(client, &mut app, &thread_id).await?);
+        tabs::open_asked(client, &mut app, &mut open, &mut held, thread_id).await?;
     }
     // Shipped files follow the build; a local edit to one is replaced, so say which.
     let updated = &status.updated_builtin;
@@ -81,6 +85,8 @@ pub async fn run(
             Tone::Info,
         );
     }
+    let mut greeting = super::welcome::Greeting::start(client, &mut app).await;
+    let mut runs_ended = super::runs::start(client);
     let mut keys = EventStream::new();
     let mut clock = tokio::time::interval(FRAME);
     // The clock sleeps while idle; missed frames must not play back in a burst.
@@ -144,7 +150,13 @@ pub async fn run(
             view.selected_model = status.model.clone();
             view.context_policy = status.context_policy;
             view.effective_limit = status.input_limit;
-            view.effort = app.effort;
+            // What new chats start with, not the open chat's own.
+            view.effort = status.effort;
+            view.approvals = status.approvals;
+            view.idle_screen_minutes = status.idle_screen_minutes;
+            view.theme = status.theme.clone();
+            view.notifications = status.notifications;
+            view.sound_notifications = status.sound_notifications;
         }
         let mcp_starting = status.mcp_starting;
         app.mcp = status.mcp.clone();
@@ -196,7 +208,9 @@ pub async fn run(
         // A fork summary opens its new thread; this one stays as it was.
         if let Some(summary) = app.forked.take() {
             close(client, open.take()).await;
-            match client.threads().fork(&summary, cwd.clone()).await {
+            // /projects may have moved the session to another folder.
+            let here = env::current_dir().unwrap_or_else(|_| cwd.clone());
+            match client.threads().fork(&summary, here).await {
                 Ok(thread_id) => {
                     app.open(Some(thread_id.clone()), None, &[]);
                     app.transcript.notice(
@@ -215,7 +229,9 @@ pub async fn run(
         {
             send(client, &mut app, &mut open, text, false).await;
         }
+        greeting.resume(&mut app);
         tabs::tend(client, &mut app, &mut held).await;
+        saved_tabs.keep(app.saved_tabs());
         seen.mark(client, app.thread_id.as_deref()).await;
         let working = app.is_busy() || app.agents_at_work() || app.tabs_working();
         terminal_status.update(working);
@@ -226,6 +242,7 @@ pub async fn run(
         app.refresh_paths();
         app.update_available = app.status.available_update.clone();
         refresh_system(client, &mut app).await;
+        super::actions::load_wanted(client, &mut app).await;
         refresh_jobs(client, &mut app).await;
         refresh_overview(client, &mut app).await;
         terminal.draw(|frame| ui::draw(frame, &mut app))?;
@@ -298,6 +315,10 @@ pub async fn run(
                 }
                 Action::None
             }
+            Some(done) = runs_ended.recv() => {
+                super::runs::finish(&mut app, done);
+                Action::None
+            }
             // The core changed something the screen shows, such as a model it found.
             Ok(()) = client.status.changed() => Action::None,
             // While the core looks for a model, the clock redraws what it finds.
@@ -316,7 +337,10 @@ pub async fn run(
             }
             _ = git_clock.tick() => {
                 // A thread on a branch of its own works in its worktree: that is shown.
-                let dir = app.branch.as_ref().map_or_else(|| cwd.clone(), |own| own.dir.clone());
+                let dir = app.branch.as_ref().map_or_else(
+                    || env::current_dir().unwrap_or_else(|_| cwd.clone()),
+                    |own| own.dir.clone(),
+                );
                 app.git = dusk_core::app::git_summary(&dir).await;
                 Action::None
             }

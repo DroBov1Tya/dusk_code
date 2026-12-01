@@ -14,14 +14,15 @@ mod worktree;
 mod write;
 
 pub use branches::{
-    Repository, apart, files_between, merging, names, remove_merged, repository, unsaved,
+    Repository, apart, files_between, merges_between, merges_cleanly, merging, names,
+    remove_merged, repository, unsaved,
 };
 pub use read::{changes, info, summary};
 pub use remote::{fetch, pull, push};
 pub use worktree::{add as add_worktree, remove as remove_worktree};
 pub use write::{
-    abort_merge, commit, create_branch, discard, merge, merge_recorded, stage, stage_all,
-    switch_branch, unstage,
+    abort_merge, commit, create_branch, discard, fast_forward, merge, merge_recorded, merge_titled,
+    stage, stage_all, switch_branch, unstage,
 };
 
 pub(crate) use check::{branch as check_branch, message as check_message};

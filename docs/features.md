@@ -32,6 +32,10 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
   `read_history {"result": N}` call returning them, when that pays for the cache it breaks.
   Results of the newest `limits.stub_keep_steps` (8) steps and results under
   `limits.stub_min_tokens` (200) stay whole. The full text stays stored.
+- **Dropped outputs.** `limits.drop_old_outputs` (off): when the user sends a message,
+  the outputs of commands, reads, searches and MCP tools from turns before the newest
+  `limits.drop_keep_turns` (1) go as the same stubs at once. Plans, questions, skills and
+  sources stay. The chat shows every output whole.
 - **Tail compaction.** `limits.compact_tail` (on): a summary covers the older part; the
   newest messages, up to `limits.compact_tail_tokens` (16,000), stay word for word.
   `limits.compact_early` (on) also compacts between turns past 60% of the input limit.
@@ -151,7 +155,12 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
   (the user's correction of one entry, marked as theirs). A fact whose file changed is
   marked stale and kept; a file that is gone takes its facts along. Records are checked:
   inside the project, no secret files, closed kinds, size and count caps, texts cleared of
-  secrets, and a team member writes only about its task's files.
+  secrets, and a team member writes only about its task's files. A thread in a worktree of
+  its own (`branch`, `ask_agent` with `isolated`) gets a copy of its project's graph on its
+  first ask, measured against the worktree's files: a file changed on the branch is stale
+  there only. A path in the project's folder reads as the same file in the worktree, but
+  facts are written only about the worktree's files. On a merge, the facts of the files
+  written about there replace the project's; an abandoned branch takes its copy along.
 - **Episodes and `recall`.** `limits.episodes` (on): for a saved project, what ended a
   repeated failure, or a goal the evaluator found met, is stored as an episode (at most
   500 a project). `limits.episode_lesson` (on) adds a one-line lesson from the model. The
@@ -250,6 +259,6 @@ board too and no team runs.
   a lost one goes back to open without counting the attempt, and a gate that was cut off
   runs again.
 
-Not built: a worktree per member, messages between members, procedures (their switches
-`limits.member_worktrees`, `peer_messages`, `procedures` do nothing yet; `task_packets`
-is no longer read).
+Not built: a worktree per member, messages between members, procedures. Their old
+switches (`limits.task_packets`, `member_worktrees`, `peer_messages`, `procedures`) are
+read and dropped.

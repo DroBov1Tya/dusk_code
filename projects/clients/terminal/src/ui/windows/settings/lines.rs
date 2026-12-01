@@ -27,11 +27,16 @@ pub(super) const BRANCH: &str = "\u{2523}\u{2501}\u{2501}";
 
 pub(super) const LAST_BRANCH: &str = "\u{2517}\u{2501}\u{2501}";
 
-pub(super) fn memory_size_row(label: &'static str, chars: usize, width: usize) -> Row {
+/// Dim while its feature is off, when the size cannot change.
+pub(super) fn memory_size_row(label: &'static str, chars: usize, on: bool, width: usize) -> Row {
+    let (name, value) = match on {
+        true => (Style::new(), fg(TEXT)),
+        false => (dim(), dim()),
+    };
     Row {
         lines: vec![right(
-            vec![Span::raw(label)],
-            Span::styled(format!("− {chars} +  "), fg(TEXT)),
+            vec![Span::styled(label, name)],
+            Span::styled(format!("− {chars} +  "), value),
             width,
         )],
         switch: None,

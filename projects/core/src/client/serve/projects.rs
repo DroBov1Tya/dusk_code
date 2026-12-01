@@ -7,7 +7,7 @@ use dusk_protocol::client::{ProjectRequest, Response};
 use std::path::PathBuf;
 
 impl Server {
-    pub(super) async fn project(&self, request: ProjectRequest) -> Result<Response> {
+    pub(super) async fn project(&mut self, request: ProjectRequest) -> Result<Response> {
         let state = self.runtime.state();
         Ok(match request {
             ProjectRequest::List => Response::Projects(state.list_projects().await?),
@@ -24,8 +24,17 @@ impl Server {
             ProjectRequest::RemoveEnv { id, name } => {
                 Response::Names(project::env::remove(state, &id, &name).await?)
             }
+            ProjectRequest::Removal { id } => {
+                Response::ProjectRemoval(self.runtime.project_removal(&id).await?)
+            }
             ProjectRequest::Remove { id } => {
-                state.remove_project(&id).await?;
+                // Their turns end first, so nothing writes to what is being deleted.
+                let threads = state.project_threads_all(&id).await?;
+                for thread in &threads {
+                    self.close(thread).await;
+                }
+                self.user_runs.stop_threads(&threads);
+                self.runtime.remove_project(&id).await?;
                 Response::Done
             }
             ProjectRequest::Git { id } => {

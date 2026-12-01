@@ -12,7 +12,7 @@ pub use effort::Effort;
 pub use error::{ProviderErrorKind, ProviderFailure, ProviderWaitKind};
 pub use provider::{
     Balance, CallHealth, CheckFailure, Model, PlanWindow, ProviderHealth, ProviderStatus,
-    RateLimit, RateLimits,
+    RateLimit, RateLimits, chats_moved_note,
 };
 pub use stream::{FinishReason, ModelEvent};
 pub use usage::{Cost, CostSource, Usage};

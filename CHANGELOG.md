@@ -6,6 +6,178 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.78.1 - 2026-12-01
+
+### Added
+
+- The browser's model settings can show or hide all the models of a provider that the search lists at once.
+
+- The context views of every client say "Saved about N tokens in this chat" once old tool results were sent as stubs or command output was shaped.
+
+- Settings > Chat has an Economy group: "Drop old tool outputs" (off by default) sends the model a one-line note in place of each earlier turn's tool output once you write, keeping the last 1 to 5 turns whole, while the chat still shows every output; beside it, switches for the context savers that were only in `config.yml`: putting away long results, trimming command output, compacting between turns and fixed tool descriptions.
+
+- Team tasks can work on branches of their own. The lead sets `isolated` on a task (or `isolate` for the whole team) so members whose files overlap work at once in separate worktrees; once a task passes its gate and review, the core merges its branch back as a merge commit, one at a time in plan order, after your yes unless the chat is in Full access. A merge conflict or a merge that cannot run waits for the lead with the files named, and the user's branch is never left half merged. Stopping the team removes clean worktrees and keeps the ones with uncommitted work; the next run picks them up again. The Team screen shows each task's branch and where its merge stands.
+
+- Removing a provider or turning it off now warns when some chats run on one of its models; they move to the last chosen model.
+
+- System usage can clear the log files, and in the desktop app show the data folder in Finder.
+
+- Settings show what was only in config.yml before: Teams on or off, team members at once, waiting for a busy provider, how recent a turn cut off by a restart must be to resume by itself, the traces collector, whether chats keep reasoning, and whether file changes are recorded. They are in Limits and Advanced in the desktop app, the browser and the terminal. The tuning keys that stay in the file are described in `docs/advanced-config.md`.
+
+- Settings have a search above the menu that finds pages and rows by name and description and opens the row it finds. A row whose value differs from the default has a dot and a Reset on hover, and each page can reset its changed settings at once after a confirmation; a reset removes the key from config.yml and leaves providers, secrets and memory alone. In the terminal, `/` searches the settings menu, `/settings <text>` opens the first match, and `/config key=value` sets a key of config.yml after checking it.
+
+- Updates says when it last asked for the newest release and can check again, and no longer says "unknown ahead of this one" when nothing is newer. The terminal settings gain the check and a Notifications page.
+
+- The agent now proposes a fix to a skill when it falls short: after you correct it or state a rule right after a skill was used, or the same error came back while a skill was in use, it suggests a small edit you see as a diff and can undo, once per skill and chat and only after the task. Built-in and store skills get a one-line suggestion instead of an edit. Settings > Memory > Skill fixes turns it off.
+
+- When a team with a team branch is over you are asked once to merge it into your branch, showing its commits, files and tasks: Approve fast-forwards or makes one merge commit, Keep branch leaves it as it is; a checkout with uncommitted changes or a conflict is left untouched. The Team screen, the browser Overview and the terminal team tasks panel show the merge queue and this question.
+
+- The terminal's /model list checks one provider with `x` and shows what it answered under its row.
+
+- The terminal's /model list opens a provider's models with Enter, each with a switch to hide it from the model list or show it again, and `a`/`h` to show or hide all those listed.
+
+- The terminal's /model list reconnects a provider with `n`, with a new key or the saved one, and keeps its chats.
+
+- Themes chosen once for every client: Dusk Dark and Dusk Light, GitHub Dark and Light, Dracula, Catppuccin Mocha, Macchiato, Frappe and Latte, Tokyo Night, Nord, Gruvbox Dark and Light, Solarized Dark and Light, One Dark and Rose Pine, each from its published palette. Settings > Appearance lists them with a strip of their colours and wears one at once; the terminal also has `/theme <name>`, and falls back to 256 colours where 24-bit colour is missing (`DUSKCODE_COLORS=truecolor` or `256` decides by hand). The choice is `appearance.theme` in `config.yml`; a theme picked in the desktop or browser app before is kept.
+
+- The terminal reads the whole activity log of a chat, /log or l in /overview, newest first, an older page at a time with m.
+
+- TUI: the chats list (Ctrl+L) searches as you type, titles at once and what was said from three characters on (/); renames (r), deletes after a y (d), pins chats to the top (p) and shows every project's recent chats (a). Pins are kept in tui.json beside the config.
+
+- In the terminal x in a finished subagent's window takes that one agent off the list, as the desktop clears one; /agents clear still clears them all.
+
+- The terminal's /diff panel does git on a saved project's folder: stage or unstage the chosen file, stage all, commit with a message line, discard after `y`, fetch, pull, push after a `y` that names the branch and the remote, make a branch and switch to one; what git says or why it refused shows in the panel.
+
+- TUI: fork a chat from any message: browse to it with Shift+Tab and press f then y, or use the fork button over it; the new chat holds the history up to that message.
+
+- In the terminal an isolated task shows where its branch's merge stands (merging, merge conflict, merge held, merged) on the rail and in /overview, and a done task stays on the rail until its branch is merged.
+
+- The terminal has a /projects panel: the projects with their chat counts, Enter starts a new chat in one and moves the session there, `a` adds a project by its folder with its variables (values typed masked), `e` edits one and its variables, and `d` deletes one after the same question the desktop asks, answered with `y`.
+
+- In the terminal a link in an answer to one of the chat's pull requests gets a chip after it with its number and state; the link stays as written.
+
+- The terminal lists a chat's pull requests with their state and checks, /pulls, p in /overview or a click on the pull request mark of the top line, read fresh from the forge; Enter opens one in the browser and c its checks page.
+
+- TUI: run a shell block of an answer in the chat's folder (r then y while browsing, or the run button); its output lands at the end of the chat and s then y stops it.
+
+- The terminal's /schedules panel makes (`n`) and edits (`e`) a scheduled task in any project with the desktop's repeat choices, and at start a report lists the tasks that ran while you were away, each opening its chat, until `g` says got it.
+
+- The terminal settings have an About me page: the @me profile's files with their send switches, and the snippets, opened or deleted from the list.
+
+- The terminal settings show Auto mode's arbiter under the approval modes: its model, and its review prompt in an editor with Ctrl+D back to the built-in one.
+
+- The terminal settings have a Chat page, as the desktop has: the mode, picked by name, then auto-compaction, where it starts and the economy switches, which leave Limits; searching the settings finds them there.
+
+- The terminal settings' System usage page clears the log files, and Advanced has a danger zone that removes every provider after the word REMOVE is typed and points at duskcode remove for taking duskcode off the machine.
+
+- The terminal settings have a Secrets page: which secrets the keychain holds, never their values, with the Hugging Face token set, replaced or cleared there; a secret is typed masked.
+
+- The terminal settings have a Store sources page: the repositories added beside the store, and a form to check one, with its key or unsigned, before adding it, and to remove one.
+
+- The terminal settings' Models page picks the strong, default and weak subagent models from the connected providers' models, and takes a model by name as provider/model.
+
+- The terminal settings have a Web access page that starts and stops serving the chats to a browser from the running terminal, on this machine or for other devices, on a port of your choice, with the address to open; a server started with --web shows there too.
+
+- TUI: a skill change row opens its diff (d) and undoes the change (u), as in the app.
+
+- The terminal's source reader draws a picture source, as the transcript draws its pictures, instead of only naming it.
+
+- The terminal's tabs sit on the top line as in iTerm: each with its number, an activity mark, its chat's name and a close button, a + after them, at most 5; Ctrl+T, Ctrl+W, Ctrl+PgUp/PgDn and middle clicks work them, each tab keeps its own draft, scroll and open window, `t` in the thread list opens a chat in a new tab, and the tabs open again at the next start. The thread list moves to Ctrl+L.
+
+- The terminal has a team panel, /team or t in /overview: the plan's tasks with their state, member and branch, a card for each with its whole text, gate, member, branch and result, and keys to confirm a task that waits for your confirmation or retry one failed task, each after y.
+
+- TUI: Up over the empty box takes back a message sent while the context compacts, before the core takes it in.
+
+- TUI: a clean install opens a welcome: connect a model, choose how much the agent may do on its own (Full access recommended if you do not want to be asked), and start. It shows once.
+
+- TUI: the first start of a new version says once what it brought, from the changelog built in.
+
+- In the terminal's Workshop, Ctrl+F lists the chosen listing's files as the core checked them, and Enter reads one as text.
+
+### Changed
+
+- "Clear finished" in a chat's agent list now lasts: the agents stay off the list after a restart or a reload, until they work again; one an approval waits on is never cleared.
+
+- The approval arbiter judges on the model of the chat that asked, unless its settings name a model; before, the model last chosen in any chat judged for all of them.
+
+- The web page asks before it deletes a saved key or token in Settings > Secrets.
+
+- In the browser, the open settings page is kept in the address, so a reload opens it again, and news that something worked no longer shows as an error.
+
+- The desktop sidebar keeps its chat rows a few pixels further from the main chat, so a selected row and long titles no longer run up to its edge.
+
+- Every background job has a name that says what it does. The Jobs list in all three clients shows one short line per job (status, name, time) and opens the command and output on a click or Enter; the chat line for a finished job uses the name too. Jobs from before get a name from their command.
+
+- The words shown with a picture can be selected and copied: its title and caption in the desktop app, in a subagent's window and in the browser, with a copy button that comes up on hover. In the terminal, a step's copy button now copies the titles and captions of the pictures it showed.
+
+- `plugin_contracts` is on by default: a switched-on plugin that serves a forge's host, such as the GitHub plugin, now answers for pull requests and CI without editing `config.yml`. Set `plugin_contracts: false` to go back to the GitHub CLI only.
+
+- Deleting a project now deletes its chats too, with their messages, agents, jobs, plans and folders, after a question that says how many chats go; a worktree with work in it stays with its branch and is named in the question, and the project folder and its repository are not touched.
+
+- Settings > Safety (Access in the terminal) picks the approval mode as one choice of four: Ask, Sandbox, Auto and Full access, with the same names and texts as the welcome, where it used to show three switches without Ask. The Auto mode's model and review prompt show only while Auto is chosen, the web page gets that editor too, and its Chat page no longer repeats the approvals.
+
+- Every numeric setting has one set of bounds, shared by the core and all three apps. Agents at work go from 1 to 32 and memory and work history sizes from 500 to 20,000 characters; a value outside them in `config.yml` loads at the nearest bound instead of failing, and the apps no longer offer values the core refuses.
+
+- Advanced in Settings is split into titled groups: Logging, Telemetry, Thread record and a Danger zone at the bottom that holds removing duskcode and removing all providers. Remove all no longer sits beside Check all on the Models page.
+
+- Settings pages say they are loading instead of standing empty, and the memory and work history sizes are off while their feature is.
+
+- The model page of Settings sets what new chats start with: the model is picked from the same list as the chat's model menu, hidden models left out and with its search, beside the effort and a field for a model by name. On the web page the effort has a default choice, and a manual context size can be typed in.
+
+- Settings list the same pages under the same names and in the same order in the desktop app, the browser and the terminal, grouped as Agent, Safety, Workspace and App. The approval modes are on the Approvals page under Safety, beside Web access, Secrets and Limits; Workshop under Settings is now Store sources; the empty Image and Video tabs are gone.
+
+- Customize > Skills groups skills by pack, each pack with its own switch and the
+  Official mark on the packs Duskcode made; your own skills come last. A skill opens on a
+  sheet that says when it is used, where it comes from and which files it brings.
+
+- A team with isolated tasks now works on a team branch of its own: each isolated task branches from its tip, and a merge queue lands finished tasks on it one at a time, sends a conflict back to the task's member with what the other side was for, runs the gate again on what came in, and holds a task for the lead after two failed tries. Your branch is no longer merged into task by task.
+
+- The terminal's /connect form asks the server for its models before saving and shows in the form why it did not answer; Enter again saves it anyway, and Ctrl+K checks without saving.
+
+- The terminal keys help lists the commands from the same table the input box offers, so it is never out of date, and /schedule and /schedules are offered as you type.
+
+- /files in the terminal is a panel: the project's folders to browse, the files this chat changed and the agents' outputs, each opened in a read-only viewer with the terminal's markdown and code colours; an output can be opened in its own app or deleted after `y`.
+
+- The terminal settings' Tools page shows what the model is told the selected tool does.
+
+### Fixed
+
+- The agent is told which model and provider it runs on, so it no longer names a model or vendor it does not run on; a model switch shows from the next turn.
+
+- A chat now shows the pull requests its agent made, not only those linked in its messages or made with the button: a pull request page of the project's own repository in a tool result (as `gh pr create` prints it), in the thread of one of its agents or team members, or made from the branch it works on in a worktree, counts for the chat. One whose state no forge told yet is shown with its state unknown instead of being left out, a github.com project's links are kept before the GitHub CLI or a plugin answers, recent chats are looked through again once, and the browser and the terminal show the count and the list as the desktop does.
+
+- With auto-compaction off, a chat whose context fills up shows how to go on once, not twice.
+
+- The desktop mist now rises after the idle screen minutes set in Appearance, the same setting the terminal uses, instead of a fixed four minutes; 0 switches it off.
+
+- On the desktop, closing More models by clicking outside it or on the model button puts typing back in the message box.
+
+- The desktop sidebar no longer hides the projects: switching between By project and Recent starts the list at its top, and a project you add is scrolled into view.
+
+- `project_graph` now works for a thread on its own branch (`branch`, or `ask_agent` with `isolated`). The worktree reads its project's graph, and a file changed on the branch shows as stale there only. Facts can be written only about the worktree's files, and they reach the project's graph when the branch merges; an abandoned branch drops them.
+
+- "Delete old plans" no longer deletes a file you attached under the name plan.md: only plans the plan tool or the plan editor wrote count. A plan.md from before 0.78 that the agent never wrote is a plain source again.
+
+- A session started from a proposal card starts on the model and effort of the chat that proposed it.
+
+- A number typed into a settings row outside its bounds is refused with the reason, instead of being changed or dropped without a word. In the browser, saving the model timeout, the tries per call, the idle screen or the work history size no longer reports an error after it was saved.
+
+- The settings pages for approvals, notifications, sounds, the idle screen and the mode now show the value the core holds right now, so a change made in another app shows at once instead of after reopening Settings.
+
+- Attached files and pastes no longer ride along with every request. A source goes to the model once, with the message it came with, and then stays in the chat as part of that message. A source set to every time goes only with your own messages, once per message: not with each tool step, and not with turns that agents, jobs or the goal start. A chat's plan is pinned, so it too comes back only with your messages. The Sources list says "Sent once", "Sent with every message" or "Goes with your next message", and the context report counts sources on their own line.
+
+- Retry on a task of an ended team that cannot start again, such as in a chat that left TEAM mode, now says why and leaves the task as it was, instead of seeming to work.
+
+- The terminal's context gauge marks where your auto-compaction starts and turns red only from there; with auto-compaction off it shows no mark and no "compacting soon".
+
+- Choosing the model or the effort in the terminal settings now sets what new chats start with and leaves the open chat's own, as the desktop does.
+
+- Each terminal tab keeps its own chat's pull requests: the top line's mark and /pulls no longer show another tab's.
+
+### Removed
+
+- The config switches `limits.task_packets`, `member_worktrees`, `peer_messages` and `procedures`, which nothing read. A `config.yml` that still has them loads, and they are dropped on the next save.
+
 ## 0.78.0 - 2026-11-28
 
 ### Added

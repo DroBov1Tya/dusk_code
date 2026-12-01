@@ -23,7 +23,7 @@ use crate::{
     message::plain::plain,
     runtime::{Launcher, thread::start},
     state::{GoalCheck, PassedBy, PlanError, PlanStatus, PlanTask, timestamp_ms},
-    tools::{ToolContext, ToolResult, console::run_check},
+    tools::{ToolContext, ToolResult, console::run_check, git::in_worktree},
 };
 
 /// How the note of a task begins when its gate sent it back; `member::deliver_rework`
@@ -69,7 +69,7 @@ pub(super) async fn begin(
         };
         gates.insert(task.task_id.clone(), running);
     }
-    let context = match approved(launcher, lead, command).await {
+    let context = match approved(launcher, lead, task, command).await {
         Ok(context) => context,
         Err(error) => {
             launcher.team.gates.lock().remove(&task.task_id);
@@ -182,6 +182,34 @@ fn run(
     })
 }
 
+/// Runs the command gate of `task` again in its worktree for the merge queue, on what
+/// the team branch brought into it, and waits for it: `None` when it passed, else the
+/// note its member reads. An error is why it could not run, which holds the task.
+pub(super) async fn recheck(
+    launcher: &Launcher,
+    lead: &str,
+    task: &PlanTask,
+    command: &str,
+) -> Result<Option<String>> {
+    let context = approved(launcher, lead, task, command).await?;
+    let limits = context.config.limits();
+    anyhow::ensure!(
+        count_run(launcher, lead, limits.team_max_gate_runs),
+        "the team ran its {} gates",
+        limits.team_max_gate_runs
+    );
+    Ok(
+        match run_check(command, &context, limits.team_gate_seconds).await {
+            Ok(result) if result.exit_code == Some(0) => None,
+            Ok(result) => Some(failure(&result)),
+            Err(error) => Some(format!(
+                "{FAILED}: {}",
+                lead_lines::quoted(&format!("{error:#}"), 300)
+            )),
+        },
+    )
+}
+
 /// Starts the gate of every task of the plan that waits for one and has none running:
 /// what a stop of the core, or a team that ended meanwhile, left in review.
 pub(super) async fn resume(launcher: &Launcher, lead: &str) -> Result<()> {
@@ -203,13 +231,29 @@ pub(super) async fn resume(launcher: &Launcher, lead: &str) -> Result<()> {
 /// as it is now, which is what a member's own is copied from: a mode the user tightened
 /// while the member worked holds for its gate. Nobody listens for a question here, so
 /// a mode that would ask refuses instead, unless the user allowed this very line for
-/// the team when `run` asked (`allow`). Confinement is the mode's either way.
-async fn approved(launcher: &Launcher, lead: &str, command: &str) -> Result<ToolContext> {
+/// the team when `run` asked (`allow`). Confinement is the mode's either way. A task on
+/// a branch of its own is checked in its worktree.
+async fn approved(
+    launcher: &Launcher,
+    lead: &str,
+    task: &PlanTask,
+    command: &str,
+) -> Result<ToolContext> {
     let state = &launcher.state;
     let folder = dispatch::folder(launcher, lead).await?;
     let workspace = start::workspace(state, &launcher.paths, lead).await?;
+    let mut scope = launcher.scope(&folder, &workspace)?;
+    let worktree = match &task.worktree {
+        Some(dir) => state.worktree_at(dir).await?,
+        None => None,
+    };
+    if let Some(worktree) = worktree {
+        scope = in_worktree(&scope, &worktree.dir, &worktree.project, &worktree.branch)
+            .await
+            .context("the task's worktree is not usable")?;
+    }
     let context = ToolContext {
-        scope: Arc::new(launcher.scope(&folder, &workspace)?),
+        scope: Arc::new(scope),
         config: launcher.config.current(),
         progress: None,
         approvals: Some(Arc::clone(&launcher.approvals)),

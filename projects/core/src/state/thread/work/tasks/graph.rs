@@ -96,8 +96,9 @@ impl State {
             }
             sqlx::query(
                 "INSERT INTO tasks (task_id, thread_id, description, depends_on, role, phase,
-                     acceptance, brief, gate, files, tier, effort, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     acceptance, brief, gate, files, tier, effort, isolated, created_at,
+                     updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(task_id)
             .bind(&root)
@@ -111,6 +112,7 @@ impl State {
             .bind(serde_json::to_string(task.files.entries())?)
             .bind(task.tier.map(ModelTier::name))
             .bind(task.effort.map(Effort::name))
+            .bind(task.isolated)
             .bind(now)
             .bind(now)
             .execute(&mut *transaction)
@@ -190,15 +192,7 @@ impl State {
     pub async fn plan(&self, thread: &str) -> Result<Vec<PlanTask>, PlanError> {
         let mut transaction = self.pool.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
-        sqlx::query(select_tasks!(
-            "WHERE t.thread_id = ? ORDER BY t.created_at, t.task_id"
-        ))
-        .bind(&root)
-        .fetch_all(&mut *transaction)
-        .await?
-        .iter()
-        .map(decode)
-        .collect()
+        plan_of(&mut transaction, &root).await
     }
 
     /// One task of the plan, by its id or the end of it.
@@ -377,7 +371,7 @@ async fn edit_one(
     sqlx::query(
         "UPDATE tasks SET description = ?, depends_on = ?, role = ?, phase = ?,
              acceptance = ?, brief = ?, gate = ?, files = ?, tier = ?, effort = ?,
-             updated_at = ?, last_owner_thread_id = NULL,
+             isolated = ?, updated_at = ?, last_owner_thread_id = NULL,
              skipped = CASE status WHEN 'open' THEN 0 ELSE skipped END
          WHERE task_id = ? AND thread_id = ?",
     )
@@ -397,6 +391,7 @@ async fn edit_one(
     )?)
     .bind(edit.tier.or(found.tier).map(ModelTier::name))
     .bind(edit.effort.or(found.effort).map(Effort::name))
+    .bind(edit.isolated.or(found.isolated))
     .bind(now)
     .bind(task_id)
     .bind(root)
@@ -537,4 +532,20 @@ pub(super) async fn settle_blocks(
     .execute(&mut **transaction)
     .await?;
     Ok(())
+}
+
+/// Every task of the plan of `root`, oldest first.
+pub(in crate::state::thread::work) async fn plan_of(
+    transaction: &mut Tx<'_>,
+    root: &str,
+) -> Result<Vec<PlanTask>, PlanError> {
+    sqlx::query(select_tasks!(
+        "WHERE t.thread_id = ? ORDER BY t.created_at, t.task_id"
+    ))
+    .bind(root)
+    .fetch_all(&mut **transaction)
+    .await?
+    .iter()
+    .map(decode)
+    .collect()
 }

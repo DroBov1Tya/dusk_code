@@ -25,6 +25,7 @@ impl App {
         match key.code {
             KeyCode::Char('r') if ctrl => return Action::LoadStore,
             KeyCode::Char('u') if ctrl => return Action::UpdateAll,
+            KeyCode::Char('f') if ctrl => return self.open_contents(),
             KeyCode::Char('o') if ctrl => {
                 view.next_order();
                 return Action::LoadStore;

@@ -145,6 +145,8 @@ pub enum Picker {
     Model,
     Effort,
     MoreModels,
+    /// The models list of Settings, for the model new chats start with.
+    DefaultModel,
 }
 
 pub struct Workspace {
@@ -175,6 +177,10 @@ pub struct Workspace {
     pub right_moves: usize,
     /// Where the right column's list is scrolled, kept while a screen covers it.
     pub right_scroll: ScrollHandle,
+    /// Where the sidebar's chats are scrolled.
+    pub chats_scroll: ScrollHandle,
+    /// A project just added, which the sidebar scrolls to on the next frame.
+    pub reveal: Option<crate::columns::sidebar::Reveal>,
     /// The right column's modules top to bottom, every one once.
     pub right_order: Vec<Right>,
     /// While a module's header is dragged: the module under the pointer, and whether the
@@ -187,13 +193,16 @@ pub struct Workspace {
     pub todo_done_open: bool,
     pub modal: Option<Modal>,
     pub settings_page: SettingsPage,
-    pub ai_tab: crate::pages::settings::ai::Tab,
+    /// The settings search, and the row a hit lit.
+    pub settings_find: crate::pages::settings::SettingsFind,
     pub font_search: Entity<InputState>,
     /// The machine's font families, read once.
     pub fonts: Vec<String>,
     pub model_input: Entity<InputState>,
     /// A new branch prefix, typed in the version control settings.
     pub branch_input: Entity<InputState>,
+    /// The collector for traces, typed in the advanced settings.
+    pub traces_input: Entity<InputState>,
     /// The port the web server listens on, typed beside its switch.
     pub web_port: Entity<InputState>,
     pub outputs: Vec<OutputFile>,
@@ -276,7 +285,7 @@ pub struct Workspace {
     /// The plugin store on the plugins shelf.
     pub workshop: crate::pages::customize::plugins::Workshop,
     pub token_box: crate::pages::settings::TokenBox,
-    /// Settings, Workshop: the repositories added and the Add form.
+    /// Settings, Store sources: the repositories added and the Add form.
     pub repositories: crate::pages::settings::Repositories,
     /// The Advanced page's number being typed in place of its minus and plus.
     pub limit_edit: crate::pages::settings::LimitEdit,
@@ -302,6 +311,8 @@ pub struct Workspace {
     /// The parts plugins add, and the docks they are open in.
     pub plugins: crate::plugins::Plugins,
     pub jobs: Vec<JobInfo>,
+    /// The job unfolded in the Jobs list, and what it printed as last read.
+    pub job_open: Option<(String, Option<String>)>,
     /// The shown chat's sources, as the core lists them.
     pub sources: Vec<dusk_protocol::thread::Source>,
     pub settings: Option<Settings>,
@@ -379,6 +390,8 @@ pub struct Workspace {
     pub path_menu: bool,
     pub system: Option<dusk_protocol::system::SystemReport>,
     pub update: Option<dusk_protocol::release::UpdateInfo>,
+    /// When `update` was asked for, for the line that says how long ago.
+    pub update_checked: Option<std::time::Instant>,
     /// Answers whose reasoning is unfolded, by chat and item index.
     pub unfolded: HashSet<(String, usize)>,
     /// The shown chat's transcript as a virtual list, and the rows it holds.

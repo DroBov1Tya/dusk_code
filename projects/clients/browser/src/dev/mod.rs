@@ -186,7 +186,7 @@ fn team(chat: &mut ChatData, ended: bool, now: i64) {
                 serde_json::json!({ "name": agent_name(&thread_id), "thread_id": thread_id });
         }
         match serde_json::from_value::<Task>(task) {
-            Ok(task) => _ = chat.apply(ThreadEvent::TaskChanged(task)),
+            Ok(task) => _ = chat.apply(ThreadEvent::TaskChanged(Box::new(task))),
             Err(error) => leptos::logging::error!("a made-up task does not read: {error}"),
         }
         if owned(status) {
@@ -232,6 +232,7 @@ fn team(chat: &mut ChatData, ended: bool, now: i64) {
         started_at: Some(now - 72_000),
         ended_at: ended.then_some(now - 5_000),
         winding_since: None,
+        branch: None,
         goal: String::new(),
     }));
 }

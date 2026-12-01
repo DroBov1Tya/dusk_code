@@ -33,6 +33,7 @@ mod forge;
 mod git;
 mod ledger;
 mod path;
+mod removal;
 mod schedule;
 
 pub use diff::{DiffKind, DiffLine, DiffStat, FileDiff, Hunk};
@@ -47,6 +48,7 @@ pub use forge::{
 pub use git::{Change, ChangeKind, GitInfo, GitOutcome, GitSummary, ThreadBranch, Worktree};
 pub use ledger::{EditKind, FileChange, MAX_FILE_CHANGES};
 pub use path::{PathCompletion, PathEntry};
+pub use removal::{KeptBranch, ProjectRemoval};
 pub use schedule::{
     Clock, DAY_NAMES, EVERY_DAY, MAX_INTERVAL_MINUTES, MAX_PROMPT_CHARS, MAX_SCHEDULES,
     MIN_INTERVAL_MINUTES, Repeat, RepeatKind, SCHEDULE_USAGE, Schedule, ScheduleDraft, WEEKDAYS,

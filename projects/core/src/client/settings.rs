@@ -51,6 +51,51 @@ impl Settings<'_> {
         self.number(SettingsRequest::WorkHistoryChars(chars)).await
     }
 
+    /// Returns the members saved, after the bounds.
+    pub async fn team_at_once(&self, at_once: u32) -> Result<u64> {
+        self.number(SettingsRequest::TeamAtOnce(at_once)).await
+    }
+
+    /// Returns the seconds saved, after the bounds.
+    pub async fn resume_within_seconds(&self, seconds: u32) -> Result<u64> {
+        self.number(SettingsRequest::ResumeWithinSeconds(seconds))
+            .await
+    }
+
+    /// Turns whose tool outputs stay whole while old ones are dropped; returns the number
+    /// saved.
+    pub async fn drop_keep_turns(&self, turns: u32) -> Result<u64> {
+        self.number(SettingsRequest::DropKeepTurns(turns)).await
+    }
+
+    /// The collector traces go to, from the next start; `None` sends none.
+    pub async fn traces_endpoint(&self, endpoint: Option<&str>) -> Result<()> {
+        self.done(SettingsRequest::TracesEndpoint(endpoint.map(str::to_owned)))
+            .await
+    }
+
+    /// Empties the log files; returns the bytes freed.
+    pub async fn clear_logs(&self) -> Result<u64> {
+        self.number(SettingsRequest::ClearLogs).await
+    }
+
+    /// Removes these keys of `config.yml`, so each takes its default.
+    pub async fn reset(&self, keys: Vec<String>) -> Result<()> {
+        self.done(SettingsRequest::Reset(keys)).await
+    }
+
+    /// Sets one key of `config.yml` as typed; returns the value saved.
+    pub async fn config(&self, key: &str, value: &str) -> Result<String> {
+        let request = SettingsRequest::Config {
+            key: key.to_owned(),
+            value: value.to_owned(),
+        };
+        match self.0.call(Request::Settings(request)).await? {
+            Response::Text(saved) => Ok(saved),
+            other => Err(unexpected(other)),
+        }
+    }
+
     pub async fn switch(&self, switch: Switch, on: bool) -> Result<()> {
         self.done(SettingsRequest::Switch { switch, on }).await
     }
@@ -127,6 +172,19 @@ impl Settings<'_> {
         let name = name.to_owned();
         self.done(SettingsRequest::ProviderEnabled { name, enabled })
             .await
+    }
+
+    /// The titles of the chats whose own model runs on provider `name`.
+    pub async fn provider_chats(&self, name: &str) -> Result<Vec<String>> {
+        let name = name.to_owned();
+        match self
+            .0
+            .call(Request::Settings(SettingsRequest::ProviderChats { name }))
+            .await?
+        {
+            Response::Names(names) => Ok(names),
+            other => Err(unexpected(other)),
+        }
     }
 
     /// Hides models of a saved provider from the model menus, or shows them again.

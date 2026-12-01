@@ -803,8 +803,8 @@ impl<L> ChatLog<L> {
                     .iter_mut()
                     .find(|known| known.task_id == task.task_id)
                 {
-                    Some(known) => *known = task,
-                    None => self.tasks.push(task),
+                    Some(known) => *known = *task,
+                    None => self.tasks.push(*task),
                 }
             }
             ThreadEvent::SubagentStarted {
@@ -851,6 +851,11 @@ impl<L> ChatLog<L> {
             ThreadEvent::Approval(_) | ThreadEvent::ApprovalClosed { .. } => {}
             ThreadEvent::TitleChanged { title } => self.title = Some(title),
             ThreadEvent::Pins(pins) => self.pins = pins,
+            ThreadEvent::AgentsCleared(agents) => {
+                for agent in agents {
+                    self.clear_away(agent);
+                }
+            }
             ThreadEvent::ProposalSettled { proposal_id, state } => self.settle(&proposal_id, state),
             ThreadEvent::SkillChanged(change) => self.skill_changed(change),
             ThreadEvent::Undone { text } => {

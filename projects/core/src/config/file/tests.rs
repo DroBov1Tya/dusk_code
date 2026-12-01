@@ -264,6 +264,28 @@ fn stubs_are_on_and_their_limits_stay_inside_their_bounds() {
 }
 
 #[test]
+fn dropping_old_outputs_is_off_and_keeps_one_to_five_turns() {
+    let plain = parse(PROVIDERS).unwrap().limits();
+    assert!(!plain.drop_old_outputs && plain.stub_results && plain.sends_stubs());
+    assert_eq!(plain.drop_keep_turns, 1);
+    let set =
+        parse("limits:\n  stub_results: false\n  drop_old_outputs: true\n  drop_keep_turns: 5\n")
+            .unwrap()
+            .limits();
+    assert!(set.drop_old_outputs && set.sends_stubs());
+    assert_eq!(set.drop_keep_turns, 5);
+    let off = parse("limits:\n  stub_results: false\n").unwrap().limits();
+    assert!(!off.sends_stubs());
+    for bad in [
+        "limits:\n  drop_old_outputs: 1\n",
+        "limits:\n  drop_keep_turns: 0\n",
+        "limits:\n  drop_keep_turns: 6\n",
+    ] {
+        assert!(parse(bad).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
 fn the_rerun_hint_is_on_until_unset() {
     assert!(parse(PROVIDERS).unwrap().limits().rerun_hint);
     let set = parse("limits:\n  rerun_hint: false\n").unwrap().limits();
@@ -457,26 +479,39 @@ fn the_judge_and_text_guards_are_on_and_bounded() {
 }
 
 #[test]
-fn the_team_parts_are_off_and_its_settings_have_defaults() {
+fn the_team_switch_is_on_and_its_settings_have_defaults() {
     let plain = parse(PROVIDERS).unwrap().limits();
     // The team itself is chosen by the mode; `plan_graph` only switches it off.
-    assert!(plain.plan_graph && !plain.task_packets && !plain.member_worktrees);
-    assert!(!plain.peer_messages && !plain.procedures);
+    assert!(plain.plan_graph);
     assert_eq!(plain.team_at_once, 3);
-    let set = parse(
-        "limits:\n  plan_graph: true\n  task_packets: true\n  member_worktrees: true\n  \
-         peer_messages: true\n  procedures: true\n",
-    )
-    .unwrap()
-    .limits();
-    assert!(set.plan_graph && set.task_packets && set.member_worktrees);
-    assert!(set.peer_messages && set.procedures);
-    for bad in [
-        "limits:\n  plan_graph: 1\n",
-        "limits:\n  procedures: maybe\n",
-        "limits:\n  team_unknown: 1\n",
-    ] {
+    assert!(
+        !parse("limits:\n  plan_graph: false\n")
+            .unwrap()
+            .limits()
+            .plan_graph
+    );
+    for bad in ["limits:\n  plan_graph: 1\n", "limits:\n  team_unknown: 1\n"] {
         assert!(parse(bad).is_err(), "{bad:?}");
+    }
+}
+
+/// A config written when the never-built team parts had switches still loads; the
+/// switches are dropped on the next save.
+#[test]
+fn old_switches_of_unbuilt_team_parts_are_read_and_dropped() {
+    let old = parse(
+        "limits:\n  task_packets: true\n  member_worktrees: true\n  \
+         peer_messages: false\n  procedures: true\n",
+    )
+    .unwrap();
+    let written = old.to_yaml().unwrap();
+    for key in [
+        "task_packets",
+        "member_worktrees",
+        "peer_messages",
+        "procedures",
+    ] {
+        assert!(!written.contains(key), "{key}: {written}");
     }
 }
 
@@ -549,10 +584,14 @@ fn the_team_section_names_models_and_roles() {
 
 #[test]
 fn contract_keys_round_trip_and_old_files_still_load() {
+    // On when the file does not say, and then nothing is written for it.
     let old = parse("notifications: true\n").unwrap();
-    assert!(!old.contracts_on());
+    assert!(old.contracts_on());
     let yaml = old.to_yaml().unwrap();
     assert!(!yaml.contains("plugin_contracts") && !yaml.contains("contracts"));
+    let off = parse("plugin_contracts: false\n").unwrap();
+    assert!(!off.contracts_on());
+    assert!(!parse(&off.to_yaml().unwrap()).unwrap().contracts_on());
 
     let mut config = parse("plugin_contracts: true\n").unwrap();
     assert!(config.contracts_on());
@@ -622,4 +661,28 @@ fn auto_compaction_is_on_at_eighty_and_kept_within_sixty_to_eighty() {
     ] {
         assert!(parse(bad).is_err(), "{bad:?}");
     }
+}
+
+/// Sizes an older file could set to anything above zero are brought within the bounds
+/// clients show, so the file still loads.
+#[test]
+fn sizes_outside_their_bounds_load_at_the_nearest_bound() {
+    use dusk_protocol::config::bounds::{
+        MAX_AGENTS_AT_WORK, MAX_MEMORY_CHARS, MIN_AGENTS_AT_WORK, MIN_MEMORY_CHARS,
+    };
+    let high = parse(
+        "limits:\n  max_agents_at_work: 500\nmemory:\n  max_chars: 900000\n\
+         work_history:\n  max_chars: 900000\n",
+    )
+    .unwrap();
+    assert_eq!(high.limits().max_agents_at_work, MAX_AGENTS_AT_WORK);
+    assert_eq!(high.memory().max_chars, MAX_MEMORY_CHARS);
+    assert_eq!(high.work_history().max_chars, MAX_MEMORY_CHARS);
+    let low = parse(
+        "limits:\n  max_agents_at_work: 0\nmemory:\n  max_chars: 0\nwork_history:\n  max_chars: 1\n",
+    )
+    .unwrap();
+    assert_eq!(low.limits().max_agents_at_work, MIN_AGENTS_AT_WORK);
+    assert_eq!(low.memory().max_chars, MIN_MEMORY_CHARS);
+    assert_eq!(low.work_history().max_chars, MIN_MEMORY_CHARS);
 }

@@ -125,6 +125,7 @@ async fn an_edited_task_is_not_given_back() {
         owner: &lost,
         at_once: 1,
         model: None,
+        isolated: false,
         now,
     };
     rig.state().claim_task(&rig.lead, &id, claim).await.unwrap();

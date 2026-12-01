@@ -24,6 +24,13 @@ impl UserRuns {
         self.0.lock().retain(|(owner, _, _), _| *owner != client);
     }
 
+    /// Stops every run in the threads `ids`, which are being deleted.
+    pub fn stop_threads(&self, ids: &[String]) {
+        self.0
+            .lock()
+            .retain(|(_, thread, _), _| !ids.contains(thread));
+    }
+
     /// True when the run was under way; it answers its own request with the stop.
     fn stop(&self, key: &Key) -> bool {
         match self.0.lock().remove(key) {

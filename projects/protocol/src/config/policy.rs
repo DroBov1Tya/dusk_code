@@ -22,7 +22,46 @@ pub enum ApprovalPolicy {
     FullAccess,
 }
 
+/// What a client says in place of Sandbox's text where the system cannot confine commands.
+pub const NO_SANDBOX: &str = "Not available here: this system cannot lock commands to the project.";
+
 impl ApprovalPolicy {
+    /// The modes from the least the agent does alone to the most, as every client lists them.
+    pub const ALL: [Self; 4] = [Self::Ask, Self::Sandbox, Self::Arbiter, Self::FullAccess];
+
+    /// The name a person reads, the same in the welcome and the settings of every client.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Ask => "Ask",
+            Self::Sandbox => "Sandbox",
+            Self::Arbiter => "Auto",
+            Self::FullAccess => "Full access",
+        }
+    }
+
+    /// What the agent does in this mode without asking and what it still asks for.
+    pub fn about(self) -> &'static str {
+        match self {
+            Self::Ask => {
+                "Edits files in your project on its own. Asks before running commands and \
+                 before anything outside the project."
+            }
+            Self::Sandbox => {
+                "Runs commands without asking, locked so they can write only in your project. \
+                 Asks before anything outside it."
+            }
+            Self::Arbiter => {
+                "A second model allows or refuses each request for you and says why. When it \
+                 cannot decide, it asks you."
+            }
+            Self::FullAccess => {
+                "Runs commands and edits files without asking; only settings changes and steps \
+                 on your own branches still ask. A wrong command runs before you can stop it, \
+                 so use it where the work can be undone."
+            }
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Ask => "ask",

@@ -1,4 +1,5 @@
-//! The tasks still open, each folded to its name and progress or unfolded to its steps.
+//! The tasks still open, each folded to its name and progress or unfolded to its steps;
+//! an isolated task shows where its branch's merge stands, until it is merged.
 
 use dusk_protocol::thread::{Task, TaskCard, clock_words, task_card};
 use ratatui::{
@@ -13,11 +14,12 @@ use super::{
     Sidebar,
     section::{GAUGE, PAD, fill, ruled, scroll_limit, section},
 };
+use crate::app::work::merge_pending;
 use crate::ui::{
     text::{format::printable, wrap},
     theme::{
-        ACCENT, DEEP, DONE, DOT, FOLDED, HAIRLINE, ON, POSITIVE, TEXT, TEXT_SOFT, UNFOLDED, bold,
-        fg, tone_fg,
+        ACCENT, DEEP, DONE, DOT, FOLDED, HAIRLINE, ON, POSITIVE, RAISED, TEXT, TEXT_SOFT, UNFOLDED,
+        bold, fg, tone_fg,
     },
 };
 use dusk_protocol::system::now_ms;
@@ -30,7 +32,9 @@ impl Sidebar<'_> {
         let now = now_ms();
         // Every open task's rows, a blank row between tasks, each row with its task.
         let mut rows: Vec<(Line<'static>, Option<String>)> = Vec::new();
-        for task in self.app.tasks.iter().filter(|task| !task.done) {
+        // A done task whose branch still waits to merge stays, with its chip.
+        let shown = |task: &&Task| !task.done || merge_pending(task);
+        for task in self.app.tasks.iter().filter(shown) {
             if !rows.is_empty() {
                 rows.push((Line::default(), None));
             }
@@ -123,6 +127,16 @@ fn task_lines(task: &Task, unfolded: bool, width: usize, now: i64) -> Vec<Line<'
         ),
         Span::styled(count, fg(TEXT_SOFT)),
     ])];
+    // An isolated task's branch, and where its merge stands.
+    if let Some(branch) = &task.branch {
+        let word = format!(" {} ", branch.word());
+        let name = fill(&branch.name, width.saturating_sub(word.len() + 3));
+        lines.push(Line::from(vec![
+            Span::raw("  "),
+            Span::styled(word, fg(tone_fg(branch.tone())).bg(RAISED)),
+            Span::styled(format!(" {name}"), fg(TEXT_SOFT)),
+        ]));
+    }
     // How far the task is, as a thin bar under its name.
     let bar = width.saturating_sub(2);
     if !task.items.is_empty() && bar > 0 {

@@ -1,8 +1,17 @@
 //! Keys. Typing goes to the message; Tab walks the foldable entries; panels take every
 //! key while open.
 
+mod files;
+mod folders;
+mod git;
 mod input;
 mod panels;
+mod projects;
+mod providers;
+mod schedule_edit;
+mod sheet;
+mod threads;
+mod work;
 mod workshop;
 
 use super::{
@@ -26,6 +35,11 @@ const QUIT_WINDOW: Duration = Duration::from_secs(5);
 
 impl App {
     pub fn handle(&mut self, event: Event) -> Action {
+        if let Event::Mouse(mouse) = event
+            && let Some(action) = self.tab_mouse(mouse)
+        {
+            return action;
+        }
         match event {
             Event::FocusGained => {
                 self.focused = Some(true);
@@ -63,8 +77,24 @@ impl App {
                 self.editor_paste(&text.replace("\r\n", "\n").replace('\r', "\n"));
                 Action::None
             }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Threads(_))) => {
+                self.threads_mouse(mouse)
+            }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Sheet(_))) => {
+                self.sheet_mouse(mouse)
+            }
+            Event::Mouse(mouse) if self.panel.as_ref().is_some_and(folders::owns) => {
+                self.folders_mouse(mouse)
+            }
+            Event::Paste(text) if self.panel.as_ref().is_some_and(folders::owns) => {
+                self.folders_paste(&text);
+                Action::None
+            }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Agent(_))) => {
                 self.agent_window_mouse(mouse)
+            }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Work(_))) => {
+                self.work_mouse(mouse)
             }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Settings(_))) => {
                 self.settings_mouse(mouse)
@@ -118,6 +148,12 @@ impl App {
                     .paste(&text.replace("\r\n", "\n").replace('\r', "\n"));
                 Action::None
             }
+            Event::Paste(text) if matches!(self.panel, Some(Panel::Models(_))) => {
+                self.models_paste(&text)
+            }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Models(_))) => {
+                self.models_mouse(mouse)
+            }
             Event::Mouse(mouse) if self.panel.is_none() => self.mouse(mouse),
             _ => Action::None,
         }
@@ -125,6 +161,14 @@ impl App {
 
     pub(super) fn key(&mut self, key: KeyEvent) -> Action {
         self.flash = None;
+        // A working chat's tab closes on `y`; any other key answers no and does nothing
+        // else.
+        if let Some(place) = self.closing.take() {
+            return match key.code {
+                KeyCode::Char('y') => Action::Tab(TabMove::CloseAt(place)),
+                _ => Action::None,
+            };
+        }
         if self.panel.is_none() && key.code == KeyCode::Esc && self.selection.take().is_some() {
             return Action::None;
         }
@@ -162,26 +206,23 @@ impl App {
         if ctrl && key.code == KeyCode::Char('q') {
             return Action::Quit;
         }
-        if self.panel.is_some() {
-            return self.panel_key(key);
-        }
         // A reply row takes Alt+1 to Alt+4 before tabs do, while it is shown.
-        if alt
+        if self.panel.is_none()
+            && alt
             && let KeyCode::Char(digit @ '1'..='4') = key.code
             && let Some(action) = self.reply_key(digit)
         {
             return action;
         }
+        // Tabs switch over a panel too: the panel stays with its tab.
+        if let Some(step) = tab_key(key, self.panel.is_none()) {
+            return self.tab_action(step);
+        }
+        if self.panel.is_some() {
+            return self.panel_key(key);
+        }
         match key.code {
-            // Tabs take Alt, which the box and the transcript leave free.
-            KeyCode::Char('t') if alt => return Action::Tab(TabMove::New),
-            KeyCode::Char('w') if alt => return Action::Tab(TabMove::Close),
-            KeyCode::Right if alt => return Action::Tab(TabMove::Next),
-            KeyCode::Left if alt => return Action::Tab(TabMove::Previous),
-            KeyCode::Char(digit @ '1'..='9') if alt => {
-                return Action::Tab(TabMove::Go(digit as usize - '1' as usize));
-            }
-            KeyCode::Char('t') if ctrl => return Action::Command(Command::Resume { cwd: None }),
+            KeyCode::Char('l') if ctrl => return Action::Command(Command::Resume { cwd: None }),
             KeyCode::Char('n') if ctrl => return Action::Command(Command::New),
             KeyCode::Char('o') if ctrl => return Action::Command(Command::Settings),
             KeyCode::Char('r') if ctrl => {
@@ -285,5 +326,24 @@ impl App {
             self.scroll.saturating_sub(lines)
         };
         self.scroll != before
+    }
+}
+
+/// The tab keys. Ctrl ones work everywhere; the Alt letters and arrows only over the
+/// thread, as panels and the box use them.
+fn tab_key(key: KeyEvent, bare: bool) -> Option<TabMove> {
+    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+    let alt = key.modifiers.contains(KeyModifiers::ALT);
+    match key.code {
+        KeyCode::Char('t') if ctrl => Some(TabMove::New),
+        KeyCode::Char('w') if ctrl => Some(TabMove::Close),
+        KeyCode::PageUp if ctrl => Some(TabMove::Previous),
+        KeyCode::PageDown if ctrl => Some(TabMove::Next),
+        KeyCode::Char(digit @ '1'..='9') if alt => Some(TabMove::Go(digit as usize - '1' as usize)),
+        KeyCode::Char('t') if alt && bare => Some(TabMove::New),
+        KeyCode::Char('w') if alt && bare => Some(TabMove::Close),
+        KeyCode::Right if alt && bare => Some(TabMove::Next),
+        KeyCode::Left if alt && bare => Some(TabMove::Previous),
+        _ => None,
     }
 }

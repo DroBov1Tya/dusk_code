@@ -6,6 +6,7 @@
 
 mod approvals;
 mod changes;
+mod cleared;
 mod conversation;
 mod files;
 mod goal;
@@ -24,6 +25,7 @@ pub use conversation::{
 };
 pub use goal::{Goal, GoalCheck, GoalEvaluation, GoalStatus, GoalVerdict};
 pub use pulls::slim_pull;
+pub(crate) use threads::erase_chat;
 pub use threads::{MEMBER_SOURCE, Thread};
 pub use work::{
     BackgroundJob, CHECK_NOTE, CUT_OFF, CallPurpose, JobSummary, LastPrompt, ModelCall,
@@ -36,8 +38,10 @@ pub use work::{
     PlanError, PlanStatus, PlanTask, TaskEdit, TaskFiles, Unclaimable, WaitsOn, current_wave,
     overlaps, short_task_id, waves,
 };
+pub use work::{QUEUE_TRIES, QueueStep, SentBack, queued};
 pub use work::{
-    TeamAsk, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding, member_summary,
+    TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
+    member_summary,
 };
 pub use worktrees::ThreadWorktree;
 

@@ -30,6 +30,13 @@ pub enum View {
     Project(String),
 }
 
+/// A message over the page for a few seconds: an error, or news that something worked.
+#[derive(Clone, PartialEq)]
+pub struct Toast {
+    pub text: String,
+    pub error: bool,
+}
+
 #[derive(Clone, Copy)]
 pub struct AppState {
     pub conn: RwSignal<Conn>,
@@ -51,7 +58,7 @@ pub struct AppState {
     drafts: StoredValue<HashMap<Option<String>, crate::chat::Draft>>,
     pub dictations: RwSignal<HashMap<Option<String>, Vec<String>>>,
     pub pending_pictures: RwSignal<HashMap<Option<String>, Vec<crate::chat::Picture>>>,
-    pub toast: RwSignal<Option<String>>,
+    pub toast: RwSignal<Option<Toast>>,
     pub theme: RwSignal<String>,
     /// A subagent chat shown in a window over the page: its parent chat and thread.
     pub subagent: RwSignal<Option<(String, String)>>,
@@ -91,7 +98,9 @@ impl AppState {
             threads: RwSignal::new(Vec::new()),
             projects: RwSignal::new(Vec::new()),
             chats: RwSignal::new(HashMap::new()),
-            view: RwSignal::new(View::Chat(None)),
+            view: RwSignal::new(
+                crate::pages::settings::address::view().unwrap_or(View::Chat(None)),
+            ),
             navigation: RwSignal::new(0),
             draft_generation: RwSignal::new(0),
             project: RwSignal::new(None),
@@ -165,15 +174,24 @@ impl AppState {
         }
     }
 
-    /// Shows a message over the page for a few seconds.
+    /// Shows an error over the page for a few seconds.
     pub fn fail(self, message: impl Into<String>) {
-        let message = message.into();
-        self.toast.set(Some(message.clone()));
+        self.show_toast(message.into(), true);
+    }
+
+    /// Shows that something worked, for a few seconds.
+    pub fn tell(self, message: impl Into<String>) {
+        self.show_toast(message.into(), false);
+    }
+
+    fn show_toast(self, text: String, error: bool) {
+        let toast = Toast { text, error };
+        self.toast.set(Some(toast.clone()));
         spawn_local(async move {
             crate::ui::sleep(8000).await;
             // Only its own message goes away; a newer one stays its full time.
             self.toast.update(|now| {
-                if now.as_deref() == Some(message.as_str()) {
+                if now.as_ref() == Some(&toast) {
                     *now = None;
                 }
             });
@@ -208,6 +226,13 @@ impl AppState {
                 let renamed = matches!(*event, ThreadEvent::TitleChanged { .. });
                 if let ThreadEvent::Unread(unread) = *event {
                     crate::chat::seen::heard(self, &thread_id, unread);
+                }
+                if let ThreadEvent::Pulls(pulls) = &*event {
+                    self.threads.update(|threads| {
+                        if let Some(thread) = threads.iter_mut().find(|t| t.id == thread_id) {
+                            thread.pulls = pulls.clone();
+                        }
+                    });
                 }
                 if let ThreadEvent::Branch(branch) = &*event {
                     self.threads.update(|threads| {
@@ -268,6 +293,7 @@ impl AppState {
     /// Selecting a page supersedes pending navigation requests.
     pub fn show(self, view: View) {
         self.navigation.update(|n| *n = n.wrapping_add(1));
+        crate::pages::settings::address::write(&view);
         self.view.set(view);
     }
 
@@ -324,8 +350,7 @@ impl AppState {
     pub fn new_temporary_chat(self) {
         self.new_chat(self.project.get_untracked());
         self.temporary_next.set(true);
-        self.toast
-            .set(Some("Temporary chat: kept in memory only".to_owned()));
+        self.tell("Temporary chat: kept in memory only");
     }
 
     /// The unsent message of a chat, handed to the box that shows it.

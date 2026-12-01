@@ -3,13 +3,19 @@
 //! goes to the tab of its thread. Closing a tab stops nothing: a thread still at work is
 //! closed in the core once its work ends.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use dusk_core::client::Client;
-use dusk_protocol::{client::Event as CoreEvent, thread::ThreadEvent};
+use dusk_protocol::{
+    client::Event as CoreEvent,
+    thread::{ThreadEvent, TurnStatus},
+};
 
-use super::thread::{OpenThread, close, send};
-use crate::app::{Action, App, TabMove};
+use super::{
+    saved_tabs::Tabs,
+    thread::{OpenThread, close, send},
+};
+use crate::app::{Action, App, MAX_TABS, TabMove};
 
 /// The open threads of the tabs not on screen, by thread id; the shown one is `open`.
 pub type Held = HashMap<String, OpenThread>;
@@ -25,15 +31,34 @@ pub async fn take(
 ) -> Action {
     match action {
         Action::Tab(TabMove::Close) => close_shown(client, app, open, held).await,
+        Action::Tab(TabMove::CloseAt(place)) => close_at(client, app, open, held, place).await,
         Action::Tab(step) => switch(app, open, held, |app| match step {
-            TabMove::New => app.new_tab(),
+            TabMove::New => {
+                app.new_tab();
+            }
             TabMove::Next => app.step_tab(true),
             TabMove::Previous => app.step_tab(false),
             TabMove::Go(place) => app.go_tab(place),
-            TabMove::Close => {}
+            TabMove::Close | TabMove::CloseAt(_) => {}
         }),
+        Action::OpenInTab(thread_id) if app.thread_id.as_deref() == Some(&thread_id) => {}
+        Action::OpenInTab(thread_id) => match app.tab_of(&thread_id) {
+            Some(index) if app.tabs[index].closed && !app.room_for_tab() => {}
+            Some(index) => switch(app, open, held, |app| {
+                app.tabs[index].closed = false;
+                app.select_tab(index);
+            }),
+            None if !app.room_for_tab() => {}
+            None => {
+                switch(app, open, held, |app| {
+                    app.new_tab();
+                });
+                return Action::OpenThread(thread_id);
+            }
+        },
         Action::OpenThread(thread_id) if app.thread_id.as_deref() != Some(&thread_id) => {
             match app.tab_of(&thread_id) {
+                Some(index) if app.tabs[index].closed && !app.room_for_tab() => {}
                 Some(index) => switch(app, open, held, |app| {
                     app.tabs[index].closed = false;
                     app.select_tab(index);
@@ -63,18 +88,28 @@ pub fn route(app: &mut App, open: &mut Option<OpenThread>, held: &mut Held, even
         event,
         None | Some(ThreadEvent::TurnFinished(_) | ThreadEvent::Failed(_))
     );
+    let failed = match &event {
+        Some(ThreadEvent::Failed(_)) => true,
+        Some(ThreadEvent::TurnFinished(turn)) => turn.status == TurnStatus::Failed,
+        _ => false,
+    };
     let asks = matches!(
         event,
         Some(ThreadEvent::Approval(_) | ThreadEvent::Question(_))
     );
     app.in_tab(index, |app| show(app, thread, event));
+    let room = app.strip().len() < MAX_TABS;
     let tab = &mut app.tabs[index];
     tab.unseen |= finished;
-    // Its agent cannot go on without the user: the closed tab comes back.
+    tab.failed |= failed;
+    // Its agent cannot go on without the user: the closed tab comes back, when it fits.
     if asks && tab.closed {
-        tab.closed = false;
+        tab.closed = !room;
         let title = tab.title.as_deref().unwrap_or("a closed tab");
-        let note = format!("{title} asks you something; its tab is back");
+        let note = match room {
+            true => format!("{title} asks you something; its tab is back"),
+            false => format!("{title} asks you something; close a tab to see it"),
+        };
         app.flash = Some(note);
     }
 }
@@ -103,6 +138,78 @@ pub async fn tend(client: &Client, app: &mut App, held: &mut Held) {
     for thread_id in app.forget_closed() {
         close(client, held.remove(&thread_id)).await;
     }
+}
+
+/// Opens the tabs of the last run again, each thread in its own tab, and shows the one
+/// shown then. Threads deleted since are skipped; one that cannot be opened leaves its
+/// tab to the next.
+pub async fn restore(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    held: &mut Held,
+    (threads, shown): Tabs,
+) {
+    if threads.is_empty() {
+        return;
+    }
+    let known: HashSet<String> = match client.threads().list().await {
+        Ok(listed) => listed.into_iter().map(|thread| thread.id).collect(),
+        Err(error) => {
+            tracing::warn!("cannot list the chats to open the last tabs: {error:#}");
+            return;
+        }
+    };
+    let mut shown_place = 0;
+    for (place, thread_id) in threads.iter().enumerate() {
+        if !known.contains(thread_id) {
+            continue;
+        }
+        if app.thread_id.is_some() {
+            let mut added = false;
+            switch(app, open, held, |app| added = app.new_tab());
+            if !added {
+                break;
+            }
+        }
+        match OpenThread::resume(client, app, thread_id).await {
+            Ok(thread) => {
+                *open = Some(thread);
+                if place == shown {
+                    shown_place = app.shown_place();
+                }
+            }
+            Err(error) => tracing::warn!("cannot open a tab of the last run: {error:#}"),
+        }
+    }
+    switch(app, open, held, |app| app.go_tab(shown_place));
+    app.flash = None;
+}
+
+/// Shows the thread the client was started for: in its tab when one holds it, else in a
+/// new tab, or in the shown one when no other fits.
+pub async fn open_asked(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    held: &mut Held,
+    thread_id: String,
+) -> anyhow::Result<()> {
+    if let Some(index) = app.tab_of(&thread_id) {
+        switch(app, open, held, |app| app.select_tab(index));
+    }
+    if app.thread_id.as_deref() == Some(&thread_id) {
+        return Ok(());
+    }
+    if app.thread_id.is_some() {
+        switch(app, open, held, |app| {
+            app.new_tab();
+        });
+        app.flash = None;
+    }
+    close(client, open.take()).await;
+    *open = Some(OpenThread::resume(client, app, &thread_id).await?);
+    Ok(())
 }
 
 /// Closes every tab's thread as the client ends.
@@ -136,6 +243,32 @@ fn switch(
     }
     step(app);
     *open = app.thread_id.as_ref().and_then(|id| held.remove(id));
+}
+
+/// Closes the tab at `place` on the strip; another than the shown one is brought in to
+/// be closed, then the one shown before comes back.
+async fn close_at(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    held: &mut Held,
+    place: usize,
+) {
+    let Some(&index) = app.strip().get(place) else {
+        return;
+    };
+    let shown = app.tab;
+    if index == shown {
+        return close_shown(client, app, open, held).await;
+    }
+    switch(app, open, held, |app| app.select_tab(index));
+    let tabs = app.tabs.len();
+    close_shown(client, app, open, held).await;
+    let back = match app.tabs.len() < tabs && shown > index {
+        true => shown - 1,
+        false => shown,
+    };
+    switch(app, open, held, |app| app.select_tab(back));
 }
 
 /// Closes the shown tab. A thread at work stays open, off the strip, until its work

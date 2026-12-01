@@ -135,6 +135,8 @@ mod tests {
             senders: HashMap::new(),
             stubs: HashMap::new(),
             shaped: HashMap::new(),
+            sources: HashMap::new(),
+            attached: HashMap::new(),
         }
     }
 

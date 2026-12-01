@@ -5,9 +5,9 @@ use ratatui::{
     text::{Line, Span},
 };
 
-use crate::app::{Connection, Preset};
+use crate::app::{Connection, Preset, providers::Check};
 use crate::ui::windows::{
-    theme::{ACCENT, DUSK, NEGATIVE, RAISED, bold, dim, fg},
+    theme::{ACCENT, DUSK, ELLIPSIS, NEGATIVE, POSITIVE, RAISED, bold, dim, fg, thought},
     wrap,
 };
 
@@ -115,6 +115,18 @@ pub fn connection(form: &Connection, width: usize) -> (Vec<Line<'static>>, usize
     }
     if let Some(error) = &form.error {
         lines.extend(words(error, fg(NEGATIVE)));
+    }
+    // The check shows while the form holds what was checked.
+    match form.current_check() {
+        None => {}
+        Some(Check::Running) => lines.extend(words(&format!("Checking {ELLIPSIS}"), thought())),
+        Some(Check::Done(Ok(found))) => {
+            lines.extend(words(&format!("It answers: {found}"), fg(POSITIVE)))
+        }
+        Some(Check::Done(Err(error))) => {
+            lines.extend(words(error, fg(NEGATIVE)));
+            lines.extend(words("Enter again saves it anyway.", dim()));
+        }
     }
     (lines, selected, rows)
 }

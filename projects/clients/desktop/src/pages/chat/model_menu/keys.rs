@@ -34,12 +34,34 @@ impl Workspace {
     }
 
     /// Gives the keys back to the composer when the More models search had them, so
-    /// typing after a pick or an Escape lands in the message again.
+    /// typing after a pick or an Escape lands in the message again; in Settings, where no
+    /// composer shows, to the window.
     pub fn leave_models_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.models_search.focus_handle(cx).is_focused(window) {
-            self.composer
-                .update(cx, |composer, cx| composer.focus(window, cx));
+        if !self.models_search.focus_handle(cx).is_focused(window) {
+            return;
         }
+        match self.center {
+            Center::Settings => window.focus(&self.focus, cx),
+            _ => self
+                .composer
+                .update(cx, |composer, cx| composer.focus(window, cx)),
+        }
+    }
+
+    /// The same after a click closed the menu. The click focuses what it landed on only
+    /// after this runs, so the keys go back once it settled: to the composer when it
+    /// landed on nothing that takes them, such as the page around the menu.
+    pub fn leave_models_search_after_click(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.models_search.focus_handle(cx).is_focused(window) {
+            return;
+        }
+        cx.defer_in(window, |ws, window, cx| {
+            let search = ws.models_search.focus_handle(cx);
+            if search.is_focused(window) || ws.focus.is_focused(window) {
+                ws.composer
+                    .update(cx, |composer, cx| composer.focus(window, cx));
+            }
+        });
     }
 
     /// While a menu over the model bar is open, Escape closes it; in More models the
@@ -61,7 +83,9 @@ impl Workspace {
         if keys.key == "escape" {
             cx.stop_propagation();
             // The first Escape empties the search, the next one closes the menu.
-            if picker == Picker::MoreModels && !super::more::models_query(self, cx).is_empty() {
+            if matches!(picker, Picker::MoreModels | Picker::DefaultModel)
+                && !super::more::models_query(self, cx).is_empty()
+            {
                 self.models_search
                     .update(cx, |search, cx| search.set_value("", window, cx));
                 cx.notify();

@@ -86,11 +86,22 @@ impl LiveConfig {
     /// Changes the config on disk and in memory. The file is read first, so a hand edit
     /// made since the last reload is kept rather than overwritten.
     pub fn update(&self, change: impl FnOnce(&mut Config)) -> Result<Arc<Config>> {
+        self.try_update(|before| {
+            let mut config = Config::clone(before);
+            change(&mut config);
+            Ok(config)
+        })
+    }
+
+    /// As `update`, with a change that may refuse; a refusal changes nothing.
+    pub fn try_update(
+        &self,
+        change: impl FnOnce(&Config) -> Result<Config>,
+    ) -> Result<Arc<Config>> {
         let mut loaded = self.lock_loaded();
         self.read_from_disk(&mut loaded)?;
         let before = self.current();
-        let mut config = Config::clone(&before);
-        change(&mut config);
+        let mut config = change(&before)?;
         // New keys are saved first, so a failure here changes nothing; the keys of what is
         // gone are deleted only once the file is written.
         let doomed = self.store_keys(&before, &config)?;

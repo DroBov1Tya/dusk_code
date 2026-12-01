@@ -58,6 +58,7 @@ impl Server {
                     let agents = runtime.agents_at_work(&thread_id).await?;
                     let goal = runtime.goal(&thread_id).await?;
                     let model = runtime.chat_model_event(&thread_id).await?;
+                    let cleared = runtime.cleared_agents_event(&thread_id).await?;
                     let approvals = runtime.waiting_approvals(&thread_id).await;
                     let Some(open) = self.threads.get_mut(&thread_id) else {
                         anyhow::bail!("thread has ended");
@@ -94,7 +95,7 @@ impl Server {
                         .map(|text| ThreadEvent::NextSuggested { text });
                     // The requests asked before it came, the agents' among them, wait
                     // for an answer it can give.
-                    for event in [model]
+                    for event in [model, cleared]
                         .into_iter()
                         .chain(events)
                         .chain([goal, agents, suggestion])
@@ -125,9 +126,11 @@ impl Server {
                 if let Some(open) = self.threads.get_mut(&thread_id) {
                     open.clients.extend(members);
                 }
-                // Agents below the chat, such as a team's members, may still wait on a
-                // request asked while it was closed.
-                for event in runtime.waiting_approvals(&thread_id).await {
+                // The agents the user put away stay away. Agents below the chat, such as
+                // a team's members, may still wait on a request asked while it was closed.
+                let cleared = runtime.cleared_agents_event(&thread_id).await?;
+                let approvals = runtime.waiting_approvals(&thread_id).await;
+                for event in cleared.into_iter().chain(approvals) {
                     send_to(
                         &self.subscribers,
                         self.caller,
@@ -265,6 +268,18 @@ impl Server {
                 Response::SkillChanges(runtime.skill_changes(&thread_id).await?)
             }
             ThreadRequest::Pins { thread_id } => Response::Pins(runtime.pins(&thread_id).await?),
+            ThreadRequest::ClearAgents { thread_id, agents } => {
+                let chat = runtime.clear_agents(&thread_id, &agents).await?;
+                // Every client showing the chat takes them off its list.
+                publish(
+                    &self.subscribers,
+                    Event::Thread {
+                        thread_id: chat,
+                        event: Box::new(ThreadEvent::AgentsCleared(agents)),
+                    },
+                );
+                Response::Done
+            }
             ThreadRequest::Seen { thread_id } => {
                 unread::set(&runtime, &self.subscribers, &thread_id, false).await;
                 Response::Done

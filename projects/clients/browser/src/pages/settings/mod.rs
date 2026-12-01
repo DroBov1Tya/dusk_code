@@ -3,44 +3,46 @@
 use crate::{
     api,
     state::{View, state},
-    ui::{Icon, IconName, Row, run},
+    ui::{Icon, IconName, run},
 };
 use dusk_protocol::{
     client::{SettingsRequest, Switch as Flag},
-    config::Settings,
+    config::{SettingRow, Settings},
 };
 use leptos::prelude::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Page {
-    Appearance,
-    Model,
-    Chat,
-    Safety,
-    Secrets,
-    AboutMe,
-    Notifications,
-    VersionControl,
-    Memory,
-    Advanced,
-    Updates,
-    Usage,
-}
+use dusk_protocol::config::SettingsGroup;
+pub use dusk_protocol::config::SettingsPage as Page;
 
-const PAGES: [(Page, &str, IconName); 12] = [
-    (Page::Appearance, "Appearance", IconName::Palette),
-    (Page::Model, "Model", IconName::Cpu),
-    (Page::Chat, "Chat", IconName::Inbox),
-    (Page::Safety, "Safety", IconName::CircleCheck),
-    (Page::Secrets, "Secrets", IconName::Eye),
-    (Page::AboutMe, "About me", IconName::User),
-    (Page::Notifications, "Notifications", IconName::Bell),
-    (Page::VersionControl, "Version control", IconName::GitBranch),
-    (Page::Memory, "Memory and context", IconName::MemoryStick),
-    (Page::Advanced, "Advanced", IconName::Settings2),
-    (Page::Updates, "Updates", IconName::RefreshCw),
-    (Page::Usage, "System usage", IconName::ChartPie),
-];
+/// The pages this page has, with their icons; their order, groups and names are the
+/// protocol's, so every client lists them alike.
+fn icon(page: Page) -> Option<IconName> {
+    Some(match page {
+        Page::Models => IconName::Cpu,
+        Page::Chat => IconName::Inbox,
+        Page::Approvals => IconName::CircleCheck,
+        Page::Secrets => IconName::Eye,
+        Page::Limits => IconName::Settings,
+        Page::Memory => IconName::MemoryStick,
+        Page::AboutMe => IconName::User,
+        Page::VersionControl => IconName::GitBranch,
+        Page::Appearance => IconName::Palette,
+        Page::Notifications => IconName::Bell,
+        Page::Updates => IconName::RefreshCw,
+        Page::Usage => IconName::ChartPie,
+        Page::Advanced => IconName::Settings2,
+        // The desktop's or the terminal's own pages; Customize holds the rest here.
+        Page::Agents
+        | Page::Skills
+        | Page::Tools
+        | Page::Mcp
+        | Page::Plugins
+        | Page::Voice
+        | Page::WebAccess
+        | Page::StoreSources
+        | Page::Keyboard => return None,
+    })
+}
 
 #[component]
 pub fn SettingsPage(page: Page) -> impl IntoView {
@@ -48,35 +50,72 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
     let panel = RwSignal::new(None::<Settings>);
     let reload = move || run(api::settings_panel(), move |p| panel.set(Some(p)));
     reload();
+    provide_context(marks::Marks {
+        panel,
+        reload: Callback::new(move |()| reload()),
+    });
+    let searching = move || !marks::query().with(|q| q.trim().is_empty());
     view! {
         <div class="settings">
             <nav class="settings-nav" aria-label="Settings">
-                {PAGES.map(|(p, label, icon)| view! {
-                    <button class="nav-item" class:active=move || p == page
-                        aria-current=move || (p == page).then_some("page")
-                        on:click=move |_| app.show(View::Settings(p))>
-                        <Icon name=icon />{label}
-                    </button>
+                <Search has=|page| icon(page).is_some() />
+                <Show when=move || !searching()>
+                {SettingsGroup::ALL.map(|group| view! {
+                    <div class="nav-group">{group.label()}</div>
+                    {Page::ALL.into_iter().filter(|p| p.group() == group).filter_map(|p| Some((p, icon(p)?))).map(|(p, icon)| view! {
+                        <button class="nav-item" class:active=move || p == page
+                            aria-current=move || (p == page).then_some("page")
+                            on:click=move |_| {
+                                marks::focus().set(None);
+                                app.show(View::Settings(p));
+                            }>
+                            <Icon name=icon />{p.label()}
+                        </button>
+                    }).collect_view()}
                 })}
+                </Show>
             </nav>
             <div class="page">
+                <div class="page-head">
+                    <h2>{page.label()}</h2>
+                    <PageReset page />
+                </div>
+                <p class="muted">{page.about()}</p>
+                <Show when=move || reads_panel(page) && panel.with(Option::is_none)>
+                    <p class="muted">"Loading settings..."</p>
+                </Show>
                 {match page {
                     Page::Appearance => view! { <Appearance /> }.into_any(),
-                    Page::Model => view! { <ModelPage /> }.into_any(),
+                    Page::Models => view! { <ModelPage /> }.into_any(),
                     Page::Chat => view! { <ChatPage panel reload /> }.into_any(),
-                    Page::Safety => view! { <Safety panel reload /> }.into_any(),
+                    Page::Approvals => view! { <Safety panel reload /> }.into_any(),
                     Page::Secrets => view! { <Secrets /> }.into_any(),
+                    Page::Limits => view! { <Limits panel reload /> }.into_any(),
                     Page::AboutMe => view! { <AboutMe /> }.into_any(),
                     Page::Notifications => view! { <Notifications panel reload /> }.into_any(),
                     Page::VersionControl => view! { <VersionControl panel reload /> }.into_any(),
                     Page::Memory => view! { <Memory panel reload /> }.into_any(),
                     Page::Advanced => view! { <Advanced panel reload /> }.into_any(),
-                    Page::Updates => view! { <Updates /> }.into_any(),
+                    Page::Updates => view! { <Updates panel reload /> }.into_any(),
                     Page::Usage => view! { <Usage /> }.into_any(),
+                    _ => ().into_any(),
                 }}
             </div>
         </div>
     }
+}
+
+/// Whether the page draws from the settings panel, and so waits for it.
+fn reads_panel(page: Page) -> bool {
+    matches!(
+        page,
+        Page::Chat
+            | Page::Approvals
+            | Page::Limits
+            | Page::VersionControl
+            | Page::Memory
+            | Page::Advanced
+    )
 }
 
 /// Sets a switch in the core, then loads the panel again.
@@ -85,13 +124,17 @@ pub fn flip(flag: Flag, on: bool, reload: impl Fn() + 'static) {
 }
 
 mod about_me;
+pub mod address;
 mod advanced;
 mod appearance;
 mod chat;
+mod limits;
+mod marks;
 mod memory;
 mod model;
 mod model_tiers;
 mod notifications;
+mod safety;
 mod secrets;
 mod system;
 mod version_control;
@@ -99,31 +142,48 @@ mod version_control;
 use about_me::AboutMe;
 use advanced::Advanced;
 use appearance::Appearance;
-use chat::{ChatPage, Safety};
+use chat::ChatPage;
+use limits::Limits;
+pub use marks::Setting;
+use marks::{PageReset, Search};
 use memory::Memory;
 use model::ModelPage;
 use notifications::Notifications;
+use safety::Safety;
 use secrets::Secrets;
 use system::{Updates, Usage};
 use version_control::VersionControl;
 
-/// A row with a number to save: the limits and sizes of the memory and advanced pages.
+/// A row with a number to save: the limits, the memory sizes and the idle screen. A
+/// number outside its bounds is refused with the reason, not brought in silently.
 pub fn number_row(
-    name: &'static str,
-    hint: &'static str,
+    row: SettingRow,
     value: usize,
+    (min, max): (usize, usize),
     save: impl Fn(usize) -> SettingsRequest + Clone + Send + Sync + 'static,
     reload: impl Fn() + Clone + Send + Sync + 'static,
 ) -> impl IntoView {
+    let app = state();
     let text = RwSignal::new(value.to_string());
+    let name = row.label();
     view! {
-        <Row name hint>
-            <input type="number" min="0" prop:value=move || text.get() on:input=move |ev| text.set(event_target_value(&ev)) />
+        <Setting row>
+            <input type="number" min=min.to_string() max=max.to_string() prop:value=move || text.get() on:input=move |ev| text.set(event_target_value(&ev)) />
             <button class="ghost" on:click=move |_| {
-                let Ok(number) = text.get_untracked().trim().parse::<usize>() else { return };
+                let typed = text.get_untracked();
+                let number = match typed.trim().parse::<usize>() {
+                    Ok(number) if (min..=max).contains(&number) => number,
+                    Ok(number) => return app.fail(format!("{name} takes {min} to {max}, not {number}.")),
+                    Err(_) => return app.fail(format!("{name} takes a whole number from {min} to {max}.")),
+                };
                 let (request, reload) = (save(number), reload.clone());
-                run(api::set(request), move |()| reload());
+                run(api::save(request), move |saved| {
+                    if let Some(saved) = saved {
+                        text.set(saved.to_string());
+                    }
+                    reload();
+                });
             }>"Save"</button>
-        </Row>
+        </Setting>
     }
 }

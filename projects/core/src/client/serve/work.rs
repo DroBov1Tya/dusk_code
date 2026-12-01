@@ -101,25 +101,30 @@ impl Server {
             } => Response::Events(runtime.events(&thread_id, before, limit).await?),
             WorkRequest::ConfirmTask { thread_id, task_id } => {
                 let (chat, task) = runtime.confirm_task(&thread_id, &task_id).await?;
-                self.announce(&chat, ThreadEvent::TaskChanged(task));
+                self.announce(&chat, ThreadEvent::TaskChanged(Box::new(task)));
                 Response::Done
             }
             WorkRequest::RetryTask { thread_id, task_id } => {
                 let (chat, task) = runtime.retry_task(&thread_id, &task_id).await?;
-                self.announce(&chat, ThreadEvent::TaskChanged(task));
+                self.announce(&chat, ThreadEvent::TaskChanged(Box::new(task)));
                 Response::Done
             }
             WorkRequest::StopTeam { thread_id } => {
                 let (team, returned) = runtime.stop_team(&thread_id).await?;
                 let chat = team.thread_id.clone();
                 for task in returned {
-                    self.announce(&chat, ThreadEvent::TaskChanged(task));
+                    self.announce(&chat, ThreadEvent::TaskChanged(Box::new(task)));
                 }
                 self.announce(&chat, ThreadEvent::Team(team));
                 Response::Done
             }
             WorkRequest::SetTeamAtOnce { thread_id, at_once } => {
                 let team = runtime.set_team_at_once(&thread_id, at_once).await?;
+                self.announce(&team.thread_id.clone(), ThreadEvent::Team(team));
+                Response::Done
+            }
+            WorkRequest::DeliverTeam { thread_id, approve } => {
+                let team = runtime.deliver_team(&thread_id, approve).await?;
                 self.announce(&team.thread_id.clone(), ThreadEvent::Team(team));
                 Response::Done
             }
