@@ -49,6 +49,15 @@ impl Config {
         self.sound_notifications = on;
     }
 
+    /// Whether clients hide the keys found in a chat until clicked.
+    pub fn hide_keys(&self) -> bool {
+        self.hide_keys
+    }
+
+    pub fn set_hide_keys(&mut self, on: bool) {
+        self.hide_keys = on;
+    }
+
     pub fn version_control(&self) -> &VersionControl {
         &self.version_control
     }

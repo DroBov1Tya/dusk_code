@@ -35,6 +35,7 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
             .then_some(config.limits().auto_compact_percent),
         notifications: config.notifications(),
         sound_notifications: config.sound_notifications(),
+        hide_keys: config.hide_keys(),
         // Read before the statuses: a server that settles in between still shows.
         mcp_starting: runtime.mcp_starting(),
         mcp: runtime.mcp_statuses(),
@@ -70,6 +71,7 @@ pub fn blank_status() -> Status {
         auto_compact_at: None,
         notifications: false,
         sound_notifications: false,
+        hide_keys: true,
         mcp: Vec::new(),
         mcp_starting: false,
         plugins: Vec::new(),

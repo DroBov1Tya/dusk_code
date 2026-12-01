@@ -28,6 +28,7 @@ pub enum SettingRow {
     ArbiterPrompt,
     ServeChats,
     OtherDevices,
+    HideKeys,
     AgentsAtOnce,
     Teams,
     TeamAtOnce,
@@ -61,7 +62,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 50] = [
+    pub const ALL: [Self; 51] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -83,6 +84,7 @@ impl SettingRow {
         Self::ArbiterPrompt,
         Self::ServeChats,
         Self::OtherDevices,
+        Self::HideKeys,
         Self::AgentsAtOnce,
         Self::Teams,
         Self::TeamAtOnce,
@@ -135,6 +137,7 @@ impl SettingRow {
             | Self::StablePrefix => P::Chat,
             Self::Approvals | Self::ArbiterModel | Self::ArbiterPrompt => P::Approvals,
             Self::ServeChats | Self::OtherDevices => P::WebAccess,
+            Self::HideKeys => P::Secrets,
             Self::AgentsAtOnce
             | Self::Teams
             | Self::TeamAtOnce
@@ -189,6 +192,7 @@ impl SettingRow {
             Self::ArbiterPrompt => "Review prompt",
             Self::ServeChats => "Serve the chats",
             Self::OtherDevices => "Other devices",
+            Self::HideKeys => "Hide keys in chat",
             Self::AgentsAtOnce => "Agents at work at once",
             Self::Teams => "Teams",
             Self::TeamAtOnce => "Team members at once",
@@ -260,6 +264,10 @@ impl SettingRow {
             Self::ServeChats => "Opens the chats in a browser on this machine, beside this window",
             Self::OtherDevices => {
                 "Off: only this machine. On: phones and computers on your network too"
+            }
+            Self::HideKeys => {
+                "API keys and tokens in messages show as their first characters; click one to \
+                 see it. Copying a message copies it whole"
             }
             Self::AgentsAtOnce => "Subagents that may run at the same time, in all chats",
             Self::Teams => {
@@ -336,6 +344,7 @@ impl SettingRow {
             Self::Approvals => "approvals",
             Self::ArbiterModel => "arbiter.model",
             Self::ArbiterPrompt => "arbiter.prompt",
+            Self::HideKeys => "hide_keys",
             Self::AgentsAtOnce => "limits.max_agents_at_work",
             Self::Teams => "limits.plan_graph",
             Self::TeamAtOnce => "limits.team_at_once",

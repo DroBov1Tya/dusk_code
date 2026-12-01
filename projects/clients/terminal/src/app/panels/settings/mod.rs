@@ -18,7 +18,7 @@ mod view;
 pub use ask::SettingsAsk;
 pub use chat::MODE_ROW;
 pub use editor::FileEditor;
-pub use page_keys::{AboutRow, REMOVE_PROVIDERS_ROW, SOURCE_FORM_ROWS};
+pub use page_keys::{AboutRow, HIDE_KEYS_ROW, REMOVE_PROVIDERS_ROW, SOURCE_FORM_ROWS};
 #[cfg(test)]
 pub use pages::LineEdit;
 pub use pages::{LineTarget, PickFor, REMOVE_WORD};

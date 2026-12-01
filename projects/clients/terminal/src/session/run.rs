@@ -158,6 +158,7 @@ pub async fn run(
             view.theme = status.theme.clone();
             view.notifications = status.notifications;
             view.sound_notifications = status.sound_notifications;
+            view.hide_keys = status.hide_keys;
         }
         let mcp_starting = status.mcp_starting;
         app.mcp = status.mcp.clone();

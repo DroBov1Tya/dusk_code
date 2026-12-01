@@ -170,6 +170,8 @@ pub enum Switch {
     Teams,
     /// Whether a chat keeps the model's reasoning and tool calls; off keeps the answers.
     RecordReasoning,
+    /// Whether clients hide the keys and tokens found in a chat's text until clicked.
+    HideKeys,
     /// One of the switches that keep a chat's context small.
     Saver(Saver),
 }
