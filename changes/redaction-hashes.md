@@ -1,0 +1,2 @@
+Fixed
+Lines forwarded from team members no longer turn a commit hash into `<redacted>` ("committed as `<redacted>`", "main=`<redacted>`") or a short relative folder path such as `r1-worktrees/team-241c2994`. A run of 7 to 64 lower-case hex digits is a hash unless a word such as `token` stands before it, and a path of lower-case names is read segment by segment; keys of any other shape are removed as before.
