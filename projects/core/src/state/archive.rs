@@ -250,7 +250,10 @@ impl State {
         let chats = sqlx::query(
             "SELECT threads.id, threads.title, threads.archived_at, thread_projects.dir,
                 projects.id AS project_id, projects.name AS project_name,
-                (SELECT COUNT(*) FROM messages WHERE messages.thread_id = threads.id) AS messages
+                -- Counted as the chats list counts them: what was said, not the steps.
+                (SELECT COUNT(*) FROM messages WHERE messages.thread_id = threads.id
+                    AND messages.role IN ('user', 'assistant')
+                    AND TRIM(messages.content) <> '') AS messages
              FROM threads
              LEFT JOIN thread_projects ON thread_projects.thread_id = threads.id
              LEFT JOIN projects ON projects.dir = thread_projects.dir
