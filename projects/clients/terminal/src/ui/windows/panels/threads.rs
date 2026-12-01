@@ -5,16 +5,17 @@ use ratatui::{
     Frame,
     layout::Rect,
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
+    widgets::Paragraph,
 };
 
 use dusk_protocol::thread::MessageRole;
 
-use super::frame::{fit, selectable, window};
+use super::frame::{fit, selectable};
 use crate::app::{
     App, ListRow, ThreadList, paste,
     thread_list::{Drawn, SEARCH_CHARS},
 };
+use crate::ui::layout::{self, Place, Shape};
 use crate::ui::windows::{
     markdown,
     theme::{
@@ -38,37 +39,35 @@ pub const PREVIEW_ANSWER_LINES: usize = 6;
 /// Below this the preview leaves the whole window to the list.
 pub const PREVIEW_MIN_WIDTH: u16 = 70;
 
+/// The list's keys, by need: what opens and finds a chat first, the way out last.
+const KEYS: &str = "enter open  t tab  / search  r rename  d delete  p pin  a a archive  A archived  tab all projects  y UID  n new  esc close";
+/// What the archive key asks before it archives.
+const ARCHIVING: &str = "a again archives the chat  any other key keeps it";
+
 /// Threads take most of the screen: the list on the left and the selected thread at a
 /// glance on the right, how it began and how it stands, never its whole history.
-pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadList) {
+pub fn draw_threads(frame: &mut Frame, screen: Rect, shape: Shape, app: &App, list: &ThreadList) {
     let view = &list.view;
     if let Some(archive) = &view.archive {
-        return super::archive::draw(frame, screen, archive);
+        return super::archive::draw(frame, screen, shape, archive);
     }
-    let area = window(screen, 150);
     let title = match view.all {
-        true => " recent chats \u{00B7} every project ",
-        false => " chats \u{00B7} this folder ",
+        true => "recent chats \u{00B7} every project",
+        false => "chats \u{00B7} this folder",
     };
     let hints = if view.deleting {
-        " y delete for good  any other key keeps it "
+        "y delete for good  any other key keeps it"
     } else if view.archiving {
-        " a again archives the chat  any other key keeps it "
+        ARCHIVING
     } else if view.renaming.is_some() {
-        " enter save the title  esc cancel "
+        "enter save the title  esc cancel"
     } else if view.typing {
-        " type to search  up/down choose  enter done  esc clear "
+        "type to search  up/down choose  enter done  esc clear"
     } else {
-        " enter open  t tab  / search  r rename  d delete  p pin  a a archive  A archived  tab all projects  y UID  n new  esc "
+        KEYS
     };
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(fg(HAIRLINE))
-        .title(Line::from(Span::styled(title, bold(DUSK))))
-        .title_bottom(Line::from(Span::styled(hints, dim())).right_aligned());
-    let inner = block.inner(area);
-    frame.render_widget(Clear, area);
-    frame.render_widget(block, area);
+    let placed = Place::new(screen, shape, 150).full(frame, layout::title(title), hints);
+    let inner = placed.inner;
     // The search, the rename or the delete question on the first line, then the UID.
     let mut top: Vec<Line> = Vec::new();
     if let Some(title) = &view.renaming {
@@ -124,9 +123,13 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
         height: inner.height.saturating_sub(top_height),
         ..inner
     };
-    let with_preview = inner.width >= PREVIEW_MIN_WIDTH;
+    // The preview stands beside the list while both have their least width; else the
+    // list has the panel, and Enter opens the chat itself.
+    let list_width = inner.width * 2 / 5;
+    let with_preview = inner.width >= PREVIEW_MIN_WIDTH
+        && layout::two_columns(inner.width, list_width, PREVIEW_MIN_WIDTH * 3 / 5 - 3);
     let list_width = if with_preview {
-        inner.width * 2 / 5
+        list_width
     } else {
         inner.width
     };

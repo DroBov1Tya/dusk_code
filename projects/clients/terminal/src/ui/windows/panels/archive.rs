@@ -5,31 +5,25 @@ use ratatui::{
     Frame,
     layout::Rect,
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
+    widgets::Paragraph,
 };
 
-use super::frame::{fit, selectable, window};
+use super::frame::{fit, selectable};
 use crate::app::archive::ArchiveView;
+use crate::ui::layout::{self, Place, Shape};
 use crate::ui::windows::{
-    theme::{DUSK, HAIRLINE, NEGATIVE, TEXT, bold, dim, fg, thought},
+    theme::{DUSK, NEGATIVE, TEXT, bold, dim, fg, thought},
     wrap,
 };
 use dusk_protocol::thread::{ago_words, plural};
 
-pub fn draw(frame: &mut Frame, screen: Rect, view: &ArchiveView) {
-    let area = window(screen, 120);
+pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, view: &ArchiveView) {
     let hints = match view.deleting {
-        true => " y delete for good  any other key keeps it ",
-        false => " u or enter restore  d delete for good  esc back to the chats ",
+        true => "y delete for good  any other key keeps it",
+        false => "u or enter restore  d delete for good  esc back to the chats",
     };
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(fg(HAIRLINE))
-        .title(Line::from(Span::styled(" archive ", bold(DUSK))))
-        .title_bottom(Line::from(Span::styled(hints, dim())).right_aligned());
-    let inner = block.inner(area);
-    frame.render_widget(Clear, area);
-    frame.render_widget(block, area);
+    let placed = Place::new(screen, shape, 120).full(frame, layout::title("archive"), hints);
+    let inner = placed.inner;
     let width = inner.width as usize;
     let mut lines: Vec<Line<'static>> = Vec::new();
     if view.deleting

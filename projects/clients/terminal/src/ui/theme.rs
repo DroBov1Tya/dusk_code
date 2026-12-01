@@ -224,6 +224,11 @@ fn truecolor() -> bool {
     })
 }
 
+/// `DUSKCODE_COLORS` names the colours by hand.
+fn colours_chosen() -> bool {
+    std::env::var_os("DUSKCODE_COLORS").is_some_and(|value| !value.is_empty())
+}
+
 fn says_truecolor(chosen: Option<&str>, colorterm: Option<&str>, term: Option<&str>) -> bool {
     let full = |value: &str| matches!(value, "truecolor" | "24bit");
     if let Some(chosen) = chosen.filter(|value| !value.is_empty()) {
@@ -240,17 +245,27 @@ fn says_truecolor(chosen: Option<&str>, colorterm: Option<&str>, term: Option<&s
 /// Puts the theme `id` on a drawn frame, and brings its colours to the 256 of the xterm
 /// palette on a terminal without 24-bit colour. The default theme is the look above and
 /// is left as it is, whatever the terminal says it shows: many that show 24-bit colour do
-/// not say so, over ssh or in tmux. With `NO_COLOR` nothing is painted.
+/// not say so, over ssh or in tmux; `DUSKCODE_COLORS=256` brings it to the palette too.
+/// With `NO_COLOR` nothing is painted.
 pub fn recolor(buffer: &mut Buffer, id: &str) {
     if no_color() {
         return;
     }
     let theme = themes::find(id);
+    let full = truecolor();
     if theme.id == themes::DEFAULT {
+        // Left as it is, unless the colours were set by hand to the 256: then the look
+        // is brought to them, for a terminal that shows 24-bit colour wrongly. The
+        // terminal's own text and background stay its own.
+        if !full && colours_chosen() {
+            for cell in &mut buffer.content {
+                cell.fg = indexed(cell.fg);
+                cell.bg = indexed(cell.bg);
+            }
+        }
         return;
     }
     let roles = roles(theme);
-    let full = truecolor();
     let shade = |color: Color, own: Color| -> Color {
         let color = match color {
             Color::Reset => own,

@@ -31,13 +31,20 @@ pub(super) fn show_cursor(frame: &mut Frame, app: &App, area: Rect, (column, row
     let polling = app.poll.as_ref().is_some_and(|poll| poll.active);
     if app.panel.is_none() && app.focus == Focus::Input && !polling && app.screensaver.is_none() {
         let x = area.x + PROMPT.width() as u16 + column as u16;
-        frame.set_cursor_position(Position::new(x, area.y + row as u16));
+        let y = area.y + row as u16;
+        // Never outside the box: a terminal would put it on another row.
+        if x < area.right().max(area.x + 1) && y < area.bottom() {
+            frame.set_cursor_position(Position::new(x, y));
+        }
     }
 }
 
-pub(super) fn text_width(width: u16) -> usize {
+/// Columns of typed text in a box `width` wide: the prompt and a column for the cursor
+/// are kept, and a card's edges and air.
+pub(super) fn text_width(width: u16, card: bool) -> usize {
+    let sides = if card { 2 * SIDE as usize } else { 0 };
     (width as usize)
-        .saturating_sub(PROMPT.width() + 1 + 2 * SIDE as usize)
+        .saturating_sub(PROMPT.width() + 1 + sides)
         .max(1)
 }
 

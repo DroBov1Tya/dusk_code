@@ -13,7 +13,6 @@ use unicode_width::UnicodeWidthStr;
 
 use super::{
     loader::{Loader, agent_name, identity},
-    panels::window,
     theme::{
         ACCENT, DEEP, DOT, GUTTER, NEGATIVE, POSITIVE, RAISED, SELECTED, TEXT, TEXT_MUTED,
         TEXT_SOFT, bold, dusk, fg,
@@ -22,6 +21,7 @@ use super::{
     wrap,
 };
 use crate::app::{App, Panel, TEXT_COLUMN, TranscriptHit, compact_number};
+use crate::ui::layout::{self, Place, Shape};
 use crate::ui::text::format::one_line;
 
 const STOP: &str = " \u{25A0} stop ";
@@ -29,19 +29,10 @@ const STOP: &str = " \u{25A0} stop ";
 /// The numbers above the conversation, and the rule under them.
 const HEADER_ROWS: u16 = 4;
 
-pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
+pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
     let Some(Panel::Agent(agent_window)) = &mut app.panel else {
         return;
     };
-    // Room is left around the window, so a click beside it closes it.
-    let area = window(screen, 140);
-    let area = Rect {
-        x: area.x + 2,
-        width: area.width.saturating_sub(4),
-        y: area.y + 1,
-        height: area.height.saturating_sub(2),
-    };
-    agent_window.area = area;
     agent_window.stop = None;
     let thread_id = agent_window.thread_id.clone();
     let seed = identity(&thread_id);
@@ -52,32 +43,68 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         .iter()
         .find(|card| card.thread_id == thread_id);
     let kind = card.map_or("agent", |card| card.agent.as_str());
-    let block = Block::bordered()
-        .style(Style::new().fg(TEXT).bg(DEEP))
-        .border_type(BorderType::Rounded)
-        .border_style(fg(TEXT_MUTED))
-        .title(Line::from(vec![
-            Span::styled(format!(" {} ", agent_name(&thread_id)), bold(color)),
-            Span::styled(format!("{DOT} {kind} "), fg(TEXT_SOFT)),
-        ]))
-        .title_bottom(
-            Line::from(Span::styled(
-                match card.is_some_and(|card| !card.is_working()) {
-                    true => " drag copies  Ctrl+C copy  wheel/PgUp/PgDn scroll  click opens  Ctrl+R thinking  x clear  esc close ",
-                    false => " drag copies  Ctrl+C copy  wheel/PgUp/PgDn scroll  click opens  Ctrl+R thinking  s stop  esc close ",
-                },
-                fg(TEXT_SOFT),
-            ))
-            .right_aligned(),
+    let title = Line::from(vec![
+        Span::styled(format!(" {} ", agent_name(&thread_id)), bold(color)),
+        Span::styled(format!("{DOT} {kind} "), fg(TEXT_SOFT)),
+    ]);
+    let keys = match card.is_some_and(|card| !card.is_working()) {
+        true => {
+            "wheel/PgUp/PgDn scroll  click opens  drag copies  Ctrl+C copy  Ctrl+R thinking  \
+             x clear  esc close"
+        }
+        false => {
+            "wheel/PgUp/PgDn scroll  click opens  drag copies  Ctrl+C copy  Ctrl+R thinking  \
+             s stop  esc close"
+        }
+    };
+    let place = Place::new(screen, shape, 140);
+    let (area, inner) = if place.windowed() {
+        // Room is left around the window, so a click beside it closes it.
+        let width = place.width.saturating_sub(4);
+        let height = screen.height.saturating_sub(6);
+        let area = Rect {
+            x: screen.x + (screen.width - width) / 2,
+            y: screen.y + (screen.height - height) / 2,
+            width,
+            height,
+        };
+        let (keys, _) = layout::keys_line(keys, width.saturating_sub(6) as usize);
+        let block = Block::bordered()
+            .style(Style::new().fg(TEXT).bg(DEEP))
+            .border_type(BorderType::Rounded)
+            .border_style(fg(TEXT_MUTED))
+            .title(title)
+            .title_bottom(
+                Line::from(Span::styled(format!(" {keys} "), fg(TEXT_SOFT))).right_aligned(),
+            );
+        let inner = block.inner(area);
+        frame.render_widget(Clear, area);
+        frame.render_widget(block, area);
+        (area, inner)
+    } else {
+        // A sheet has the whole screen: Esc closes it, there is no beside to click.
+        let placed = place.full(frame, title, keys);
+        frame.render_widget(
+            Block::new().style(Style::new().fg(TEXT).bg(DEEP)),
+            placed.inner,
         );
-    let inner = block.inner(area);
-    frame.render_widget(Clear, area);
-    frame.render_widget(block, area);
-    if inner.height <= HEADER_ROWS {
+        (placed.area, placed.inner)
+    };
+    let Some(Panel::Agent(agent_window)) = &mut app.panel else {
+        return;
+    };
+    agent_window.area = area;
+    if inner.is_empty() {
         agent_window.body = Rect::default();
         agent_window.selection = None;
         return;
     }
+    // Its figure and numbers head the chat where there are rows for both.
+    let header_rows = if inner.height >= HEADER_ROWS + 4 {
+        HEADER_ROWS
+    } else {
+        0
+    };
     let width = inner.width as usize;
     let running = card.is_some_and(|card| card.is_working());
     agent_window.stop = None;
@@ -110,13 +137,13 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
     frame.render_widget(
         Paragraph::new(header).style(Style::new().fg(TEXT).bg(RAISED)),
         Rect {
-            height: HEADER_ROWS,
+            height: header_rows,
             ..inner
         },
     );
     let body = Rect {
-        y: inner.y + HEADER_ROWS,
-        height: inner.height - HEADER_ROWS,
+        y: inner.y + header_rows,
+        height: inner.height - header_rows,
         ..inner
     };
     conversation(frame, body, app);

@@ -108,10 +108,15 @@ fn doing(app: &App, activity: &Activity) -> (&'static str, ratatui::style::Color
 
 /// The rule: what the agent is doing and how far the transcript is scrolled.
 /// What goes on the card's top edge, and the note for its right end.
-pub(super) fn status(app: &App) -> (Vec<Span<'static>>, String) {
+pub(super) fn status(app: &App, brief: bool) -> (Vec<Span<'static>>, String) {
     let doing = match (&app.activity, app.focus) {
         (Activity::Idle, Focus::Browse(_)) => {
-            vec![Span::styled("up/down move  enter fold  esc back", dim())]
+            let keys = if brief {
+                "enter fold  esc back"
+            } else {
+                "up/down move  enter fold  esc back"
+            };
+            vec![Span::styled(keys, dim())]
         }
         (Activity::Idle, Focus::Input) => {
             let state = if app.provider_available {
@@ -124,10 +129,9 @@ pub(super) fn status(app: &App) -> (Vec<Span<'static>>, String) {
             } else {
                 format!("  {} unsent \u{00B7} /resend", app.local_unsent.len())
             };
-            vec![Span::styled(
-                format!("{state}{saved}  /  F2 sidebar"),
-                dim(),
-            )]
+            // The rule of a small box says how it stands; the keys are in the help.
+            let keys = if brief { "" } else { "  /  F2 sidebar" };
+            vec![Span::styled(format!("{state}{saved}{keys}"), dim())]
         }
         (activity, _) => {
             let (mark, color, what) = doing(app, activity);

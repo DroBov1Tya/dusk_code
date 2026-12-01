@@ -107,13 +107,13 @@ impl ProvidersView {
     }
 
     /// Keeps where each row was drawn: `rows` are line indexes, `skip` the lines scrolled
-    /// past and `inner` the lines that fit inside `area`'s border.
+    /// past and `inner` the lines that fit in `area`, the inside of the panel.
     pub fn place(&mut self, area: Rect, skip: usize, inner: usize, rows: Vec<usize>) {
         self.hits.clear();
         for (index, line) in rows.into_iter().enumerate() {
             if line >= skip && line < skip + inner {
-                let y = area.y + 1 + (line - skip) as u16;
-                let row = Rect::new(area.x + 1, y, area.width.saturating_sub(2), 1);
+                let y = area.y + (line - skip) as u16;
+                let row = Rect::new(area.x, y, area.width, 1);
                 self.hits.push((row, index));
             }
         }

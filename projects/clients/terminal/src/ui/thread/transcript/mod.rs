@@ -21,6 +21,7 @@ use crate::app::{
     Activity, App, Button, ButtonHit, Entry, Focus, ImageSpot, Layout, ShownPreview, TEXT_COLUMN,
     TranscriptHit,
 };
+use crate::ui::layout::Shape;
 use ratatui::{
     Frame,
     layout::{Alignment, Rect, Size},
@@ -109,18 +110,33 @@ fn welcome(frame: &mut Frame, area: Rect) {
             Span::styled("\u{2500}", fg(color))
         })
         .collect();
-    let lines = vec![
-        Line::from(Span::styled(SUN_GLYPH, bold(ACCENT))),
-        Line::from(horizon),
-        Line::default(),
-        Line::from(Span::styled("dusk", bold(DUSK))),
-        Line::default(),
-        Line::from(Span::styled("Write a message to begin.", Style::new())),
-        Line::from(Span::styled(
-            "Ctrl+L opens a thread you had before, Ctrl+T a new tab, F1 every key.",
-            dim(),
-        )),
-    ];
+    let keys = "Ctrl+L opens a thread you had before, Ctrl+T a new tab, F1 every key.";
+    let keys = if area.width as usize >= keys.len() {
+        keys
+    } else {
+        "/resume earlier threads, /help every key."
+    };
+    // The sun and the name take five rows; a small split keeps what to do.
+    let mut lines = Vec::new();
+    if area.height >= 9 {
+        lines.extend([
+            Line::from(Span::styled(SUN_GLYPH, bold(ACCENT))),
+            Line::from(horizon),
+            Line::default(),
+            Line::from(Span::styled("dusk", bold(DUSK))),
+            Line::default(),
+        ]);
+    }
+    lines.push(Line::from(Span::styled(
+        "Write a message to begin.",
+        Style::new(),
+    )));
+    let room = area.width.max(1) as usize;
+    lines.extend(
+        crate::ui::text::wrap::lines(keys, room, 0)
+            .into_iter()
+            .map(|row| Line::from(Span::styled(row, dim()))),
+    );
     let top = area.height.saturating_sub(lines.len() as u16) / 2;
     let area = Rect {
         y: area.y + top,
@@ -139,7 +155,7 @@ fn welcome(frame: &mut Frame, area: Rect) {
 }
 
 impl TranscriptView<'_> {
-    pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
+    pub fn draw(&mut self, frame: &mut Frame, area: Rect, shape: Shape) {
         self.app.viewport = area.height as usize;
         self.app.transcript_area = Some(area);
         self.app.transcript_hits.clear();
@@ -152,7 +168,8 @@ impl TranscriptView<'_> {
         }
         self.app.transcript.set_live(self.live_step());
         pull_links::set(&self.app.pulls);
-        let width = area.width as usize;
+        // The column of air at the right is the first chrome a narrow split gives up.
+        let width = area.width as usize + 1 - shape.air();
         let browsed = match self.app.focus {
             Focus::Browse(index) => Some(index),
             Focus::Input => None,

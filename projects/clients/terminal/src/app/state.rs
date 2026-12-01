@@ -91,7 +91,15 @@ pub struct App {
     /// Hidden by F2 when there is room.
     pub sidebar_visible: bool,
     pub sidebar_overlay_open: bool,
+    /// The rail has no columns of its own at this size; F2 lays it over the thread.
     pub compact_layout: bool,
+    /// `--compact`: the layout of a small screen whatever the size, for a terminal an
+    /// editor embeds.
+    pub compact: bool,
+    /// F1 over a panel: every key of it, one a line, until the next key.
+    pub keys_open: bool,
+    /// The help's top line in view.
+    pub help_row: usize,
     pub sidebar_overlay: Option<Rect>,
     pub sidebar_area: Option<Rect>,
     pub agent_area: Option<Rect>,
@@ -276,6 +284,9 @@ impl App {
             sidebar_visible: true,
             sidebar_overlay_open: false,
             compact_layout: false,
+            compact: false,
+            keys_open: false,
+            help_row: 0,
             sidebar_overlay: None,
             sidebar_area: None,
             agent_area: None,

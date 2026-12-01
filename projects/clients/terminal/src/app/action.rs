@@ -223,6 +223,20 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
             "/tab",
             "a new tab; /tab 2 shows tab 2, /tab next, /tab prev, /tab close",
         ),
+        ("/help", "every key and command; F1 and /keys too"),
+        (
+            "/sidebar",
+            "show or hide the statistics sidebar, as F2 does",
+        ),
+        ("/agent", "open the newest subagent's window, as F3 does"),
+        (
+            "/background",
+            "send the running command to the background, as Ctrl+B does",
+        ),
+        (
+            "/reply",
+            "answer with an offered reply by its number: /reply 2, as Alt+2 does",
+        ),
         ("/plan", "read and edit this chat's pinned plan"),
         ("/plans", "this chat's plans; delete old ones"),
         (

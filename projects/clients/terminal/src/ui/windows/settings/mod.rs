@@ -9,20 +9,22 @@ mod rows;
 #[cfg(test)]
 mod tests;
 
-use super::{
-    panels::window,
-    theme::{DUSK, HAIRLINE, RAISED, bold, dim, fg},
-};
+use super::theme::{HAIRLINE, RAISED, fg};
 use crate::app::settings::ARBITER_MODEL_ROW;
 use crate::app::{App, HitTarget, Panel, SettingCategory, SettingsHit, SettingsView, THEME_ROWS};
+use crate::ui::layout::{self, Place, Shape};
 use ratatui::{
     Frame,
     layout::Rect,
     style::Style,
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
+    widgets::Paragraph,
 };
 use unicode_width::UnicodeWidthStr;
+
+/// The fewest columns the list and the open file keep side by side.
+const LIST_LEAST: u16 = 24;
+const EDITOR_LEAST: u16 = 40;
 
 /// A list item: its lines, and where its switch is on the first of its own lines, as
 /// columns from the row's start. The first `lead` lines head a group and are not part
@@ -42,7 +44,7 @@ pub struct SettingsWindow<'a> {
     pub checked: Option<std::time::Instant>,
 }
 
-pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
+pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
     let cursor = app.screensaver.is_none();
     let checked = app.update_checked;
     let Some(Panel::Settings(view)) = &mut app.panel else {
@@ -53,7 +55,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         cursor,
         checked,
     }
-    .draw(frame, screen);
+    .draw(frame, screen, shape);
 }
 
 impl SettingsWindow<'_> {
@@ -230,9 +232,8 @@ impl SettingsWindow<'_> {
         frame.render_widget(Paragraph::new(lines), area);
     }
 
-    pub fn draw(&mut self, frame: &mut Frame, screen: Rect) {
+    pub fn draw(&mut self, frame: &mut Frame, screen: Rect, shape: Shape) {
         self.view.hits.clear();
-        let area = window(screen, 150);
         let title = match (&self.view.search, self.view.category) {
             (Some(input), _) => format!(" settings / search: {}_ ", input.text),
             (None, None) => " settings ".to_owned(),
@@ -242,15 +243,9 @@ impl SettingsWindow<'_> {
             (None, Some(category)) => format!(" settings / {} ", category.name()),
         };
         let hints = self.page_hints().unwrap_or_else(|| self.hints().to_owned());
-        let block = Block::bordered()
-            .border_type(BorderType::Rounded)
-            .border_style(fg(HAIRLINE))
-            .title(Line::from(Span::styled(title, bold(DUSK))))
-            .title_bottom(Line::from(Span::styled(hints, dim())).right_aligned());
-        let inner = block.inner(area);
-        frame.render_widget(Clear, area);
-        frame.render_widget(block, area);
-        if inner.width < 10 || inner.height < 3 {
+        let placed = Place::new(screen, shape, 150).full(frame, layout::title(&title), &hints);
+        let inner = placed.inner;
+        if inner.is_empty() {
             return;
         }
         if self.view.picker.is_some() {
@@ -268,7 +263,12 @@ impl SettingsWindow<'_> {
         if self.view.editor.is_none() || !editable {
             return self.list(frame, inner);
         }
-        let list_width = (inner.width * 3 / 10).max(24).min(inner.width / 2);
+        // The file beside its list while both have their least width; else the file
+        // has the panel, and Esc goes back to the list.
+        if !layout::two_columns(inner.width, LIST_LEAST, EDITOR_LEAST) {
+            return self.editor(frame, inner);
+        }
+        let list_width = (inner.width * 3 / 10).max(LIST_LEAST).min(inner.width / 2);
         self.list(
             frame,
             Rect {

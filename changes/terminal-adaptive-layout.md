@@ -1,0 +1,2 @@
+Changed
+The terminal client fits any size, down to a small split inside an editor: below 84 columns or 18 rows panels open as full-screen sheets, below 38 columns or 10 rows the message box loses its card and the tabs show as `2/5` with the title, and under 16 columns or 4 rows one line says whether the chat works, asks or is idle. An approval or a question is always read whole and answerable; a keys line that does not fit ends in `F1 more`, which lists every key; the help scrolls and wraps.
