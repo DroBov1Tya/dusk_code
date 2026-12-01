@@ -40,7 +40,7 @@ pub use work::{
 };
 pub use work::{QUEUE_TRIES, QueueStep, SentBack, queued};
 pub use work::{
-    TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
+    StoppedBy, TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
     member_summary,
 };
 pub use worktrees::ThreadWorktree;

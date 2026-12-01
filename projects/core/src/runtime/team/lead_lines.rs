@@ -111,7 +111,15 @@ pub(super) fn review_line(
         "{folded}{} waits for you: {why}. Result: ",
         named(task, who)
     );
-    let tail = ". Accept or reject with tasks review.";
+    // An isolated task's work is not in the lead's folder: a lead that looked there
+    // accepted a task whose branch was empty.
+    let tail = match task.worktree.is_some() {
+        true => {
+            ". Its work is in its own worktree, not in your folder: tasks show names it. \
+             Accept or reject with tasks review."
+        }
+        false => ". Accept or reject with tasks review.",
+    };
     line(&head, &quoted(result, MAX_QUOTED), tail)
 }
 

@@ -13,6 +13,12 @@ use tokio::process::Command;
 pub struct Confinement {
     pub writable: Vec<PathBuf>,
     pub hidden: Vec<PathBuf>,
+    /// Folders closed to writing inside a writable one, read as before: the user's
+    /// checkout for a team's member that works in a worktree of its own. A folder under
+    /// one of them that is in `writable` and `reopened` stays open. Only macOS keeps to
+    /// them; Landlock grants and never denies, so `guard` is not used on Linux.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    pub read_only: Vec<PathBuf>,
     /// Folders inside a hidden one that stay open: read-only, or writable too when they
     /// are also in `writable`.
     pub reopened: Vec<PathBuf>,
@@ -85,6 +91,7 @@ impl Default for Confinement {
         Self {
             writable: Vec::new(),
             hidden: Vec::new(),
+            read_only: Vec::new(),
             reopened: Vec::new(),
             network: Network::Closed,
             keychain: false,
@@ -108,6 +115,7 @@ impl Confinement {
         Self {
             writable,
             hidden: protected.map(Path::to_path_buf).into_iter().collect(),
+            read_only: Vec::new(),
             reopened: Vec::new(),
             network: Network::Open,
             keychain: true,
@@ -118,6 +126,33 @@ impl Confinement {
             listed: Vec::new(),
             every_file_right: false,
         }
+    }
+}
+
+impl Confinement {
+    /// Everything as an unconfined command has it, but no write under `closed`; the
+    /// folders of `open` stay writable even inside one. `None` where the system cannot
+    /// deny a folder inside an open one.
+    pub fn guard(closed: Vec<PathBuf>, open: Vec<PathBuf>) -> Option<Self> {
+        if !cfg!(target_os = "macos") || !available() {
+            return None;
+        }
+        let mut writable = vec![PathBuf::from("/")];
+        writable.extend(open.iter().cloned());
+        Some(Self {
+            writable,
+            hidden: Vec::new(),
+            read_only: closed,
+            reopened: open,
+            network: Network::Open,
+            keychain: true,
+            programs: None,
+            sockets: Vec::new(),
+            hand_off: true,
+            stat: Vec::new(),
+            listed: Vec::new(),
+            every_file_right: false,
+        })
     }
 }
 

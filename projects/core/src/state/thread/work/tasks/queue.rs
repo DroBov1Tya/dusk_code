@@ -50,6 +50,9 @@ pub enum SentBack {
     Conflict,
     /// Its gate failed on what the team branch brought in.
     Gate,
+    /// Its branch has no commit of its own although the task owns files. Counted with
+    /// the gate's tries: both say the work on the branch is not what was handed in.
+    Empty,
 }
 
 impl State {
@@ -116,7 +119,8 @@ impl State {
 
     /// The head goes back to its member, the same thread, with `note` as what to do: from
     /// the queue to running, its lease started again. Its gate runs again when it comes
-    /// back. Counted apart from a review's reworks, which it does not use up.
+    /// back. Counted apart from a review's reworks, which it does not use up; a branch
+    /// with nothing on it counts with the gate's tries.
     pub async fn queue_back(
         &self,
         thread: &str,

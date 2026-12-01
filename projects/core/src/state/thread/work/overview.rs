@@ -102,7 +102,10 @@ impl State {
                 UNION ALL
                 SELECT started_at, 'team_started', NULL, NULL FROM teams WHERE thread_id = ?1
                 UNION ALL
-                SELECT ended_at, 'team_' || ended_why, NULL, ended_at - started_at FROM teams
+                SELECT ended_at, 'team_' || ended_why || CASE
+                        WHEN ended_why = 'stopped' AND stopped_by IS NOT NULL
+                        THEN ' by ' || stopped_by ELSE '' END,
+                    NULL, ended_at - started_at FROM teams
                     WHERE thread_id = ?1 AND ended_at IS NOT NULL
              )
              SELECT at, kind, number, took FROM log WHERE ?2 IS NULL OR at < ?2
@@ -141,6 +144,15 @@ fn log_entry(at: i64, kind: &str, number: Option<i64>, took: Option<i64>) -> Res
         "failed" => (LogKind::Failed, format!("{turn} failed after {took}")),
         "team_started" => (LogKind::Started, "Team started".to_owned()),
         "team_done" => (LogKind::Done, format!("Team done in {took}")),
+        // Who stopped it is said in the user's words: this is their log.
+        "team_stopped by user" => (
+            LogKind::Stopped,
+            format!("Team ended (stopped by you) after {took}"),
+        ),
+        "team_stopped by lead" => (
+            LogKind::Stopped,
+            format!("Team ended (stopped by the lead) after {took}"),
+        ),
         other => {
             // A team that ended any other way stalled, went quiet, was stopped, or (under an
             // older core) ran out of a budget.

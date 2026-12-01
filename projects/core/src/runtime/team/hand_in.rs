@@ -308,7 +308,10 @@ pub(super) async fn completed(
     // Back from the merge queue, it enters the queue again: the queue checks the
     // conflict is resolved and runs its gate. What it changed to resolve one is the
     // other task's work as much as its own, so no line of files is held against it.
-    if task.queue_step == Some(QueueStep::Resolving) {
+    // Written in the user's checkout, the work is not where the queue takes it from:
+    // that is the lead's to judge before anything else.
+    let strays = outside::strays(launcher, &member.id, turn, &task).await?;
+    if strays.is_none() && task.queue_step == Some(QueueStep::Resolving) {
         let task = state.requeue(lead, &task.task_id).await?;
         events::task(launcher, lead, &task).await;
         return Ok(true);
@@ -316,7 +319,10 @@ pub(super) async fn completed(
     let result = report.line();
     // A change outside the task's files is the lead's to judge, whatever its gate; so is
     // an answer whose footer does not say how it ended.
-    let outside = outside::line(launcher, &member.id, &task).await?;
+    let outside = match strays {
+        Some(strays) => Some(strays),
+        None => outside::line(launcher, &member.id, &task).await?,
+    };
     let held_why = match (&outside, report.status) {
         (Some(outside), _) => Some(match &task.gate {
             None => format!("no gate; {outside}"),

@@ -43,7 +43,7 @@ pub use thread::{QUEUE_TRIES, QueueStep, SentBack, queued};
 // (R1); until they land only its tests use these.
 #[allow(unused_imports)]
 pub use thread::{
-    TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
+    StoppedBy, TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
     member_summary,
 };
 pub use usage::{ItemUsage, KIND_MCP_TOOL, KIND_SKILL};

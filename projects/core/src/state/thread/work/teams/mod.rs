@@ -25,7 +25,7 @@ use crate::state::MEMBER_SOURCE;
 pub use branch::TeamBranchRow;
 pub use error::TeamError;
 pub use used::{TeamAsk, TeamCheck, TeamCounts, summary as member_summary};
-pub use wind::{WindWhy, Winding};
+pub use wind::{StoppedBy, WindWhy, Winding};
 
 use error::{end_name, parse_end};
 
@@ -51,6 +51,8 @@ pub struct TeamRun {
     pub goal: String,
     /// Set once it winds down; kept after it ended, so its end can say why.
     pub winding: Option<Winding>,
+    /// Who stopped it, when someone did; kept after it ended.
+    pub stopped_by: Option<StoppedBy>,
     /// The integration branch its isolated tasks land on, once it has one.
     pub branch: Option<TeamBranchRow>,
 }
@@ -90,6 +92,7 @@ impl State {
              ON CONFLICT (thread_id) DO UPDATE SET status = 'running', ended_why = NULL,
                  ended_at = NULL, at_once = excluded.at_once, started_at = excluded.started_at,
                  base_commit = NULL, winding_since = NULL, winding_why = NULL,
+                 stopped_by = NULL,
                  team_branch = CASE WHEN teams.delivery IN ('delivered', 'kept') THEN NULL
                      ELSE teams.team_branch END,
                  team_into = CASE WHEN teams.delivery IN ('delivered', 'kept') THEN NULL
@@ -257,7 +260,7 @@ impl State {
 async fn read_run(transaction: &mut Tx<'_>, root: &str) -> Result<Option<TeamRun>, TeamError> {
     sqlx::query(
         "SELECT thread_id, status, ended_why, at_once, worktrees, base_commit, started_at,
-             ended_at, goal, winding_since, winding_why, team_branch, team_into, team_dir,
+             ended_at, goal, winding_since, winding_why, stopped_by, team_branch, team_into, team_dir,
              delivery, delivery_commits, delivery_files, delivery_tasks, delivery_note
          FROM teams WHERE thread_id = ?",
     )
@@ -282,6 +285,7 @@ fn decode(row: &SqliteRow) -> Result<TeamRun, TeamError> {
     let worktrees: i64 = row.try_get("worktrees")?;
     let since: Option<i64> = row.try_get("winding_since")?;
     let why: Option<String> = row.try_get("winding_why")?;
+    let stopped_by: Option<String> = row.try_get("stopped_by")?;
     let winding = match (since, why.as_deref()) {
         (Some(since), Some(why)) => Some(Winding {
             since,
@@ -299,6 +303,7 @@ fn decode(row: &SqliteRow) -> Result<TeamRun, TeamError> {
         base_commit: row.try_get("base_commit")?,
         goal: row.try_get("goal")?,
         winding,
+        stopped_by: stopped_by.as_deref().and_then(StoppedBy::parse),
         branch: branch::decode(row)?,
     })
 }

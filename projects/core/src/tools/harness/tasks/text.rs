@@ -352,6 +352,16 @@ pub fn task(shown: &Shown<'_>, after: &[(String, Option<PlanStatus>)]) -> String
             text.push_str(&format!(": {}", plain(&task.merge_note, usize::MAX)));
         }
     }
+    // The lead reads in the project folder, where none of this work is until the user
+    // merges the team branch: it is told where to look.
+    if let Some(dir) = &task.worktree {
+        let dir = plain(dir, 400);
+        text.push_str(&format!(
+            "\nWorktree: {dir}. Its work is there, not in your folder: review it with \
+             `git -C {dir} status` and `git -C {dir} diff HEAD`, and read its files under \
+             that path."
+        ));
+    }
     let gate = match &task.gate {
         Some(GoalCheck::Command { command }) => format!("`{}` exits 0", plain(command, 400)),
         Some(GoalCheck::UserConfirmation) => "the user confirms".into(),

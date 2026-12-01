@@ -486,7 +486,10 @@ async fn stopping_the_team_kills_its_running_gate() {
     let pid = nix::unistd::Pid::from_raw(pid);
     assert!(nix::sys::signal::kill(pid, None).is_ok(), "the gate runs");
 
-    rig.launcher().team_stop(&rig.lead).await.unwrap();
+    rig.launcher()
+        .team_stop(&rig.lead, crate::state::StoppedBy::User)
+        .await
+        .unwrap();
 
     until("the gate's child is gone", || async {
         nix::sys::signal::kill(pid, None).is_err()

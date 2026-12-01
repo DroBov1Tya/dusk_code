@@ -127,6 +127,100 @@ impl State {
         .context("list what the task's turns changed")
     }
 
+    /// What the member's turns on the task changed since `since` in `checkout`, a
+    /// checkout that is not its own: the user's, for a member that works in a worktree.
+    /// Sorted, each once. Whoever else wrote there meanwhile, the path is named: it
+    /// holds the task for the lead and undoes nothing.
+    pub async fn task_strays(
+        &self,
+        member: &str,
+        task_id: &str,
+        checkout: &str,
+        since: i64,
+    ) -> Result<Vec<String>> {
+        sqlx::query_scalar(
+            "SELECT DISTINCT c.path FROM changes c JOIN turns t ON t.turn_id = c.turn_id
+             WHERE c.thread_id = ?1 AND t.task_id = ?2 AND c.project = ?3
+               AND c.created_at >= ?4 ORDER BY c.path",
+        )
+        .bind(member)
+        .bind(task_id)
+        .bind(checkout)
+        .bind(since)
+        .fetch_all(&self.pool)
+        .await
+        .context("list what the task's turns changed outside its worktree")
+    }
+
+    /// Keeps `paths` of `checkout` as changed by the member's turn `turn_id`: what a
+    /// hand-in found written outside the member's worktree. Paths only: nothing was
+    /// read, so the sizes the table asks for are 0.
+    pub async fn record_strays(
+        &self,
+        member: &str,
+        turn_id: &str,
+        checkout: &str,
+        paths: &[String],
+    ) -> Result<()> {
+        let now = timestamp_ms()?;
+        let mut transaction = self.pool.begin().await.context("begin the changes")?;
+        for path in paths {
+            sqlx::query(
+                "INSERT INTO changes (change_id, thread_id, turn_id, project, path, kind,
+                    size_before, size_after, diff_cut, created_at)
+                 VALUES (?, ?, ?, ?, ?, 'modified', 0, 0, 0, ?)",
+            )
+            .bind(Uuid::now_v7().to_string())
+            .bind(member)
+            .bind(turn_id)
+            .bind(checkout)
+            .bind(path)
+            .bind(now)
+            .execute(&mut *transaction)
+            .await
+            .context("record a change outside a worktree")?;
+        }
+        transaction.commit().await.context("commit the changes")
+    }
+
+    /// What the isolated tasks of the chat's plan changed since `since` in `checkout`,
+    /// which is not a worktree of theirs: the files a run of the team left in the user's
+    /// checkout. Sorted.
+    pub async fn team_strays(&self, lead: &str, checkout: &str, since: i64) -> Result<Vec<String>> {
+        sqlx::query_scalar(
+            "SELECT DISTINCT c.path FROM changes c JOIN turns t ON t.turn_id = c.turn_id
+                JOIN tasks k ON k.task_id = t.task_id
+             WHERE k.thread_id = ?1 AND k.isolated = 1 AND c.project = ?2
+               AND c.created_at >= ?3 ORDER BY c.path",
+        )
+        .bind(lead)
+        .bind(checkout)
+        .bind(since)
+        .fetch_all(&self.pool)
+        .await
+        .context("list what the team changed outside its worktrees")
+    }
+
+    /// The paths of `project` other threads than `member` were seen to change since
+    /// `since`: a change there that is surely not this member's alone.
+    pub async fn changed_by_others(
+        &self,
+        member: &str,
+        project: &str,
+        since: i64,
+    ) -> Result<Vec<String>> {
+        sqlx::query_scalar(
+            "SELECT DISTINCT path FROM changes
+             WHERE project = ?1 AND thread_id != ?2 AND created_at >= ?3",
+        )
+        .bind(project)
+        .bind(member)
+        .bind(since)
+        .fetch_all(&self.pool)
+        .await
+        .context("list what other threads changed")
+    }
+
     /// Notes that the call `call_id` of the thread may have changed project files the
     /// ledger did not record: the walk around its command gave up (a project or a change
     /// past the walk's caps, or out of time), the recording failed, or the command went
