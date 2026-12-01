@@ -221,6 +221,17 @@ const STORE_SVG: &[u8] = lucide!(
     r#"<path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/>"#
 );
 
+/// An eye open and struck out: a hidden key in a chat is shown, or hidden again.
+pub const EYE: &str = "icons/dusk/eye.svg";
+pub const EYE_OFF: &str = "icons/dusk/eye-off.svg";
+
+const EYE_SVG: &[u8] = lucide!(
+    r#"<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>"#
+);
+const EYE_OFF_SVG: &[u8] = lucide!(
+    r#"<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>"#
+);
+
 /// A box with its lid: the archive, and putting a chat or a project in it.
 pub const ARCHIVE: &str = "icons/dusk/archive.svg";
 /// The box with an arrow out of it: restoring from the archive.
@@ -244,6 +255,8 @@ impl AssetSource for Assets {
             TEMPORARY => return Ok(Some(Cow::Borrowed(TEMPORARY_SVG))),
             REFRESH => return Ok(Some(Cow::Borrowed(REFRESH_SVG))),
             ARCHIVE => return Ok(Some(Cow::Borrowed(ARCHIVE_SVG))),
+            EYE => return Ok(Some(Cow::Borrowed(EYE_SVG))),
+            EYE_OFF => return Ok(Some(Cow::Borrowed(EYE_OFF_SVG))),
             RESTORE => return Ok(Some(Cow::Borrowed(RESTORE_SVG))),
             IMAGE => return Ok(Some(Cow::Borrowed(IMAGE_SVG))),
             VIDEO => return Ok(Some(Cow::Borrowed(VIDEO_SVG))),

@@ -83,6 +83,8 @@ impl Workspace {
                             .gap_1()
                             .invisible()
                             .group_hover(group.clone(), |tools| tools.visible());
+                        // The copy rule (`keys`): the whole message copies its real text,
+                        // keys and all; a selection copies a hidden key as its dots.
                         let copied = text.clone();
                         let copy_id = SharedString::from(format!("copy-{key}"));
                         tools = tools.child(
@@ -189,13 +191,17 @@ impl Workspace {
                             .flex_col()
                             .gap_1();
                         if !text.is_empty() {
+                            // Only the chat's last answer while a turn runs still grows.
+                            let growing = chat.working && at + 1 == chat.items.len();
                             answer = answer.child(crate::pages::chat::media::render(
                                 &format!("answer-{key}"),
                                 at,
                                 text,
+                                growing,
                                 &mut self.texts,
                                 cx,
                             ));
+                            // Copies the real answer, its keys whole, as the user's own.
                             let (copied, spoken) = (text.clone(), text.clone());
                             let listening = self.audio.listening.as_deref() == Some(key.as_str());
                             let (spoken_key, other_busy) =

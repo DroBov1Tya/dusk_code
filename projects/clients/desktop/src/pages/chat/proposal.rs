@@ -68,7 +68,7 @@ pub fn card(
                 .small()
                 .text_color(foreground.opacity(0.85))
                 .whitespace_normal()
-                .child(brief)
+                .child(super::keys::mask(&brief, cx).into_owned())
                 .when(lines.len() > BRIEF_LINES, |text| {
                     text.cursor_pointer()
                         .on_click(cx.listener(move |ws, _, _, cx| {

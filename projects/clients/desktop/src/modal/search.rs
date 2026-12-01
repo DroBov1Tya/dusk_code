@@ -38,14 +38,12 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         list = list.child(
             widgets::row(SharedString::from(format!("found-{id}")), false, cx)
                 .h(px(40.))
-                .child(
-                    div().flex_1().min_w_0().truncate().child(
-                        thread
-                            .title
-                            .clone()
-                            .unwrap_or_else(|| "New chat".to_owned()),
+                .child(div().flex_1().min_w_0().truncate().child(
+                    thread.title.as_deref().map_or_else(
+                        || "New chat".to_owned(),
+                        |title| crate::pages::chat::keys::mask(title, cx).into_owned(),
                     ),
-                )
+                ))
                 .children(project.map(|name| div().meta().text_color(muted).child(name)))
                 .when(thread.source != "gui", |row| {
                     row.child(
@@ -72,20 +70,18 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex_col()
                 .items_start()
                 .gap_0p5()
-                .child(
-                    div()
-                        .w_full()
-                        .truncate()
-                        .meta()
-                        .text_color(muted)
-                        .child(found.title.clone().unwrap_or_else(|| "New chat".to_owned())),
-                )
+                .child(div().w_full().truncate().meta().text_color(muted).child(
+                    found.title.as_deref().map_or_else(
+                        || "New chat".to_owned(),
+                        |title| crate::pages::chat::keys::mask(title, cx).into_owned(),
+                    ),
+                ))
                 .child(
                     div()
                         .w_full()
                         .small()
                         .line_clamp(2)
-                        .child(found.snippet.clone()),
+                        .child(crate::pages::chat::keys::mask(&found.snippet, cx).into_owned()),
                 )
                 .on_click(cx.listener(move |ws, _, _, cx| {
                     ws.drop_modal();

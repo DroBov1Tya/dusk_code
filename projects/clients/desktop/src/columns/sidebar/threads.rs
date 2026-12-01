@@ -120,7 +120,10 @@ pub fn chat_row(
         .get(&thread.id)
         .and_then(|chat| chat.title.clone())
         .or_else(|| thread.title.clone())
-        .unwrap_or_else(|| "New chat".to_owned());
+        .map_or_else(
+            || "New chat".to_owned(),
+            |title| crate::pages::chat::keys::mask(&title, cx).into_owned(),
+        );
     let prefix = "chat";
     let fading = ws.fading.contains(&thread.id);
     // A chat whose agent works turns a small ring; the others rest on a dot, lit in the
