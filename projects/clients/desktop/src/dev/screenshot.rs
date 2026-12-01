@@ -318,6 +318,7 @@ fn act(
                 "customize" | "connectors" => Center::Customize,
                 "artifacts" => Center::Artifacts,
                 "schedules" => Center::Schedules,
+                "archive" => Center::Archive,
                 "overview" => {
                     ws.overview.back = Some(Center::Chat);
                     Center::Overview
@@ -720,6 +721,7 @@ fn act(
         "fake" if value == "pulls" => fake_pulls(ws, cx),
         "fake" if value == "chat-pulls" => fake_chat_pulls(ws, cx),
         "fake" if value == "unread" => fake_unread(ws, cx),
+        "fake" if value == "archive" => super::archive::fake(ws, cx),
         // Four jobs of the shown chat in the Jobs module, one in each state; `-open`
         // unfolds the failed one with its output.
         "fake" if value == "jobs" || value == "jobs-open" => {

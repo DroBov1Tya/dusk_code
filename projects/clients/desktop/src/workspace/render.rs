@@ -56,6 +56,7 @@ impl Render for Workspace {
             Center::Schedules => schedules::render(self, window, cx).into_any_element(),
             Center::Overview => inspector::overview::page(self, cx).into_any_element(),
             Center::Team => crate::pages::team::render(self, cx).into_any_element(),
+            Center::Archive => crate::pages::archive::render(self, cx).into_any_element(),
         };
         let terminal = crate::columns::terminal::render(self, window, cx);
         let right_dock = crate::plugins::right_dock(self, window, cx);
@@ -174,6 +175,7 @@ impl Render for Workspace {
             .children(audio_menu)
             .children(plugins_menu)
             .children(super::toast::render(self, cx))
+            .children(crate::pages::archive::undo(self, cx))
             .children(crate::columns::fog::render(self, window, cx))
             // While the terminal's or the bottom dock's edge is held, the whole window
             // follows the pointer.

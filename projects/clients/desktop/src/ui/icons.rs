@@ -221,6 +221,18 @@ const STORE_SVG: &[u8] = lucide!(
     r#"<path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/>"#
 );
 
+/// A box with its lid: the archive, and putting a chat or a project in it.
+pub const ARCHIVE: &str = "icons/dusk/archive.svg";
+/// The box with an arrow out of it: restoring from the archive.
+pub const RESTORE: &str = "icons/dusk/archive-restore.svg";
+
+const ARCHIVE_SVG: &[u8] = lucide!(
+    r#"<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>"#
+);
+const RESTORE_SVG: &[u8] = lucide!(
+    r#"<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>"#
+);
+
 /// The kit's icons, with ours answered first.
 pub struct Assets;
 
@@ -231,6 +243,8 @@ impl AssetSource for Assets {
             MOON_FILL => return Ok(Some(Cow::Borrowed(MOON_FILL_SVG))),
             TEMPORARY => return Ok(Some(Cow::Borrowed(TEMPORARY_SVG))),
             REFRESH => return Ok(Some(Cow::Borrowed(REFRESH_SVG))),
+            ARCHIVE => return Ok(Some(Cow::Borrowed(ARCHIVE_SVG))),
+            RESTORE => return Ok(Some(Cow::Borrowed(RESTORE_SVG))),
             IMAGE => return Ok(Some(Cow::Borrowed(IMAGE_SVG))),
             VIDEO => return Ok(Some(Cow::Borrowed(VIDEO_SVG))),
             HOME => return Ok(Some(Cow::Borrowed(HOME_SVG))),

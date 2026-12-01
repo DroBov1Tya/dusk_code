@@ -17,7 +17,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 |---|---|
 | `wait=MS` | lets the core answer and the window draw |
 | `project=N`, `thread=N` | chooses the Nth project or chat of the lists |
-| `center=chat\|review\|settings\|customize\|artifacts\|overview\|team` | switches the middle column (`connectors` still names Customize) (it does not load that page's data; use the click paths for that) |
+| `center=chat\|review\|settings\|customize\|artifacts\|overview\|team\|archive` | switches the middle column (`connectors` still names Customize) (it does not load that page's data; use the click paths for that) |
 | `review` | opens the review page |
 | `settings=models\|voice\|chat\|approvals\|web\|secrets\|limits\|memory\|me\|vcs\|sources\|appearance\|notifications\|keyboard\|updates\|usage\|advanced\|plugins` | opens that settings page and loads what it shows (`llm` still names Models) |
 | `find=TEXT`, `hit=N` | types TEXT into the settings search, opens its Nth hit (a row is lit and scrolled to) |
@@ -30,6 +30,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `fake=chat-pulls` | the first chat of the chosen project made three pull requests, merged, open and closed, and a fourth whose state no forge told yet: the row's icon and count (`hover=` on it shows their card) |
 | `fake=branch` | the shown chat works on `agent/fix-login` in a worktree: the Changes module says so under the project's branch |
 | `fake=unread` | three loose chats at the top of the sidebar: one unread, one read, one unread whose agent works again |
+| `fake=archive` | an archive of two projects (one with paused schedules) and five chats under three projects and none, one selected, and the Undo note of one just archived; `center=archive` shows it |
 | `fake=jobs`, `fake=jobs-open` | four background jobs of the shown chat in the Jobs module, one in each state, by name; `-open` unfolds the failed one with its command and output (after `right=all`, since reading the column again replaces the fake) |
 | `fake=forge-signin`, `fake=forge-unserved` | the quiet line in Changes when the forge asks to sign in (its hint as a command to copy), or when no plugin serves the host |
 | `fake=plan-limits` | the ChatGPT plan's 5-hour and weekly windows in the limits ring |

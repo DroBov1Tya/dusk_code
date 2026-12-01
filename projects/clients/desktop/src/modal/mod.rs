@@ -79,6 +79,10 @@ pub enum Modal {
         thread_id: String,
         title: String,
     },
+    /// Deleting several entries of the archive for good; asks first.
+    DeleteArchived {
+        entries: Vec<crate::pages::archive::Entry>,
+    },
     /// Deleting a project with its chats; asks first, saying what goes.
     RemoveProject {
         id: String,
@@ -182,6 +186,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         Modal::Delete { title, .. } => {
             ("Delete chat".to_owned(), 480., chat_menu::delete(title, cx))
         }
+        Modal::DeleteArchived { entries } => (
+            "Delete from the archive".to_owned(),
+            480.,
+            crate::pages::archive::delete_dialog(entries, cx),
+        ),
         Modal::RemoveProject { removal, .. } => (
             "Delete project".to_owned(),
             520.,

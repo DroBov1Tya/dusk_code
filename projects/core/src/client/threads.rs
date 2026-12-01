@@ -201,6 +201,16 @@ impl Threads<'_> {
         self.done(ThreadRequest::Rename { thread_id, title }).await
     }
 
+    /// Puts the chat in the archive, or (`false`) brings it back.
+    pub async fn archive(&self, thread_id: &str, archived: bool) -> Result<()> {
+        let thread_id = thread_id.to_owned();
+        self.done(match archived {
+            true => ThreadRequest::Archive { thread_id },
+            false => ThreadRequest::Unarchive { thread_id },
+        })
+        .await
+    }
+
     /// Erases the chat for good: its records, its agents' threads and its folder.
     pub async fn delete(&self, thread_id: &str) -> Result<()> {
         let thread_id = thread_id.to_owned();

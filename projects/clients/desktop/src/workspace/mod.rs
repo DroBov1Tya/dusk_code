@@ -54,6 +54,8 @@ pub enum Center {
     Overview,
     /// The team that runs the shown chat's plan, as a graph.
     Team,
+    /// The chats and projects put away.
+    Archive,
 }
 
 /// The modules of the right column, in their default order top to bottom.
@@ -373,6 +375,8 @@ pub struct Workspace {
     pub chat_menu: Option<(String, Point<Pixels>)>,
     /// The artifact a right click opened the menu of, and where.
     pub artifact_menu: Option<(PathBuf, Point<Pixels>)>,
+    /// The archive's entries, its search, selection and Undo.
+    pub archive: crate::pages::archive::Archived,
     /// Chats just deleted, fading out of the list before it is read again.
     pub fading: std::collections::HashSet<String>,
     /// The release the app fetched in the background and put in place; it runs after a

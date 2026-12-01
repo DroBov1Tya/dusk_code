@@ -100,6 +100,8 @@ fn threads() -> Vec<T> {
             title: word(),
         },
         T::Delete { thread_id: id() },
+        T::Archive { thread_id: id() },
+        T::Unarchive { thread_id: id() },
         T::Approve {
             thread_id: id(),
             id: 1,
@@ -348,6 +350,9 @@ fn projects() -> Vec<P> {
         },
         P::Removal { id: word() },
         P::Remove { id: word() },
+        P::Archive { id: word() },
+        P::Unarchive { id: word() },
+        P::Archived,
         P::Git { id: word() },
         P::Diff {
             id: word(),

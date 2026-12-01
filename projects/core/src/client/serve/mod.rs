@@ -2,6 +2,9 @@
 //! the order they come, forwards the events of open threads and keeps the status fresh.
 
 mod admit;
+mod archive;
+#[cfg(test)]
+mod archive_tests;
 mod catalog;
 mod clients;
 mod git;

@@ -1,6 +1,7 @@
 //! Keys. Typing goes to the message; Tab walks the foldable entries; panels take every
 //! key while open.
 
+mod archive;
 mod files;
 mod folders;
 mod git;

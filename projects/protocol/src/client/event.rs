@@ -43,6 +43,14 @@ pub enum Event {
         project_id: String,
         status: Box<crate::project::RepositoryStatus>,
     },
+    /// A chat or a project went into the archive, came back from it, or was deleted
+    /// from it: clients read their lists and the archive again. `thread_id` names the
+    /// chat, none for a project; given to the clients whose scope covers the chat, and
+    /// for a project to those that may read projects.
+    ArchiveChanged {
+        #[serde(default)]
+        thread_id: Option<String>,
+    },
     /// A plugin's short note, or why its interface stopped.
     PluginNotice { plugin: String, text: String },
     /// The core is about to stop, for every client; sent before the events close.

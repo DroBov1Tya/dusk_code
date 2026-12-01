@@ -51,6 +51,7 @@ pub enum IconName {
     ChevronRight,
     TriangleAlert,
     ExternalLink,
+    Archive,
 }
 
 impl IconName {
@@ -103,6 +104,7 @@ impl IconName {
             Self::ChevronRight => "#dusk-icon-chevron-right",
             Self::TriangleAlert => "#dusk-icon-triangle-alert",
             Self::ExternalLink => "#dusk-icon-external-link",
+            Self::Archive => "#dusk-icon-archive",
         }
     }
 }

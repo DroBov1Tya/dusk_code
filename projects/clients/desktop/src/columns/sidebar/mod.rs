@@ -1,8 +1,9 @@
 //! The sidebar: the chats, each of them once, under a New chat that belongs to no project.
 //! They stand under their projects or all together by last activity; which, is the
 //! reader's choice and is kept with the look of the window. The ways into the rest of the
-//! app are on the rail beside it.
+//! app are on the rail beside it; the archive is at its foot.
 
+mod archive;
 mod projects;
 mod pulls;
 mod recent;
@@ -93,6 +94,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     Order::Recent => recent::render(ws, cx),
                 }),
         )
+        .child(archive::entry(ws, cx))
 }
 
 impl Workspace {

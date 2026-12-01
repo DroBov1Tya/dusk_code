@@ -192,16 +192,18 @@ impl State {
             .map(serde_json::to_string)
             .transpose()
             .context("list the chats to search")?;
-        let rows = sqlx::query(
+        // Archived chats are searched only from the archive.
+        let rows = sqlx::query(concat!(
             "SELECT messages.thread_id, messages.sequence, messages.content, threads.title
              FROM messages_search
              JOIN messages ON messages.rowid = messages_search.rowid
              JOIN threads ON threads.id = messages.thread_id
              WHERE messages_search MATCH ?1 AND threads.parent_thread_id IS NULL
                AND messages.role IN ('user', 'assistant')
-               AND (?2 IS NULL OR threads.id IN (SELECT value FROM json_each(?2)))
-             ORDER BY messages_search.rank LIMIT ?3",
-        )
+               AND (?2 IS NULL OR threads.id IN (SELECT value FROM json_each(?2))) AND ",
+            crate::state::thread::threads::shown!(),
+            " ORDER BY messages_search.rank LIMIT ?3"
+        ))
         .bind(phrase)
         .bind(within)
         .bind(limit)

@@ -3,9 +3,10 @@
 //! turns to its token usage and task board; `agents` holds the agent identities and what
 //! each agent's thread keeps of its own; `project` holds named folders, their variables
 //! and schedules; `usage` holds the durable counts of skills and
-//! MCP tools the model used.
+//! MCP tools the model used; `archive` the chats and projects put away.
 
 mod agents;
+mod archive;
 pub mod artifacts;
 mod db;
 mod project;
