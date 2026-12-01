@@ -432,8 +432,19 @@ pub async fn run_check(
     context: &ToolContext,
     timeout_seconds: u64,
 ) -> Result<crate::tools::ToolResult> {
+    run_check_under(command, context, timeout_seconds, None).await
+}
+
+/// `run_check` under `guard` when the thread's own mode confines nothing: a team's gate,
+/// which runs for the lead's thread and is kept where the task's member is kept.
+pub async fn run_check_under(
+    command: &str,
+    context: &ToolContext,
+    timeout_seconds: u64,
+    guard: Option<Confinement>,
+) -> Result<crate::tools::ToolResult> {
     platform::login_path::load().await;
-    let confinement = confinement(context).await;
+    let confinement = confinement(context).await.or(guard);
     let scope = &*context.scope;
     let ran = run(
         command,

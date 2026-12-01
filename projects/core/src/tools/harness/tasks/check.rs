@@ -2,17 +2,25 @@
 //! cannot make: files on disk, roles in the agents catalog, the gate as a goal check, and
 //! a loop among the keys of one `add` named by those keys. The store checks shapes, caps
 //! and loops through tasks already in the plan, before it writes anything.
+//!
+//! Two refusals keep the plan from doing what is the user's: a task that would merge or
+//! push into the user's branch, and a gate that moves a branch or changes a checkout
+//! (`delivers`, `moving_gate`). The first reads the lead's prose and can be worded
+//! around; what holds then is the member's and the gate's containment. A task in a git
+//! repository works on a branch of its own unless the lead says `isolated: false` and,
+//! in `in_place`, why.
 
 use std::{collections::HashMap, path::Path};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
+use tracing::info;
 
 use super::text::plain;
 use crate::{
     catalog::agents::{Agents, GENERAL_AGENT},
     config::Effort,
-    project::plain_relative,
+    project::{git, plain_relative},
     runtime::tiers::Tier as ModelTier,
     state::{GoalCheck, MAX_FILES, NewTask, TaskEdit, TaskFiles, overlaps},
     tools::{ToolContext, ToolScope},
@@ -43,6 +51,8 @@ pub struct TaskArguments {
     pub tier: Option<ModelTier>,
     pub effort: Option<Effort>,
     pub isolated: Option<bool>,
+    /// With `isolated: false`: why the task must write in the user's checkout.
+    pub in_place: Option<String>,
 }
 
 impl TaskArguments {
@@ -68,10 +78,15 @@ pub async fn new_tasks(
         .map(|(index, entry)| entry.label(index))
         .collect();
     let reach = reach(&entries);
+    let checkout = Checkout::of(context.scope.as_ref()).await;
     let mut tasks = Vec::with_capacity(entries.len());
     for (index, entry) in entries.into_iter().enumerate() {
         let label = entry.label(index);
-        let parts = parts(&entry, context.scope.as_ref()).with_context(|| label.clone())?;
+        let parts =
+            parts(&entry, context.scope.as_ref(), &checkout).with_context(|| label.clone())?;
+        if let Some(why) = &entry.in_place {
+            info!("{label} works in the user's checkout: {}", plain(why, 200));
+        }
         let Some(text) = entry.text.clone() else {
             bail!("{label} needs text: the task in a sentence");
         };
@@ -107,7 +122,7 @@ pub async fn new_tasks(
             isolated: entry.isolated,
         });
     }
-    refuse_shared_files(&tasks, &labels, &reach)?;
+    refuse_shared_files(&tasks, &labels, &reach, checkout.git)?;
     let roles: Vec<&str> = tasks
         .iter()
         .filter_map(|task| task.role.as_deref())
@@ -118,15 +133,22 @@ pub async fn new_tasks(
 
 /// Two tasks of one add that share a file and could run at once: neither is `after` the
 /// other through the keys of the add. The claim would hold one back anyway; refused here,
-/// the lead decides which order it is. Two tasks each `isolated` work in worktrees of
-/// their own and may share files: their merges come one after the other.
-fn refuse_shared_files(tasks: &[NewTask], labels: &[String], reach: &[Vec<bool>]) -> Result<()> {
+/// the lead decides which order it is. Two tasks each on a branch of its own, which in a
+/// git repository (`git`) is every task that does not say `isolated: false`, work in
+/// worktrees of their own and may share files: their merges come one after the other.
+fn refuse_shared_files(
+    tasks: &[NewTask],
+    labels: &[String],
+    reach: &[Vec<bool>],
+    git: bool,
+) -> Result<()> {
+    let isolated = |task: &NewTask| task.isolated.unwrap_or(git);
     for (first, mine) in tasks.iter().enumerate() {
         for (second, theirs) in tasks.iter().enumerate().skip(first + 1) {
             if reach[first][second] || reach[second][first] {
                 continue;
             }
-            if mine.isolated == Some(true) && theirs.isolated == Some(true) {
+            if isolated(mine) && isolated(theirs) {
                 continue;
             }
             let shared = mine.files.entries().iter().find_map(|entry| {
@@ -144,9 +166,13 @@ fn refuse_shared_files(tasks: &[NewTask], labels: &[String], reach: &[Vec<bool>]
                     })
             });
             if let Some(path) = shared {
+                // Outside a repository no task has a branch to be isolated on.
+                let or_isolated = match git {
+                    true => "give it to one, put one after the other, or leave both isolated",
+                    false => "give it to one, or put one after the other",
+                };
                 bail!(
-                    "{} and {} share {}; give it to one, put one after the other, or set \
-                     isolated on both",
+                    "{} and {} share {}; {or_isolated}",
                     labels[first],
                     labels[second],
                     plain(path, 80)
@@ -203,7 +229,11 @@ pub async fn task_edit(
         entry.key.is_none(),
         "a key names a task only inside one add; give `after` as ids"
     );
-    let parts = parts(&entry, context.scope.as_ref())?;
+    let checkout = Checkout::of(context.scope.as_ref()).await;
+    let parts = parts(&entry, context.scope.as_ref(), &checkout)?;
+    if let Some(why) = &entry.in_place {
+        info!("a task works in the user's checkout: {}", plain(why, 200));
+    }
     if let Some(Some(role)) = &parts.role_given {
         known_roles(&[role.as_str()], context, agents).await?;
     }
@@ -233,10 +263,66 @@ struct Parts {
     files: Option<TaskFiles>,
 }
 
-fn parts(entry: &TaskArguments, scope: &ToolScope) -> Result<Parts> {
+/// What a task's checks need to know of the folder the plan works in.
+struct Checkout {
+    /// It is in a git repository: tasks get branches of their own there.
+    git: bool,
+    /// The user's branch and the usual names of one, lower case.
+    into: Vec<String>,
+}
+
+impl Checkout {
+    async fn of(scope: &ToolScope) -> Self {
+        let repository = git::repository(scope.project_dir()).await;
+        let mut into = vec!["main".to_owned(), "master".to_owned()];
+        if let Some(branch) = repository.as_ref().and_then(|found| found.branch.as_ref()) {
+            into.push(branch.to_lowercase());
+        }
+        Self {
+            git: repository.is_some(),
+            into,
+        }
+    }
+}
+
+/// What the lead reads when a task or a gate would do the delivery.
+const DELIVERY_IS_THE_USERS: &str = "delivery is the user's one approval: the core's merge \
+    queue lands each task on the team branch, and at the end the core asks the user to \
+    merge the team branch into theirs. Leave this out; if the user asked you to merge, \
+    call deliver and tell them to answer the merge question";
+
+fn parts(entry: &TaskArguments, scope: &ToolScope, checkout: &Checkout) -> Result<Parts> {
     if entry.kind.as_deref().is_some_and(|kind| !kind.is_empty()) {
         bail!("`kind` needs procedures, which are not built yet; leave it out");
     }
+    let prose = [entry.text.as_deref(), entry.brief.as_deref()];
+    if prose
+        .iter()
+        .flatten()
+        .any(|text| delivers(text, &checkout.into))
+    {
+        bail!(
+            "it would merge or push the team's work into the user's branch; {DELIVERY_IS_THE_USERS}"
+        );
+    }
+    if let Some(verb) = entry.gate.as_deref().and_then(moving_gate) {
+        bail!(
+            "its gate runs `git {verb}`: a gate is a check that exits 0 when the task is \
+             done, and it moves no branch and changes no checkout; {DELIVERY_IS_THE_USERS}"
+        );
+    }
+    let why = entry.in_place.as_deref().map(str::trim).unwrap_or_default();
+    ensure!(
+        entry.in_place.is_none() || entry.isolated == Some(false),
+        "`in_place` goes with isolated false: it says why the task must write in the \
+         user's checkout"
+    );
+    ensure!(
+        entry.isolated != Some(false) || !checkout.git || !why.is_empty(),
+        "isolated false needs `in_place`: why this task must write in the user's checkout \
+         and not on a branch of its own. Such tasks run one at a time, and their changes \
+         are in the user's files before the user approved a merge"
+    );
     let role_given = entry
         .role
         .as_deref()
@@ -252,6 +338,146 @@ fn parts(entry: &TaskArguments, scope: &ToolScope) -> Result<Parts> {
         gate: gate(entry.gate.as_deref(), entry.confirm)?,
         files,
     })
+}
+
+/// Git commands that move a branch or change a checkout: none of them checks anything.
+const MOVING: [&str; 17] = [
+    "merge",
+    "push",
+    "pull",
+    "rebase",
+    "reset",
+    "update-ref",
+    "cherry-pick",
+    "commit",
+    "checkout",
+    "switch",
+    "am",
+    "revert",
+    "restore",
+    "clean",
+    "stash",
+    "worktree",
+    "symbolic-ref",
+];
+
+/// The git command of the gate `command` that moves a branch or changes a checkout, if
+/// it has one: `git -C /repo merge --ff-only team/x` gives `merge`. Read from its text,
+/// which a shell can hide from; the gate's containment holds then (`team::contain`).
+pub(super) fn moving_gate(command: &str) -> Option<&'static str> {
+    let words: Vec<&str> = command
+        .split(|c: char| {
+            c.is_whitespace() || matches!(c, ';' | '&' | '|' | '(' | ')' | '"' | '\'' | '`')
+        })
+        .filter(|word| !word.is_empty())
+        .collect();
+    for (at, word) in words.iter().enumerate() {
+        if *word != "git" && !word.ends_with("/git") {
+            continue;
+        }
+        // Options of git itself stand before its command; `-C` and `-c` take a value.
+        let mut rest = words[at + 1..].iter();
+        while let Some(next) = rest.next() {
+            match *next {
+                "-C" | "-c" | "--git-dir" | "--work-tree" | "--namespace" => {
+                    rest.next();
+                }
+                option if option.starts_with('-') => {}
+                verb => {
+                    if let Some(moving) = MOVING.iter().find(|moving| **moving == verb) {
+                        return Some(moving);
+                    }
+                    let forced = [
+                        "-f", "-D", "-d", "-m", "-M", "--force", "--delete", "--move",
+                    ];
+                    if verb == "branch" && rest.clone().take(3).any(|next| forced.contains(next)) {
+                        return Some("branch");
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Whether a task's `text` asks for the delivery itself: merging a team or task branch
+/// by its name, merging into the user's branch (`into`, lower case), or pushing. It
+/// reads prose, so it errs toward letting a task through, work on code that merges and
+/// pushes included: `fix the merge queue in src/team/queue.rs`, `merge the two structs
+/// into main.rs` and `merge the team branch only on a yes` are work, `merge
+/// team/77aa01bc into main` and `git push origin main` are not.
+pub(super) fn delivers(text: &str, into: &[String]) -> bool {
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| {
+            c.is_whitespace() || matches!(c, '`' | '"' | '\'' | '(' | ')' | ',' | ';' | '=')
+        })
+        .map(|word| word.trim_end_matches(['.', ':', '!', '?']))
+        .filter(|word| !word.is_empty())
+        .collect();
+    let has = |any: &[&str]| words.iter().any(|word| any.contains(word));
+    let pair = |first: &str, second: &str| {
+        words
+            .windows(2)
+            .any(|pair| pair[0] == first && pair[1] == second)
+    };
+    let merges = has(&[
+        "merge",
+        "merges",
+        "merging",
+        "fast-forward",
+        "fast-forwards",
+        "ff-only",
+        "--ff-only",
+        "update-ref",
+        "cherry-pick",
+        "rebase",
+    ]);
+    let named = words.iter().any(|word| team_branch(word));
+    let team = [
+        "team branch",
+        "user's branch",
+        "users branch",
+        "user branch",
+    ]
+    .iter()
+    .any(|phrase| lower.contains(phrase));
+    let git = has(&["git", "branch", "ff-only", "--ff-only", "update-ref"]);
+    let into_users = into
+        .iter()
+        .any(|branch| pair("into", branch) || pair("onto", branch))
+        || words.iter().any(|word| word.starts_with("refs/heads/"));
+    // A push as the thing to do, not as a word in the description of other work.
+    let remote = has(&["origin", "upstream", "remote", "branch"])
+        || into
+            .iter()
+            .any(|branch| pair("push", branch) || pair("to", branch));
+    let pushes = ["git push origin", "git push -", "git push upstream"]
+        .iter()
+        .any(|phrase| lower.contains(phrase))
+        || lower.trim() == "git push"
+        || (matches!(words.first(), Some(&"push")) && remote);
+    (merges && (named || ((team || git) && into_users))) || pushes
+}
+
+/// `team/77aa01bc`, `dusk/team/77aa01bc-2`, `agent/team-77aa01bc`: a branch the team
+/// made, by its shape. A path such as `src/team/queue.rs` is none.
+fn team_branch(word: &str) -> bool {
+    let id = |text: &str| {
+        text.len() >= 8
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+            && text.bytes().any(|byte| byte.is_ascii_digit())
+    };
+    let own = word
+        .strip_prefix("team/")
+        .or_else(|| word.split_once("/team/").map(|(_, rest)| rest));
+    own.is_some_and(id)
+        || word
+            .split_once("agent/team-")
+            .is_some_and(|(_, rest)| id(rest))
 }
 
 /// `gate` is a command the core runs, `confirm` the user's yes; the goal's rule decides
@@ -416,4 +642,68 @@ fn describe(cycle: &[usize], name: impl Fn(usize) -> String) -> String {
         text.push_str(&format!("{link} #{}", name(*next)));
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{delivers, moving_gate};
+
+    /// The task and the gate of the live run are refused by their shape; work on code
+    /// that is about merging, and checks that only read git, are not.
+    #[test]
+    fn a_task_or_a_gate_that_does_the_delivery_is_told_from_work() {
+        let into = ["main".to_owned(), "master".to_owned(), "trunk".to_owned()];
+        for delivery in [
+            "Merge team/b93c2fb9 into main",
+            "Merge team branch team/b93c2fb9 into main via the gate command; member verifies",
+            "Fast-forward the user's branch main to the team branch: merge into main",
+            "run `git -C /repo merge --ff-only dusk/team/b93c2fb9-2` in the main checkout",
+            "git merge the feature branch into main",
+            "cherry-pick agent/team-6d9d2ac8 onto the release line",
+            "update-ref refs/heads/main to the team branch tip",
+            "Push the branch to origin",
+            "git push",
+            "rebase the branch onto trunk and push trunk",
+        ] {
+            assert!(delivers(delivery, &into), "{delivery}");
+        }
+        for work in [
+            "Fix the merge queue in projects/core/src/runtime/team/queue.rs",
+            "Merge the two config structs into main.rs",
+            "Add a test for merges_cleanly in src/git/branches.rs",
+            "Create a.txt with the single line alpha and commit it",
+            "Push the parsed item onto the stack in the main loop",
+            "Document how the team branch is made",
+            "Merge the team branch only on the user's yes in delivery.rs",
+            "Fix how `git push` errors are shown in tools/git",
+            "Rename fn merge to fn combine",
+        ] {
+            assert!(!delivers(work, &into), "{work}");
+        }
+
+        for (gate, verb) in [
+            ("git -C /repo merge --ff-only team/b93c2fb9", "merge"),
+            ("cargo test && git push origin main", "push"),
+            ("git -c user.name=x commit -am done", "commit"),
+            (
+                "(cd /repo; /usr/bin/git update-ref refs/heads/main HEAD)",
+                "update-ref",
+            ),
+            ("git branch -f main HEAD", "branch"),
+            ("git checkout main", "checkout"),
+        ] {
+            assert_eq!(moving_gate(gate), Some(verb), "{gate}");
+        }
+        for check in [
+            "cargo test -p core",
+            "git diff --exit-code",
+            "git status --porcelain | grep -q a.txt",
+            "git merge-base --is-ancestor main HEAD",
+            "test -f a.txt && git log -1 --format=%s | grep -q alpha",
+            "git branch --list main",
+            "grep -q merge src/git.rs",
+        ] {
+            assert_eq!(moving_gate(check), None, "{check}");
+        }
+    }
 }

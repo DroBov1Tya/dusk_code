@@ -232,7 +232,26 @@ board too and no team runs.
   each command. A file that changed there holds the task for the lead with the path, and
   the end line names it; the core never moves or deletes it. A branch with no commit is
   never merged: the queue hands the task back twice, then holds it; only a task without
-  `files` is done so, as "no changes".
+  `files` is done so, as "no changes". The note it is handed back with asks for the
+  brief's change or for the words "no change needed", never for a change by itself; a
+  member that says a task with files needs no change is held for the lead as a question,
+  and the lead's accept ends the task with no change.
+- **Isolated by default.** In a git repository a task with `files` works on a branch of
+  its own without the lead asking. `isolated: false` needs `in_place`, the reason, and
+  such tasks write in the user's checkout one at a time. Outside a repository tasks work
+  in the folder as before.
+- **Delivery is the user's.** The question to merge the team branch is asked in the chat
+  of every client, over the message box, and only a client's request answers it. A task
+  whose text asks to merge or push into the user's branch, and a gate that runs a git
+  command that moves a branch or changes a checkout, are refused when added or edited
+  (a reading of their text). The gate of an isolated task runs under its member's
+  guard and is not run when it goes to another checkout. The lead's `deliver` shows the
+  question again and merges nothing; a suggested reply to merge is not shown while it is
+  asked. At the end the lead reads the files on the team branch from git.
+- **A team that stalls again and again.** The third stall in a row with no task finished
+  in between, across runs, ends the team without waking the lead; the line says so, and
+  `run` is refused until a task of the plan changes. No stall line is written while a
+  turn of the lead runs.
 - **What is forwarded.** A line to the lead (400 bytes at most), a task's note, a gate's
   output and a card are made plain and cleared of the project's variables and of what is
   shaped like a key before they are stored or sent.

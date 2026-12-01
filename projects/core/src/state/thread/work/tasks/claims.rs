@@ -626,7 +626,8 @@ impl State {
             false => {
                 "UPDATE tasks SET status = 'done', done = 1, waits_on = NULL,
                      merge = CASE WHEN branch IS NULL THEN merge ELSE 'merged' END,
-                     no_changes = ?4,
+                     no_changes = (?4 OR (branch IS NULL AND duty = 'work'
+                         AND json_array_length(files) = 0)),
                      merge_note = '', queue_step = NULL, queue_gate = 0, updated_at = ?1
                  WHERE task_id = ?2 AND thread_id = ?3 AND status = 'review'"
             }
@@ -634,7 +635,9 @@ impl State {
         let query = sqlx::query(update).bind(now).bind(&task_id).bind(&root);
         let query = match unmerged {
             true => query.bind(QUEUE_TRIES + 1),
-            // Only a branch the queue merged is shown as merged (`no_changes`).
+            // Only a branch the queue merged is shown as merged (`no_changes`). A task
+            // that names no file and has no branch read and changed nothing either: it
+            // is shown the same, not as a bare done beside tasks marked merged.
             false => query.bind(by == PassedBy::Unchanged),
         };
         let moved = query.execute(&mut *transaction).await?.rows_affected();

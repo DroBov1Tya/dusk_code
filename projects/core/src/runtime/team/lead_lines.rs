@@ -256,12 +256,16 @@ pub(super) async fn merge(launcher: &Launcher, lead: &str, task: &PlanTask, why:
     tell(launcher, lead, from, &uid, &line, true).await;
 }
 
-/// A line's uid: the task, where it stands, and which round of it this is.
+/// A line's uid: the task, where it stands, and which round of it this is. The retry
+/// counts too: a reopen starts attempts and reworks again, and a line of the second try
+/// under the uid of the first was never stored, so its lead read nothing and the stall
+/// rule took the old line for the answer.
 fn uid(task: &PlanTask) -> String {
     format!(
-        "line:{}:{}:{}.{}",
+        "line:{}:{}:{}.{}.{}",
         task.task_id,
         task.status.as_str(),
+        task.retries,
         task.attempts,
         task.reworks
     )

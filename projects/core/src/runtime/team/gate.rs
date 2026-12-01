@@ -1,6 +1,9 @@
 //! The command gate of a handed-in task: the core runs it, with no model call. It runs in
 //! the team's folder as a member's own command would: approved under the chat's approval
-//! mode, which a member's is a copy of, and confined by it. Exit 0 passes the task.
+//! mode, which a member's is a copy of, and confined by it. The gate of a task on a
+//! branch of its own runs in that task's worktree and is kept out of the user's checkout
+//! and the other worktrees as its member is (`contain`): a gate is a check, and one that
+//! goes there to write is not run. Exit 0 passes the task.
 //! Anything else sends it back to its member with the end of the output, at most
 //! `MAX_REWORKS` times; after that the task fails and the lead decides.
 //!
@@ -18,12 +21,13 @@ use dusk_protocol::thread::TeamStatus;
 use tokio::task::AbortHandle;
 use tracing::{info, warn};
 
-use super::{allow, clean, dispatch, events, lead_lines, review};
+use super::{allow, clean, contain, dispatch, events, lead_lines, review};
 use crate::{
     message::plain::plain,
+    platform::Confinement,
     runtime::{Launcher, thread::start},
     state::{GoalCheck, PassedBy, PlanError, PlanStatus, PlanTask, timestamp_ms},
-    tools::{ToolContext, ToolResult, console::run_check, git::in_worktree},
+    tools::{ToolContext, ToolResult, console::run_check_under, git::in_worktree},
 };
 
 /// How the note of a task begins when its gate sent it back; `member::deliver_rework`
@@ -69,8 +73,14 @@ pub(super) async fn begin(
         };
         gates.insert(task.task_id.clone(), running);
     }
-    let context = match approved(launcher, lead, task, command).await {
-        Ok(context) => context,
+    let checked = match approved(launcher, lead, task, command).await {
+        Ok(context) => contained(launcher, lead, command, &context)
+            .await
+            .map(|guard| (context, guard)),
+        Err(error) => Err(error),
+    };
+    let (context, guard) = match checked {
+        Ok(checked) => checked,
         Err(error) => {
             launcher.team.gates.lock().remove(&task.task_id);
             // Deny by default: nobody can be asked from here, so the lead decides.
@@ -96,6 +106,7 @@ pub(super) async fn begin(
         task.task_id.clone(),
         command.clone(),
         context,
+        guard,
     ));
     match launcher.team.gates.lock().get_mut(&task.task_id) {
         Some(running) => running.abort = Some(spawned.abort_handle()),
@@ -163,10 +174,11 @@ fn run(
     task_id: String,
     command: String,
     context: ToolContext,
+    guard: Option<Confinement>,
 ) -> Pin<Box<dyn Future<Output = ()> + Send>> {
     Box::pin(async move {
         let seconds = context.config.limits().team_gate_seconds;
-        let ran = run_check(&command, &context, seconds).await;
+        let ran = run_check_under(&command, &context, seconds, guard).await;
         // An end of the team took the gate off the list: it is not the team's anymore.
         if launcher.team.gates.lock().remove(&task_id).is_none() {
             return;
@@ -192,6 +204,7 @@ pub(super) async fn recheck(
     command: &str,
 ) -> Result<Option<String>> {
     let context = approved(launcher, lead, task, command).await?;
+    let guard = contained(launcher, lead, command, &context).await?;
     let limits = context.config.limits();
     anyhow::ensure!(
         count_run(launcher, lead, limits.team_max_gate_runs),
@@ -199,7 +212,7 @@ pub(super) async fn recheck(
         limits.team_max_gate_runs
     );
     Ok(
-        match run_check(command, &context, limits.team_gate_seconds).await {
+        match run_check_under(command, &context, limits.team_gate_seconds, guard).await {
             Ok(result) if result.exit_code == Some(0) => None,
             Ok(result) => Some(failure(&result)),
             Err(error) => Some(format!(
@@ -267,6 +280,29 @@ async fn approved(
             .context("a gate cannot ask for approval; run asks once for the plan's gates")?;
     }
     Ok(context)
+}
+
+/// The guard the gate `command` runs under: for a task in a worktree of its own, no
+/// write in the user's checkout or another task's worktree, as for its member. A
+/// command whose text goes to one of them (`cd`, `git -C`) is refused here, before it
+/// runs and whether or not this system has a guard: the lead reads why.
+async fn contained(
+    launcher: &Launcher,
+    lead: &str,
+    command: &str,
+    context: &ToolContext,
+) -> Result<Option<Confinement>> {
+    let scope = &*context.scope;
+    let Some(closed) = contain::closed_to_gate(&launcher.state, scope, lead).await else {
+        return Ok(None);
+    };
+    if let Some(why) = closed.refusal(command, scope.cwd()) {
+        anyhow::bail!(
+            "a gate is a check and runs in its task's worktree; {why} Merging the team \
+             branch is the user's one approval"
+        );
+    }
+    Ok(closed.guard(scope))
 }
 
 /// What the gate's run does to its task. Only a task still in review is moved: the lead

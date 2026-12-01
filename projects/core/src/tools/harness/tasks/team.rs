@@ -44,6 +44,13 @@ pub trait TeamRunner: Send + Sync {
     /// The plan's team, running or ended; `None` before its first run.
     fn team<'a>(&'a self, lead: &'a str) -> BoxFuture<'a, Option<Team>>;
 
+    /// Puts the ended team's question to the user again: merge its branch into theirs,
+    /// or keep it. It never answers it. Answers what the lead reads; an error when
+    /// nothing waits to be merged.
+    fn deliver<'a>(&'a self, _lead: &'a str) -> BoxFuture<'a, String> {
+        Box::pin(async { anyhow::bail!(NOT_BUILT) })
+    }
+
     /// The lead changed its plan (a review, a reopen, new tasks): a running team gives
     /// out what became ready at once instead of at its next look.
     fn changed<'a>(&'a self, _lead: &'a str) -> BoxFuture<'a, ()> {

@@ -21,10 +21,20 @@ use crate::{
     tools::git::{folder, free_name, listed},
 };
 
-/// Whether `task` works on a branch of its own: the lead's word for it, else the team's.
-/// Reviews and the critic read and change nothing, so they never do.
-pub(super) fn isolated(task: &PlanTask, run: &TeamRun) -> bool {
-    task.duty == TaskDuty::Work && task.isolated.unwrap_or(run.worktrees)
+/// Whether `task` works on a branch of its own. The lead's word for it decides; left
+/// out, a task that names files does in a git repository (`git`), since two members
+/// that write in the user's checkout write over each other and past the user's one
+/// approval, and a task that names none (a scout) does when the team's `isolate` says
+/// so. Reviews and the critic read and change nothing, so they never do.
+pub(super) fn isolated(task: &PlanTask, run: &TeamRun, git: bool) -> bool {
+    let default = run.worktrees || (git && !task.files.entries().is_empty());
+    task.duty == TaskDuty::Work && task.isolated.unwrap_or(default)
+}
+
+/// Whether `task` writes in the user's checkout: work that names files and has no
+/// branch of its own.
+pub(super) fn writes_in_place(task: &PlanTask) -> bool {
+    task.duty == TaskDuty::Work && task.isolated != Some(true) && !task.files.entries().is_empty()
 }
 
 /// The worktree of `task`, ready for `member`: the one it has, moved to `member` when
