@@ -55,6 +55,14 @@ impl ThreadInput {
         Ok(())
     }
 
+    /// The app closes: the running turn stops where it stands and is left for the
+    /// restart, which goes on with it or asks, as after a stopped process. Nothing is
+    /// paused or marked as stopped by the user.
+    pub fn close(&self) -> Result<()> {
+        ensure!(self.inputs.send(Input::Close).is_ok(), "thread has ended");
+        Ok(())
+    }
+
     async fn deliver(&self, text: String, input: Input) -> Result<()> {
         ensure!(!self.inputs.is_closed(), "thread has ended");
         // Every way a message reaches a chat ends here: a client, the timetable, a

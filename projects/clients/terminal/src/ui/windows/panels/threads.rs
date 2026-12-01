@@ -16,7 +16,7 @@ use crate::app::{
     App, ListRow, ThreadList, keys_hidden, paste,
     thread_list::{Drawn, SEARCH_CHARS},
 };
-use crate::ui::layout::{self, Place, Shape};
+use crate::ui::layout::{self, Class, Place, Shape};
 use crate::ui::windows::{
     markdown,
     theme::{
@@ -103,7 +103,21 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, shape: Shape, app: &App, li
             Span::styled(format!("{query}{cursor}"), bold(TEXT)),
         ]));
     }
-    if let Some(thread_id) = list.chosen() {
+    // The input card's status line, where a flash shows, is under this panel.
+    if let Some(flash) = &app.flash {
+        top.extend(
+            wrap::words(
+                vec![Span::styled(flash.clone(), fg(ACCENT))],
+                inner.width.saturating_sub(2) as usize,
+                0,
+            )
+            .into_iter()
+            .map(|spans| Line::from([vec![Span::raw(" ")], spans].concat())),
+        );
+    }
+    // A short screen keeps its rows for the chats; `y` still copies the UID.
+    let uid_fits = shape.rows >= Class::Regular;
+    if let Some(thread_id) = list.chosen().filter(|_| uid_fits) {
         top.extend(
             wrap::chars(
                 &format!("UID (y copy): {thread_id}"),

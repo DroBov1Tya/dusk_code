@@ -9,8 +9,10 @@ use crate::providers::{ChatRequest, ModelEvent, ModelOutput, ModelProvider, Tool
 const MAX_ANSWER_TIME: Duration = Duration::from_secs(30 * 60);
 
 /// A call that stayed silent this long is given up on, and the turn may try again.
+/// Silence counts from the last model event, so keep-alive comments and pings, which
+/// carry none, do not hold a stalled answer open: a model that thinks still streams.
 fn silent(idle: Duration) -> anyhow::Error {
-    let message = format!("the model was silent for {} seconds", idle.as_secs());
+    let message = format!("the provider sent nothing for {} s", idle.as_secs());
     crate::providers::ProviderError::new(crate::providers::ProviderErrorKind::TimedOut, message)
         .into()
 }
@@ -78,6 +80,34 @@ mod tests {
 
     struct Never;
 
+    /// A server that starts the answer, then stops sending without closing the stream.
+    struct Stalls;
+
+    /// Events sent before the stall; then the stream hangs.
+    struct StallsAfter(u32);
+
+    impl ModelProvider for Stalls {
+        fn list_models(&self) -> BoxFuture<'_, Vec<Model>> {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+
+        fn stream_chat<'a>(&'a self, _: ChatRequest<'a>) -> BoxFuture<'a, Box<dyn ChatStream>> {
+            Box::pin(async { Ok(Box::new(StallsAfter(3)) as Box<dyn ChatStream>) })
+        }
+    }
+
+    impl ChatStream for StallsAfter {
+        fn next_event(&mut self) -> BoxFuture<'_, Option<ModelEvent>> {
+            Box::pin(async {
+                if self.0 == 0 {
+                    std::future::pending::<()>().await;
+                }
+                self.0 -= 1;
+                Ok(Some(ModelEvent::Text("part ".into())))
+            })
+        }
+    }
+
     impl ModelProvider for Silent {
         fn list_models(&self) -> BoxFuture<'_, Vec<Model>> {
             Box::pin(async { Ok(Vec::new()) })
@@ -118,6 +148,36 @@ mod tests {
         .await
         .expect_err("a model that never answers cannot finish a call");
         assert!(is_transient(&error), "a retry may pass: {error:#}");
-        assert!(format!("{error:#}").contains("silent"), "{error:#}");
+        assert!(format!("{error:#}").contains("sent nothing"), "{error:#}");
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_stalls_mid_answer_times_out_and_keeps_what_came() {
+        let request = ChatRequest {
+            model: "fake",
+            messages: &[],
+            tools: &[],
+            max_output_tokens: None,
+            effort: None,
+            cache_key: None,
+        };
+        let mut output = ModelOutput::default();
+        let error = generate(
+            &Stalls,
+            request,
+            &mut output,
+            Duration::from_millis(20),
+            |_| {},
+        )
+        .await
+        .expect_err("a stream that stops sending cannot finish a call");
+        assert!(is_transient(&error), "a retry may pass: {error:#}");
+        let failure = crate::providers::provider_error(&error).expect("a provider failure");
+        assert_eq!(failure.kind, crate::providers::ProviderErrorKind::TimedOut);
+        assert!(
+            format!("{error:#}").contains("the provider sent nothing for 0 s"),
+            "{error:#}"
+        );
+        assert!(output.answered(), "the text before the stall stays");
     }
 }

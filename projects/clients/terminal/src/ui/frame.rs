@@ -9,7 +9,7 @@ use ratatui::{
     layout::Rect,
     style::Color,
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
+    widgets::Paragraph,
 };
 
 use crate::app::App;
@@ -205,7 +205,14 @@ fn floor(frame: &mut Frame, screen: Rect, app: &App) {
         Span::raw(" "),
         Span::styled(crate::ui::text::format::printable(&title), dim()),
     ]);
-    frame.render_widget(Paragraph::new(line).wrap(Wrap { trim: true }), screen);
+    // One line, cut at the edge: wrapped, the title would push the state off a short screen.
+    frame.render_widget(
+        Paragraph::new(line),
+        Rect {
+            height: 1,
+            ..screen
+        },
+    );
 }
 
 /// The button just clicked, a shade darker, so the click is felt.

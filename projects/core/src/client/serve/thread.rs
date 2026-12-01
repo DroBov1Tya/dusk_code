@@ -547,6 +547,16 @@ impl Server {
 
     /// Stops the thread's turn and waits for its task to end, so it can be opened again.
     pub(super) async fn close(&mut self, thread_id: &str) {
+        self.end_thread(thread_id, false).await;
+    }
+
+    /// The core stops: the thread's turn is left for the next start, which goes on with
+    /// it or asks the user, as after a stopped process. Quitting is not the user's stop.
+    pub(super) async fn close_for_exit(&mut self, thread_id: &str) {
+        self.end_thread(thread_id, true).await;
+    }
+
+    async fn end_thread(&mut self, thread_id: &str, app_closes: bool) {
         let Some(OpenThread {
             input, mut forward, ..
         }) = self.threads.remove(thread_id)
@@ -556,8 +566,11 @@ impl Server {
         if forward.is_finished() {
             return;
         }
-        // Cancelling a thread that already ended has nothing to stop.
-        let _ = input.cancel().await;
+        // Stopping a thread that already ended has nothing to stop.
+        let _ = match app_closes {
+            true => input.close(),
+            false => input.cancel().await,
+        };
         drop(input);
         // A task that does not finish is cut, so it cannot go on beside a new one.
         if tokio::time::timeout(CLOSE_TIMEOUT, &mut forward)

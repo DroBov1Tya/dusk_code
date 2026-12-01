@@ -19,12 +19,37 @@ impl App {
             self.panel = None;
         }
         self.input.take();
-        self.quit_armed = Some(Instant::now());
-        self.flash = Some("Ctrl+C again to quit".into());
+        self.arm_quit("Ctrl+C");
         Action::None
     }
 
+    /// A first quit key asks for a second one; it says what quitting stops.
+    pub(super) fn arm_quit(&mut self, key: &str) {
+        self.quit_armed = Some(Instant::now());
+        self.flash = Some(match self.chats_working() {
+            0 => format!("{key} again to quit"),
+            1 => format!(
+                "A chat is working; {key} again quits and stops it. The next start offers to go on"
+            ),
+            working => format!(
+                "{working} chats are working; {key} again quits and stops them. The next start \
+                 offers to go on"
+            ),
+        });
+    }
+
+    /// Chats whose agent, or one it asked, is at work: the shown one and the other tabs.
+    fn chats_working(&self) -> usize {
+        let others = (self.tabs.iter().enumerate())
+            .filter(|&(index, tab)| index != self.tab && tab.working())
+            .count();
+        usize::from(self.working()) + others
+    }
+
     pub(super) fn input_key(&mut self, key: KeyEvent) -> Action {
+        if !matches!(key.code, KeyCode::Tab | KeyCode::Esc) {
+            self.mode_armed = false;
+        }
         if key.code != KeyCode::Tab {
             self.input.command_cycle = None;
             self.end_path_cycle();
@@ -117,7 +142,16 @@ impl App {
             }
             // Over the empty box, Tab takes in the suggestion shown there.
             KeyCode::Tab if self.accept_suggestion() => {}
-            KeyCode::Tab => return Action::NextMode,
+            // Over the empty box the agents strip takes Tab, as F3; Esc, then Tab: mode.
+            KeyCode::Tab if self.strip_takes_tab() => {
+                if let Some(agent) = self.agents_in_order().first() {
+                    return Action::OpenAgent(agent.thread_id.clone());
+                }
+            }
+            KeyCode::Tab => {
+                self.mode_armed = false;
+                return Action::NextMode;
+            }
             KeyCode::BackTab => {
                 // A key left waiting for `y` does not wait across browsing again.
                 self.transcript.disarm();
@@ -141,9 +175,19 @@ impl App {
             KeyCode::Esc if self.suggestion_ghost().is_some() => {
                 self.suggestion.dismiss();
             }
+            KeyCode::Esc if self.strip_takes_tab() => self.mode_armed = true,
             _ => {}
         }
         Action::None
+    }
+
+    /// The agents strip shows over the empty box (no sidebar), so Tab opens an agent,
+    /// unless Esc came just before it.
+    pub(crate) fn strip_takes_tab(&self) -> bool {
+        self.input.is_empty()
+            && self.compact_layout
+            && !self.subagents.is_empty()
+            && !self.mode_armed
     }
 
     /// Tab selects a candidate without submitting or changing the operating mode.

@@ -815,6 +815,43 @@ fn a_suggested_next_message_is_no_step() {
     assert!(matches!(&restored.items[0], Item::Tool(tool) if tool.name == "read_file"));
 }
 
+/// Text the model writes after `suggest_next` is an answer of its own, live as when read
+/// back, never glued to the end of the one before.
+#[test]
+fn text_after_a_suggested_next_message_is_its_own_answer() {
+    let texts = |chat: &Chat| -> Vec<String> {
+        chat.items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Assistant { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let suggest = call("s", SUGGEST_NEXT_TOOL, json!({ "text": "commit it" }));
+    let mut live = Chat::default();
+    live.apply(text("yours to approve."), 0);
+    live.apply(ThreadEvent::ToolStarted(suggest.clone()), 0);
+    live.apply(
+        ThreadEvent::ToolFinished {
+            call_id: "s".into(),
+            result: ToolResult::text("Suggested.".into()),
+        },
+        0,
+    );
+    live.apply(text("Recorded."), 0);
+    assert_eq!(texts(&live), ["yours to approve.", "Recorded."]);
+
+    let mut answer = message(MessageRole::Assistant, "yours to approve.");
+    answer.tool_calls = vec![suggest];
+    let restored = Chat::from_history(&[
+        answer,
+        result("s", "Suggested."),
+        message(MessageRole::Assistant, "Recorded."),
+    ]);
+    assert_eq!(texts(&restored), texts(&live));
+}
+
 /// The `ask_agent` calls of one step are one run and a later step's another; the plan's
 /// `run` is the team's run, and one that failed is a step again. Live and from history
 /// alike.

@@ -399,10 +399,13 @@ impl SettingsWindow<'_> {
         if rows.is_empty() {
             rows.push(note("  nothing kept"));
         }
-        rows.push(note(
-            "  values are hidden and kept out of the config file; provider keys go with \
-             their providers",
-        ));
+        // Only true with a keychain: without one the lead says where the keys are.
+        if info.keychain {
+            rows.push(note(
+                "  values are hidden and kept out of the config file; provider keys go with \
+                 their providers",
+            ));
+        }
         let first = rows.remove(0);
         rows.insert(0, headed(first, lead));
         rows.insert(HIDE_KEYS_ROW, hide);

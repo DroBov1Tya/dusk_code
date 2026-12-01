@@ -15,7 +15,7 @@ use super::{
     saved_tabs::Tabs,
     thread::{OpenThread, close, send},
 };
-use crate::app::{Action, App, MAX_TABS, TabMove};
+use crate::app::{Action, App, ChatAction, MAX_TABS, TabMove, archive::ArchiveAction};
 
 /// The open threads of the tabs not on screen, by thread id; the shown one is `open`.
 pub type Held = HashMap<String, OpenThread>;
@@ -66,10 +66,27 @@ pub async fn take(
                 None => return Action::OpenThread(thread_id),
             }
         }
+        // A chat another tab holds is archived too: that tab lets go of it and starts a
+        // new chat, so the archive below finds it in no tab. Its thread is not closed
+        // here, which would stop its turn as the user's stop: the archive closes it
+        // and says what it stopped.
+        Action::Chats(ChatAction::Archive(ArchiveAction::Chat(thread_id)))
+            if app.thread_id.as_deref() != Some(&thread_id) && app.tab_of(&thread_id).is_some() =>
+        {
+            if let Some(index) = app.tab_of(&thread_id) {
+                held.remove(&thread_id);
+                app.empty_tab(index, ARCHIVED_IN_TAB);
+            }
+            return Action::Chats(ChatAction::Archive(ArchiveAction::Chat(thread_id)));
+        }
         other => return other,
     }
     Action::None
 }
+
+/// What a tab says when its chat was archived from another tab's chats list.
+const ARCHIVED_IN_TAB: &str =
+    "The chat of this tab was archived; restore it from the archive (Ctrl+L, A) to write there";
 
 /// Gives an event to the tab of its thread; those of threads in no tab are dropped.
 pub fn route(app: &mut App, open: &mut Option<OpenThread>, held: &mut Held, event: CoreEvent) {
@@ -226,14 +243,6 @@ pub async fn open_asked(
     close(client, open.take()).await;
     *open = Some(OpenThread::resume(client, app, &thread_id).await?);
     Ok(())
-}
-
-/// Closes every tab's thread as the client ends.
-pub async fn close_all(client: &Client, open: Option<OpenThread>, held: &mut Held) {
-    close(client, open).await;
-    for (_, thread) in held.drain() {
-        close(client, Some(thread)).await;
-    }
 }
 
 fn show(app: &mut App, thread: &mut OpenThread, event: Option<ThreadEvent>) {
