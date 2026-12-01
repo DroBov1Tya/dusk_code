@@ -3,6 +3,7 @@
 //! lists the commands.
 
 mod approval;
+mod delivery;
 mod footer;
 mod goal;
 mod layout;
@@ -11,6 +12,7 @@ mod popups;
 mod queue;
 
 use approval::approval_rows;
+use delivery::delivery_rows;
 use footer::status;
 use goal::goal_rows;
 use layout::show_cursor;
@@ -43,7 +45,8 @@ pub const PROMPT: &str = " \u{203A} ";
 /// Columns between the card's edge and its text on each side: the edge and one blank.
 const SIDE: u16 = 2;
 
-/// The message box and what sits above it: approvals, polls, the goal, the queue and the popups.
+/// The message box and what sits above it: approvals, polls, the team's question, the
+/// goal, the queue and the popups.
 pub struct InputView<'a> {
     pub app: &'a mut App,
 }
@@ -54,6 +57,8 @@ pub struct Plan {
     pub approval: u16,
     pub reply: u16,
     pub poll: u16,
+    /// The ended team's question about its branch.
+    pub delivery: u16,
     pub goal: u16,
     pub queue: u16,
     /// The subagents, where no rail shows them: a row each, or one that sums them up.
@@ -73,6 +78,7 @@ impl Plan {
         self.approval
             + self.reply
             + self.poll
+            + self.delivery
             + self.goal
             + self.queue
             + self.strip
@@ -98,10 +104,12 @@ pub fn plan(app: &App, width: u16, shape: Shape, available: u16) -> Plan {
     };
     let (approval, approval_least) = approval_rows(app, width, card);
     let (poll, poll_least) = poll_rows(app, width, card);
+    let (delivery, delivery_least) = delivery_rows(app, width);
     let mut plan = Plan {
         approval,
         reply: reply_rows(app),
         poll,
+        delivery,
         goal: goal_rows(app),
         queue: queue_rows(app),
         strip: crate::ui::thread::agents::strip_rows(app, shape),
@@ -127,11 +135,14 @@ pub fn plan(app: &App, width: u16, shape: Shape, available: u16) -> Plan {
         plan.text = 0;
         plan.edges = 0;
     }
+    shed(|plan| &mut plan.delivery, delivery_least, &mut plan);
     shed(|plan| &mut plan.approval, approval_least, &mut plan);
     shed(|plan| &mut plan.poll, poll_least, &mut plan);
     shed(|plan| &mut plan.reply, 0, &mut plan);
     shed(|plan| &mut plan.strip, 0, &mut plan);
-    // Fewer rows than a question needs: it scrolls in what there is.
+    // Fewer rows than a question needs: it scrolls in what there is. The team's
+    // question waits; an approval or a poll holds a turn.
+    shed(|plan| &mut plan.delivery, 0, &mut plan);
     shed(|plan| &mut plan.poll, 0, &mut plan);
     shed(|plan| &mut plan.approval, 0, &mut plan);
     shed(|plan| &mut plan.text, 0, &mut plan);
@@ -156,6 +167,7 @@ impl InputView<'_> {
         let approval = take(plan.approval);
         let reply = take(plan.reply);
         let poll = take(plan.poll);
+        let delivery = take(plan.delivery);
         let goal = take(plan.goal);
         let queue = take(plan.queue);
         let strip = take(plan.strip);
@@ -165,6 +177,7 @@ impl InputView<'_> {
         self.draw_approval(frame, approval, card);
         self.draw_reply(frame, reply);
         self.draw_poll(frame, poll, card);
+        self.draw_delivery(frame, delivery);
         self.draw_goal(frame, goal);
         self.draw_queue(frame, queue);
         crate::ui::thread::agents::draw_strip(frame, strip, self.app);

@@ -20,6 +20,7 @@ mod queue;
 pub mod waves;
 
 pub use page::render;
+pub use queue::dock_strip as delivery_strip;
 
 use dusk_protocol::thread::team_layout::Pick;
 use gpui_kit::*;

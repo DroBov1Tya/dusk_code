@@ -1,0 +1,2 @@
+Fixed
+When a team ends, the question to merge its branch is asked in the chat itself, above the message box: in the terminal `y` merges and `n` keeps the branch while the box is empty, and the desktop and browser apps show it with Merge and Keep branch. It was shown only in the team's tasks, so the lead's "the app has shown you the merge card" pointed at nothing; the answer is now also said in the chat.

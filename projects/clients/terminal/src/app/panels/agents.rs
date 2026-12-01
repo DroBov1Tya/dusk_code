@@ -428,6 +428,22 @@ impl App {
                 }
             }
         }
+        // The answer to the team's question is said where it was asked: in the chat.
+        if super::work::delivery_asked(self.team.as_ref())
+            && let Some(delivery) = team.branch.as_ref().and_then(|b| b.delivery.as_ref())
+        {
+            use dusk_protocol::thread::DeliveryState;
+            let said = match delivery.state {
+                DeliveryState::PendingApproval => None,
+                DeliveryState::Delivered => Some(("Team branch merged", Tone::Success)),
+                DeliveryState::Kept => Some(("Team branch kept", Tone::Info)),
+            };
+            if let Some((head, tone)) = said {
+                let note = delivery.note.replace(['\n', '\r'], " ");
+                self.transcript
+                    .notice(format!("{head}: {}", note.trim()), tone);
+            }
+        }
         self.team = Some(team);
     }
 

@@ -2,10 +2,10 @@
 //! log and the pull requests. A confirm or a retry asks `y` first; any other key keeps
 //! the task as it is.
 
-use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use crate::app::{
-    Action, App, Panel,
+    Action, App, Focus, Panel,
     panels::{
         EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel, step,
         work::{delivery_asked, listed, page, retryable, waits_for_user, work_tasks},
@@ -16,6 +16,24 @@ use crate::app::{
 const PAGE: usize = 10;
 
 impl App {
+    /// The ended team's question over the message box: `y` merges its branch into the
+    /// user's, `n` keeps it. Only while nothing is typed and the box has the keys, so a
+    /// message that starts with either letter is typed after the first one is in.
+    pub fn delivery_key(&self, key: KeyEvent) -> Option<Action> {
+        let bare = key.modifiers.is_empty() || key.modifiers == KeyModifiers::SHIFT;
+        let asked = delivery_asked(self.team.as_ref())
+            && self.input.text.is_empty()
+            && matches!(self.focus, Focus::Input);
+        if !asked || !bare {
+            return None;
+        }
+        match key.code {
+            KeyCode::Char('y' | 'Y') => Some(Action::Work(WorkAction::Deliver(true))),
+            KeyCode::Char('n' | 'N') => Some(Action::Work(WorkAction::Deliver(false))),
+            _ => None,
+        }
+    }
+
     /// `/team`, `/log` or `/pulls`, and their keys in /overview: opens the panel, and
     /// says why when there is nothing to show.
     pub fn open_work(&mut self, command: &str) -> Action {

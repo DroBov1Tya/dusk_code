@@ -125,6 +125,8 @@ pub fn render(
         .when(!ws.reads_archived(), |page| {
             page.children(dock::plan_strip(ws, window, cx))
                 .children(dock::goal_strip(ws, cx))
+                // The ended team's one question, asked where the user reads its end.
+                .children(crate::pages::team::delivery_strip(ws, cx).map(composer::dock_lane))
                 .child(composer::dock_lane(approval::render(ws, window, cx)))
         })
         .child(match crate::pages::archive::restore_bar(ws, cx) {

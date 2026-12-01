@@ -855,6 +855,103 @@ fn an_approval_is_read_and_answered_in_the_smallest_split() {
     }
 }
 
+/// A chat whose team ended and asks the user to merge its branch.
+fn delivering() -> App {
+    use dusk_protocol::thread::{
+        DeliveryState, Team, TeamBranch, TeamDelivery, TeamEnd, TeamStatus, TeamUsed,
+    };
+    let mut app = chat();
+    app.team = Some(Team {
+        thread_id: "lead".into(),
+        status: TeamStatus::Ended(TeamEnd::Done),
+        at_once: 2,
+        used: TeamUsed::default(),
+        members: Vec::new(),
+        started_at: None,
+        ended_at: None,
+        winding_since: None,
+        branch: Some(TeamBranch {
+            name: "team/b93c2fb9".into(),
+            into: "main".into(),
+            queue: Vec::new(),
+            delivery: Some(TeamDelivery {
+                state: DeliveryState::PendingApproval,
+                commits: 5,
+                files: 2,
+                tasks: vec!["a".into(), "b".into()],
+                note: String::new(),
+            }),
+        }),
+        goal: String::new(),
+    });
+    app
+}
+
+/// The ended team's question stands in the chat, over the message box, and not only in
+/// the team's tasks: read and answered with `y` or `n` in a window and in a small split,
+/// and a message being typed keeps its letters.
+#[test]
+fn the_teams_merge_question_is_asked_and_answered_in_the_chat() {
+    use crate::app::{Action, WorkAction};
+    let mut app = delivering();
+    let wide = text(&mut app, 80, 24);
+    for said in [
+        "Merge team branch into main?",
+        "5 commits",
+        "2 files",
+        "y merge",
+        "n keep",
+    ] {
+        assert!(wide.contains(said), "80x24 lacks {said:?}:\n{wide}");
+    }
+    let small = text(&mut app, 30, 10);
+    assert!(
+        small.contains("Merge team branch into main?"),
+        "30x10:\n{small}"
+    );
+    assert!(
+        small.contains("y merge") && small.contains("n keep"),
+        "30x10:\n{small}"
+    );
+    // The box is still there to write in.
+    assert!(
+        small.contains('\u{203A}'),
+        "30x10 has no message box:\n{small}"
+    );
+    for (width, height) in sizes() {
+        let mut app = delivering();
+        let screen = text(&mut app, width, height);
+        if width >= 16 && height >= 6 {
+            assert!(screen.contains("Merge"), "{width}x{height}:\n{screen}");
+        }
+    }
+
+    use crossterm::event::KeyCode;
+    assert!(matches!(
+        delivering().handle(press(KeyCode::Char('y'))),
+        Action::Work(WorkAction::Deliver(true))
+    ));
+    assert!(matches!(
+        delivering().handle(press(KeyCode::Char('n'))),
+        Action::Work(WorkAction::Deliver(false))
+    ));
+    // Any other letter starts a message, and then `y` and `n` are letters of it.
+    let mut typing = delivering();
+    for letter in ['o', 'n', 'l', 'y'] {
+        assert!(!matches!(
+            typing.handle(press(KeyCode::Char(letter))),
+            Action::Work(_)
+        ));
+    }
+    assert_eq!(typing.input.text, "only");
+    let typed = text(&mut typing, 80, 24);
+    assert!(typed.contains("empty the box, then y or n"), "{typed}");
+    // With no question asked the letters are typed as ever.
+    let mut plain = chat();
+    plain.handle(press(KeyCode::Char('y')));
+    assert_eq!(plain.input.text, "y");
+}
+
 /// A question keeps its text and the option under the cursor at every size.
 #[test]
 fn a_question_is_read_and_answered_in_the_smallest_split() {
