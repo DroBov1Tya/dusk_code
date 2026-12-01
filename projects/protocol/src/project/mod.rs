@@ -27,6 +27,7 @@ pub struct Project {
     pub created_at: i64,
 }
 
+mod archive;
 mod diff;
 mod files;
 mod forge;
@@ -36,6 +37,7 @@ mod path;
 mod removal;
 mod schedule;
 
+pub use archive::{Archive, ArchivedChat, ArchivedProject};
 pub use diff::{DiffKind, DiffLine, DiffStat, FileDiff, Hunk};
 pub use files::{
     FileEntry, FileStamp, FileText, MAX_EDIT_BYTES, MAX_PREVIEW_BYTES, OutputFile, OutputKind,

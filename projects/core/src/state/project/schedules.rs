@@ -35,12 +35,15 @@ impl State {
         .context("read the scheduled task")
     }
 
-    /// The enabled schedules whose time has come.
+    /// The enabled schedules whose time has come. Those of an archived project wait: due
+    /// when it is back, they run once then.
     pub async fn due_schedules(&self, now_ms: i64) -> Result<Vec<Schedule>> {
         sqlx::query(
             "SELECT schedules.*, schedule_models.model FROM schedules
              LEFT JOIN schedule_models ON schedule_models.schedule_id = schedules.id
              WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ?
+                AND NOT EXISTS (SELECT 1 FROM projects WHERE projects.id = schedules.project_id
+                    AND projects.archived_at IS NOT NULL)
              ORDER BY next_run_at",
         )
         .bind(now_ms)

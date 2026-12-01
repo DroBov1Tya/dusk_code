@@ -308,7 +308,7 @@ impl Launcher {
     /// Ends the chat's running team as stopped at once: its members at work are
     /// cancelled and their tasks go back to open. For a stop the user already made of
     /// the members' turns themselves, which leaves nobody to hand over.
-    async fn team_cancel(&self, lead: &str) -> Result<Vec<PlanTask>, TeamError> {
+    pub(crate) async fn team_cancel(&self, lead: &str) -> Result<Vec<PlanTask>, TeamError> {
         let now = timestamp_ms()?;
         let _one = self.team.pass.lock().await;
         end::end(self, lead, TeamEnd::Stopped, now).await

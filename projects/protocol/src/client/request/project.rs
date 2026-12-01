@@ -27,6 +27,18 @@ pub enum ProjectRequest {
     Remove {
         id: String,
     },
+    /// Hides the project with all its chats: their turns, jobs and teams stop first,
+    /// and its schedules do not run. Its folder and the chats' worktrees stay. Every
+    /// client hears `Event::ArchiveChanged`.
+    Archive {
+        id: String,
+    },
+    /// Brings an archived project back with the chats it hid.
+    Unarchive {
+        id: String,
+    },
+    /// Answers with `Response::Archive`: the archived projects and chats.
+    Archived,
     Git {
         id: String,
     },

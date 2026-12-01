@@ -650,6 +650,111 @@
       },
       "type": "object"
     },
+    "Archive": {
+      "description": "What is in the archive, the most recently archived first.",
+      "properties": {
+        "chats": {
+          "description": "Chats archived one by one. Those of an archived project are under it instead.",
+          "items": {
+            "$ref": "#/$defs/ArchivedChat"
+          },
+          "type": "array"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/ArchivedProject"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "projects",
+        "chats"
+      ],
+      "type": "object"
+    },
+    "ArchivedChat": {
+      "description": "A chat archived on its own.",
+      "properties": {
+        "archived_at": {
+          "description": "Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "dir": {
+          "description": "The folder it was started in, and the saved project there, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "messages": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "archived_at",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "ArchivedProject": {
+      "description": "An archived project: hidden with all its chats, which come back with it.",
+      "properties": {
+        "archived_at": {
+          "description": "Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "chats": {
+          "description": "The ids of the chats hidden with it, without those archived one by one before.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "$ref": "#/$defs/Project"
+        },
+        "schedules": {
+          "description": "Its scheduled tasks, which do not run while it is archived.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project",
+        "archived_at",
+        "chats",
+        "schedules"
+      ],
+      "type": "object"
+    },
     "AttachedClient": {
       "properties": {
         "id": {
@@ -2632,6 +2737,28 @@
           },
           "required": [
             "RepositoryStatus"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A chat or a project went into the archive, came back from it, or was deleted\nfrom it: clients read their lists and the archive again. `thread_id` names the\nchat, none for a project; given to the clients whose scope covers the chat, and\nfor a project to those that may read projects.",
+          "properties": {
+            "ArchiveChanged": {
+              "properties": {
+                "thread_id": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "ArchiveChanged"
           ],
           "type": "object"
         },
@@ -5497,6 +5624,53 @@
         },
         {
           "additionalProperties": false,
+          "description": "Hides the project with all its chats: their turns, jobs and teams stop first,\nand its schedules do not run. Its folder and the chats' worktrees stay. Every\nclient hears `Event::ArchiveChanged`.",
+          "properties": {
+            "Archive": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Archive"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Brings an archived project back with the chats it hid.",
+          "properties": {
+            "Unarchive": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Unarchive"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "Archived",
+          "description": "Answers with `Response::Archive`: the archived projects and chats.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "Git": {
               "properties": {
@@ -7813,6 +7987,19 @@
           },
           "required": [
             "ProjectRemoval"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What is in the archive.",
+          "properties": {
+            "Archive": {
+              "$ref": "#/$defs/Archive"
+            }
+          },
+          "required": [
+            "Archive"
           ],
           "type": "object"
         },
@@ -13208,6 +13395,48 @@
           },
           "required": [
             "Rename"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Hides the chat from every list: its turn, jobs and team stop first; its worktree,\nmessages, sources and plans stay. It is read but not sent to until it is\nrestored. Every client listing it hears `Event::ArchiveChanged`.",
+          "properties": {
+            "Archive": {
+              "properties": {
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Archive"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Brings an archived chat back to its place in the lists.",
+          "properties": {
+            "Unarchive": {
+              "properties": {
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Unarchive"
           ],
           "type": "object"
         },

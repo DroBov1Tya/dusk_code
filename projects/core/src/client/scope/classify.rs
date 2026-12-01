@@ -137,7 +137,10 @@ fn thread(request: &Thread) -> Access<'_> {
         Thread::RunCommand { thread_id, .. } | Thread::StopRun { thread_id, .. } => {
             of(Area::ThreadCommand, thread_id)
         }
-        Thread::Delete { thread_id } => of(Area::ThreadDelete, thread_id),
+        // Archiving takes the chat out of every list as deleting does, though not for good.
+        Thread::Delete { thread_id }
+        | Thread::Archive { thread_id }
+        | Thread::Unarchive { thread_id } => of(Area::ThreadDelete, thread_id),
         Thread::SetApprovals { thread_id, .. } => of(Area::ThreadApprovals, thread_id),
     }
 }
@@ -291,6 +294,9 @@ fn project(request: &Project) -> Area {
         | Project::Save { .. }
         | Project::Removal { .. }
         | Project::Remove { .. }
+        | Project::Archive { .. }
+        | Project::Unarchive { .. }
+        | Project::Archived
         | Project::Git { .. }
         | Project::Diff { .. }
         | Project::SwitchBranch { .. }

@@ -274,7 +274,8 @@ impl AppState {
             // The page notices the closing socket itself.
             | Event::CoreStopping { .. }
             // The project page reads the repository when it opens.
-            | Event::GitChanged { .. } => {}
+            | Event::GitChanged { .. }
+            | Event::ArchiveChanged { .. } => {}
             Event::RepositoryStatus { project_id, status } => {
                 self.repository.set(Some((project_id, *status)))
             }

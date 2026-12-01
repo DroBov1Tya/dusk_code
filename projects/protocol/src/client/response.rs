@@ -7,8 +7,8 @@ use crate::catalog::{NodeText, SkillChange, SkillDiff, SkillPack};
 use crate::client::{Answer, AttachedClient};
 use crate::config::{ApprovalPolicy, McpInfo, Profile, SecretsInfo, Snippet, VoiceSettings};
 use crate::project::{
-    Change, FileChange, FileDiff, FileEntry, FileStamp, FileText, GitInfo, GitOutcome, OutputFile,
-    Project, ProjectRemoval, PullStatus, PullSummary, RepositoryStatus, Schedule,
+    Archive, Change, FileChange, FileDiff, FileEntry, FileStamp, FileText, GitInfo, GitOutcome,
+    OutputFile, Project, ProjectRemoval, PullStatus, PullSummary, RepositoryStatus, Schedule,
 };
 use crate::system::SystemReport;
 use crate::thread::{
@@ -77,6 +77,8 @@ pub enum Response {
     Schedules(Vec<Schedule>),
     Project(Project),
     ProjectRemoval(ProjectRemoval),
+    /// What is in the archive.
+    Archive(Archive),
     Git(GitInfo),
     /// What a change of a repository left.
     GitDone(GitOutcome),
