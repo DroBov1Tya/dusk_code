@@ -33,9 +33,12 @@ impl OpenThread {
         let (title, branch, pulls) = listed.map_or((None, None, Vec::new()), |thread| {
             (thread.title, thread.branch, thread.pulls)
         });
-        let cwd = folder.map_or_else(env::current_dir, |folder| Ok(folder.into()))?;
+        let cwd = folder
+            .clone()
+            .map_or_else(env::current_dir, |folder| Ok(folder.into()))?;
         let thread_id = threads.resume(thread_id, cwd).await?;
         app.open(Some(thread_id.clone()), title, &history);
+        app.chat_dir = folder.map(Into::into);
         app.branch = branch;
         app.pulls = pulls;
         show_skill_changes(client, app, &thread_id).await;

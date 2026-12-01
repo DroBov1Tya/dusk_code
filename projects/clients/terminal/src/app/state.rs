@@ -88,6 +88,12 @@ pub struct App {
     pub pressed: Option<Pressed>,
     /// The folder duskcode runs in, by name, for the status bar.
     pub folder: String,
+    /// The folder the shown chat was started in, when the core named one; the status bar
+    /// and its git line follow it rather than the folder duskcode runs in.
+    pub chat_dir: Option<std::path::PathBuf>,
+    /// Something changed the repository, such as a team's delivery: its line is read again
+    /// at once rather than at the next tick.
+    pub git_stale: bool,
     /// Hidden by F2 when there is room.
     pub sidebar_visible: bool,
     pub sidebar_overlay_open: bool,
@@ -275,6 +281,8 @@ impl App {
                         .map(|name| name.to_string_lossy().into_owned())
                 })
                 .unwrap_or_default(),
+            chat_dir: None,
+            git_stale: false,
             sidebar_visible: true,
             sidebar_overlay_open: false,
             compact_layout: false,
@@ -368,6 +376,8 @@ impl App {
         }
         self.temporary = false;
         self.access_next = None;
+        self.chat_dir = None;
+        self.git_stale = true;
         self.pins.clear();
         (self.sent_ids, self.sent) = history
             .iter()
@@ -473,6 +483,17 @@ impl App {
             Some(_) => self.turn_spend,
             None => self.last_turn_spend,
         }
+    }
+
+    /// The shown chat's folder by name, else the one duskcode runs in.
+    pub fn shown_folder(&self) -> String {
+        self.chat_dir
+            .as_deref()
+            .and_then(std::path::Path::file_name)
+            .map_or_else(
+                || self.folder.clone(),
+                |name| name.to_string_lossy().into_owned(),
+            )
     }
 
     pub fn elapsed_ms(&self) -> Option<i64> {

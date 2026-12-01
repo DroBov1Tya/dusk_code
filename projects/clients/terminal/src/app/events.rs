@@ -35,6 +35,13 @@ impl App {
             }
             _ => {}
         }
+        // A team's delivery or a turn's commits change what the status bar's git line says.
+        if matches!(
+            event,
+            ThreadEvent::Team(_) | ThreadEvent::Branch(_) | ThreadEvent::TurnFinished(_)
+        ) {
+            self.git_stale = true;
+        }
         if let Some(spend) = turn_spend(&event) {
             self.turn_spend = spend;
         }

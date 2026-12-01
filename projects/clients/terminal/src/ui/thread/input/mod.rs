@@ -66,12 +66,13 @@ pub fn height(app: &App, width: u16) -> u16 {
 impl InputView<'_> {
     pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
         let approvals = self.app.status.approvals;
+        let folder = self.app.shown_folder();
         self.draw_footer(
             frame,
             area,
             self.app.git.as_ref(),
             self.app.branch.is_some(),
-            &self.app.folder,
+            &folder,
             approvals,
         );
         let area = Rect {

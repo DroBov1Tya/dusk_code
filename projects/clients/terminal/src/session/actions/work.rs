@@ -375,6 +375,7 @@ async fn deliver_team(client: &Client, app: &mut App, approve: bool) {
                 false => "The team branch is kept".into(),
             });
             app.overview_stale = true;
+            app.git_stale = true;
         }
         Err(error) => app.error(format!("cannot answer the team: {error:#}")),
     }
