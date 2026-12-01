@@ -116,12 +116,12 @@ mod tests {
             tier: dusk_protocol::plugin::Tier::Unverified,
             source: "hub".into(),
             from: Some("hub.example.com".into()),
-            author: "Anthropic".into(),
+            author: "Someone".into(),
             ..bare
         };
         assert_eq!(
             byline(&loose),
-            "from hub (hub.example.com) \u{b7} says by Anthropic \u{b7} v0.1.0"
+            "from hub (hub.example.com) \u{b7} says by Someone \u{b7} v0.1.0"
         );
     }
 }

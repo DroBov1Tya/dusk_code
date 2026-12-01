@@ -189,19 +189,19 @@ fn a_task_answers_on_its_tier_below_the_roles_own_model() {
     use crate::runtime::tiers::Tier;
     let config = Config::parse(
         b"providers:\n  big:\n    base_url: https://127.0.0.1:1/v1\n\
-          models:\n  strong: big/fable\n  weak: gone/haiku\n\
-          team:\n  models:\n    code-reviewer: big/opus\n",
+          models:\n  strong: big/deep\n  weak: gone/quick\n\
+          team:\n  models:\n    code-reviewer: big/strong\n",
     )
     .unwrap();
     let name = |role: &str, tier| super::super::member::model_name(&config, role, tier, None);
     assert_eq!(
         name("general", Some(Tier::Strong)).as_deref(),
-        Some("big/fable")
+        Some("big/deep")
     );
     // The role's own model is the user's word for it, above any tier.
     assert_eq!(
         name("code-reviewer", Some(Tier::Strong)).as_deref(),
-        Some("big/opus")
+        Some("big/strong")
     );
     // Unset, or set to a provider not connected: the chat's model, here none.
     assert_eq!(name("general", Some(Tier::Default)), None);

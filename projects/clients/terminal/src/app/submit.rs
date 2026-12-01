@@ -280,10 +280,10 @@ mod tests {
         let mut app = test_app();
         app.input.set("/tier".into());
         assert!(matches!(app.submit(false), Action::Tier(None)));
-        app.input.set("/tier Strong big/fable".into());
+        app.input.set("/tier Strong big/deep".into());
         assert!(matches!(
             app.submit(false),
-            Action::Tier(Some((ModelTier::Strong, Some(model)))) if model == "big/fable"
+            Action::Tier(Some((ModelTier::Strong, Some(model)))) if model == "big/deep"
         ));
         app.input.set("/tier weak unset".into());
         assert!(matches!(

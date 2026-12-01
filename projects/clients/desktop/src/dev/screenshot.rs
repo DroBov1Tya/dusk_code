@@ -907,9 +907,9 @@ fn act(
             // A second provider with a long list, and a hidden model in each, for the
             // search and the switches of the settings.
             let routed = [
-                "anthropic/claude-opus-4.7",
-                "anthropic/claude-sonnet-4.6",
-                "anthropic/claude-haiku-4.5",
+                "deepseek/deepseek-v4-pro",
+                "deepseek/deepseek-v4-flash",
+                "qwen/qwen3.5-plus",
                 "deepseek/deepseek-v4",
                 "deepseek/deepseek-r2",
                 "google/gemini-3-pro",
@@ -970,13 +970,13 @@ fn act(
                 provider("chatgpt", &["gpt-5.5", "gpt-6.1-sol", "gpt-6.2-rigel"]),
                 provider(
                     "openrouter",
-                    &["claude-opus-4.7", "claude-sonnet-4.6", "claude-haiku-4.5"],
+                    &["deepseek-v4-pro", "deepseek-v4-flash", "qwen3.5-plus"],
                 ),
             ];
             ws.status.model = Some("chatgpt/gpt-5.5".into());
             let tiers = &mut ws.status.model_tiers;
             tiers.strong = TierState {
-                chosen: Some("openrouter/claude-opus-4.7".into()),
+                chosen: Some("openrouter/deepseek-v4-pro".into()),
                 missing: false,
             };
             tiers.default = TierState::default();
@@ -1080,7 +1080,7 @@ fn act(
                         model: Some(
                             match index {
                                 3 | 7 => "chatgpt/gpt-6.1-sol",
-                                5 => "openrouter/claude-haiku-4.5",
+                                5 => "openrouter/qwen3.5-plus",
                                 _ => "chatgpt/gpt-5.5",
                             }
                             .into(),

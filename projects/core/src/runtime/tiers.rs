@@ -56,7 +56,7 @@ pub fn connected(config: &Config, name: &str) -> bool {
 mod tests {
     use super::*;
 
-    const TWO: &str = "providers:\n  big:\n    base_url: https://127.0.0.1:1/v1\n  small:\n    base_url: https://127.0.0.1:1/v1\nmodel: big/opus\n";
+    const TWO: &str = "providers:\n  big:\n    base_url: https://127.0.0.1:1/v1\n  small:\n    base_url: https://127.0.0.1:1/v1\nmodel: big/strong\n";
 
     fn config(extra: &str) -> Config {
         Config::parse(format!("{TWO}{extra}").as_bytes()).unwrap()
@@ -65,17 +65,17 @@ mod tests {
     #[test]
     fn an_older_file_loads_with_every_tier_unset_and_writes_none_back() {
         let old = config("");
-        assert_eq!(old.model(), Some("big/opus"));
+        assert_eq!(old.model(), Some("big/strong"));
         assert!(old.model_tiers().is_default());
         let yaml = old.to_yaml().unwrap();
         assert!(!yaml.contains("models:"), "{yaml}");
-        assert!(yaml.contains("model: big/opus"), "{yaml}");
+        assert!(yaml.contains("model: big/strong"), "{yaml}");
     }
 
     #[test]
     fn a_tier_must_name_provider_and_model() {
         for bad in [
-            "models:\n  weak: haiku\n",
+            "models:\n  weak: quick\n",
             "models:\n  strong: '/x'\n",
             "models:\n  fast: big/x\n",
         ] {
@@ -85,9 +85,9 @@ mod tests {
 
     #[test]
     fn an_unset_tier_is_the_chats_model() {
-        let config = config("models:\n  strong: big/fable\n");
+        let config = config("models:\n  strong: big/deep\n");
         for tier in [None, Some(Tier::Default), Some(Tier::Weak)] {
-            assert_eq!(model_for(tier, &config, Some("big/opus")), None);
+            assert_eq!(model_for(tier, &config, Some("big/strong")), None);
         }
         let states = states(&config);
         assert!(states.weak.chosen.is_none() && !states.weak.missing);
@@ -96,35 +96,41 @@ mod tests {
     #[test]
     fn a_set_tier_answers_on_its_model() {
         let config =
-            config("models:\n  strong: big/fable\n  default: big/opus\n  weak: small/haiku\n");
-        let chat = Some("big/opus");
+            config("models:\n  strong: big/deep\n  default: big/strong\n  weak: small/quick\n");
+        let chat = Some("big/strong");
         assert_eq!(
             model_for(Some(Tier::Strong), &config, chat).as_deref(),
-            Some("big/fable")
+            Some("big/deep")
         );
         assert_eq!(
             model_for(Some(Tier::Weak), &config, chat).as_deref(),
-            Some("small/haiku")
+            Some("small/quick")
         );
         // The same model as the chat's follows the chat.
         assert_eq!(model_for(Some(Tier::Default), &config, chat), None);
         // Without a chat model a set tier still names its own.
         assert_eq!(
             model_for(Some(Tier::Weak), &config, None).as_deref(),
-            Some("small/haiku")
+            Some("small/quick")
         );
     }
 
     #[test]
     fn a_tier_whose_provider_is_gone_falls_back_and_shows_missing() {
-        let mut config = config("models:\n  weak: small/haiku\n");
+        let mut config = config("models:\n  weak: small/quick\n");
         assert!(config.set_provider_enabled("small", false));
-        assert_eq!(model_for(Some(Tier::Weak), &config, Some("big/opus")), None);
+        assert_eq!(
+            model_for(Some(Tier::Weak), &config, Some("big/strong")),
+            None
+        );
         let shown = states(&config).weak;
-        assert_eq!(shown.chosen.as_deref(), Some("small/haiku"));
+        assert_eq!(shown.chosen.as_deref(), Some("small/quick"));
         assert!(shown.missing);
         assert!(config.remove_provider("small"));
         assert!(states(&config).weak.missing);
-        assert_eq!(model_for(Some(Tier::Weak), &config, Some("big/opus")), None);
+        assert_eq!(
+            model_for(Some(Tier::Weak), &config, Some("big/strong")),
+            None
+        );
     }
 }
