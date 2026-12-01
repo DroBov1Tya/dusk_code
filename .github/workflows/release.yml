@@ -88,7 +88,8 @@ jobs:
         # a nightly is a plain pre-release. A tag stays vX.Y.Z so it equals the Cargo
         # version (checked in the build jobs) and the updater can still order it; the
         # title, not the tag, says beta. The notes are the version's section of
-        # CHANGELOG.md, or generated when it has none; a nightly that builds a subset
+        # CHANGELOG.md (never GitHub's generated
+        # notes, which list contributors); a nightly that builds a subset
         # adds which programs are in it and where the others are.
         run: |
           flag=--prerelease
@@ -102,7 +103,7 @@ jobs:
           awk -v head="## $version " 'index($0, head) == 1 { on = 1; next } /^## / { on = 0 } on' \
             CHANGELOG.md > notes.md
           notes=(--notes-file notes.md)
-          [[ -s notes.md ]] || notes+=(--generate-notes)
+          [[ -s notes.md ]] || echo "No notes for this build." > notes.md
           if [[ -n "$PREVIOUS" && ( "$CLI" == false || "$DESKTOP" == false ) ]]; then
             built=()
             [[ "$CLI" == true ]] && built+=("duskcode (terminal client)")
