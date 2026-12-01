@@ -11,6 +11,9 @@ pub enum Input {
     Sent,
     SentNow,
     Cancel,
+    /// The app closes: the work stops where it stands and nothing records it as ended,
+    /// so a restart finds the turn as a stopped process leaves it and offers to go on.
+    Close,
     /// A child finished reporting; only a goal waiting on dependencies needs to wake.
     DependencyFinished,
 }
@@ -20,6 +23,8 @@ pub enum Input {
 pub enum Stop {
     Cancelled,
     Preempted,
+    /// The app closes (`Input::Close`).
+    Closing,
 }
 
 pub struct Inbox {
@@ -40,7 +45,11 @@ impl Inbox {
         // stop among them still counts.
         let mut input = input?;
         while let Ok(next) = self.inputs.try_recv() {
-            if matches!(next, Input::Cancel) || matches!(input, Input::DependencyFinished) {
+            let stops = matches!(next, Input::Cancel | Input::Close);
+            if stops && matches!(input, Input::Close) {
+                continue;
+            }
+            if stops || matches!(input, Input::DependencyFinished) {
                 input = next;
             }
         }
@@ -58,6 +67,7 @@ impl Inbox {
                     Some(Input::Sent | Input::DependencyFinished) => {}
                     Some(Input::SentNow) => return Err(Stop::Preempted),
                     Some(Input::Cancel) => return Err(Stop::Cancelled),
+                    Some(Input::Close) => return Err(Stop::Closing),
                     None => self.open = false,
                 },
             }
@@ -78,6 +88,7 @@ impl Inbox {
                     Some(Input::DependencyFinished) => {}
                     Some(Input::SentNow) => return Err(Stop::Preempted),
                     Some(Input::Cancel) => return Err(Stop::Cancelled),
+                    Some(Input::Close) => return Err(Stop::Closing),
                     None => self.open = false,
                 },
             }

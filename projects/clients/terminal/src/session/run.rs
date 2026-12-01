@@ -406,7 +406,9 @@ pub async fn run(
             Flow::Quit => break,
         }
     }
-    tabs::close_all(client, open.take(), &mut held).await;
+    // The tabs' threads are not closed one by one: a close stops a running turn as the
+    // user's stop would. The core's shutdown after this leaves each turn for the next
+    // start, which goes on with it or asks, as after a stopped process.
     Ok(())
 }
 

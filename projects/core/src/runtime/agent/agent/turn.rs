@@ -285,6 +285,15 @@ impl Agent {
             }
             break;
         }
+        // The app closes: the turn is left running as a stopped process leaves it, so
+        // the restart goes on with it or asks, rather than a stop the user never made.
+        if stop == Some(Stop::Closing) {
+            info!(
+                "thread {} turn {} left for the restart: the app closes",
+                self.thread_id, turn.turn_id
+            );
+            return Ok((stop, TurnStatus::Running));
+        }
         if let TurnOutcome::Completed(answer) = &outcome {
             self.store_lesson(&turn.turn_id, &answer.content).await;
         }

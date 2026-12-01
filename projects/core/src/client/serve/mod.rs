@@ -367,7 +367,7 @@ impl Server {
         self.terminals.close_all();
         let threads: Vec<String> = self.threads.keys().cloned().collect();
         for thread_id in threads {
-            self.close(&thread_id).await;
+            self.close_for_exit(&thread_id).await;
         }
         match Arc::into_inner(self.runtime) {
             Some(runtime) => runtime.shutdown().await,

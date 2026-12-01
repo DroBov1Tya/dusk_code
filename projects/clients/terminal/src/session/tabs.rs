@@ -228,14 +228,6 @@ pub async fn open_asked(
     Ok(())
 }
 
-/// Closes every tab's thread as the client ends.
-pub async fn close_all(client: &Client, open: Option<OpenThread>, held: &mut Held) {
-    close(client, open).await;
-    for (_, thread) in held.drain() {
-        close(client, Some(thread)).await;
-    }
-}
-
 fn show(app: &mut App, thread: &mut OpenThread, event: Option<ThreadEvent>) {
     match event {
         Some(event) => thread.apply(app, event),

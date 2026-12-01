@@ -354,6 +354,11 @@ impl Agent {
                 .filter(|&index| refused[index].is_none())
                 .collect();
             let (mut slots, stopped) = self.run_group(group, &running, config, inbox).await;
+            // The app closes: the group's results are not stored, as a stopped process
+            // would not have, so the restart finds its calls open and decides on them.
+            if stopped == Some(Stop::Closing) {
+                return Ok(stopped);
+            }
             stop = stop.or(stopped);
             for (index, call) in group.iter().enumerate() {
                 let ran = match refused[index].take() {

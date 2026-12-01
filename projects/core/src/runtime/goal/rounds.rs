@@ -95,6 +95,10 @@ impl ThreadRunner {
                 self.cancel_work().await?;
                 return Ok(false);
             }
+            Err(Stop::Closing) => {
+                self.closing = true;
+                return Ok(false);
+            }
             // The user's message goes first; the turn it starts is judged.
             Err(Stop::Preempted) => {
                 self.take_in().await?;

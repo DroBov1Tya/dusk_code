@@ -576,3 +576,37 @@ async fn a_message_the_user_writes_to_an_agent_is_answered_there_and_does_not_st
             .is_err()
     );
 }
+
+#[tokio::test]
+async fn closing_the_app_mid_call_leaves_the_turn_for_the_restart_to_ask() {
+    let state = thread_state("resume_app_closes").await;
+    let counter = Counter::default();
+    let slow = json!({ "text": "slow", "sleep_ms": 60_000 });
+    let provider = provider(vec![vec![Step::Echo(0, "slow".into(), slow), Step::Done]]);
+    let config = live_config("resume_app_closes_config");
+    let tool = Box::new(counter.clone());
+    let (runner, input, mut output) = runner_with(&state, &provider, &config, model(None), tool);
+    input.send("go").await.unwrap();
+    let running = tokio::spawn(runner.run());
+    while !counter.log().contains(&"start:slow".to_owned()) {
+        tokio::task::yield_now().await;
+    }
+    input.close().unwrap();
+    drop(input);
+    let events = drain(&mut output).await;
+    running.await.unwrap();
+
+    // Quitting is not the user's stop: nothing says so, and the turn is left running.
+    assert!(results(&state, "slow").await.is_empty());
+    assert_eq!(newest_turn(&state).await, TurnStatus::Running);
+    let finished = |event: &ThreadEvent| matches!(event, ThreadEvent::TurnFinished(_));
+    assert!(!events.iter().any(finished), "{events:?}");
+
+    // The next start asks, as after a stopped process.
+    let (_, runner, input, output) = restarted(&state, &counter, Vec::new());
+    let events = ask_only(runner, input, output).await;
+    assert_eq!(
+        question(&events).options,
+        ["Continue", "Check first", "Stop"]
+    );
+}
