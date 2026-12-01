@@ -51,7 +51,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     (
         "Ctrl+L, then",
-        "/ search, r rename, d delete, p pin to the top, a a archive, A the archive, Tab every project's chats",
+        "/ search, r rename, d delete, p pin to the top, x x archive, A the archive, a every project's chats",
     ),
     (
         "Shift+Tab, then",

@@ -32,6 +32,11 @@ pub async fn apply(
                 }
                 reload(client, app).await?;
             }
+            ArchiveAction::Refresh => {
+                if matches!(&app.panel, Some(Panel::Threads(list)) if list.view.archive.is_some()) {
+                    reload(client, app).await?;
+                }
+            }
             ArchiveAction::Chat(thread_id) => archive_chat(client, app, open, thread_id).await?,
             ArchiveAction::Restore(entry) => {
                 match &entry {
@@ -72,6 +77,8 @@ async fn archive_chat(
         return Ok(());
     }
     let shown = app.thread_id.as_deref() == Some(thread_id.as_str());
+    // What it stops is said once it is archived; the second `x` was the yes.
+    let effect = client.threads().archive_effect(&thread_id).await?;
     if shown {
         close(client, open.take()).await;
     }
@@ -99,7 +106,13 @@ async fn archive_chat(
             .retain(|found| found.thread_id != thread_id);
         list.clamp();
     }
-    app.flash = Some("Archived; A in this list shows the archive".into());
+    app.flash = Some(match effect.is_empty() {
+        true => "Archived; A in this list shows the archive".into(),
+        false => format!(
+            "Archived; stopped {}. A in this list shows the archive",
+            effect.words()
+        ),
+    });
     Ok(())
 }
 

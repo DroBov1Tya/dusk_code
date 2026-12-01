@@ -15,6 +15,7 @@ mod thread;
 mod usage;
 
 pub use agents::{AgentPhase, Identity};
+pub use archive::refused_as_archived;
 pub use db::State;
 pub use project::graph;
 pub use project::{Episode, Recall};

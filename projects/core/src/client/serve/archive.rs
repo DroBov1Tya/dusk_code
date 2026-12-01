@@ -1,5 +1,6 @@
-//! Putting chats and projects in the archive and bringing them back: what is open of
-//! them closes first, and every client that lists them hears `Event::ArchiveChanged`.
+//! Putting chats and projects in the archive and bringing them back: the mark is set
+//! first, then what is open of them closes and what runs in them stops, and every client
+//! that lists them hears `Event::ArchiveChanged`.
 
 use super::Server;
 use super::publish::{archive_changed, publish};
@@ -7,14 +8,21 @@ use anyhow::Result;
 use dusk_protocol::client::{Event, Response};
 
 impl Server {
-    /// Closes the chat, as deleting it does, and archives it.
+    /// Archives the chat, then closes it as deleting it does and stops what runs in it.
     pub(super) async fn archive_thread(&mut self, thread_id: String) -> Result<Response> {
+        // Refused before anything is stopped: an agent's thread, a temporary chat.
+        let changed = self.runtime.archive_thread(&thread_id).await?;
         self.close(&thread_id).await;
         self.user_runs
             .stop_threads(std::slice::from_ref(&thread_id));
-        if self.runtime.archive_thread(&thread_id).await? {
+        let stopped = self
+            .runtime
+            .stop_archived(std::slice::from_ref(&thread_id))
+            .await;
+        if changed {
             self.archive_changed_thread(thread_id);
         }
+        stopped?;
         Ok(Response::Done)
     }
 
@@ -25,16 +33,22 @@ impl Server {
         Ok(Response::Done)
     }
 
-    /// Closes the project's chats, as removing it does, and archives it.
+    /// Archives the project, then closes its chats as removing it does and stops what
+    /// runs in them.
     pub(super) async fn archive_project(&mut self, id: String) -> Result<Response> {
-        let threads = self.runtime.state().project_threads_all(&id).await?;
+        let changed = self.runtime.archive_project(&id).await?;
+        let state = self.runtime.state();
+        let threads = state.project_threads_all(&id).await?;
+        let chats = state.project_chats(&id).await?;
         for thread in &threads {
             self.close(thread).await;
         }
         self.user_runs.stop_threads(&threads);
-        if self.runtime.archive_project(&id).await? {
+        let stopped = self.runtime.stop_archived(&chats).await;
+        if changed {
             archive_changed(&self.subscribers, &id);
         }
+        stopped?;
         Ok(Response::Done)
     }
 

@@ -1,6 +1,6 @@
 //! Keys and clicks of the chats list (Ctrl+L): choose and open, `/` search, `r` rename,
-//! `d` delete with `y`, `p` pin to the top, `a` twice archive, `A` the archive, Tab every
-//! project's chats.
+//! `d` delete with `y`, `p` pin to the top, `x` twice archive, `A` the archive, `a` or Tab
+//! every project's chats.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use dusk_protocol::client::Command;
@@ -18,8 +18,8 @@ impl App {
         if list.view.archive.is_some() {
             return self.archive_key(key);
         }
-        // A first `a` asks; only a second one right after archives.
-        if key.code != KeyCode::Char('a') || list.view.typing || list.view.renaming.is_some() {
+        // A first `x` asks; only a second one right after archives.
+        if key.code != KeyCode::Char('x') || list.view.typing || list.view.renaming.is_some() {
             list.view.archiving = false;
         }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
@@ -127,7 +127,7 @@ impl App {
                     return Action::Chats(ChatAction::Pin { thread_id, pinned });
                 }
             }
-            KeyCode::Char('a') => {
+            KeyCode::Char('x') => {
                 let chosen = list.chosen_thread().map(|thread| thread.id.clone());
                 return super::archive::archive_row(&mut list.view.archiving, chosen);
             }
@@ -136,7 +136,7 @@ impl App {
                     crate::app::panels::archive::ArchiveAction::Open,
                 ));
             }
-            KeyCode::Tab => {
+            KeyCode::Char('a') | KeyCode::Tab => {
                 let all = !list.view.all;
                 return Action::Chats(ChatAction::List { all });
             }

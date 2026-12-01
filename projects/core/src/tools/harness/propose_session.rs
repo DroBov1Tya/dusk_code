@@ -112,7 +112,8 @@ async fn check(arguments: Arguments, state: &State, modes: &std::path::Path) -> 
     let project = match arguments.project.as_deref().map(str::trim) {
         None | Some("") => None,
         Some(wanted) => {
-            let projects = state.list_projects().await?;
+            // An archived project takes no new chat.
+            let projects = state.shown_projects().await?;
             let found = projects.iter().find(|project| {
                 project.name == wanted || project.dir == std::path::Path::new(wanted)
             });

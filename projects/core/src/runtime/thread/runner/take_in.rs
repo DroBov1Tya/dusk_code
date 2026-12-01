@@ -10,9 +10,20 @@ use crate::{message::commands, state::PendingMessage};
 use dusk_protocol::client::Command;
 
 impl ThreadRunner {
+    /// Whether the thread's chat, or that chat's project, is archived.
+    pub(super) async fn archived(&self) -> Result<bool> {
+        let agent = &self.agent;
+        agent.state.thread_archived(&agent.thread_id).await
+    }
+
     /// Takes in what clients sent, oldest first: messages join the thread, commands run.
     /// A command can take a while, so whatever arrived meanwhile is taken in as well.
     pub async fn take_in(&mut self) -> Result<()> {
+        // What waits for an archived chat stays stored: the archive keeps the user's
+        // words to send again and clears the rest (`State::park_pending`).
+        if self.archived().await? {
+            return Ok(());
+        }
         loop {
             let pending = self
                 .agent

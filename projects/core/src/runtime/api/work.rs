@@ -33,6 +33,7 @@ impl Runtime {
     pub async fn run_for_user(&self, thread_id: &str, command: &str) -> Result<String> {
         let launcher = self.of(thread_id).await;
         let state = &launcher.state;
+        state.ensure_not_archived(thread_id).await?;
         let thread = state
             .load_thread(thread_id)
             .await?

@@ -53,7 +53,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, view: &ArchiveView) {
     }
     if view.list.is_empty() {
         lines.push(Line::from(Span::styled(
-            " Nothing is archived. a twice on a chat's row puts it here; nothing in the \
+            " Nothing is archived. x twice on a chat's row puts it here; nothing in the \
              archive runs.",
             thought(),
         )));

@@ -15,7 +15,9 @@ pub enum ArchiveEntry {
 pub enum ArchiveAction {
     /// Opens the chats list on its archive, read from the core.
     Open,
-    /// Puts a chat away, after `a` twice on its row.
+    /// Reads the archive again where it is shown: another client changed it.
+    Refresh,
+    /// Puts a chat away, after `x` twice on its row.
     Chat(String),
     Restore(ArchiveEntry),
     /// Deletes for good, after `y`: the chat delete or the project removal.

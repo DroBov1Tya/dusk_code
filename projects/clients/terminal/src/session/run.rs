@@ -13,6 +13,7 @@ use std::{
 use anyhow::Result;
 use crossterm::event::{Event, EventStream, MouseEventKind};
 use dusk_core::{app::ArtifactStore, client::Client};
+use dusk_protocol::client::Event as CoreEvent;
 use futures::StreamExt;
 use ratatui::DefaultTerminal;
 
@@ -23,7 +24,7 @@ use super::{
     thread::{OpenThread, close, send, show_skill_changes},
 };
 use crate::{
-    app::{Action, App, PRESS, Panel, SettingCategory, Tone},
+    app::{Action, App, ChatAction, PRESS, Panel, SettingCategory, Tone, archive::ArchiveAction},
     screensaver, ui,
 };
 
@@ -305,15 +306,27 @@ pub async fn run(
                 // Everything that has arrived meanwhile is drawn in one frame, so fast
                 // streams do not cost a frame per token.
                 let mut event = Some(event);
+                let mut archive_changed = false;
                 for _ in 0..MAX_EVENTS_PER_FRAME {
                     let Some(next) = event else {
                         break;
                     };
                     seen.hear(&next);
+                    archive_changed |= matches!(next, CoreEvent::ArchiveChanged { .. });
                     tabs::route(&mut app, &mut open, &mut held, next);
                     event = client.events.try_recv().ok();
                 }
-                Action::None
+                // Another client put something into the archive or took it out: the
+                // chats list on screen, or its archive, is read again.
+                match &app.panel {
+                    Some(Panel::Threads(list)) if archive_changed => {
+                        match list.view.archive.is_some() {
+                            true => Action::Chats(ChatAction::Archive(ArchiveAction::Refresh)),
+                            false => Action::Chats(ChatAction::List { all: list.view.all }),
+                        }
+                    }
+                    _ => Action::None,
+                }
             }
             Some(done) = runs_ended.recv() => {
                 super::runs::finish(&mut app, done);

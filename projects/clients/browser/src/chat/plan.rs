@@ -156,6 +156,9 @@ fn row(number: usize, task: Task, review: Option<String>, thread_id: String) -> 
                 // The row under it opens the card; this click only confirms.
                 ev.stop_propagation();
                 let (thread_id, task_id) = (thread_id.clone(), task_id.clone());
+                if crate::state::state().refuses_archived(&thread_id) {
+                    return;
+                }
                 run(async move { api::confirm_task(&thread_id, &task_id).await }, |()| ());
             }>"confirm"</button>
         }
@@ -192,6 +195,9 @@ fn card_view(card: TaskCard, thread_id: String, chosen: RwSignal<Option<String>>
         view! {
             <button title="Run it again as it is now, its later tasks with it; a team that ended starts again" on:click=move |_| {
                 let (thread_id, task_id) = (thread_id.clone(), task_id.clone());
+                if crate::state::state().refuses_archived(&thread_id) {
+                    return;
+                }
                 run(async move { api::retry_task(&thread_id, &task_id).await }, |()| ());
             }>"Retry"</button>
         }

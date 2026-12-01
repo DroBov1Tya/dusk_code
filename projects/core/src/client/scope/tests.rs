@@ -198,6 +198,7 @@ fn reading_and_writing_shared_threads_is_this_list_and_no_more() {
         "command.resume",
         "command.sources.thread",
         "command.undo.points",
+        "thread.archive_effect",
         "thread.background",
         "thread.cancel",
         "thread.clear_agents",

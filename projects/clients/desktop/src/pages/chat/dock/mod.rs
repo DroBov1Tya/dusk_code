@@ -155,6 +155,9 @@ impl Workspace {
     /// Passes a task that waits for the user's confirmation. The core answers with the
     /// task's own event, which moves the row.
     pub fn confirm_task(&mut self, task_id: &str, cx: &mut Context<Self>) {
+        if self.refuses_archived(cx) {
+            return;
+        }
         let Some(thread_id) = self.shown.clone() else {
             return;
         };
@@ -172,6 +175,9 @@ impl Workspace {
 
     /// Retries a failed task in place. The core answers with the task's own event.
     pub fn retry_task(&mut self, task_id: &str, cx: &mut Context<Self>) {
+        if self.refuses_archived(cx) {
+            return;
+        }
         let Some(thread_id) = self.shown.clone() else {
             return;
         };

@@ -287,6 +287,8 @@ impl Launcher {
             thread.parent_thread_id.is_none(),
             "thread {thread_id} belongs to an agent"
         );
+        // An archived chat is read, never opened: an open one would take in what waits.
+        self.state.ensure_not_archived(thread_id).await?;
         let workspace = start::workspace(&self.state, &self.paths, thread_id).await?;
         create_private_dir(&workspace)?;
         self.state

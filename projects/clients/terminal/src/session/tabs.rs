@@ -76,6 +76,22 @@ pub fn route(app: &mut App, open: &mut Option<OpenThread>, held: &mut Held, even
     let (thread_id, event) = match event {
         CoreEvent::Thread { thread_id, event } => (thread_id, Some(*event)),
         CoreEvent::Ended { thread_id } => (thread_id, None),
+        // Another client archived the chat on screen: the core closed it, and said so
+        // before this. A message to it would only be refused.
+        CoreEvent::ArchiveChanged {
+            thread_id: Some(thread_id),
+        } => {
+            if open
+                .as_ref()
+                .is_some_and(|thread| thread.thread_id == thread_id && thread.ended)
+            {
+                app.flash = Some(
+                    "This chat was archived; restore it from the archive (Ctrl+L, A) to write here"
+                        .into(),
+                );
+            }
+            return;
+        }
         _ => return,
     };
     if let Some(thread) = open.as_mut().filter(|thread| thread.thread_id == thread_id) {

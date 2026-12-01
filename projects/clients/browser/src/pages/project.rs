@@ -111,7 +111,7 @@ pub fn ProjectDialog(editing: RwSignal<Option<Option<Project>>>) -> impl IntoVie
                         <Show when=move || editing.get().flatten().is_some()>
                             <button class="ghost" title="Hides it with its chats; Restore brings them back" on:click=move |_| {
                                 if let Some(project) = editing.get_untracked().flatten() {
-                                    crate::pages::archive::archive_project(project.id, dismiss);
+                                    crate::pages::archive::archive_project(project.id, project.name, dismiss);
                                 }
                             }>"Archive"</button>
                             <button class="ghost danger" on:click=remove>"Delete"</button>

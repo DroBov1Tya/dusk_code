@@ -72,6 +72,19 @@ impl Projects<'_> {
         self.0.done(Request::Project(request)).await
     }
 
+    /// What archiving the project would stop in its chats.
+    pub async fn archive_effect(&self, id: &str) -> Result<dusk_protocol::project::ArchiveEffect> {
+        let id = id.to_owned();
+        match self
+            .0
+            .call(Request::Project(ProjectRequest::ArchiveEffect { id }))
+            .await?
+        {
+            Response::ArchiveEffect(effect) => Ok(effect),
+            other => Err(unexpected(other)),
+        }
+    }
+
     /// What is in the archive: projects and chats put away.
     pub async fn archived(&self) -> Result<dusk_protocol::project::Archive> {
         match self
