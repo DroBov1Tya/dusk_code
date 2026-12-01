@@ -90,7 +90,8 @@ pub fn stars(ws: &Workspace, cx: &App) -> Option<Div> {
                 .looping(Duration::from_millis(beat), move |star, delta| {
                     let shine = 0.3 + 0.5 * (delta * std::f32::consts::TAU).sin().abs();
                     star.opacity(shine)
-                }),
+                })
+                .breathing(),
         );
     }
     Some(sky)
@@ -404,7 +405,7 @@ pub fn star(ws: &Workspace, cx: &App) -> Option<impl IntoElement + use<>> {
     let id = SharedString::from(format!("star-{:?}", ended));
     Some(div().text_color(accent).child("\u{2726}").with_animation(
         id,
-        Animation::new(STAR).with_easing(ease_in_out),
+        Animation::new(STAR).with_easing(crate::ui::motion::ease_in_out),
         |star, delta| star.opacity((delta * std::f32::consts::PI).sin()),
     ))
 }

@@ -433,7 +433,12 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .items_start()
             .justify_center()
             .pt(px(72.))
-            .bg(gpui_kit::black().opacity(0.45))
+            // The shade comes in with the panel instead of falling at once.
+            .child(div().absolute().inset_0().with_animation(
+                "modal-shade",
+                crate::ui::motion::once(crate::ui::OPEN, crate::ui::motion::ease_out),
+                |shade, t| shade.bg(gpui_kit::black().opacity(0.45 * t)),
+            ))
             // Nothing behind takes the mouse, scrolling included.
             .occlude()
             .on_mouse_down(

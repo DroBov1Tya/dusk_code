@@ -2,6 +2,7 @@
 
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
+use crate::ui::motion;
 use crate::ui::press::Press;
 use gpui_kit::{
     component::{ActiveTheme, Icon},
@@ -130,7 +131,7 @@ where
 {
     popup.with_animation(
         id,
-        Animation::new(crate::ui::OPEN).with_easing(ease_out_quint()),
+        motion::once(crate::ui::OPEN, motion::ease_out_quint),
         |popup, delta| popup.opacity(delta).mt(px((1. - delta) * 4.)),
     )
 }
@@ -143,7 +144,7 @@ where
 {
     body.with_animation(
         id,
-        Animation::new(crate::ui::UNFOLD).with_easing(ease_out_quint()),
+        motion::once(crate::ui::UNFOLD, motion::ease_out_quint),
         |body, delta| body.opacity(delta).mt(px((delta - 1.) * 6.)),
     )
 }

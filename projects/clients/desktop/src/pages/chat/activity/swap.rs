@@ -18,6 +18,8 @@ use std::{
 
 use gpui_kit::*;
 
+use crate::ui::motion::ease_out;
+
 /// How long a swap takes.
 pub const LENGTH: Duration = Duration::from_millis(200);
 /// How far the old thing rises and the new one comes up, in pixels.
@@ -81,10 +83,6 @@ pub struct Frame<T> {
     pub width: Option<f32>,
     /// A swap runs: the next frame must be drawn.
     pub running: bool,
-}
-
-fn ease_out(t: f32) -> f32 {
-    1. - (1. - t.clamp(0., 1.)).powi(3)
 }
 
 /// How strong the new thing shows at `t` of the swap, from 0 to 1.

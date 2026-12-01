@@ -141,7 +141,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         None if writing => accent.opacity(0.5),
         None => cx.theme().border,
     };
-    let band = panel::panel(ws, edge, cx);
+    let band = panel::panel(ws, edge, window, cx);
     let tab = panel::tab(ws, edge, window, cx);
     // One card: what goes with the message on top, the text under it across the whole
     // width, and a row of controls at the bottom. The card grows upward, as the box sits

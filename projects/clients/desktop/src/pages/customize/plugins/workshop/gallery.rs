@@ -92,7 +92,7 @@ pub fn render(
         .bg(stage_back)
         .child(picture(shots[index].image.clone()).with_animation(
             ("gallery", index),
-            Animation::new(FADE),
+            crate::ui::motion::once(FADE, crate::ui::motion::ease_out),
             // It starts part shown, so a frame drawn at once never shows an empty stage.
             |picture, delta| picture.opacity(0.35 + 0.65 * delta),
         ));

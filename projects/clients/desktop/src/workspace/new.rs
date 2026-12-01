@@ -117,6 +117,14 @@ impl Workspace {
         // A chat shown while the window was in the back is read once it comes forward.
         cx.observe_window_activation(window, |_, _, cx| cx.notify())
             .detach();
+        // Loops ask for no frames while the window is off screen; it draws again as it
+        // comes back, so they take up where the clock is.
+        cx.observe_window_visibility(window, |_, visibility, _, cx| {
+            if visibility.is_visible() {
+                cx.notify();
+            }
+        })
+        .detach();
         let first = status.borrow().clone();
         let legacy_theme = crate::ui::theme::follow(&first.theme, cx);
         let mut workspace = Self {
