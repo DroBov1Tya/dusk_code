@@ -33,6 +33,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `fake=jobs`, `fake=jobs-open` | four background jobs of the shown chat in the Jobs module, one in each state, by name; `-open` unfolds the failed one with its command and output (after `right=all`, since reading the column again replaces the fake) |
 | `fake=forge-signin`, `fake=forge-unserved` | the quiet line in Changes when the forge asks to sign in (its hint as a command to copy), or when no plugin serves the host |
 | `fake=plan-limits` | the ChatGPT plan's 5-hour and weekly windows in the limits ring |
+| `fake=usage-windows` | a NanoGPT subscription's daily and weekly windows and an OpenRouter key's weekly limit beside their balances (`settings=models`), and NanoGPT's in the limits ring |
 | `fake=store` | fills the Workshop with made-up listings of every tier and kind, packs and a failed source instead of the store's, drawn with the Workshop's real covers and screenshots (`dev/media/`, built in only with the feature) |
 | `fake=suggest` | after `fake=store`: a chat whose agent put a card of three of its listings in it, one installed |
 | `fake=proposal` | a chat whose agent proposed three sessions with `propose_session`: one waiting (its long brief folded; a click on it unfolds), one started, one dismissed |

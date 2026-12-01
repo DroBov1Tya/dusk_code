@@ -22,6 +22,8 @@ use ratatui::{
 use super::theme::DEEP;
 use crate::app::App;
 use jobs::MAX_JOB_ROWS;
+/// The bar glyph, for gauges drawn outside the rail too.
+pub use section::GAUGE;
 
 /// The connectors folded: the heading and one line that sums them up.
 const CONNECTORS_FOLDED: u16 = 2;

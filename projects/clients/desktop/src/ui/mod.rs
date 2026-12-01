@@ -23,6 +23,7 @@ pub mod phone;
 pub mod press;
 pub mod sticky;
 pub mod theme;
+pub mod usage;
 pub mod widgets;
 
 use std::time::Duration;

@@ -163,7 +163,17 @@ fn provider_card(
             .child(widgets::muted(health.calls.text(dusk_protocol::system::now_ms()), cx).p_0());
     }
     if let Some(limits) = provider.limits.as_ref().filter(|_| enabled) {
-        card = card.child(widgets::muted(format!("Limits: {}", limits.text()), cx).p_0());
+        // The usage windows as bars; the limits per minute as words.
+        let per_minute = dusk_protocol::model::RateLimits {
+            plan: Vec::new(),
+            ..limits.clone()
+        };
+        if per_minute.requests.is_some() || per_minute.tokens.is_some() {
+            card = card.child(widgets::muted(format!("Limits: {}", per_minute.text()), cx).p_0());
+        }
+        if let Some(strip) = crate::ui::usage::strip(limits, cx) {
+            card = card.child(strip);
+        }
     }
     if let Some(models) = super::models::section(ws, provider, cx) {
         card = card.child(models);

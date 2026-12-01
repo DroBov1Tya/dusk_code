@@ -1162,6 +1162,11 @@ button.link.quiet:hover { color: var(--fg); }
 .limits-bar { height: 3px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .limits-bar span { display: block; height: 100%; border-radius: 999px; }
 .limits-bar .tone-accent { background: var(--accent); } .limits-bar .tone-warn { background: var(--warn); } .limits-bar .tone-bad { background: var(--bad); }
+.usage-strip { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: 12px; }
+.usage-item { display: inline-flex; align-items: center; gap: 6px; }
+.usage-item .limits-bar { width: 40px; }
+.usage-amount { font-size: 12px; }
+.usage-share { color: var(--fg); } .usage-item .tone-warn { color: var(--warn); } .usage-item .tone-bad { color: var(--bad); }
 
 /* A failure said quietly: a raised row, a thin danger edge, the words in the text color. */
 .error-row { position: relative; display: flex; align-items: center; gap: var(--s2); min-height: var(--control); margin: var(--s2) 0; padding: 6px var(--s2) 6px var(--s4); border-radius: 8px; background: var(--raised); overflow: hidden; font-size: 13px; }
