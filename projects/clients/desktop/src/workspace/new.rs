@@ -260,6 +260,7 @@ impl Workspace {
             synthesizing: false,
             update_tried: None,
             fading: Default::default(),
+            archive: crate::pages::archive::Archived::new(window, cx),
             path_menu: false,
             system: None,
             update: None,
@@ -291,6 +292,7 @@ impl Workspace {
         });
         workspace.reload_projects(cx);
         workspace.reload_threads(cx);
+        workspace.reload_archive(cx);
         workspace.ask_welcome(cx);
         // The runs since the last look come up on the chat's "while you were away" card.
         workspace.load_schedules(cx);

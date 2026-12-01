@@ -147,8 +147,7 @@ impl Workspace {
             Event::PluginNotice { plugin, text } => self.plugin_notice(&plugin, &text, cx),
             // The app shows the stop when the core's side of the connection ends.
             Event::CoreStopping { .. } => {}
-            // Read by the archive's page once it has one.
-            Event::ArchiveChanged { .. } => {}
+            Event::ArchiveChanged { .. } => self.archive_changed(cx),
             Event::GitChanged { project_id } => self.git_changed(&project_id, cx),
             Event::RepositoryStatus { project_id, status } => {
                 self.repository_changed(&project_id, *status, cx)

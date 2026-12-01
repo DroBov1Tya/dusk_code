@@ -117,7 +117,10 @@ pub fn render(
         .children(dock::plan_strip(ws, window, cx))
         .children(dock::goal_strip(ws, cx))
         .child(composer::dock_lane(approval::render(ws, window, cx)))
-        .child(composer::render(ws, window, cx))
+        .child(match crate::pages::archive::restore_bar(ws, cx) {
+            Some(bar) => bar.into_any_element(),
+            None => composer::render(ws, window, cx).into_any_element(),
+        })
         .child(div().h(px(12.)))
 }
 

@@ -5,7 +5,10 @@ use std::{borrow::Cow, collections::HashMap, path::PathBuf};
 
 use dusk_protocol::{project::Project, thread::Thread};
 use gpui_kit::{
-    component::{ActiveTheme, Icon, IconName},
+    component::{
+        ActiveTheme, Icon, IconName, Sizable,
+        button::{Button, ButtonVariants},
+    },
     prelude::FluentBuilder,
     *,
 };
@@ -143,7 +146,9 @@ pub fn chat_row(
     } else {
         mark.child(div().size_1p5().rounded_full().bg(muted.opacity(0.4)))
     };
+    let group = SharedString::from(format!("{prefix}-row-{id}"));
     let row = widgets::row(SharedString::from(format!("{prefix}-{id}")), shown, cx)
+        .group(group.clone())
         // Off the main chat's edge as far as a project's row, so a lit row and a long
         // title do not run into the page beside the sidebar.
         .mr_2()
@@ -165,6 +170,7 @@ pub fn chat_row(
                 .child(title),
         )
         .children(super::pulls::badge(thread, prefix, cx))
+        .child(archive_button(&group, &id, cx))
         .when_some(place, |row, place| {
             row.child(
                 div()
@@ -196,6 +202,26 @@ pub fn chat_row(
         |row, delta| row.opacity(1. - delta),
     )
     .into_any_element()
+}
+
+/// Archive, at the row's end while the pointer is over it.
+fn archive_button(group: &SharedString, id: &str, cx: &mut Context<Workspace>) -> Div {
+    let id = id.to_owned();
+    div()
+        .flex_none()
+        .opacity(0.)
+        .group_hover(group.clone(), |button| button.opacity(1.))
+        .child(
+            Button::new(SharedString::from(format!("archive-{id}")))
+                .ghost()
+                .xsmall()
+                .icon(Icon::default().path(crate::ui::icons::ARCHIVE))
+                .tooltip("Archive")
+                .on_click(cx.listener(move |ws, _, _, cx| {
+                    cx.stop_propagation();
+                    ws.archive_chat(&id, cx);
+                })),
+        )
 }
 
 impl Workspace {
@@ -259,6 +285,10 @@ impl Workspace {
             .find(|thread| thread.id == thread_id)
             .cloned()
         else {
+            // Not listed: an archived chat is shown to read, anything else is gone.
+            if self.archive.hides(thread_id) {
+                self.open_archived(thread_id, cx);
+            }
             return;
         };
         let project = thread.project.as_deref().and_then(|dir| {

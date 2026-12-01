@@ -1,12 +1,12 @@
 //! What a right click on a chat offers: rename, pin to the top, copy its link, a task on
-//! a timetable, delete. Delete asks
+//! a timetable, archive, delete. Delete asks
 //! first, since the core erases the chat and its folder for good.
 
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName,
+        ActiveTheme, Icon, IconName,
         button::{Button, ButtonVariants},
         input::{Input, InputState},
     },
@@ -23,8 +23,8 @@ use crate::{
 };
 
 /// The small menu at the pointer, over everything.
-/// Tall enough for the five rows and the padding.
-const MENU_HEIGHT: f32 = 176.;
+/// Tall enough for the six rows and the padding.
+const MENU_HEIGHT: f32 = 208.;
 
 pub fn render(
     ws: &Workspace,
@@ -43,6 +43,7 @@ pub fn render(
     let muted = theme.muted_foreground;
     let pinned = theme::prefs(cx).pinned.contains(&thread_id);
     let (rename, pin, delete) = (thread_id.clone(), thread_id.clone(), thread_id.clone());
+    let archive = thread_id.clone();
     let link = dusk_protocol::thread::thread_link(&thread_id);
     Some(
         div()
@@ -91,6 +92,15 @@ pub fn render(
                         ws.open_schedules(cx);
                         ws.open_schedule_editor(None, window, cx);
                     })),
+            )
+            .child(
+                widgets::menu_item("menu-archive", cx)
+                    .child(widgets::icon(
+                        Icon::default().path(crate::ui::icons::ARCHIVE),
+                        muted,
+                    ))
+                    .child("Archive")
+                    .on_click(cx.listener(move |ws, _, _, cx| ws.archive_chat(&archive, cx))),
             )
             // What cannot be undone stands apart.
             .child(div().h(px(1.)).mx_2().my_1().bg(theme.border))
