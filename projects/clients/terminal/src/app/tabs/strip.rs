@@ -42,16 +42,6 @@ pub struct Strip {
 }
 
 impl Strip {
-    /// The columns `count` tabs and the `+` need at their narrowest.
-    pub fn least(count: usize) -> u16 {
-        count as u16 * (NARROWEST + GAP) + PLUS
-    }
-
-    /// The columns `count` tabs and the `+` need to show their titles.
-    pub fn titled_width(count: usize) -> u16 {
-        count as u16 * (NARROW + GAP) + PLUS
-    }
-
     /// `count` tabs from column `left` in `room` columns. A tab that does not fit whole
     /// is left off; the keys still reach it.
     pub fn new(left: u16, room: u16, count: usize) -> Self {
@@ -157,7 +147,7 @@ mod tests {
     fn tabs_shrink_together_and_keep_their_close_mark() {
         assert_eq!(Strip::new(0, 200, 2).width, WIDEST);
 
-        let narrow = Strip::new(0, Strip::least(5), 5);
+        let narrow = Strip::new(0, 5 * (NARROWEST + GAP) + PLUS, 5);
         assert_eq!(narrow.width, NARROWEST);
         assert_eq!(narrow.tabs.len(), 5);
         assert!(!narrow.titled());

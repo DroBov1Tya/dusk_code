@@ -96,12 +96,13 @@ impl InputView<'_> {
             .max()
             .unwrap_or(0)
             .min(above.width.saturating_sub(1) as usize) as u16;
-        let height = matching.len() as u16 + 2;
+        // No taller than the thread it lies over: the selection scrolls inside it.
+        let height = (matching.len() as u16 + 2).min(above.height);
         let area = Rect {
             x: above.x + 1,
             y: above.bottom().saturating_sub(height),
             width,
-            height: height.min(above.height),
+            height,
         };
         self.app.command_popup = Some(area);
         let selected = self

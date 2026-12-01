@@ -8,8 +8,9 @@ use super::{
     },
     wrap,
 };
-use crate::app::{App, MAX_TABS, Strip, keys_hidden};
+use crate::app::{App, MAX_TABS, Strip, TabHit, TabTarget, keys_hidden};
 use crate::ui::frame::TITLE_SPINNER;
+use crate::ui::layout::{Class, Shape};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -21,9 +22,22 @@ use unicode_width::UnicodeWidthStr;
 
 /// Columns of the `+` after the tabs.
 const PLUS: u16 = crate::app::PLUS;
+/// Columns between two tabs, as the strip counts them.
+const TAB_GAP: u16 = 1;
 const CLOSE_MARK: &str = "\u{00D7}";
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
+/// Columns a tab needs for its title to say something, and to stand beside the name.
+const TITLED: u16 = 16;
+const ROOMY: u16 = 20;
+/// Columns one tab's title keeps before the effort, then the name, make way.
+const TITLE_ROOM: usize = 24;
+
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, shape: Shape) {
+    app.tab_hits.clear();
+    app.pulls_mark = None;
+    if area.is_empty() {
+        return;
+    }
     let count = app.strip().len();
     let mut brand = vec![
         Span::styled(format!(" {SUN_GLYPH} "), bold(ACCENT)),
@@ -39,35 +53,48 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             app.effort.map_or("default", |effort| effort.name())
         )
     };
-    let mut brand_width: usize = brand.iter().map(|span| span.content.as_ref().width()).sum();
-    // Tabs keep the line: the name goes first when it would leave them no titles, then
-    // the effort when they would not fit at all.
-    if count > 1 {
-        let titled = Strip::titled_width(count) as usize;
-        if (area.width as usize) < titled + effort.width() + brand_width {
-            brand.clear();
-            brand_width = 0;
-        }
-        if (area.width as usize) < Strip::least(count) as usize + effort.width() {
-            effort.clear();
-        }
+    let width = area.width as usize;
+    let brand_columns: usize = brand.iter().map(|span| span.content.as_ref().width()).sum();
+    let tabs_need = |each: u16| (count as u16 * (each + TAB_GAP) + PLUS) as usize;
+    // What is read gives way last: the tabs' titles, or the one title. The effort goes
+    // first, as `/effort` and the rail say it too, then the name.
+    let (keep_effort, keep_brand) = if count > 1 {
+        let strip_alone = shape.columns <= Class::Compact;
+        let keep_effort = !strip_alone && width >= tabs_need(TITLED) + effort.width();
+        let kept = if keep_effort { effort.width() } else { 0 };
+        let keep_brand = !strip_alone && width >= tabs_need(ROOMY) + kept + brand_columns;
+        (keep_effort, keep_brand)
+    } else {
+        (
+            width >= brand_columns + effort.width() + TITLE_ROOM,
+            width >= brand_columns + TITLE_ROOM,
+        )
+    };
+    if !keep_effort {
+        effort.clear();
     }
-    let effort_width = effort.width().min(area.width as usize);
+    if !keep_brand {
+        brand.clear();
+    }
+    let brand_width: usize = brand.iter().map(|span| span.content.as_ref().width()).sum();
+    let effort_width = effort.width().min(width);
     let title_area = Rect {
         width: area.width.saturating_sub(effort_width as u16),
         ..area
     };
     let room = (title_area.width as usize).saturating_sub(brand_width);
-    app.tab_hits.clear();
-    app.pulls_mark = None;
     frame.render_widget(Paragraph::new(Line::from(brand)), title_area);
     let rest = Rect {
         x: title_area.x + brand_width as u16,
         width: room as u16,
         ..title_area
     };
-    if count > 1 {
+    // A strip is worth its row while every tab is on it with a title to read.
+    let strip = Strip::new(rest.x, rest.width, count);
+    if count > 1 && shape.tab_strip() && strip.titled() && strip.tabs.len() == count {
         tabs(frame, app, rest);
+    } else if count > 1 {
+        counted(frame, app, rest);
     } else {
         title(frame, app, rest);
     }
@@ -79,6 +106,75 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             ..area
         },
     );
+}
+
+/// Too narrow for a strip: `2/5`, the shown tab's mark and title, and what another tab
+/// has to say. A click on the count shows the next tab.
+fn counted(frame: &mut Frame, app: &mut App, area: Rect) {
+    let places = app.strip();
+    let place = places
+        .iter()
+        .position(|&index| index == app.tab)
+        .unwrap_or(0);
+    let count = format!(" {}/{}", place + 1, places.len());
+    // The loudest of the tabs out of sight: one that asks, then failed, done, working.
+    let others = || places.iter().filter(|&&index| index != app.tab);
+    let other = if others().any(|&index| app.tabs[index].asks()) {
+        Some(Span::styled("?", bold(WARNING)))
+    } else if others().any(|&index| app.tabs[index].failed) {
+        Some(Span::styled(FAILED, fg(NEGATIVE)))
+    } else if others().any(|&index| app.tabs[index].unseen) {
+        Some(Span::styled(BULLET, fg(POSITIVE)))
+    } else if others().any(|&index| app.tabs[index].working()) {
+        Some(Span::styled(
+            TITLE_SPINNER[(app.frame / 2) % TITLE_SPINNER.len()],
+            fg(TEXT_MUTED),
+        ))
+    } else {
+        None
+    };
+    let mark = if !app.approvals.is_empty() || app.poll.is_some() {
+        Span::styled("? ", bold(WARNING))
+    } else if app.working() {
+        Span::styled(
+            format!("{} ", TITLE_SPINNER[(app.frame / 2) % TITLE_SPINNER.len()]),
+            fg(DUSK),
+        )
+    } else {
+        Span::raw("")
+    };
+    let count_width = (count.width() + other.as_ref().map_or(0, Span::width)) as u16;
+    let plus = area.width >= 20;
+    let used = count_width as usize + 1 + mark.width() + if plus { PLUS as usize } else { 0 };
+    let room = (area.width as usize).saturating_sub(used);
+    let title = match &app.title {
+        Some(title) => Span::styled(
+            wrap::clip(&keys_hidden(app.status.hide_keys, title), room),
+            bold(TEXT),
+        ),
+        None => Span::styled(wrap::clip("new thread", room), thought()),
+    };
+    let mut spans = vec![Span::styled(count, bold(ACCENT))];
+    spans.extend(other);
+    spans.extend([Span::raw(" "), mark, title]);
+    frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    let mut strip = Strip {
+        tabs: Vec::new(),
+        width: 0,
+        plus: None,
+    };
+    if plus {
+        let left = area.right() - PLUS;
+        strip.plus = Some(left);
+        draw_plus(frame, left, area.y, places.len() < MAX_TABS);
+    }
+    app.tab_hits = strip.hits(area.y);
+    app.tab_hits.push(TabHit {
+        row: area.y,
+        left: area.x,
+        right: (area.x + count_width).min(area.right()),
+        target: TabTarget::Show((place + 1) % places.len().max(1)),
+    });
 }
 
 /// One tab: the thread's name over a quiet line, with a `+` at its end for another.
@@ -166,23 +262,23 @@ fn tabs(frame: &mut Frame, app: &mut App, area: Rect) {
             true => (bold(ACCENT), bold(TEXT), fg(TEXT_SOFT)),
             false => (fg(TEXT_SOFT), fg(TEXT_MUTED), fg(TEXT_MUTED)),
         };
-        let mut spans = vec![Span::styled(format!(" {}", place + 1), number)];
-        if strip.titled() {
-            let room = width - 8;
-            let title = match title {
-                Some(title) => Span::styled(
-                    wrap::clip(&keys_hidden(app.status.hide_keys, title), room),
-                    name,
-                ),
-                None => Span::styled(wrap::clip("new thread", room), name.italic()),
-            };
-            let pad = room.saturating_sub(title.width());
-            spans.extend([Span::raw(" "), mark, Span::raw(" "), title]);
-            spans.push(Span::raw(" ".repeat(pad)));
-        } else {
-            spans.push(mark);
-            spans.push(Span::raw(" ".repeat(width - 6)));
-        }
+        let room = width.saturating_sub(8);
+        let title = match title {
+            Some(title) => Span::styled(
+                wrap::clip(&keys_hidden(app.status.hide_keys, title), room),
+                name,
+            ),
+            None => Span::styled(wrap::clip("new thread", room), name.italic()),
+        };
+        let pad = room.saturating_sub(title.width());
+        let mut spans = vec![
+            Span::styled(format!(" {}", place + 1), number),
+            Span::raw(" "),
+            mark,
+            Span::raw(" "),
+            title,
+            Span::raw(" ".repeat(pad)),
+        ];
         spans.push(Span::styled(format!(" {CLOSE_MARK} "), close));
         let background = if shown { SELECTED } else { SURFACE };
         let line = Line::from(spans).style(Style::new().bg(background));
@@ -228,7 +324,13 @@ mod tests {
     fn drawn(app: &mut App, width: u16) -> Vec<ratatui::buffer::Cell> {
         let mut terminal = Terminal::new(TestBackend::new(width, 1)).expect("a test terminal");
         terminal
-            .draw(|frame| draw(frame, frame.area(), app))
+            .draw(|frame| {
+                let shape = Shape {
+                    columns: Class::of_columns(width),
+                    rows: Class::Regular,
+                };
+                draw(frame, frame.area(), app, shape)
+            })
             .expect("drawn");
         terminal.backend().buffer().content().to_vec()
     }
@@ -284,10 +386,22 @@ mod tests {
         assert!(line.contains("1   fix the login form"), "{line}");
         assert!(line.contains("3   new thread"), "{line}");
 
-        // Narrow, the tabs keep their number and close mark only.
+        // Too narrow for every tab to have a title, the strip is a count and the shown
+        // tab's title; a click on the count shows the next tab.
+        let line = top_line(&mut app, 40);
+        assert!(
+            line.starts_with(" 3/3") && !line.contains('\u{00D7}'),
+            "{line}"
+        );
         let line = top_line(&mut app, 30);
-        assert_eq!(line.matches('\u{00D7}').count(), 3, "{line}");
-        assert!(!line.contains("login"), "{line}");
+        assert!(line.starts_with(" 3/3"), "{line}");
+        assert!(
+            line.contains("new thread") && !line.contains('\u{00D7}'),
+            "{line}"
+        );
+        assert_eq!(app.tab_at(1, 0), Some(TabTarget::Show(0)), "{line}");
+        let plus = line.chars().position(|c| c == '+').expect("a +") as u16;
+        assert_eq!(app.tab_at(plus, 0), Some(TabTarget::New), "{line}");
     }
 
     /// The strip as it looks, for the screenshots: `DUSK_TAB_SHOTS=dir cargo test`.

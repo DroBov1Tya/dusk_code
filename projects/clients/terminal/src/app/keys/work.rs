@@ -238,10 +238,10 @@ mod tests {
         app.work_key(KeyEvent::from(code))
     }
 
-    /// `x` clears only the finished agent whose window is open, and closes it; one at
+    /// Ctrl+X clears only the finished agent whose window is open, and closes it; one at
     /// work stays.
     #[test]
-    fn x_clears_one_finished_agent() {
+    fn ctrl_x_clears_one_finished_agent() {
         use crate::app::{AgentWindow, Transcript};
         let mut app = test_app();
         for id in ["a", "b", "c"] {
@@ -259,11 +259,15 @@ mod tests {
         let open = |app: &mut crate::app::App, id: &str| {
             let window = AgentWindow::new(id.into(), None, Transcript::default());
             app.panel = Some(Panel::Agent(window));
-            app.agent_window_key(KeyEvent::from(KeyCode::Char('x')))
+            // Ctrl+X: a plain x is typed into the box that writes to the agent.
+            app.agent_window_key(KeyEvent::new(
+                KeyCode::Char('x'),
+                crossterm::event::KeyModifiers::CONTROL,
+            ))
         };
         assert!(matches!(open(&mut app, "b"), Action::None));
         let Action::ClearAgents(gone) = open(&mut app, "a") else {
-            panic!("x clears a finished agent");
+            panic!("Ctrl+X clears a finished agent");
         };
         assert_eq!(gone, ["a"]);
         assert!(app.panel.is_none());

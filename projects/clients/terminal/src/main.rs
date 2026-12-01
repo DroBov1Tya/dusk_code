@@ -27,12 +27,13 @@ async fn main() -> Result<()> {
     if dusk_core::app::run_overlay_if_asked() {
         return Ok(());
     }
-    let (paths, state_db, thread, web) = match args::parse_args() {
+    let (paths, state_db, thread, web, compact) = match args::parse_args() {
         Args::Run {
             state_db,
             thread,
             web,
-        } => (Paths::from_home()?, state_db, thread, web),
+            compact,
+        } => (Paths::from_home()?, state_db, thread, web, compact),
         Args::Headless(options) => return cli::run::run(options).await,
         Args::Restore { archive } => return cli::restore::run(&archive),
         Args::RecoverRestore => return cli::restore::recover(),
@@ -90,7 +91,7 @@ async fn main() -> Result<()> {
         session::web::keep(server);
     }
     let terminal = host::terminal::enter()?;
-    let result = session::run(&mut client, terminal, thread, tabs_file).await;
+    let result = session::run(&mut client, terminal, thread, tabs_file, compact).await;
     host::terminal::leave();
     // Browsers go first, so none of them calls a core that has stopped.
     session::web::stop().await;

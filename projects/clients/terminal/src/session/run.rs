@@ -19,7 +19,9 @@ use ratatui::DefaultTerminal;
 
 use super::{
     actions::{Flow, apply, set_update_note},
-    answers::{jobs_wanted, refresh_jobs, refresh_overview, refresh_system, system_open},
+    answers::{
+        jobs_wanted, refresh_changes, refresh_jobs, refresh_overview, refresh_system, system_open,
+    },
     tabs::{self, Held},
     thread::{OpenThread, close, send, show_skill_changes},
 };
@@ -52,9 +54,11 @@ pub async fn run(
     mut terminal: DefaultTerminal,
     thread: Option<String>,
     tabs_file: PathBuf,
+    compact: bool,
 ) -> Result<()> {
     let status = client.status.borrow_and_update().clone();
     let mut app = App::new(status.clone());
+    app.compact = compact;
     app.transcript
         .set_artifact_store(ArtifactStore::new(status.artifacts_dir.clone()));
     let mut open = None;
@@ -89,6 +93,8 @@ pub async fn run(
     let mut greeting = super::welcome::Greeting::start(client, &mut app).await;
     let mut runs_ended = super::runs::start(client);
     let mut keys = EventStream::new();
+    // An event read while a resize settled, handled on the next turn of the loop.
+    let mut held_event: Option<Event> = None;
     let mut clock = tokio::time::interval(FRAME);
     // The clock sleeps while idle; missed frames must not play back in a burst.
     clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -247,6 +253,7 @@ pub async fn run(
         super::actions::load_wanted(client, &mut app).await;
         refresh_jobs(client, &mut app).await;
         refresh_overview(client, &mut app).await;
+        refresh_changes(client, &mut app).await;
         terminal.draw(|frame| ui::draw(frame, &mut app))?;
         let title = ui::tab_title(&app);
         if title != shown_title {
@@ -274,9 +281,19 @@ pub async fn run(
                 }
                 Action::None
             }
-            key = keys.next() => match key {
+            key = async {
+                match held_event.take() {
+                    Some(event) => Some(Ok(event)),
+                    None => keys.next().await,
+                }
+            } => match key {
                 Some(event) => {
                     let event = event?;
+                    // A window dragged to a new size sends a storm of sizes: only the
+                    // last one is drawn.
+                    if matches!(event, Event::Resize(..)) {
+                        held_event = settle(&mut keys).await?;
+                    }
                     let woke = wakes(&event);
                     if woke {
                         idle_since = Instant::now();
@@ -386,6 +403,23 @@ pub async fn run(
     }
     tabs::close_all(client, open.take(), &mut held).await;
     Ok(())
+}
+
+/// How long a resize waits for the next size before the screen is drawn again.
+const RESIZE_SETTLE: Duration = Duration::from_millis(12);
+
+/// Reads on while sizes keep coming, each within [`RESIZE_SETTLE`] of the last, so a
+/// dragged window is drawn once it rests and not once a size. Answers the first other
+/// event read meanwhile, for the loop to handle next.
+async fn settle(keys: &mut EventStream) -> Result<Option<Event>> {
+    loop {
+        match tokio::time::timeout(RESIZE_SETTLE, keys.next()).await {
+            Ok(Some(Ok(Event::Resize(..)))) => {}
+            Ok(Some(Ok(event))) => return Ok(Some(event)),
+            Ok(Some(Err(error))) => return Err(error.into()),
+            Ok(None) | Err(_) => return Ok(None),
+        }
+    }
 }
 
 /// A key, a click, a scroll or a paste counts as the user being back; a moving pointer

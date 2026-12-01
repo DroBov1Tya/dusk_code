@@ -60,6 +60,53 @@ impl Launcher {
         self.deliver_as(to, from, Some(uid), content, cwd)
     }
 
+    /// Stores what the user wrote to an agent's own thread and wakes the agent: one at
+    /// work reads it at its next step, a finished one starts a turn for it, and with no
+    /// free slot it waits stored. The answer stays in the agent's thread; its asker is
+    /// told what was said without being started by it (see `report`).
+    pub async fn deliver_user(&self, to: &str, content: &str, cwd: &Path) -> Result<()> {
+        self.model.ensure_fits(content, &self.config.current())?;
+        let thread = self
+            .state
+            .load_thread(to)
+            .await?
+            .with_context(|| format!("thread {to} does not exist"))?;
+        ensure!(
+            thread.parent_thread_id.is_some(),
+            "thread {to} is not an agent's"
+        );
+        ensure!(
+            !team::is_member(&thread),
+            "a team member takes its work from the plan; write to the lead"
+        );
+        self.state.add_user_pending(to, content).await?;
+        self.wake(&thread, cwd).await
+    }
+
+    /// Whether the turn that ended answered only the user, who wrote to the agent
+    /// directly: every message it took in, up to `last_sequence`, is the user's. One from
+    /// the thread that asked among them makes it that thread's answer, which must be
+    /// reported as finished or the asker would wait for it without end.
+    async fn answered_user(&self, thread_id: &str, last_sequence: u64) -> bool {
+        let messages = match self.state.list_messages(thread_id).await {
+            Ok(messages) => messages,
+            Err(error) => {
+                warn!("cannot read what thread {thread_id} answered: {error:#}");
+                return false;
+            }
+        };
+        let taken: Vec<_> = messages
+            .iter()
+            .rev()
+            .skip_while(|message| message.sequence > last_sequence)
+            .take_while(|message| message.role == crate::state::MessageRole::User)
+            .collect();
+        !taken.is_empty()
+            && taken
+                .iter()
+                .all(|message| message.from_thread_id.is_none() && message.from_job_id.is_none())
+    }
+
     fn deliver_as<'a>(
         &'a self,
         to: &'a str,
@@ -338,7 +385,22 @@ impl Launcher {
                         let answer = self
                             .answer(&thread.id, turn.response_message_id.as_deref())
                             .await;
-                        Some(format!("finished:\n{answer}"))
+                        if self.answered_user(&thread.id, turn.last_sequence).await {
+                            // The user wrote to the agent and has the answer there. The
+                            // asker is told what was said, and is not started by it:
+                            // nothing it asked for has arrived.
+                            let told = format!(
+                                "answered the user, who wrote to it directly; nothing \
+                                 here is asked of you:\n{answer}"
+                            );
+                            let told = self.tell_stopped(&parent, &thread.id, &told).await;
+                            if let Err(error) = told {
+                                warn!("cannot report agent thread {}: {error:#}", thread.id);
+                            }
+                            None
+                        } else {
+                            Some(format!("finished:\n{answer}"))
+                        }
                     }
                     TurnStatus::Failed => Some(format!(
                         "failed: {}",

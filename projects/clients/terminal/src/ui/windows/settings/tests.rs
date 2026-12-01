@@ -19,7 +19,11 @@ fn render(view: &mut SettingsView, width: u16, height: u16) -> String {
                 cursor: true,
                 checked: None,
             }
-            .draw(frame, Rect::new(0, 0, width, height))
+            .draw(
+                frame,
+                Rect::new(0, 0, width, height),
+                crate::ui::layout::Shape::of(Rect::new(0, 0, width, height), false),
+            )
         })
         .expect("draw");
     let buffer = terminal.backend().buffer();

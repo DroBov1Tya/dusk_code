@@ -181,6 +181,16 @@ impl Server {
             } => {
                 // Before the pastes are kept: nothing is stored for an archived chat.
                 runtime.ensure_not_archived(&thread_id).await?;
+                // An agent's thread is not opened by a client: its chat runs it. What the
+                // user writes to it goes to its mail and is read at its next step; `now`
+                // does not stop its turn, which its chat waits for.
+                if !self.threads.contains_key(&thread_id)
+                    && runtime.is_agent_thread(&thread_id).await?
+                {
+                    let folder = std::env::current_dir().context("no current folder")?;
+                    runtime.message_agent(&thread_id, &text, &folder).await?;
+                    return Ok(Response::Done);
+                }
                 let open = self.open_thread(&thread_id)?;
                 let text = runtime
                     .keep_pastes(&thread_id, &text, self.host_files())

@@ -7,13 +7,13 @@ use ratatui::{
     layout::Rect,
     style::Style,
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
 };
 
 use super::{diff, files, frame::fit, projects, schedule_editor};
 use crate::app::{App, Input, Panel};
+use crate::ui::layout::{self, Keep, Place, Shape};
 use crate::ui::windows::{
-    theme::{ACCENT, DUSK, HAIRLINE, NEGATIVE, POSITIVE, RAISED, TEXT_SOFT, bold, dim, fg},
+    theme::{ACCENT, NEGATIVE, POSITIVE, RAISED, TEXT_SOFT, bold, fg},
     wrap,
 };
 
@@ -89,18 +89,15 @@ pub fn owns(panel: &Panel) -> bool {
     )
 }
 
-pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
+pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
     let wide = match &app.panel {
         Some(Panel::Diff(_)) => true,
         Some(Panel::Files(view)) => view.viewer.is_some(),
         Some(Panel::Contents(view)) => view.viewer.is_some(),
         _ => false,
     };
-    let width = screen
-        .width
-        .saturating_sub(4)
-        .min(if wide { 120 } else { 84 });
-    let inner = width.saturating_sub(2) as usize;
+    let place = Place::new(screen, shape, if wide { 120 } else { 84 });
+    let inner = place.text();
     let sheet = match &app.panel {
         Some(Panel::Projects(view)) => projects::sheet(view, inner),
         Some(Panel::Diff(view)) => diff::sheet(view, inner),
@@ -110,7 +107,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Some(Panel::Away(view)) => schedule_editor::away(view, inner),
         _ => return,
     };
-    let (hits, top) = render(frame, screen, width, sheet);
+    let (hits, top) = render(frame, place, sheet);
     match &mut app.panel {
         Some(Panel::Projects(view)) => view.hits = hits,
         Some(Panel::Diff(view)) => {
@@ -134,52 +131,27 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
 }
 
 /// Draws the sheet; answers the rows drawn with their items, and the top line shown.
-fn render(frame: &mut Frame, screen: Rect, width: u16, sheet: Sheet) -> (Vec<(u16, usize)>, usize) {
-    let height = (sheet.lines.len() as u16 + 2)
-        .min(screen.height.saturating_sub(4))
-        .max(3);
-    let area = Rect {
-        x: screen.x + (screen.width.saturating_sub(width)) / 2,
-        y: screen.y + (screen.height.saturating_sub(height)) / 3,
-        width,
-        height,
+fn render(frame: &mut Frame, place: Place, sheet: Sheet) -> (Vec<(u16, usize)>, usize) {
+    let keep = match (sheet.top, sheet.focus) {
+        (Some(top), _) => Keep::Top(top),
+        (None, Some(line)) => Keep::Line(line),
+        (None, None) => Keep::Top(0),
     };
-    let inner = height.saturating_sub(2) as usize;
-    let last = sheet.lines.len().saturating_sub(inner);
-    let skip = match (sheet.top, sheet.focus) {
-        (Some(top), _) => top.min(last),
-        (None, Some(line)) => (line + 1).saturating_sub(inner),
-        (None, None) => 0,
-    };
+    let lines = fit(sheet.lines, place.text());
+    let placed = place.lines(
+        frame,
+        layout::title(&sheet.title),
+        &sheet.hints,
+        lines,
+        keep,
+    );
+    let (inner, skip) = (placed.inner, placed.skip);
     let hits = sheet
         .rows
         .iter()
-        .filter(|(line, _)| (skip..skip + inner).contains(line))
-        .map(|(line, item)| (area.y + 1 + (line - skip) as u16, *item))
+        .filter(|(line, _)| (skip..skip + inner.height as usize).contains(line))
+        .map(|(line, item)| (inner.y + (line - skip) as u16, *item))
         .collect();
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(fg(HAIRLINE))
-        .title(Line::from(Span::styled(
-            format!(" {} ", sheet.title),
-            bold(DUSK),
-        )))
-        .title_bottom(
-            Line::from(Span::styled(
-                format!(
-                    " {} ",
-                    wrap::clip(&sheet.hints, width.saturating_sub(4) as usize)
-                ),
-                dim(),
-            ))
-            .right_aligned(),
-        );
-    let lines = fit(sheet.lines, width.saturating_sub(2) as usize);
-    frame.render_widget(Clear, area);
-    frame.render_widget(
-        Paragraph::new(lines).block(block).scroll((skip as u16, 0)),
-        area,
-    );
     (hits, skip)
 }
 

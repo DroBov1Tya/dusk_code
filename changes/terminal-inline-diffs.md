@@ -1,0 +1,2 @@
+Added
+The terminal shows what a step changed in a file right under the step, as a diff: the file with its `+` and `−` counts, then the changed lines with their marks, a line of context and line numbers where the width allows, and the part of a rewritten line that differs in bold. A long diff shows its first lines and counts the rest until the step is unfolded; a turn that changed files ends with one line that sums them up. The same shows in a subagent's view.

@@ -28,4 +28,4 @@ mod update;
 mod work;
 mod workshop;
 
-pub use frame::{draw, fit, window};
+pub use frame::{draw, fit};

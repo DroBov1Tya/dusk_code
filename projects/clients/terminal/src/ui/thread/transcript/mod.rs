@@ -21,6 +21,7 @@ use crate::app::{
     Activity, App, Button, ButtonHit, Entry, Focus, ImageSpot, Layout, ShownPreview, TEXT_COLUMN,
     TranscriptHit,
 };
+use crate::ui::layout::Shape;
 use ratatui::{
     Frame,
     layout::{Alignment, Rect, Size},
@@ -47,6 +48,10 @@ fn signature(transcript: &crate::app::Transcript, index: usize, browsed: Option<
     transcript.stamp(index).hash(&mut hash);
     pull_links::stamp().hash(&mut hash);
     transcript.is_hidden(index).hash(&mut hash);
+    // The changes of a step come a moment after it ends, and are told apart by their ids.
+    for change in transcript.changes_at(index) {
+        change.change_id.hash(&mut hash);
+    }
     transcript.is_folded_away(index).hash(&mut hash);
     (browsed == Some(index)).hash(&mut hash);
     (index > 0 && is_meta(&entries[index - 1]) && is_meta(&entries[index])).hash(&mut hash);
@@ -109,18 +114,33 @@ fn welcome(frame: &mut Frame, area: Rect) {
             Span::styled("\u{2500}", fg(color))
         })
         .collect();
-    let lines = vec![
-        Line::from(Span::styled(SUN_GLYPH, bold(ACCENT))),
-        Line::from(horizon),
-        Line::default(),
-        Line::from(Span::styled("dusk", bold(DUSK))),
-        Line::default(),
-        Line::from(Span::styled("Write a message to begin.", Style::new())),
-        Line::from(Span::styled(
-            "Ctrl+L opens a thread you had before, Ctrl+T a new tab, F1 every key.",
-            dim(),
-        )),
-    ];
+    let keys = "Ctrl+L opens a thread you had before, Ctrl+T a new tab, F1 every key.";
+    let keys = if area.width as usize >= keys.len() {
+        keys
+    } else {
+        "/resume earlier threads, /help every key."
+    };
+    // The sun and the name take five rows; a small split keeps what to do.
+    let mut lines = Vec::new();
+    if area.height >= 9 {
+        lines.extend([
+            Line::from(Span::styled(SUN_GLYPH, bold(ACCENT))),
+            Line::from(horizon),
+            Line::default(),
+            Line::from(Span::styled("dusk", bold(DUSK))),
+            Line::default(),
+        ]);
+    }
+    lines.push(Line::from(Span::styled(
+        "Write a message to begin.",
+        Style::new(),
+    )));
+    let room = area.width.max(1) as usize;
+    lines.extend(
+        crate::ui::text::wrap::lines(keys, room, 0)
+            .into_iter()
+            .map(|row| Line::from(Span::styled(row, dim()))),
+    );
     let top = area.height.saturating_sub(lines.len() as u16) / 2;
     let area = Rect {
         y: area.y + top,
@@ -139,7 +159,7 @@ fn welcome(frame: &mut Frame, area: Rect) {
 }
 
 impl TranscriptView<'_> {
-    pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
+    pub fn draw(&mut self, frame: &mut Frame, area: Rect, shape: Shape) {
         self.app.viewport = area.height as usize;
         self.app.transcript_area = Some(area);
         self.app.transcript_hits.clear();
@@ -153,7 +173,8 @@ impl TranscriptView<'_> {
         self.app.transcript.set_live(self.live_step());
         self.app.transcript.set_hide_keys(self.app.status.hide_keys);
         pull_links::set(&self.app.pulls);
-        let width = area.width as usize;
+        // The column of air at the right is the first chrome a narrow split gives up.
+        let width = area.width as usize + 1 - shape.air();
         let browsed = match self.app.focus {
             Focus::Browse(index) => Some(index),
             Focus::Input => None,
@@ -347,6 +368,28 @@ impl TranscriptView<'_> {
         if offered.is_empty() || line >= to || line >= self.app.drawn_top + area.height as usize {
             return;
         }
+        // The buttons stand at the right of the entry's first row. Where its text runs
+        // under them, they take the blank row over the entry instead; with none in
+        // view, only as many as the text leaves room for, the nearest to the edge first.
+        let wanted: u16 = offered
+            .iter()
+            .map(|(_, label, _)| label.width() as u16 + 1)
+            .sum();
+        let text_end = |app: &App, line: usize| {
+            let drawn = app
+                .drawn_text(line)
+                .map_or(0, |text| text.trim_end().width());
+            area.x.saturating_add(drawn.min(u16::MAX as usize) as u16)
+        };
+        let here = text_end(self.app, line);
+        let covered = here.saturating_add(wanted) > area.right();
+        let above_free = line > self.app.drawn_top && text_end(self.app, line - 1) == area.x;
+        let (line, floor) = match (covered, above_free) {
+            (false, _) => (line, area.x),
+            (true, true) => (line - 1, area.x),
+            (true, false) => (line, here.saturating_add(1)),
+        };
+        let below_end = text_end(self.app, line + 1);
         let row = area.y + (line - self.app.drawn_top) as u16;
         // A message sits on a card narrower than the thread; its buttons end where it ends,
         // or they hang past its edge.
@@ -360,7 +403,7 @@ impl TranscriptView<'_> {
         let mut right = card_right.map_or(area.right(), |edge| edge.min(area.right()));
         for &(button, label, color) in offered.iter().rev() {
             let width = label.width() as u16;
-            let Some(left) = right.checked_sub(width + 1).filter(|&left| left >= area.x) else {
+            let Some(left) = right.checked_sub(width + 1).filter(|&left| left >= floor) else {
                 break;
             };
             let place = Rect::new(left, row, width + 1, 1);
@@ -387,6 +430,10 @@ impl TranscriptView<'_> {
             let label = format!(" {} ", clock(at));
             let width = label.width() as u16;
             let left = button.right.saturating_sub(width).max(area.x);
+            // Never over what is written on that row.
+            if below_end > left {
+                return;
+            }
             let place = Rect::new(left, below, width.min(area.right() - left), 1);
             let shown = Span::styled(label, fg(TEXT_MUTED).bg(RAISED));
             frame.render_widget(Paragraph::new(Line::from(shown)), place);

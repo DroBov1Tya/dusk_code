@@ -519,7 +519,11 @@ impl App {
                     _ => {}
                 }
             }
-            Panel::Help => self.panel = None,
+            Panel::Help => {
+                if !scroll(&mut self.help_row, key.code, up, down) {
+                    self.panel = None;
+                }
+            }
             // The drawing keeps the row within the lines.
             Panel::Context { row, .. } => {
                 if !scroll(row, key.code, up, down) {

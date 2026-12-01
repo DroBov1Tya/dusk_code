@@ -246,6 +246,33 @@ pub async fn read_overview(
     }
 }
 
+/// Reads what the thread's steps changed in its files, after a step or a turn ended, for
+/// the diff under each step; a turn that changed files is summed up in a line. The diffs
+/// are an extra: without them the steps stand as they are.
+pub async fn refresh_changes(client: &Client, app: &mut App) {
+    if !std::mem::take(&mut app.changes_stale) {
+        return;
+    }
+    let Some(thread_id) = app.thread_id.clone() else {
+        return;
+    };
+    match client.work().file_changes(&thread_id).await {
+        Ok(changes) => app.transcript.set_changes(changes),
+        Err(error) => return tracing::warn!("cannot read the changes of {thread_id}: {error:#}"),
+    }
+    if let Some(turn_id) = app.turn_to_sum.take()
+        && let Some(said) = crate::ui::changes_summary(&app.transcript.turn_changes(&turn_id))
+    {
+        app.transcript.notice(said, crate::app::Tone::Info);
+    }
+    // The agent whose view is open has its own thread and its own changes.
+    if let Some(Panel::Agent(window)) = &mut app.panel
+        && let Ok(changes) = client.work().file_changes(&window.thread_id).await
+    {
+        window.transcript.set_changes(changes);
+    }
+}
+
 /// Reads the plan and the team again, and the open Overview, after a turn ended or the
 /// plan or team changed; at most once every `OVERVIEW_PERIOD`.
 pub async fn refresh_overview(client: &Client, app: &mut App) {

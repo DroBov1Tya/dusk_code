@@ -101,6 +101,13 @@ pub(super) fn append_entry(
             drawn.extend(indent(card, CARD_INDENT));
         }
     }
+    // What a step changed in the files stands under it, folded or not, as its pictures
+    // do: an edit is seen when it happens. Unfolded, the step shows every line.
+    if let Entry::Tool { open, .. } = entry {
+        for change in transcript.changes_at(index) {
+            drawn.extend(crate::ui::text::diff::block(change, text_width, *open));
+        }
+    }
     if browsed == Some(index)
         && let Some(header) = drawn.first_mut()
     {

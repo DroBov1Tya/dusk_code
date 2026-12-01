@@ -38,9 +38,19 @@ impl App {
         match mouse.kind {
             MouseEventKind::ScrollUp => self.wheel(x, y, true),
             MouseEventKind::ScrollDown => self.wheel(x, y, false),
-            MouseEventKind::Moved => self.hover = self.entry_at(x, y),
+            // The buttons of a long entry stand on the blank row over it: the pointer on
+            // its way to them is still on that entry.
+            MouseEventKind::Moved => {
+                let on_buttons = self.button_hits.iter().any(|hit| hit.row == y);
+                if !on_buttons {
+                    self.hover = self.entry_at(x, y);
+                }
+            }
             MouseEventKind::Down(MouseButton::Left) => {
                 self.flash = None;
+                if let Some(action) = self.view_click(x, y) {
+                    return action;
+                }
                 if let Some(action) = self.press_button(x, y) {
                     return action;
                 }

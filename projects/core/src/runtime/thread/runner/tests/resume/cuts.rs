@@ -520,3 +520,59 @@ async fn an_agent_stopped_by_a_restart_wakes_the_agent_that_asked() {
         "the cut-off command did not run again"
     );
 }
+
+/// The user writes to an agent in its own window: the agent answers in its thread, and
+/// the chat that asked it is told what was said without being started by it, as nothing
+/// it asked for has arrived. A chat and a thread that does not exist are refused.
+#[tokio::test]
+async fn a_message_the_user_writes_to_an_agent_is_answered_there_and_does_not_start_its_chat() {
+    let (runtime, cwd) = agent_runtime("user_to_agent").await;
+    let state = runtime.state();
+    state.create_thread("chat", "test").await.unwrap();
+    agent_thread(&runtime, "child", "chat").await;
+    let asked = state.start_turn("child").await.unwrap().unwrap();
+    let answer = TurnAnswer {
+        content: "the task is done".into(),
+        reasoning: None,
+    };
+    let ended = crate::state::TurnOutcome::Completed(answer);
+    state.finish_turn(&asked.turn_id, ended).await.unwrap();
+
+    runtime
+        .message_agent("child", "which file was it?", &cwd)
+        .await
+        .unwrap();
+
+    let told = async {
+        loop {
+            let waiting = state.pending_messages("chat").await.unwrap();
+            if let Some(message) = waiting.first() {
+                return message.content.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let told = tokio::time::timeout(Duration::from_secs(20), told)
+        .await
+        .expect("the chat is told what its agent answered the user");
+    assert!(told.starts_with("answered the user"), "{told}");
+    assert!(told.ends_with("\nok"), "{told}");
+    // The agent has the user's message and its answer; the chat ran no turn for them.
+    let child = state.list_messages("child").await.unwrap();
+    let written = child
+        .iter()
+        .find(|m| m.content == "which file was it?")
+        .expect("the message is in the agent's thread");
+    assert!(written.from_thread_id.is_none());
+    assert_eq!(child.last().map(|m| m.content.as_str()), Some("ok"));
+    assert_eq!(state.count_turns("chat").await.unwrap(), 0);
+
+    let refused = runtime.message_agent("chat", "hello", &cwd).await;
+    assert!(refused.unwrap_err().to_string().contains("not an agent's"));
+    assert!(
+        runtime
+            .message_agent("nobody", "hello", &cwd)
+            .await
+            .is_err()
+    );
+}

@@ -91,7 +91,15 @@ pub struct App {
     /// Hidden by F2 when there is room.
     pub sidebar_visible: bool,
     pub sidebar_overlay_open: bool,
+    /// The rail has no columns of its own at this size; F2 lays it over the thread.
     pub compact_layout: bool,
+    /// `--compact`: the layout of a small screen whatever the size, for a terminal an
+    /// editor embeds.
+    pub compact: bool,
+    /// F1 over a panel: every key of it, one a line, until the next key.
+    pub keys_open: bool,
+    /// The help's top line in view.
+    pub help_row: usize,
     pub sidebar_overlay: Option<Rect>,
     pub sidebar_area: Option<Rect>,
     pub agent_area: Option<Rect>,
@@ -182,6 +190,16 @@ pub struct App {
     /// What the folder of a path being typed holds.
     pub paths: Option<PathPopup>,
     pub subagents: Vec<SubagentView>,
+    /// A step or a turn ended: the thread's file changes are read again.
+    pub changes_stale: bool,
+    /// The turn that just ended, whose changes are summed up once they are read.
+    pub turn_to_sum: Option<String>,
+    /// What is being written to each agent, by its thread; kept while its view is away.
+    pub agent_drafts: HashMap<String, Input>,
+    /// How far each agent's view is scrolled up, kept the same way.
+    pub agent_scrolls: HashMap<String, usize>,
+    /// The agents' strip and the views' line on the last drawn frame.
+    pub view_hits: Vec<super::ViewHit>,
     /// Finished subagents `/agents clear` put away; the team's roster does not bring them
     /// back until they work again.
     pub cleared_agents: std::collections::HashSet<String>,
@@ -276,6 +294,9 @@ impl App {
             sidebar_visible: true,
             sidebar_overlay_open: false,
             compact_layout: false,
+            compact: false,
+            keys_open: false,
+            help_row: 0,
             sidebar_overlay: None,
             sidebar_area: None,
             agent_area: None,
@@ -335,6 +356,11 @@ impl App {
             previews: Vec::new(),
             pictures: Default::default(),
             subagents: Vec::new(),
+            changes_stale: false,
+            turn_to_sum: None,
+            agent_drafts: HashMap::new(),
+            agent_scrolls: HashMap::new(),
+            view_hits: Vec::new(),
             cleared_agents: Default::default(),
             tasks: Vec::new(),
             mcp: Vec::new(),
@@ -416,6 +442,11 @@ impl App {
         self.agent_max_scroll = 0;
         self.mcp_max_scroll = 0;
         self.subagents.clear();
+        self.changes_stale = true;
+        self.turn_to_sum = None;
+        self.agent_drafts.clear();
+        self.agent_scrolls.clear();
+        self.view_hits.clear();
         self.cleared_agents.clear();
         self.tasks.clear();
         self.goal = None;

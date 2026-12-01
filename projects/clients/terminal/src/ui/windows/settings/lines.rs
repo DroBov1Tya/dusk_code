@@ -267,6 +267,14 @@ pub(super) fn note(text: &str) -> Row {
 /// `left` with `end` pushed to the right edge of `width`.
 pub(super) fn right(left: Vec<Span<'static>>, end: Span<'static>, width: usize) -> Line<'static> {
     let used: usize = left.iter().map(|span| span.content.width()).sum();
+    // The name is what the row is chosen by: in a narrow panel what stands at its right
+    // is cut, and goes when not three columns of it are left.
+    let room = width.saturating_sub(used + 1);
+    let end = match end.content.width() <= room {
+        true => end,
+        false if room < 3 => Span::raw(""),
+        false => Span::styled(wrap::clip(end.content.trim_end(), room), end.style),
+    };
     let gap = width.saturating_sub(used + end.content.width());
     let mut spans = left;
     spans.push(Span::raw(" ".repeat(gap)));
