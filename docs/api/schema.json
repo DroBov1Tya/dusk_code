@@ -10219,6 +10219,11 @@
           "description": "The core is still looking for a model over the network.",
           "type": "boolean"
         },
+        "edit_diffs": {
+          "default": false,
+          "description": "Whether the graphical clients draw what each edit changed under its step\n(`appearance.edit_diffs`); the terminal client always does.",
+          "type": "boolean"
+        },
         "effort": {
           "anyOf": [
             {

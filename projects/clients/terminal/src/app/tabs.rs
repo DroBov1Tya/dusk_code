@@ -440,6 +440,7 @@ pub(crate) mod tests {
             approvals: ApprovalPolicy::Ask,
             idle_screen_minutes: 0,
             theme: String::new(),
+            edit_diffs: false,
             auto_compact_at: None,
             notifications: false,
             sound_notifications: false,

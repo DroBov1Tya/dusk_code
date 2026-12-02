@@ -3,7 +3,7 @@
 use crate::{
     api,
     state::state,
-    ui::{Icon, IconName, Section, run},
+    ui::{Icon, IconName, Section, Switch, run},
 };
 use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
@@ -11,7 +11,7 @@ use dusk_protocol::{
 };
 use leptos::prelude::*;
 
-use super::number_row;
+use super::{Setting, marks::Marks, number_row};
 
 #[component]
 pub fn Appearance() -> impl IntoView {
@@ -22,6 +22,8 @@ pub fn Appearance() -> impl IntoView {
         app.status
             .with(|s| s.as_ref().map(|s| s.idle_screen_minutes))
     });
+    let diffs = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.edit_diffs)));
+    let marks = use_context::<Marks>();
     view! {
         <p class="muted">"Every client wears the theme chosen here."</p>
         <Section title="Theme">
@@ -51,6 +53,19 @@ pub fn Appearance() -> impl IntoView {
         </Section>
         {move || idle.get().map(|idle| {
             number_row(SettingRow::IdleMinutes, idle as usize, (0, MAX_IDLE_SCREEN_MINUTES as usize), |n| SettingsRequest::IdleScreenMinutes(n as u32), || ())
+        })}
+        // In the core's config, so the desktop client follows the same switch.
+        {move || diffs.get().map(|on| view! {
+            <Setting row=SettingRow::EditDiffs>
+                <Switch on change=move |on: bool| {
+                    let value = if on { "true" } else { "false" };
+                    run(api::config("appearance.edit_diffs", value), move |_| {
+                        if let Some(marks) = marks {
+                            marks.reload.run(());
+                        }
+                    });
+                } />
+            </Setting>
         })}
     }
 }
