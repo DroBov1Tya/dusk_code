@@ -606,7 +606,9 @@ impl App {
                             return Action::OpenAgent(member.thread_id.clone());
                         }
                     }
-                    (KeyCode::Char('y'), Some(_)) if stopping => return Action::StopTeam,
+                    (KeyCode::Char('y'), Some(_)) if stopping => {
+                        return Action::StopTeam { turn: false };
+                    }
                     (KeyCode::Char('y'), _) if retrying && !failed.is_empty() => {
                         return Action::RetryTasks(failed);
                     }
@@ -802,7 +804,7 @@ mod tests {
         assert!(matches!(esc(&mut app), Action::None), "and asks anew");
         assert!(matches!(
             app.key(KeyEvent::from(KeyCode::Char('y'))),
-            Action::Cancel
+            Action::StopTeam { turn: true }
         ));
         // Asked in one chat, a `y` in another stops nothing.
         let mut app = chat(TeamStatus::Running);
@@ -814,6 +816,35 @@ mod tests {
         ));
         let mut ended = chat(TeamStatus::Ended(TeamEnd::Done));
         assert!(matches!(esc(&mut ended), Action::Cancel));
+    }
+
+    /// With the lead idle and its members at work, Esc asks about the team whatever the
+    /// agents' cards say, and `y` stops the team without a turn of the chat to stop.
+    #[test]
+    fn esc_asks_about_a_team_at_work_while_the_lead_is_idle() {
+        let mut app = app();
+        app.thread_id = Some("lead".into());
+        app.team = Some(team(TeamStatus::Running));
+        assert!(!app.is_busy() && !app.agents_at_work());
+        assert!(matches!(
+            app.key(KeyEvent::from(KeyCode::Esc)),
+            Action::None
+        ));
+        assert_eq!(
+            app.flash.as_deref(),
+            Some("Stop the team? y/n: 2 members at work (m1, m2)")
+        );
+        assert!(matches!(
+            app.key(KeyEvent::from(KeyCode::Char('y'))),
+            Action::StopTeam { turn: false }
+        ));
+        // Nothing at work in a running team, and nothing else: Esc stops nothing.
+        let mut idle = team(TeamStatus::Running);
+        for member in &mut idle.members {
+            member.status = TaskStatus::Done;
+        }
+        app.team = Some(idle);
+        assert!(!app.team_at_work());
     }
 
     /// `s` asks before a team stops: only `y` stops it, and any other key, a second
@@ -836,7 +867,7 @@ mod tests {
         press(&mut app, KeyCode::Char('s'));
         assert!(matches!(
             press(&mut app, KeyCode::Char('y')),
-            Action::StopTeam
+            Action::StopTeam { turn: false }
         ));
         // An ended team has nothing to stop: `s` closes the panel as any key does.
         let mut ended = overview(TeamStatus::Ended(TeamEnd::Steps));
@@ -1043,6 +1074,7 @@ mod team_tests {
                 },
                 session: None,
                 steps: Vec::new(),
+                diff: None,
             })),
         });
         assert_eq!(app.clear_agents().len(), 1);

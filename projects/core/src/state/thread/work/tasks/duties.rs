@@ -165,6 +165,7 @@ impl State {
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
             "UPDATE tasks SET skipped = 1, note = ?, updated_at = ?,
+                 merge = CASE merge WHEN 'waiting' THEN NULL ELSE merge END, queue_step = NULL,
                  owner_thread_id = CASE status WHEN 'blocked' THEN NULL ELSE owner_thread_id END,
                  waits_on = CASE status WHEN 'blocked' THEN NULL ELSE waits_on END
              WHERE task_id = ? AND thread_id = ? AND status IN ('failed', 'blocked')

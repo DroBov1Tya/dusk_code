@@ -137,8 +137,7 @@ fn ordinary_text_is_left_alone() {
 
 #[test]
 fn several_keys_are_found_apart_and_text_outside_them_stays() {
-    let text =
-        "é first s\x6b-Ab3dEf6hIj9kLm2nOp5qRs8tUv, then g\x68p_aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV3wX4.";
+    let text = "é first s\x6b-Ab3dEf6hIj9kLm2nOp5qRs8tUv, then g\x68p_aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV3wX4.";
     let shown = show_keys(text, false, |index| index == 1);
     assert_eq!(
         shown.text,

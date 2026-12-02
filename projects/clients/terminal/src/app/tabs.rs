@@ -115,6 +115,9 @@ per_thread! {
     pulls: Vec<dusk_protocol::project::ThreadPull>,
     turn_started_at: Option<i64>,
     chat_dir: Option<std::path::PathBuf>,
+    branch: Option<dusk_protocol::project::ThreadBranch>,
+    git: Option<dusk_protocol::project::GitSummary>,
+    team: Option<dusk_protocol::thread::Team>,
     last_turn_duration_ms: Option<i64>,
     turn_spend: Option<dusk_protocol::thread::TurnSpend>,
     last_turn_spend: Option<dusk_protocol::thread::TurnSpend>,
@@ -140,6 +143,24 @@ impl Tab {
     pub fn asks(&self) -> bool {
         !self.approvals.is_empty() || self.poll.is_some()
     }
+
+    /// See `App::holds_the_screen`.
+    fn holds_the_screen(&self) -> bool {
+        self.working()
+            || holds(
+                self.team.as_ref(),
+                &self.jobs,
+                self.asks() || !self.questions.is_empty(),
+            )
+    }
+}
+
+/// A chat's team runs or asks about its branch, a job of it runs, or it asks the user.
+fn holds(team: Option<&dusk_protocol::thread::Team>, jobs: &[JobInfo], asks: bool) -> bool {
+    use dusk_protocol::thread::TeamStatus;
+    asks || team.is_some_and(|team| team.status == TeamStatus::Running)
+        || super::work::delivery_asked(team)
+        || jobs.iter().any(|job| job.running)
 }
 
 impl App {
@@ -151,6 +172,16 @@ impl App {
     /// Any tab not on screen is at work, closed ones too.
     pub fn tabs_working(&self) -> bool {
         self.tabs.iter().any(Tab::working)
+    }
+
+    /// Something of a chat of the session goes on or waits for the user, the shown one
+    /// or another tab's: a turn, its agents, a team, a job, a question, an approval or
+    /// the team's delivery. The idle screen must not cover it.
+    pub fn holds_the_screen(&self) -> bool {
+        let asks = !self.approvals.is_empty() || self.poll.is_some() || !self.questions.is_empty();
+        self.working()
+            || holds(self.team.as_ref(), &self.jobs, asks)
+            || self.tabs.iter().any(Tab::holds_the_screen)
     }
 
     /// The tabs on the strip, in order, by index into `tabs`.
@@ -366,7 +397,11 @@ impl App {
         self.tabs[index].closed = false;
         self.closing = None;
         self.jobs_stale = true;
-        self.forget_overview();
+        // Its folder, git line and team came with it; git and the plan are read again
+        // for it at once.
+        self.git_stale = true;
+        self.plan = None;
+        self.overview_stale = true;
         // What the last frame drew belongs to the thread shown before.
         self.layout = None;
         self.tail_text.clear();
@@ -405,6 +440,7 @@ pub(crate) mod tests {
             approvals: ApprovalPolicy::Ask,
             idle_screen_minutes: 0,
             theme: String::new(),
+            edit_diffs: false,
             auto_compact_at: None,
             notifications: false,
             sound_notifications: false,
@@ -487,6 +523,75 @@ pub(crate) mod tests {
         assert_eq!(app.forget_closed(), ["a"]);
         assert_eq!(app.tab_of("a"), None);
         assert_eq!(app.thread_id.as_deref(), Some("b"));
+    }
+
+    /// The status line's folder and git line go with their tab at once, and git is read
+    /// again for the tab shown; another tab's team stays its own.
+    #[test]
+    fn the_git_line_and_team_go_with_their_tab() {
+        use dusk_protocol::project::GitSummary;
+        let summary = |repository: &str| GitSummary {
+            repository: repository.into(),
+            branch: Some("main".into()),
+            commits: 5,
+            changed: 0,
+            ahead_behind: None,
+        };
+        let mut app = app();
+        app.thread_id = Some("a".into());
+        app.git = Some(summary("r1"));
+        app.team = Some(running_team("a"));
+        app.new_tab();
+        assert!(app.git.is_none() && app.team.is_none());
+        app.git = Some(summary("p1"));
+        app.git_stale = false;
+        app.go_tab(0);
+        assert_eq!(
+            app.git.as_ref().map(|git| git.repository.as_str()),
+            Some("r1")
+        );
+        assert!(app.git_stale, "git is read again for the tab shown");
+        assert_eq!(
+            app.team.as_ref().map(|team| team.thread_id.as_str()),
+            Some("a")
+        );
+    }
+
+    fn running_team(lead: &str) -> dusk_protocol::thread::Team {
+        use dusk_protocol::thread::{Team, TeamStatus, TeamUsed};
+        Team {
+            thread_id: lead.into(),
+            status: TeamStatus::Running,
+            at_once: 1,
+            used: TeamUsed::default(),
+            members: Vec::new(),
+            started_at: None,
+            ended_at: None,
+            winding_since: None,
+            branch: None,
+            goal: String::new(),
+        }
+    }
+
+    /// The idle screen waits while any chat's team runs or a chat asks the user, the
+    /// shown one or one in the background.
+    #[test]
+    fn a_team_or_a_question_anywhere_holds_the_screen() {
+        let mut app = app();
+        app.thread_id = Some("a".into());
+        assert!(!app.holds_the_screen());
+        app.team = Some(running_team("a"));
+        app.new_tab();
+        assert!(app.holds_the_screen(), "a team runs in the other tab");
+        app.go_tab(0);
+        app.team = None;
+        assert!(!app.holds_the_screen());
+        app.questions.ask(dusk_protocol::tools::Question {
+            question: "Which?".into(),
+            options: vec!["a".into(), "b".into()],
+            multiple: false,
+        });
+        assert!(app.holds_the_screen(), "a question waits");
     }
 
     /// Five tabs fit; a sixth is refused with the reason, from the key and the `+` alike.

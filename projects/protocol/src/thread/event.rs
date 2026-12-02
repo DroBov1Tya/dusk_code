@@ -41,6 +41,9 @@ pub enum ThreadEvent {
     /// its chat to working. Unlike a replayed `TurnStarted` it opens no fold boundary:
     /// what the client read from history belongs to the same turn.
     TurnRunning(Turn),
+    /// A turn the app left at work when it closed goes on by itself after the restart,
+    /// as it was found soon enough (`limits.resume_within_seconds`) and nothing asks first.
+    Resumed,
     /// The running turn waits, as `turn.waiting` says, for the user or for the provider;
     /// it is still the running turn. The next `TurnRunning` of it ends the wait.
     TurnWaiting(Turn),
@@ -359,6 +362,7 @@ mod tests {
                 },
                 session: Some("cargo".into()),
                 steps: Vec::new(),
+                diff: None,
             })),
         };
         let text = serde_json::to_string(&event).unwrap();

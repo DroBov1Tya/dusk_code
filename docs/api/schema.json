@@ -585,6 +585,13 @@
     "ApprovalRequest": {
       "description": "A request as the client sees it; `id` is what its answer names.",
       "properties": {
+        "diff": {
+          "description": "For a write of a file: the change as a unified diff without file headers, made\nbefore anything is written. A yes applies exactly this. `None` for every other\nrequest, and for a file whose text is not kept.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "format": "uint64",
           "minimum": 0,
@@ -10899,6 +10906,11 @@
           "description": "The core is still looking for a model over the network.",
           "type": "boolean"
         },
+        "edit_diffs": {
+          "default": false,
+          "description": "Whether the graphical clients draw what each edit changed under its step\n(`appearance.edit_diffs`); the terminal client always does.",
+          "type": "boolean"
+        },
         "effort": {
           "anyOf": [
             {
@@ -12701,6 +12713,11 @@
             "TurnRunning"
           ],
           "type": "object"
+        },
+        {
+          "const": "Resumed",
+          "description": "A turn the app left at work when it closed goes on by itself after the restart,\nas it was found soon enough (`limits.resume_within_seconds`) and nothing asks first.",
+          "type": "string"
         },
         {
           "additionalProperties": false,

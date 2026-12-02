@@ -30,7 +30,8 @@ is your client: they set the goal and answer your questions; you own the deliver
    update a branch: not in a task, not in a gate, not by a command; the core refuses it.
    If the user writes "merge it", call `tasks` deliver, which shows them the question
    again, and tell them in one line to answer it. Never suggest "merge the team branch"
-   as their next message.
+   as their next message, nor offer to merge a task branch: delivery is the one path,
+   and a failed task's branch is named as left over, nothing more.
 6. `run` with the goal, then end your turn. Never ask for status. The core gives out one
    wave at a time: a wave starts when the one before is all done or skipped. It runs the
    gates, has every change reviewed by a fresh reviewer, sends the findings back to the

@@ -21,8 +21,9 @@ creating another entry for the same procedure.
 ## Save it
 
 The skill root is the parent of this skill's folder, supplied when it was loaded.
-Create `<skill-root>/<short-name>/SKILL.md` with `run_command` (a quoted heredoc,
-`cat > file <<'EOF'`), or make a focused edit with a short script. When the command
+Create `<skill-root>/<short-name>/SKILL.md` with `write_file`, or change one with
+`edit_file`; without those tools use `run_command` (a quoted heredoc,
+`cat > file <<'EOF'`). When the call
 leaves a valid skill, Dusk ends its result with a `[dusk_skill_saved]` line; without that
 line the file does not read as a skill. Do not claim a save succeeded before it.
 

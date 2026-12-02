@@ -75,6 +75,33 @@ impl Approvals {
         progress: Option<Progress>,
         policy: ApprovalPolicy,
     ) -> Result<()> {
+        self.ask_with(thread_id, request, None, progress, policy)
+            .await
+    }
+
+    /// `ask` for writing the file at `path`, outside the tools' folders, with the change
+    /// as the user is to see it before saying yes.
+    pub async fn ask_write(
+        &self,
+        thread_id: &str,
+        path: PathBuf,
+        diff: Option<String>,
+        progress: Option<Progress>,
+        policy: ApprovalPolicy,
+    ) -> Result<()> {
+        let request = Request::Path { path, write: true };
+        self.ask_with(thread_id, request, diff, progress, policy)
+            .await
+    }
+
+    async fn ask_with(
+        &self,
+        thread_id: &str,
+        request: Request,
+        diff: Option<String>,
+        progress: Option<Progress>,
+        policy: ApprovalPolicy,
+    ) -> Result<()> {
         // In sandbox mode a command needs no yes: the system confines it when it runs. Work
         // on an agent's own branch is bounded the same way, by the core: what reaches a
         // branch of the user's is asked with `ask_always`.
@@ -84,11 +111,19 @@ impl Approvals {
             return Ok(());
         }
         if policy == ApprovalPolicy::Arbiter {
-            return self.arbitrate(thread_id, request, progress).await;
+            return self.arbitrate(thread_id, request, diff, progress).await;
         }
         let session = session_grant(&request);
-        self.prompt(thread_id, request, session, Vec::new(), progress)
-            .await
+        self.open(
+            thread_id,
+            request,
+            session,
+            Vec::new(),
+            diff,
+            progress,
+            false,
+        )
+        .await
     }
 
     /// Asks the owner whatever the mode and the session's grants say, offering no grant
@@ -101,7 +136,7 @@ impl Approvals {
         request: Request,
         progress: Option<Progress>,
     ) -> Result<()> {
-        self.open(thread_id, request, None, Vec::new(), progress, true)
+        self.open(thread_id, request, None, Vec::new(), None, progress, true)
             .await
     }
 
@@ -114,7 +149,7 @@ impl Approvals {
         request: Request,
         progress: Option<Progress>,
     ) -> Result<()> {
-        self.open(thread_id, request, None, Vec::new(), progress, false)
+        self.open(thread_id, request, None, Vec::new(), None, progress, false)
             .await
     }
 
@@ -168,7 +203,8 @@ impl Approvals {
         };
         if policy == ApprovalPolicy::Arbiter {
             for step in &open {
-                let judged = self.arbitrate(thread_id, step.request.clone(), progress.clone());
+                let judged =
+                    self.arbitrate(thread_id, step.request.clone(), None, progress.clone());
                 judged
                     .await
                     .with_context(|| format!("step {} of the batch", step.number))?;
@@ -237,16 +273,18 @@ impl Approvals {
         steps: Vec<ApprovalStep>,
         progress: Option<Progress>,
     ) -> Result<()> {
-        self.open(thread_id, request, session, steps, progress, false)
+        self.open(thread_id, request, session, steps, None, progress, false)
             .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn open(
         &self,
         thread_id: &str,
         request: Request,
         session: Option<String>,
         steps: Vec<ApprovalStep>,
+        diff: Option<String>,
         progress: Option<Progress>,
         owner_only: bool,
     ) -> Result<()> {
@@ -269,6 +307,7 @@ impl Approvals {
             request: request.clone(),
             session,
             steps,
+            diff,
         };
         let offered = asked.session.is_some();
         self.pending.lock().insert(
@@ -302,6 +341,7 @@ impl Approvals {
         &self,
         thread_id: &str,
         request: Request,
+        diff: Option<String>,
         progress: Option<Progress>,
     ) -> Result<()> {
         let what = request.what();
@@ -313,7 +353,15 @@ impl Approvals {
         let Ok(verdict) = verdict else {
             let session = session_grant(&request);
             return self
-                .prompt(thread_id, request, session, Vec::new(), progress)
+                .open(
+                    thread_id,
+                    request,
+                    session,
+                    Vec::new(),
+                    diff,
+                    progress,
+                    false,
+                )
                 .await;
         };
         if let Some(progress) = progress {

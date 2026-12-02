@@ -13,6 +13,8 @@ pub fn phrase(tool: &str, seed: &str) -> &'static str {
             "Opening a file",
         ],
         "search_files" => &["Searching the project", "Looking for it", "Searching files"],
+        "edit_file" => &["Editing a file", "Making the edit", "Changing the code"],
+        "write_file" => &["Writing a file", "Saving a file"],
         "plan_edit" => &["Editing files", "Writing the changes", "Making the edit"],
         "screenshot" => &[
             "Taking a screenshot",

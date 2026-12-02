@@ -1422,6 +1422,24 @@ fn act(
                     },
                     session: None,
                     steps: Vec::new(),
+                    diff: None,
+                }),
+                // A write outside the project, with the change a yes applies.
+                "approval-diff" => ThreadEvent::Approval(ApprovalRequest {
+                    id: 3,
+                    request: Request::Path {
+                        path: "/etc/nginx/sites-enabled/cache.conf".into(),
+                        write: true,
+                    },
+                    session: Some("/etc/nginx/sites-enabled".into()),
+                    steps: Vec::new(),
+                    diff: Some(
+                        "@@ -4,7 +4,8 @@\n server {\n     listen 443 ssl;\n     server_name \
+                         cache.example.org;\n-    proxy_cache_valid 200 10m;\n+    \
+                         proxy_cache_valid 200 60m;\n+    proxy_cache_use_stale updating;\n     \
+                         location / {\n         proxy_pass http://127.0.0.1:8080;\n     }\n"
+                            .into(),
+                    ),
                 }),
                 _ => ThreadEvent::Approval(ApprovalRequest {
                     id: 1,
@@ -1430,6 +1448,7 @@ fn act(
                     },
                     session: Some("cargo".into()),
                     steps: Vec::new(),
+                    diff: None,
                 }),
             };
             if let Some(chat) = ws.shown.clone().and_then(|id| ws.chats.get_mut(&id)) {

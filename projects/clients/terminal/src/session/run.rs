@@ -108,6 +108,7 @@ pub async fn run(
     let cwd = env::current_dir()?;
     let mut shown_title = String::new();
     let mut terminal_status = crate::host::terminal::TerminalStatus::new();
+    let title_turns = !crate::host::terminal::embedded();
     let mut known_model = status.model.clone();
     let mut known_chatgpt = status.chatgpt.clone();
     let mut update: Option<InstallingUpdate> = None;
@@ -243,8 +244,9 @@ pub async fn run(
         seen.mark(client, app.thread_id.as_deref()).await;
         let working = app.is_busy() || app.agents_at_work() || app.tabs_working();
         terminal_status.update(working);
-        // Work is activity too: the idle screen waits for both to stop.
-        if working || update.is_some() {
+        // Work is activity too, and so is what waits for the user: the idle screen waits
+        // for all of it to stop.
+        if working || app.holds_the_screen() || update.is_some() {
             idle_since = Instant::now();
         }
         app.refresh_paths();
@@ -258,7 +260,7 @@ pub async fn run(
             git_clock.reset_immediately();
         }
         terminal.draw(|frame| ui::draw(frame, &mut app))?;
-        let title = ui::tab_title(&app);
+        let title = ui::tab_title(&app, title_turns);
         if title != shown_title {
             crate::host::terminal::set_title(&title);
             shown_title = title;

@@ -34,9 +34,12 @@ pub const TITLE_SPINNER: [&str; 10] = [
 const TITLE_IDLE: &str = "\u{2733}";
 
 /// The terminal tab's title: a mark that turns while work goes on, then the thread.
-pub fn tab_title(app: &App) -> String {
+/// With `turning` off the mark stands still, so the title changes only with the state;
+/// an editor that shows it redraws its window on every change.
+pub fn tab_title(app: &App, turning: bool) -> String {
     let mark = if app.is_busy() || app.agents_at_work() || app.tabs_working() {
-        TITLE_SPINNER[(app.frame / 2) % TITLE_SPINNER.len()]
+        let frame = if turning { app.frame / 2 } else { 0 };
+        TITLE_SPINNER[frame % TITLE_SPINNER.len()]
     } else {
         TITLE_IDLE
     };

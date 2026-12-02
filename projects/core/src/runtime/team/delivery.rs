@@ -43,19 +43,104 @@ pub(super) struct Offer {
 /// The team of `lead` ended: asks the user to take its branch, with what it holds now.
 /// A branch that holds nothing goes.
 pub(super) async fn offer(launcher: &Launcher, lead: &str) -> Offer {
-    let row = match integration::current(launcher, lead).await {
-        Ok(Some(row)) => row,
-        Ok(None) => return Offer::default(),
-        Err(error) => {
-            warn!("team of thread {lead}: cannot offer its branch: {error:#}");
-            return Offer::default();
-        }
+    let offer = match integration::current(launcher, lead).await {
+        Ok(Some(row)) => ask(launcher, lead, row).await,
+        Ok(None) => Ok(Offer::default()),
+        Err(error) => Err(error),
     };
-    match ask(launcher, lead, row).await {
-        Ok(offer) => offer,
-        Err(error) => {
-            warn!("team of thread {lead}: cannot offer its branch: {error:#}");
-            Offer::default()
+    // The queue still lands a task: what it works on stays until it asks again.
+    if !queue::busy(launcher, lead) {
+        sweep(launcher, lead).await;
+    }
+    offer.unwrap_or_else(|error| {
+        warn!("team of thread {lead}: cannot offer its branch: {error:#}");
+        Offer::default()
+    })
+}
+
+/// What the ended team of `lead` leaves that holds nothing of its own goes: a branch
+/// named for the team other than the one recorded (a step after the end made it again),
+/// and the branches of its tasks that have no worktree, each only when the user's
+/// branch has every commit of it. A worktree goes only when clean, a branch only by
+/// `branch --delete`, never forced. Whatever stays is a warning.
+async fn sweep(launcher: &Launcher, lead: &str) {
+    let swept = async {
+        let team = dispatch::folder(launcher, lead).await?;
+        let Some(into) = git::repository(&team).await.and_then(|repo| repo.branch) else {
+            return anyhow::Ok(());
+        };
+        let recorded = launcher
+            .state
+            .team_run(lead)
+            .await?
+            .and_then(|run| run.branch)
+            .map(|row| row.name);
+        let prefix = launcher
+            .config
+            .current()
+            .version_control()
+            .branch_prefix
+            .clone();
+        let known = git::names(&team).await?;
+        let mut names: Vec<String> = known
+            .iter()
+            .filter(|name| integration::named_for(&prefix, lead, name))
+            .filter(|name| recorded.as_deref() != Some(name.as_str()))
+            .cloned()
+            .collect();
+        let plan = launcher.state.plan(lead).await?;
+        names.extend(
+            plan.iter()
+                .filter(|task| task.worktree.is_none())
+                .filter_map(|task| task.branch.clone())
+                .filter(|name| known.contains(name) && recorded.as_ref() != Some(name)),
+        );
+        let trees = git::info(&folder(&team)).await?.worktrees;
+        for name in names {
+            let gone = async {
+                let (ahead, _) = git::apart(&team, &into, &name).await?;
+                if ahead > 0 {
+                    return Ok(false);
+                }
+                if let Some(tree) = trees
+                    .iter()
+                    .find(|tree| tree.branch.as_ref() == Some(&name))
+                {
+                    git::remove_worktree(&folder(&team), &tree.path).await?;
+                }
+                git::remove_merged(&team, &name).await
+            };
+            match gone.await {
+                Ok(_) => {}
+                Err(error) => warn!("team of thread {lead}: {name} stays: {error:#}"),
+            }
+        }
+        Ok(())
+    };
+    if let Err(error) = swept.await {
+        warn!("team of thread {lead}: cannot clear what it left: {error:#}");
+    }
+}
+
+/// The user kept the team branch: the task branches it has every commit of go, deleted
+/// where it is checked out, as `branch --delete` takes a branch merged into HEAD there.
+async fn drop_landed(launcher: &Launcher, lead: &str, row: &TeamBranchRow) {
+    let Some(dir) = row.dir.as_deref().map(Path::new).filter(|dir| dir.is_dir()) else {
+        return;
+    };
+    let plan = launcher.state.plan(lead).await.unwrap_or_default();
+    for branch in plan
+        .iter()
+        .filter(|task| task.worktree.is_none())
+        .filter_map(|task| task.branch.as_deref())
+    {
+        let gone = async {
+            let (ahead, _) = git::apart(dir, &row.name, branch).await?;
+            anyhow::ensure!(ahead == 0, "it has {ahead} commits {} lacks", row.name);
+            git::remove_merged(dir, branch).await
+        };
+        if let Err(error) = gone.await {
+            info!("team of thread {lead}: {branch} stays: {error:#}");
         }
     }
 }
@@ -240,6 +325,7 @@ impl Launcher {
         let (state, note) = match approve {
             true => deliver(self, lead, &team, &row).await?,
             false => {
+                drop_landed(self, lead, &row).await;
                 let removed = integration::remove_worktree(self, lead, &team, &row).await;
                 let note = match removed {
                     Ok(()) => format!("Kept as {}; nothing was merged.", row.name),
@@ -252,6 +338,7 @@ impl Launcher {
             }
         };
         info!("team of thread {lead}: {note}");
+        sweep(self, lead).await;
         if !self.state.answer_delivery(lead, state, &note).await? {
             bail!("the team asks nothing about its branch now");
         }

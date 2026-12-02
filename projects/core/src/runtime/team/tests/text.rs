@@ -177,6 +177,24 @@ fn a_hostile_answer_cannot_forge_or_flood_a_line() {
     assert_eq!(quoted("a\nb\u{0}c.", 10), "a b c");
 }
 
+/// A task its gate failed on every hand-in of one member counts each run: one member,
+/// two reworks, three runs; one run is one attempt.
+#[test]
+fn a_failed_line_counts_every_try_with_the_right_word() {
+    let mut gated = task("gate failed, exit 1");
+    gated.attempts = 1;
+    gated.reworks = 2;
+    assert!(
+        failed_line("", &gated, "")
+            .ends_with(" after 3 attempts. Reopen it, edit it, skip it, or stop.")
+    );
+    gated.reworks = 0;
+    assert!(
+        failed_line("", &gated, "")
+            .ends_with(" after 1 attempt. Reopen it, edit it, skip it, or stop.")
+    );
+}
+
 #[test]
 fn the_lines_read_as_the_design_writes_them() {
     let review = review_line(

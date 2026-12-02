@@ -522,11 +522,13 @@ async fn a_no_keeps_every_branch_and_a_yes_never_deletes_unmerged_work() {
     rig.launcher().team_deliver(&rig.lead, false).await.unwrap();
     let kept = delivery(&rig).await.unwrap();
     assert_eq!(kept.state, DeliveryState::Kept);
+    // The kept team branch holds the task's work: its branch, all merged there, goes.
     let names = branches(&rig);
     assert!(
-        names.contains(&trunk) && names.contains(&task_branch),
+        names.contains(&trunk) && !names.contains(&task_branch),
         "{names:?}"
     );
+    let first = trunk.clone();
     assert_eq!(
         std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
         "base\n"
@@ -559,13 +561,44 @@ async fn a_no_keeps_every_branch_and_a_yes_never_deletes_unmerged_work() {
     let names = branches(&rig);
     assert!(names.contains(&late), "unmerged work stays: {names:?}");
     assert!(!names.contains(&trunk), "{names:?}");
-    // The first team's kept branches are the user's.
-    assert!(names.contains(&task_branch), "{names:?}");
+    // The first team's kept branch is the user's.
+    assert!(names.contains(&first), "{names:?}");
     assert_eq!(
         std::fs::read_to_string(rig.folder.join("src/b.rs")).unwrap(),
         "b\n"
     );
     assert!(!rig.folder.join("src/late.rs").exists());
+}
+
+/// What a team leaves that holds nothing of its own goes once the user answers: a team
+/// branch made again after its end, with its clean worktree. The kept branch stays.
+#[tokio::test]
+async fn an_empty_branch_left_by_the_team_goes_with_its_clean_worktree() {
+    let rig = Rig::new("team_queue_sweep", writer).await;
+    repository(&rig);
+    full_access(&rig).await;
+    let ids = rig.plan(&[isolated("append a")]).await;
+    rig.run().await;
+    let trunk = until_offered(&rig, &ids).await;
+    let stray = format!("{trunk}-2");
+    let dir = rig.folder.parent().unwrap().join("stray");
+    git(
+        &rig.folder,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            &stray,
+            dir.to_str().unwrap(),
+            "main",
+        ],
+    );
+    rig.launcher().team_deliver(&rig.lead, false).await.unwrap();
+    let names = branches(&rig);
+    assert!(!names.contains(&stray), "{names:?}");
+    assert!(!dir.exists(), "its worktree went with it");
+    assert!(names.contains(&trunk), "the kept branch stays: {names:?}");
 }
 
 #[tokio::test]

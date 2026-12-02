@@ -2,11 +2,14 @@
 
 use super::InputView;
 use crate::app::{App, ApprovalHit, Asked, keys_hidden};
-use crate::ui::thread::{
-    theme::{ACCENT, DUSK, NEGATIVE, TEXT, bold, dim, fg},
-    wrap,
+use crate::ui::{
+    text::diff,
+    thread::{
+        theme::{ACCENT, DUSK, NEGATIVE, TEXT, bold, dim, fg},
+        wrap,
+    },
 };
-use dusk_protocol::tools::Decision;
+use dusk_protocol::tools::{Decision, Request};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -46,7 +49,10 @@ pub(super) fn fitting(wordings: &[&str], width: usize) -> String {
 /// the same in a small split as in a window.
 struct Asking {
     title: Vec<String>,
-    steps: Vec<String>,
+    /// The rows under the title: a batch's steps, or the diff of a proposed write.
+    steps: Vec<Line<'static>>,
+    /// The rows are a diff: read a page at a time, and a yes does not wait for them.
+    diff: bool,
     /// Each choice's rows, the first with room for the pointer.
     choices: Vec<Vec<String>>,
 }
@@ -67,9 +73,18 @@ impl Asking {
                 *last = wrap::clip(&format!("{last}{}", "\u{2026}".repeat(2)), room);
             }
         }
+        let proposed = proposed_lines(asked, width);
+        let steps = match &proposed {
+            Some(lines) => lines.clone(),
+            None => step_lines(asked, width, hide)
+                .into_iter()
+                .map(Line::from)
+                .collect(),
+        };
         Self {
             title,
-            steps: step_lines(asked, width, hide),
+            steps,
+            diff: proposed.is_some(),
             choices: asked
                 .choices()
                 .iter()
@@ -127,6 +142,17 @@ fn step_lines(asked: &Asked, width: usize, hide: bool) -> Vec<String> {
         })
         .map(|row| format!("{STEP_INDENT}{row}"))
         .collect()
+}
+
+/// The diff of a write the request proposes, drawn as a step's diff is: the file, its
+/// counts and the hunks. `None` for a request that carries none.
+fn proposed_lines(asked: &Asked, width: usize) -> Option<Vec<Line<'static>>> {
+    let text = asked.request.diff.as_deref()?;
+    let Request::Path { path, .. } = &asked.request.request else {
+        return None;
+    };
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    Some(diff::proposed(&name.to_string_lossy(), text, width))
 }
 
 pub(super) const SEND: &str = " send ";
@@ -217,16 +243,17 @@ impl InputView<'_> {
             .step_scroll
             .min(asking.steps.len().saturating_sub(page));
         let shown = asking.steps.iter().skip(first).take(page);
-        lines.extend(shown.map(|row| Line::from(Span::raw(row.clone()))));
+        lines.extend(shown.cloned());
         if pager {
             let last = (first + page).min(asking.steps.len());
             let rows = format!("rows {}-{last} of {}", first + 1, asking.steps.len());
+            // A batch's yes pages on until every step was shown; a diff's answers.
+            let first_wording = match asking.diff {
+                true => format!("{rows}  pgup/pgdn reads the rest"),
+                false => format!("{rows}  pgup/pgdn  a yes shows the rest first"),
+            };
             let said = fitting(
-                &[
-                    &format!("{rows}  pgup/pgdn  a yes shows the rest first"),
-                    &format!("{rows}  pgup/pgdn"),
-                    &rows,
-                ],
+                &[&first_wording, &format!("{rows}  pgup/pgdn"), &rows],
                 width.saturating_sub(3),
             );
             lines.push(Line::from(Span::styled(format!("   {said}"), dim())));

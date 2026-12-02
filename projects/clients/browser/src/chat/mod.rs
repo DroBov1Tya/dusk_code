@@ -5,6 +5,7 @@ mod blocks;
 mod composer;
 mod controls;
 mod delivery;
+mod file_diff;
 mod goal;
 pub mod keys;
 mod markdown;
@@ -57,7 +58,21 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
         }
     };
     if let Some(id) = id.clone() {
-        skill_change::load(id, chat);
+        skill_change::load(id.clone(), chat);
+        // The diffs under the steps are read only while the switch in Appearance draws
+        // them: once it is on, and again when a step that may have changed a file ended.
+        let diffs = file_diff::shown();
+        Effect::new(move |was_on: Option<bool>| {
+            let on = diffs.get();
+            let stale = chat.with(|c| c.changes_stale);
+            if on && (stale || was_on != Some(true)) {
+                if stale {
+                    chat.update(|c| c.changes_stale = false);
+                }
+                file_diff::load(id.clone(), chat);
+            }
+            on
+        });
     }
     let project_name = move || {
         app.project

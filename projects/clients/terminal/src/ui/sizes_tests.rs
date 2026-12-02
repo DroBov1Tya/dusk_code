@@ -883,6 +883,51 @@ fn an_approval_is_read_and_answered_in_the_smallest_split() {
     }
 }
 
+/// A write outside the project asks with the change it would make: the file, its
+/// counts and the changed lines are read above the choices, in a small split too.
+#[test]
+fn an_approval_of_a_write_shows_the_proposed_diff() {
+    use dusk_protocol::tools::{ApprovalRequest, Request};
+    let request = ApprovalRequest {
+        id: 7,
+        request: Request::Path {
+            path: "/srv/site/nginx.conf".into(),
+            write: true,
+        },
+        session: Some("/srv/site".into()),
+        steps: Vec::new(),
+        diff: Some("@@ -1,3 +1,3 @@\n server {\n-    listen 80;\n+    listen 8080;\n }\n".into()),
+    };
+    for (width, height) in [(30, 12), (50, 15), (120, 30)] {
+        let mut app = chat();
+        app.ask_approval(request.clone(), None);
+        let screen = text(&mut app, width, height);
+        for said in [
+            "nginx.conf",
+            "- ",
+            "listen 80;",
+            "+ ",
+            "listen 8080;",
+            "allow once",
+        ] {
+            assert!(
+                screen.contains(said),
+                "{width}x{height} lacks {said:?}:\n{screen}"
+            );
+        }
+        assert!(!app.approval_hits.is_empty(), "{width}x{height}");
+    }
+    // Rows too few for the diff: its first row and the answer still show, and the
+    // rest is a page away.
+    let mut app = chat();
+    app.ask_approval(request, None);
+    let screen = text(&mut app, 40, 6);
+    assert!(
+        screen.contains("nginx.conf") && screen.contains("allow once"),
+        "{screen}"
+    );
+}
+
 /// A chat whose team ended and asks the user to merge its branch.
 fn delivering() -> App {
     use dusk_protocol::thread::{
@@ -1482,4 +1527,21 @@ fn shots() {
             std::fs::write(dir.join(file), format!("{frame}\n{body}{frame}\n")).expect("shot");
         }
     }
+}
+
+/// Inside an editor the title is written again only when the chat's state changes, not on
+/// every turn of the spinner.
+#[test]
+fn a_still_title_does_not_change_while_the_agent_works() {
+    let mut app = chat();
+    app.activity = Activity::Thinking;
+    let first = super::tab_title(&app, false);
+    let turning = super::tab_title(&app, true);
+    for _ in 0..4 {
+        app.tick();
+    }
+    assert_eq!(super::tab_title(&app, false), first);
+    assert_ne!(super::tab_title(&app, true), turning);
+    app.activity = Activity::Idle;
+    assert_ne!(super::tab_title(&app, false), first);
 }
