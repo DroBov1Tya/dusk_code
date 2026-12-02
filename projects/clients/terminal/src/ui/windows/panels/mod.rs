@@ -9,6 +9,9 @@ mod diff;
 mod files;
 mod folder_sheet;
 mod frame;
+mod graph;
+#[cfg(test)]
+mod graph_shots;
 mod help;
 mod jobs;
 mod models;

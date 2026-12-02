@@ -91,6 +91,12 @@ pub enum Response {
     PullSummaries(Vec<PullSummary>),
     Diff(Vec<FileDiff>),
     Files(Vec<FileEntry>),
+    /// The project graph as a whole.
+    Graph(Box<crate::project::GraphOverview>),
+    /// One file of the graph; none when the graph does not list it.
+    GraphFile(Option<Box<crate::project::GraphFile>>),
+    GraphTree(crate::project::GraphTree),
+    GraphFound(Vec<crate::project::GraphHit>),
     Changes(Vec<Change>),
     /// A thread's change ledger, newest first.
     FileChanges(Vec<FileChange>),

@@ -451,6 +451,11 @@
           "type": "string"
         },
         {
+          "const": "GraphView",
+          "description": "The client shows its view of the project graph.",
+          "type": "string"
+        },
+        {
           "additionalProperties": false,
           "properties": {
             "Settings": {
@@ -1924,6 +1929,27 @@
           },
           "required": [
             "Goal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Asks the agent to describe the project into its graph: every file not described\nyet, the stale ones for `update`, or one file or folder. Starts a turn. With\n`show` it starts nothing: the client opens its view of the graph.",
+          "properties": {
+            "Graph": {
+              "properties": {
+                "argument": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "Graph"
           ],
           "type": "object"
         },
@@ -3743,6 +3769,465 @@
           "type": "string"
         }
       ]
+    },
+    "GraphBranch": {
+      "description": "A row of a tree of callers or callees, in the order it is drawn: a row's children\nfollow it, one level deeper.",
+      "properties": {
+        "depth": {
+          "description": "0 for the node asked about.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "description": "The kind of the edge that led here; empty for the root.",
+          "type": "string"
+        },
+        "node": {
+          "description": "None for a file itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "None when the edge leads to a name in no recorded file; `node` is that name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seen": {
+          "description": "Shown higher up already: its own branches are not repeated (a cycle ends here).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "depth",
+        "kind",
+        "seen"
+      ],
+      "type": "object"
+    },
+    "GraphCommit": {
+      "description": "The commit a record was written against.",
+      "properties": {
+        "dirty": {
+          "description": "The file had changes that were not committed when the record was written.",
+          "type": "boolean"
+        },
+        "sha": {
+          "description": "The full hash; a client shows its first characters.",
+          "type": "string"
+        },
+        "time_ms": {
+          "description": "When it was committed, Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sha",
+        "time_ms",
+        "dirty"
+      ],
+      "type": "object"
+    },
+    "GraphEntry": {
+      "description": "A file of the graph in the list.",
+      "properties": {
+        "lines": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mark": {
+          "$ref": "#/$defs/GraphMark"
+        },
+        "nodes": {
+          "description": "Nodes recorded in it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Relative to the project, `/` between parts.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "lines",
+        "mark",
+        "nodes"
+      ],
+      "type": "object"
+    },
+    "GraphFile": {
+      "description": "One file with everything recorded about it: the focus of a client's view.",
+      "properties": {
+        "by_user": {
+          "description": "The user corrected the summary.",
+          "type": "boolean"
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GraphCommit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The commit its record was written against."
+        },
+        "lines": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mark": {
+          "$ref": "#/$defs/GraphMark"
+        },
+        "nodes": {
+          "description": "In line order.",
+          "items": {
+            "$ref": "#/$defs/GraphNode"
+          },
+          "type": "array"
+        },
+        "out": {
+          "description": "Edges from the file itself, not from one of its nodes.",
+          "items": {
+            "$ref": "#/$defs/GraphLink"
+          },
+          "type": "array"
+        },
+        "path": {
+          "type": "string"
+        },
+        "recorded_at": {
+          "description": "When the record was written, Unix milliseconds.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "used_by": {
+          "description": "Edges of other files into the file itself.",
+          "items": {
+            "$ref": "#/$defs/GraphLink"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "lines",
+        "summary",
+        "mark",
+        "by_user",
+        "nodes",
+        "out",
+        "used_by"
+      ],
+      "type": "object"
+    },
+    "GraphFix": {
+      "description": "What the user corrects in the graph. A correction is kept as the user's: an agent's\nlater record does not write over it while the file is unchanged.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The file's summary.",
+          "properties": {
+            "Summary": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Summary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The summary of the node `name`.",
+          "properties": {
+            "Node": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Node"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Removes the edge from `from` (the file itself for none) to `to`, as recorded.",
+          "properties": {
+            "RemoveEdge": {
+              "properties": {
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "RemoveEdge"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "GraphHit": {
+      "description": "A file or a node a search found.",
+      "properties": {
+        "kind": {
+          "description": "The node's kind; empty for a file.",
+          "type": "string"
+        },
+        "node": {
+          "description": "None for the file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "GraphLink": {
+      "description": "One end of an edge as the core resolved it. For an edge out it is where the edge\nleads; for an edge in, where it starts.",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "node": {
+          "description": "The node at the other end; none for the file itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file at the other end; none when the name is in no recorded file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stale": {
+          "description": "Written against an older version of its file.",
+          "type": "boolean"
+        },
+        "to": {
+          "description": "The target as it was recorded: a node's name, `path#name` or a path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "to",
+        "stale"
+      ],
+      "type": "object"
+    },
+    "GraphMark": {
+      "description": "Whether a file has a record, and whether it still describes the file.",
+      "oneOf": [
+        {
+          "enum": [
+            "Described",
+            "Missing"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "Stale",
+          "description": "Described, and the file changed since.",
+          "type": "string"
+        }
+      ]
+    },
+    "GraphNode": {
+      "properties": {
+        "by_user": {
+          "description": "The user corrected it.",
+          "type": "boolean"
+        },
+        "end_line": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "One of `NODE_KINDS`.",
+          "type": "string"
+        },
+        "line": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "out": {
+          "description": "Edges from this node.",
+          "items": {
+            "$ref": "#/$defs/GraphLink"
+          },
+          "type": "array"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tags": {
+          "description": "Of `TAGS`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "used_by": {
+          "description": "Edges into it, from this file or another.",
+          "items": {
+            "$ref": "#/$defs/GraphLink"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "summary",
+        "tags",
+        "stale",
+        "by_user",
+        "out",
+        "used_by"
+      ],
+      "type": "object"
+    },
+    "GraphOverview": {
+      "description": "The graph as a whole: what it was built from and how much of the project it covers.",
+      "properties": {
+        "commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GraphCommit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The commit of the newest record; none before anything was recorded, or outside a\nrepository."
+        },
+        "described": {
+          "description": "Of them, files with a record, stale ones counted too.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "Files the graph may describe, sorted by path.",
+          "items": {
+            "$ref": "#/$defs/GraphEntry"
+          },
+          "type": "array"
+        },
+        "stale": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "described",
+        "stale"
+      ],
+      "type": "object"
+    },
+    "GraphTree": {
+      "properties": {
+        "more": {
+          "description": "The tree was cut: deeper levels or more rows exist.",
+          "type": "boolean"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/GraphBranch"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rows",
+        "more"
+      ],
+      "type": "object"
     },
     "Hunk": {
       "properties": {
@@ -5982,6 +6467,148 @@
           "type": "object"
         },
         {
+          "additionalProperties": false,
+          "description": "The project graph as a whole: the commit it was built from and every file with\nits mark. The core measures the project's files first, within a short budget.",
+          "properties": {
+            "Graph": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Graph"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One file of the graph with its nodes and their edges, resolved; answers with\n`Response::GraphFile(None)` for a file the graph does not list.",
+          "properties": {
+            "GraphFile": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphFile"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What uses the node `node` of `path` (`callers`), or what it uses, level by\nlevel to `depth` (at most `project::graph::MAX_TREE_DEPTH`); the file itself for\nno node.",
+          "properties": {
+            "GraphTree": {
+              "properties": {
+                "callers": {
+                  "type": "boolean"
+                },
+                "depth": {
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "node": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "path",
+                "callers",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphTree"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Files and nodes whose path, name or summary holds `text`.",
+          "properties": {
+            "GraphFind": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphFind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A correction by the user to the record of `path`; answers with the file as it\nis now.",
+          "properties": {
+            "GraphFix": {
+              "properties": {
+                "fix": {
+                  "$ref": "#/$defs/GraphFix"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "path",
+                "fix"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphFix"
+          ],
+          "type": "object"
+        },
+        {
           "const": "Outputs",
           "description": "The files under the workspace and the pictures folder, newest first.",
           "type": "string"
@@ -8210,6 +8837,66 @@
           },
           "required": [
             "Files"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The project graph as a whole.",
+          "properties": {
+            "Graph": {
+              "$ref": "#/$defs/GraphOverview"
+            }
+          },
+          "required": [
+            "Graph"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One file of the graph; none when the graph does not list it.",
+          "properties": {
+            "GraphFile": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GraphFile"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "GraphFile"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "GraphTree": {
+              "$ref": "#/$defs/GraphTree"
+            }
+          },
+          "required": [
+            "GraphTree"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "GraphFound": {
+              "items": {
+                "$ref": "#/$defs/GraphHit"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "GraphFound"
           ],
           "type": "object"
         },

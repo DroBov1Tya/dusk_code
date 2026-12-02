@@ -136,6 +136,11 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
             if value.trim().is_empty() && attached.is_empty() {
                 return;
             }
+            // `/graph show` is the page's own: it opens the graph and starts no turn.
+            if attached.is_empty() && shows_graph(&value) {
+                text.set(String::new());
+                return open_graph(id.as_deref());
+            }
             text.set(String::new());
             pictures.set(Vec::new());
             // What the user says makes the suggestion stale.
@@ -360,6 +365,46 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
             </div>
             <super::controls::Context chat />
         </div>
+    }
+}
+
+/// Whether the text is `/graph show` (or `view`, `open`): the client's view, not a turn.
+fn shows_graph(text: &str) -> bool {
+    use dusk_protocol::{
+        client::{Command, parse},
+        project::GraphAsk,
+    };
+    matches!(
+        parse(text),
+        Some(Ok(Command::Graph { argument }))
+            if GraphAsk::parse(argument.as_deref()) == Ok(GraphAsk::Show)
+    )
+}
+
+/// Opens the graph of the chat's project, or of the project a new chat starts in.
+fn open_graph(chat: Option<&str>) {
+    let app = state();
+    let project = match chat {
+        Some(id) => {
+            let dir = app.threads.with_untracked(|threads| {
+                threads
+                    .iter()
+                    .find(|t| t.id == id)
+                    .and_then(|t| t.project.clone())
+            });
+            dir.and_then(|dir| {
+                app.projects.with_untracked(|projects| {
+                    (projects.iter())
+                        .find(|p| p.dir.display().to_string() == dir)
+                        .map(|p| p.id.clone())
+                })
+            })
+        }
+        None => app.project.get_untracked(),
+    };
+    match project {
+        Some(id) => crate::pages::graph::open(id),
+        None => app.tell("The graph is a project's: this chat is in none."),
     }
 }
 

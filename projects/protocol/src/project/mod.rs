@@ -32,6 +32,7 @@ mod diff;
 mod files;
 mod forge;
 mod git;
+pub mod graph;
 mod ledger;
 mod path;
 mod removal;
@@ -49,6 +50,10 @@ pub use forge::{
     PullStatus, PullSummary, RepositoryStatus, ThreadPull, pull_number, pull_numbers,
 };
 pub use git::{Change, ChangeKind, GitInfo, GitOutcome, GitSummary, ThreadBranch, Worktree};
+pub use graph::{
+    GraphAsk, GraphBranch, GraphCommit, GraphEntry, GraphFile, GraphFix, GraphHit, GraphLink,
+    GraphMark, GraphNode, GraphOverview, GraphTree, Reach,
+};
 pub use ledger::{EditKind, FileChange, MAX_FILE_CHANGES};
 pub use path::{PathCompletion, PathEntry};
 pub use removal::{KeptBranch, ProjectRemoval};

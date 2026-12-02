@@ -1,7 +1,10 @@
 //! Made-up chats for looking at the page without a core, in debug builds only:
 //! `?fake=team|team-ended|subagents|subagents-ended` opens a chat that set a team of
 //! seven to work on a plan of eight tasks, one in each status, or asked three subagents in
-//! one step, as the core tells it, running or ended. Nothing is sent anywhere.
+//! one step, as the core tells it, running or ended. `?fake=graph` opens a made-up
+//! project graph, `?fake=graph-empty` one with nothing described yet. Nothing is sent anywhere.
+
+pub mod graph;
 
 use crate::{
     chat::data::{ChatData, now_ms},
@@ -32,6 +35,10 @@ pub fn asked() -> Option<String> {
 
 /// Opens the made-up chat `fake` names.
 pub fn fill(app: AppState, fake: &str) {
+    if let Some(which) = fake.strip_prefix("graph") {
+        graph::fill(app, which == "-empty");
+        return quiet(app);
+    }
     let mut chat = ChatData::default();
     let ended = fake.ends_with("-ended");
     let (asked, answer) = match fake.starts_with("subagents") {
@@ -59,14 +66,19 @@ pub fn fill(app: AppState, fake: &str) {
     }
     app.chats
         .update(|chats| _ = chats.insert(CHAT.into(), RwSignal::new(chat)));
+    quiet(app);
+    app.view.set(View::Chat(Some(CHAT.into())));
+}
+
+/// Shows the page online with no core: every call fails, and its toast would only cover
+/// the page.
+fn quiet(app: AppState) {
     app.conn.set(Conn::Online);
-    // With no core every call fails; its toast would only cover the page.
     Effect::new(move |_| {
         if app.toast.with(Option::is_some) {
             app.toast.set(None);
         }
     });
-    app.view.set(View::Chat(Some(CHAT.into())));
 }
 
 fn user(content: &str, now: i64) -> Message {

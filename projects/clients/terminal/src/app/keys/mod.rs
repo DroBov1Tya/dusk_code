@@ -5,6 +5,7 @@ mod archive;
 mod files;
 mod folders;
 mod git;
+mod graph;
 mod input;
 mod panels;
 mod projects;

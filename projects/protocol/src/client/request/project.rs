@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use crate::client::{GitRequest, Secret};
-use crate::project::{FileStamp, ScheduleDraft};
+use crate::project::{FileStamp, GraphFix, ScheduleDraft};
 /// Projects, and the git state and files of one. Git and files are read only inside
 /// a saved project's folder.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -98,6 +98,39 @@ pub enum ProjectRequest {
     Files {
         id: String,
         path: String,
+    },
+    /// The project graph as a whole: the commit it was built from and every file with
+    /// its mark. The core measures the project's files first, within a short budget.
+    Graph {
+        id: String,
+    },
+    /// One file of the graph with its nodes and their edges, resolved; answers with
+    /// `Response::GraphFile(None)` for a file the graph does not list.
+    GraphFile {
+        id: String,
+        path: String,
+    },
+    /// What uses the node `node` of `path` (`callers`), or what it uses, level by
+    /// level to `depth` (at most `project::graph::MAX_TREE_DEPTH`); the file itself for
+    /// no node.
+    GraphTree {
+        id: String,
+        path: String,
+        node: Option<String>,
+        callers: bool,
+        depth: u8,
+    },
+    /// Files and nodes whose path, name or summary holds `text`.
+    GraphFind {
+        id: String,
+        text: String,
+    },
+    /// A correction by the user to the record of `path`; answers with the file as it
+    /// is now.
+    GraphFix {
+        id: String,
+        path: String,
+        fix: GraphFix,
     },
     /// The files under the workspace and the pictures folder, newest first.
     Outputs,

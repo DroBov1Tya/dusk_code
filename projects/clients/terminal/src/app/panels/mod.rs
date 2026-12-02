@@ -7,6 +7,7 @@ pub mod archive;
 mod contents;
 mod files;
 mod git;
+pub mod graph;
 mod panel;
 mod projects;
 pub mod providers;
@@ -22,6 +23,7 @@ pub use agents::{AgentWindow, SubagentView};
 pub use contents::ContentsView;
 pub use files::{FilesAction, FilesTab, FilesView, Viewer};
 pub use git::{GitAction, GitAsk, GitBar, GitLine, GitProject};
+pub use graph::{FileFocus, FileRow, GraphAction, GraphLevel, GraphRow, GraphView, UsersFocus};
 pub use panel::{
     AtOnceEdit, Connection, DiffView, JobsView, ModelList, ModelRow, OverviewView, Panel, PlansAsk,
     PluginRow, Preset, Preview, SecretEntry, SourceReader, ThreadList, step,

@@ -1,7 +1,7 @@
 //! Requests about projects, their git state and files.
 
 use super::Server;
-use crate::project;
+use crate::project::{self, graph::shown as graph};
 use anyhow::Result;
 use dusk_protocol::client::{ProjectRequest, Response};
 use std::path::PathBuf;
@@ -70,6 +70,35 @@ impl Server {
             ProjectRequest::PullSummaries => self.pull_summaries().await?,
             ProjectRequest::Files { id, path } => {
                 Response::Files(project::files(&project::find(state, &id).await?, &path).await?)
+            }
+            ProjectRequest::Graph { id } => {
+                let project = project::find(state, &id).await?;
+                Response::Graph(Box::new(graph::overview(state, &project).await?))
+            }
+            ProjectRequest::GraphFile { id, path } => {
+                let project = project::find(state, &id).await?;
+                Response::GraphFile(graph::file(state, &project, &path).await?.map(Box::new))
+            }
+            ProjectRequest::GraphTree {
+                id,
+                path,
+                node,
+                callers,
+                depth,
+            } => {
+                let project = project::find(state, &id).await?;
+                Response::GraphTree(
+                    graph::tree(state, &project, &path, node.as_deref(), callers, depth).await?,
+                )
+            }
+            ProjectRequest::GraphFind { id, text } => {
+                let project = project::find(state, &id).await?;
+                Response::GraphFound(graph::find(state, &project, &text).await?)
+            }
+            ProjectRequest::GraphFix { id, path, fix } => {
+                let project = project::find(state, &id).await?;
+                let file = graph::fix(state, &project, &path, fix).await?;
+                Response::GraphFile(Some(Box::new(file)))
             }
             ProjectRequest::Outputs => Response::Outputs(
                 project::outputs(self.output_roots(), self.runtime.paths().artifacts_dir()).await?,
