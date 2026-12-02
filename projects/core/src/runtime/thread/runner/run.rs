@@ -99,6 +99,7 @@ impl ThreadRunner {
             pictures_refused: Mutex::new(None),
             effort_refused: Mutex::new(None),
             judge_effort_refused: Mutex::new(None),
+            reported_tokens: Mutex::new(None),
             pace: Mutex::default(),
             repeats: Mutex::default(),
             asking: Mutex::new(Vec::new()),
