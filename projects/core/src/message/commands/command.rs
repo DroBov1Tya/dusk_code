@@ -29,6 +29,9 @@ pub async fn run_in_thread(command: Command, agent: &Agent, inbox: &mut Inbox) {
             ..
         } => undo::run(agent, sequence).await,
         Command::Undo { sequence: None, .. } => {}
+        Command::Graph { .. } => agent.emit(crate::runtime::ThreadEvent::Rejected {
+            reason: "this core does not describe projects yet".into(),
+        }),
         Command::Resume { .. }
         | Command::Migrate { .. }
         | Command::New
@@ -114,6 +117,7 @@ pub async fn answer(command: Command, runtime: &Runtime) -> Result<Answer> {
         Command::Compact { .. } => bail!("/compact runs in a thread"),
         Command::Fork { .. } => bail!("/fork runs in a thread"),
         Command::Goal { .. } => bail!("/goal runs in a thread"),
+        Command::Graph { .. } => bail!("this core does not show the project graph yet"),
         Command::Undo {
             thread_id,
             sequence: None,

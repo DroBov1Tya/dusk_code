@@ -71,6 +71,13 @@ impl Server {
             ProjectRequest::Files { id, path } => {
                 Response::Files(project::files(&project::find(state, &id).await?, &path).await?)
             }
+            ProjectRequest::Graph { .. }
+            | ProjectRequest::GraphFile { .. }
+            | ProjectRequest::GraphTree { .. }
+            | ProjectRequest::GraphFind { .. }
+            | ProjectRequest::GraphFix { .. } => {
+                anyhow::bail!("this core does not show the project graph yet")
+            }
             ProjectRequest::Outputs => Response::Outputs(
                 project::outputs(self.output_roots(), self.runtime.paths().artifacts_dir()).await?,
             ),

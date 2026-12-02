@@ -146,6 +146,9 @@ pub async fn answer(
                 app.flash = Some("temporary chat: kept in memory, gone when dusk closes".into());
             }
         }
+        Ok(Answer::GraphView) => {
+            app.flash = Some("the project graph has no panel here yet".into());
+        }
         // The update window stays and says the whole reason.
         Err(error) if matches!(app.panel, Some(Panel::Update { .. })) => {
             set_update_note(app, format!("cannot check for updates: {error:#}"));
