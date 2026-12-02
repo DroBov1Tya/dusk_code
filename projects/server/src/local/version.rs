@@ -49,10 +49,7 @@ pub fn decide(
                 open: lock.and_then(|l| desktop_bundle(&l.exe)),
             }
         } else {
-            Next::Fail(format!(
-                "duskcode {} is running; this is {}; update duskcode",
-                core.version, app_version
-            ))
+            Next::Fail(newer_core(app_version, app_protocol, core))
         };
     }
     match core.owner {
@@ -63,6 +60,18 @@ pub fn decide(
         }
         OwnerKind::Gui | OwnerKind::Tui | OwnerKind::Unknown => Next::AskOwner,
     }
+}
+
+/// What an app without a screen says when the running core is newer than it: the same
+/// words as a start that failed on a newer config or database.
+fn newer_core(app_version: &str, app_protocol: u32, core: &CoreInfo) -> String {
+    let detail = format!(
+        "the core speaks protocol {}, this app {app_protocol}",
+        core.protocol
+    );
+    let mut mismatch = dusk_core::app::Mismatch::core(&core.version, detail);
+    mismatch.this = format!("v{app_version}");
+    mismatch.message_for(dusk_protocol::release::App::Terminal, None)
 }
 
 /// Semver of the versions first, the protocol when they are equal or unreadable.

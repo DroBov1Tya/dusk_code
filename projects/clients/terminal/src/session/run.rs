@@ -46,7 +46,7 @@ pub const MAX_EVENTS_PER_FRAME: usize = 512;
 
 pub struct InstallingUpdate {
     pub tag: String,
-    pub result: Pin<Box<dyn Future<Output = Result<PathBuf>> + Send>>,
+    pub result: Pin<Box<dyn Future<Output = Result<dusk_protocol::release::Installed>> + Send>>,
 }
 
 pub async fn run(
@@ -275,7 +275,12 @@ pub async fn run(
                 if let Some(update) = update.take() {
                     let success = result.is_ok();
                     let note = match result {
-                        Ok(_) => format!("{} installed; start duskcode again to use it", update.tag),
+                        Ok(installed) => {
+                            let mut lines = installed.lines;
+                            lines.extend(installed.left);
+                            lines.push(format!("start duskcode again to use {}", update.tag));
+                            lines.join("\n")
+                        }
                         Err(error) => format!("not updated: {error:#}"),
                     };
                     if let Some(Panel::Update { progress, .. }) = &mut app.panel {

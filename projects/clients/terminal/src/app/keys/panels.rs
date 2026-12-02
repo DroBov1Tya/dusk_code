@@ -136,7 +136,7 @@ impl App {
                 }
                 match key.code {
                     KeyCode::Enter if progress.is_none() => {
-                        if let Some(info) = info.as_ref().filter(|info| info.newer && info.ready) {
+                        if let Some(info) = info.as_ref().filter(|info| info.to_install()) {
                             return Action::InstallUpdate(info.latest.clone());
                         }
                     }

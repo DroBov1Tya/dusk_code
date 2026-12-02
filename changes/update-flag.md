@@ -1,0 +1,2 @@
+Changed
+`duskcode --update` now also updates the desktop app when it is installed, never starts the core, and reads only the update channel from the settings file, so it works when duskcode does not start because another app wrote a newer config or database. `duskcode update` does the same, and `--check` only says what would be updated. It prints each step in plain lines; exit code 0 when everything is current afterwards, 1 otherwise.

@@ -64,6 +64,10 @@ pub struct Status {
     pub plugins: Vec<PluginInfo>,
     /// The newer release found on the update channel.
     pub available_update: Option<String>,
+    /// A newer version of this app was put in place while it runs, such as by the other
+    /// app's update: a restart starts it.
+    #[serde(default)]
+    pub installed_update: Option<String>,
     /// How far an update install got, while one runs or once it is done.
     pub install: Option<InstallProgress>,
     /// Shipped files this start brought to the build's version.

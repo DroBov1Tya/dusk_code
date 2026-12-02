@@ -73,7 +73,13 @@ pub async fn run(options: Headless) -> Result<()> {
     let paths = Paths::from_home()?;
     let _guard = dusk_core::app::RestoreGuard::startup(&paths, None)?;
     let hello = Hello::new(SOURCE);
-    let mut client = dusk_core::app::start(paths, None, hello).await?;
+    let mut client = match dusk_core::app::start(paths, None, hello).await {
+        Ok(client) => client,
+        Err(error) => {
+            super::update::exit_if_mismatch(&error);
+            return Err(error);
+        }
+    };
     // The core looks for a model in the background when the config names none.
     while client.status.borrow_and_update().discovering_model {
         if client.status.changed().await.is_err() {

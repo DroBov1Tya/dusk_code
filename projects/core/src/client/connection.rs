@@ -1,6 +1,6 @@
 //! `Client`: one client's connection to the core, and the calls that belong to no area.
 
-use std::{future::Future, path::PathBuf, sync::Arc};
+use std::{future::Future, sync::Arc};
 
 use anyhow::{Result, anyhow, bail};
 use dusk_protocol::{
@@ -139,15 +139,19 @@ impl Client {
         }
     }
 
-    /// Installs release `tag`. The future lives on its own, so a client can wait for
-    /// it beside its other work; the status shows the progress meanwhile.
-    pub fn install_update(&self, tag: &str) -> impl Future<Output = Result<PathBuf>> + use<> {
+    /// Installs release `tag` over this app and the other one installed. The future
+    /// lives on its own, so a client can wait for it beside its other work; the status
+    /// shows the progress meanwhile.
+    pub fn install_update(
+        &self,
+        tag: &str,
+    ) -> impl Future<Output = Result<dusk_protocol::release::Installed>> + use<> {
         let reply = self.send(Request::InstallUpdate {
             tag: tag.to_owned(),
         });
         async move {
             match answer(reply.await)? {
-                Response::Path(path) => Ok(path),
+                Response::Installed(installed) => Ok(installed),
                 other => Err(unexpected(other)),
             }
         }

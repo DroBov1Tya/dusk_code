@@ -171,6 +171,17 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
         ],
         cx,
     ));
+    // The terminal client shares the config and the database: an install brings it along.
+    if update.apps.len() > 1 {
+        body = body.child(
+            div().flex().flex_col().gap_1().px_1().children(
+                update
+                    .app_lines()
+                    .into_iter()
+                    .map(|line| div().small().text_color(muted).child(line)),
+            ),
+        );
+    }
     if let Some(tag) = ws.update_ready.clone() {
         body = body.child(
             div().flex().items_center().gap_3().child(
@@ -198,7 +209,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                 .child(crate::ui::spinner(cx))
                 .child(div().small().text_color(muted).child(stage)),
         );
-    } else if update.newer && dusk_core::app::running_bundle().is_some() {
+    } else if update.to_install() && dusk_core::app::running_bundle().is_some() {
         // The app replaces itself: the release's app is checked against its digest and
         // its signature, put in place beside this one, and taken on the next start.
         let install = tag.clone();
@@ -337,12 +348,14 @@ impl Workspace {
     fn install_update_now(&mut self, tag: String, cx: &mut Context<Self>) {
         self.update_tried = Some(tag.clone());
         let asked = tag.clone();
+        // With this app current, the install brings only the terminal client along.
+        let restart = self.update.as_ref().is_none_or(|update| update.newer);
         self.core.call(
             cx,
             move |client| async move { client.install_update(&asked).await },
             move |ws, result, cx| {
                 match result {
-                    Ok(_) => ws.update_ready = Some(tag),
+                    Ok(installed) => ws.installed(installed, restart.then_some(tag), true, cx),
                     Err(error) => ws.fail(error, cx),
                 }
                 cx.notify();
@@ -350,9 +363,35 @@ impl Workspace {
         );
     }
 
+    /// Says what an install did, or after one in the background only what it left old;
+    /// `restart` is the version this app restarts into.
+    fn installed(
+        &mut self,
+        installed: dusk_protocol::release::Installed,
+        restart: Option<String>,
+        asked: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if restart.is_some() {
+            self.update_ready = restart;
+        }
+        if !asked && installed.left.is_empty() {
+            return;
+        }
+        let mut said = if asked { installed.lines } else { Vec::new() };
+        said.extend(installed.left);
+        self.toast(said.join("\n"), cx);
+    }
+
     /// Fetches the release the core found, once, when the app can replace itself: the new
     /// copy waits in place and a button in the sidebar restarts into it.
     pub fn fetch_update(&mut self, cx: &mut Context<Self>) {
+        // The terminal client's update replaced this app while it runs: offer the restart.
+        if self.update_ready.is_none()
+            && let Some(tag) = self.status.installed_update.clone()
+        {
+            self.update_ready = Some(tag);
+        }
         let Some(tag) = self.status.available_update.clone() else {
             return;
         };
@@ -369,7 +408,7 @@ impl Workspace {
             move |client| async move { client.install_update(&asked).await },
             move |ws, result, cx| {
                 match result {
-                    Ok(_) => ws.update_ready = Some(tag),
+                    Ok(installed) => ws.installed(installed, Some(tag), false, cx),
                     Err(error) => tracing::warn!("background update failed: {error:#}"),
                 }
                 cx.notify();

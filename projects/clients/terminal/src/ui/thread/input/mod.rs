@@ -304,7 +304,11 @@ impl InputView<'_> {
             card = card
                 .title(Line::from(Span::styled(format!(" {below} "), fg(ACCENT))).right_aligned());
         }
-        if let Some(tag) = &self.app.update_available {
+        // Put in place by the desktop app's update while this one runs.
+        if let Some(tag) = &self.app.status.installed_update {
+            let note = format!(" {tag} is installed \u{00B7} restart duskcode ");
+            card = card.title_bottom(Line::from(Span::styled(note, fg(TEXT_SOFT))).right_aligned());
+        } else if let Some(tag) = &self.app.update_available {
             let note = format!(" {tag} is out \u{00B7} /update ");
             card = card.title_bottom(Line::from(Span::styled(note, fg(TEXT_SOFT))).right_aligned());
         }

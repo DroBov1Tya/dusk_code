@@ -21,8 +21,12 @@ pub enum Args {
     },
     /// Explicitly resume a journaled offline restore after interruption.
     RecoverRestore,
-    /// Install the newest version on the configured channel, without the screen.
-    Update,
+    /// Bring this client, and the desktop app when installed, to the newest version on
+    /// the configured channel, without the screen, the core, the config or the database;
+    /// `check` only says what would be updated.
+    Update {
+        check: bool,
+    },
     /// Internal installer entry point; does not initialize config or start the UI.
     InstallResources {
         directory: PathBuf,
@@ -54,7 +58,17 @@ pub struct Headless {
 }
 
 pub fn parse_args() -> Args {
-    let matches = Command::new("duskcode")
+    from_matches(command().get_matches())
+}
+
+/// The arguments the command line holds; a refused one ends the process with its usage.
+#[cfg(test)]
+fn parse_from<I: IntoIterator<Item = &'static str>>(args: I) -> clap::error::Result<Args> {
+    command().try_get_matches_from(args).map(from_matches)
+}
+
+fn command() -> Command {
+    Command::new("duskcode")
         .version(env!("CARGO_PKG_VERSION"))
         .about("Terminal agent for coding, run in the current directory")
         .arg(
@@ -120,7 +134,14 @@ pub fn parse_args() -> Args {
             Arg::new("update")
                 .long("update")
                 .action(clap::ArgAction::SetTrue)
-                .help("Install the newest release, or pre-release on the dev channel, and exit"),
+                .help("Update duskcode, and the desktop app when installed, to the newest release (pre-release on the dev channel) and exit; works when duskcode does not start"),
+        )
+        .arg(
+            Arg::new("check")
+                .long("check")
+                .action(clap::ArgAction::SetTrue)
+                .requires("update")
+                .help("With --update: only say what would be updated"),
         )
         .arg(
             Arg::new("install-resources")
@@ -181,6 +202,16 @@ pub fn parse_args() -> Args {
                 ),
         )
         .subcommand(
+            Command::new("update")
+                .about("The same as --update")
+                .arg(
+                    Arg::new("check")
+                        .long("check")
+                        .action(clap::ArgAction::SetTrue)
+                        .help("Only say what would be updated"),
+                ),
+        )
+        .subcommand(
             Command::new("restore")
                 .about("Restore a private migration archive offline into absent or empty data roots")
                 .long_about("Restore a /migrate archive before starting duskcode. Close every other duskcode process first. Both ~/.config/duskcode and ~/Documents/duskcode must be absent or empty, real directories. Existing data is never merged or replaced. An interrupted restore blocks normal startup; use duskcode restore --recover to validate and finish its journaled installation. Archives include API keys and chat history; keep them private. Absolute project paths inside saved data are not rewritten.")
@@ -196,7 +227,9 @@ pub fn parse_args() -> Args {
                     .action(clap::ArgAction::SetTrue)
                     .help("Validate and finish an interrupted restore from its private transaction journal")),
         )
-        .get_matches();
+}
+
+fn from_matches(matches: clap::ArgMatches) -> Args {
     if let Some(run) = matches.subcommand_matches("run") {
         return Args::Headless(Headless {
             prompt: run.get_one::<String>("prompt").expect("required").clone(),
@@ -228,8 +261,15 @@ pub fn parse_args() -> Args {
             files: remove.get_flag("files"),
         });
     }
+    if let Some(update) = matches.subcommand_matches("update") {
+        return Args::Update {
+            check: update.get_flag("check"),
+        };
+    }
     if matches.get_flag("update") {
-        return Args::Update;
+        return Args::Update {
+            check: matches.get_flag("check"),
+        };
     }
     let web = matches.get_flag("web").then(|| WebOptions {
         bind: match matches.get_flag("global") {
@@ -254,5 +294,28 @@ pub fn parse_args() -> Args {
         web,
         compact: matches.get_flag("compact")
             || std::env::var_os("DUSKCODE_COMPACT").is_some_and(|value| !value.is_empty()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_takes_a_flag_or_a_subcommand_and_check() {
+        for (args, wanted) in [
+            (vec!["duskcode", "--update"], false),
+            (vec!["duskcode", "--update", "--check"], true),
+            (vec!["duskcode", "update"], false),
+            (vec!["duskcode", "update", "--check"], true),
+        ] {
+            match parse_from(args.clone()) {
+                Ok(Args::Update { check }) => assert_eq!(check, wanted, "{args:?}"),
+                _ => panic!("{args:?} is not an update"),
+            }
+        }
+        assert!(matches!(parse_from(["duskcode"]), Ok(Args::Run { .. })));
+        // --check alone would start the screen while asking only for a look.
+        assert!(parse_from(["duskcode", "--check"]).is_err());
     }
 }
