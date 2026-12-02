@@ -15,6 +15,12 @@ pub async fn jobs(thread_id: &str) -> Res<Vec<JobInfo>> {
     ask!(work(WorkRequest::Jobs { thread_id }), Response::Jobs(j) => j)
 }
 
+/// What the thread's steps changed in files, newest first, as the change ledger holds it.
+pub async fn file_changes(thread_id: &str) -> Res<Vec<dusk_protocol::project::FileChange>> {
+    let thread_id = thread_id.to_owned();
+    ask!(work(WorkRequest::FileChanges { thread_id }), Response::FileChanges(c) => c)
+}
+
 pub async fn job_output(thread_id: &str, job_id: &str) -> Res<String> {
     let (thread_id, job_id) = (thread_id.to_owned(), job_id.to_owned());
     ask!(work(WorkRequest::JobOutput { thread_id, job_id }), Response::Text(t) => t)
