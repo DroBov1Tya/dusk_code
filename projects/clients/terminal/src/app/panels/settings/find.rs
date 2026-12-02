@@ -10,8 +10,9 @@ use dusk_protocol::config::{ApprovalPolicy, SearchHit, SettingRow, search};
 ///
 /// Rows that cannot apply to a terminal stand nowhere, so search leaves them out: the
 /// sky and the mist (the header glow and the rising mist are the desktop's; the idle
-/// screen is this app's), the fireflies over the message box, and the interface size,
-/// code size and interface font (a terminal's text is the terminal's own).
+/// screen is this app's), the fireflies over the message box, the diffs drawn under the
+/// steps (this app always draws them), and the interface size, code size and interface
+/// font (a terminal's text is the terminal's own).
 pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
     use super::chat::{AUTO_COMPACT_ROW, COMPACT_AT_ROW, ECONOMY_START, MODE_ROW};
     use super::page_keys::HIDE_KEYS_ROW;
@@ -70,6 +71,7 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         | R::Mist
         | R::Fireflies
         | R::ReduceMotion
+        | R::EditDiffs
         | R::InterfaceSize
         | R::CodeSize
         | R::InterfaceFont => {
@@ -209,7 +211,7 @@ mod tests {
             .into_iter()
             .filter(|row| place(*row).is_none())
             .count();
-        assert_eq!(unplaced, 7);
+        assert_eq!(unplaced, 8);
     }
 
     /// `/settings access` opens the approvals, not the web access page whose name only
