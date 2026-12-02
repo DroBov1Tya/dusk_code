@@ -59,13 +59,19 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
     };
     if let Some(id) = id.clone() {
         skill_change::load(id.clone(), chat);
-        file_diff::load(id.clone(), chat);
-        // A step that may have changed a file ended: its diff goes under it.
-        Effect::new(move |_| {
-            if chat.with(|c| c.changes_stale) {
-                chat.update(|c| c.changes_stale = false);
+        // The diffs under the steps are read only while the switch in Appearance draws
+        // them: once it is on, and again when a step that may have changed a file ended.
+        let diffs = file_diff::shown();
+        Effect::new(move |was_on: Option<bool>| {
+            let on = diffs.get();
+            let stale = chat.with(|c| c.changes_stale);
+            if on && (stale || was_on != Some(true)) {
+                if stale {
+                    chat.update(|c| c.changes_stale = false);
+                }
                 file_diff::load(id.clone(), chat);
             }
+            on
         });
     }
     let project_name = move || {

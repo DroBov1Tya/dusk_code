@@ -170,6 +170,21 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                 )),
         )
         .child(
+            // Kept in the core's config, so the browser client follows the same switch.
+            section("Chat", "", cx).child(type_size(
+                ws,
+                SettingRow::EditDiffs,
+                div().child(
+                    gpui_kit::component::switch::Switch::new("appearance-edit-diffs")
+                        .checked(ws.status.edit_diffs)
+                        .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                            ws.set_config("appearance.edit_diffs", on.to_string(), cx)
+                        })),
+                ),
+                cx,
+            )),
+        )
+        .child(
             section("Typography", "", cx)
                 .child(type_size(
                     ws,
@@ -219,9 +234,14 @@ impl Workspace {
     pub fn wear_theme(&mut self, id: &str, cx: &mut Context<Self>) {
         let id = dusk_protocol::theme::find(id).id;
         theme::change(cx, |prefs| prefs.theme = id.to_owned());
+        self.set_config("appearance.theme", id.to_owned(), cx);
+    }
+
+    /// Sets a key of the core's config; the status brings the new value back.
+    fn set_config(&mut self, key: &'static str, value: String, cx: &mut Context<Self>) {
         self.core.call(
             cx,
-            move |client| async move { client.settings().config("appearance.theme", id).await },
+            move |client| async move { client.settings().config(key, &value).await },
             |ws, result, cx| {
                 if let Err(error) = result {
                     ws.fail(error, cx);
