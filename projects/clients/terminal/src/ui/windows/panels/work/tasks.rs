@@ -12,7 +12,7 @@ use dusk_protocol::thread::{
 use super::{Keep, View, chip};
 use crate::app::{
     App, TaskAsk, TaskList,
-    work::{RETRY_NOTE, delivery_asked, retryable, waits_for_user, work_tasks},
+    work::{RETRY_NOTE, delivery_asked, retryable, team_runs, waits_for_user, work_tasks},
 };
 use crate::ui::text::format::printable;
 use crate::ui::windows::{
@@ -28,7 +28,8 @@ pub fn view(app: &App, list: &TaskList, width: usize) -> View {
     let tasks = work_tasks(&app.tasks);
     let selected = list.selected.min(tasks.len().saturating_sub(1));
     let chosen = tasks.get(selected).map(|(_, task)| *task);
-    let hints = hints(list, chosen, delivery_asked(app.team.as_ref()));
+    let team = app.team.as_ref();
+    let hints = hints(list, chosen, delivery_asked(team), team_runs(team));
     if list.card
         && let Some(task) = chosen
     {
@@ -281,7 +282,7 @@ fn margin(spans: Vec<Span<'static>>, width: usize, indent: usize) -> Vec<Line<'s
 
 /// The keys at the bottom: a question while one is asked, else what the chosen task
 /// allows.
-fn hints(list: &TaskList, chosen: Option<&Task>, deliver: bool) -> String {
+fn hints(list: &TaskList, chosen: Option<&Task>, deliver: bool, stop: bool) -> String {
     match &list.asking {
         Some(TaskAsk::Deliver) => {
             return "merge the team branch into your branch? y merges  n keeps the branch  \
@@ -294,6 +295,9 @@ fn hints(list: &TaskList, chosen: Option<&Task>, deliver: bool) -> String {
         Some(TaskAsk::Retry(_)) => {
             return "retry this task and the ones after it? y retries  any other key keeps it"
                 .into();
+        }
+        Some(TaskAsk::StopTeam) => {
+            return "stop the team? y stops it  any other key keeps it working".into();
         }
         None => {}
     }
@@ -312,6 +316,9 @@ fn hints(list: &TaskList, chosen: Option<&Task>, deliver: bool) -> String {
     }
     if deliver {
         keys.push("m merge team branch");
+    }
+    if stop {
+        keys.push("s stop team");
     }
     keys.push("l log  p pulls");
     keys.push(if list.card { "esc list" } else { "esc close" });

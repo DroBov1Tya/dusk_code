@@ -12028,6 +12028,11 @@
           "type": "object"
         },
         {
+          "const": "Resumed",
+          "description": "A turn the app left at work when it closed goes on by itself after the restart,\nas it was found soon enough (`limits.resume_within_seconds`) and nothing asks first.",
+          "type": "string"
+        },
+        {
           "additionalProperties": false,
           "description": "The running turn waits, as `turn.waiting` says, for the user or for the provider;\nit is still the running turn. The next `TurnRunning` of it ends the wait.",
           "properties": {

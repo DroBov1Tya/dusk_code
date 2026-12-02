@@ -90,8 +90,11 @@ pub enum Action {
     RemoveOldPlans,
     /// Read the Overview and open its panel.
     Overview,
-    /// Stop the chat's running team, after the second `s`.
-    StopTeam,
+    /// Stop the chat's running team, after `s` and `y`; with `turn`, after Esc and `y`,
+    /// the chat's own turn stops too.
+    StopTeam {
+        turn: bool,
+    },
     /// Retry these failed tasks of the chat's plan in place, after `r` and `y`.
     RetryTasks(Vec<String>),
     /// Let this many members of the chat's running team work at once.

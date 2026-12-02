@@ -24,7 +24,11 @@ impl ThreadRunner {
     pub(super) async fn take_up(&mut self, recovered: Recovered) -> Result<Restart> {
         match recovered {
             Recovered::Nothing => Ok(Restart::Idle),
-            Recovered::Resume(turn) => Ok(Restart::GoOn(turn)),
+            // Said in the chat: nothing else tells the user why it works again.
+            Recovered::Resume(turn) => {
+                self.agent.emit(ThreadEvent::Resumed);
+                Ok(Restart::GoOn(turn))
+            }
             Recovered::Decide(turn, question) => self.ask(turn, question).await,
         }
     }

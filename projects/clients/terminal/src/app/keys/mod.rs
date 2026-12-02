@@ -181,7 +181,11 @@ impl App {
             return match key.code {
                 KeyCode::Char('y') if self.thread_id.as_deref() == Some(chat.as_str()) => {
                     self.unqueue_into_box();
-                    Action::Cancel
+                    // The team is stopped as such: stopping the chat's turn alone leaves
+                    // a queue that lands, or members between their rounds, at work.
+                    Action::StopTeam {
+                        turn: self.is_busy(),
+                    }
                 }
                 _ => Action::None,
             };

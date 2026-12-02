@@ -111,7 +111,7 @@ pub async fn apply(
         Action::OpenPlans => work::plans(client, app).await,
         Action::RemovePlan(id) => work::remove_plan(client, app, Some(id)).await,
         Action::RemoveOldPlans => work::remove_plan(client, app, None).await,
-        Action::StopTeam => work::stop_team(client, app).await,
+        Action::StopTeam { turn } => work::stop_team(client, app, open, turn).await,
         Action::RetryTasks(ids) => work::retry_tasks(client, app, ids).await,
         Action::SetTeamAtOnce(at_once) => work::set_team_at_once(client, app, at_once).await,
         Action::Overview => work::overview(client, app).await,
