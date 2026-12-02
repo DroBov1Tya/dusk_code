@@ -102,6 +102,8 @@ pub enum Action {
     Git(super::GitAction),
     /// `/files`: the project's files, this chat's changes and the outputs.
     Files(super::FilesAction),
+    /// The project graph's panel: a file, who uses a node, a search.
+    Graph(super::GraphAction),
     /// A store listing's files, or one of them by path, for the contents panel.
     Contents(Option<String>),
     /// `/me`: what `@me` says about the user, in the editor.

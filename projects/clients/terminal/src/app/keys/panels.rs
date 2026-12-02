@@ -635,7 +635,8 @@ impl App {
             | Panel::Files(_)
             | Panel::ScheduleEdit(_)
             | Panel::Away(_)
-            | Panel::Contents(_) => {}
+            | Panel::Contents(_)
+            | Panel::Graph(_) => {}
         }
         Action::None
     }

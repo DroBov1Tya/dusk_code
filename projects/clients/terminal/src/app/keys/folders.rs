@@ -1,6 +1,6 @@
 //! Keys, clicks and pastes of the panels about projects and their folders: /projects,
-//! /diff with its git actions, /files, the schedule form, the away report and a listing's
-//! contents. Each panel's keys are in its own file; a click chooses a row, a click on the
+//! /diff with its git actions, /files, the schedule form, the away report, a listing's
+//! contents and the project graph. Each panel's keys are in its own file; a click chooses a row, a click on the
 //! chosen row does what Enter does, and the wheel moves as the arrows do.
 
 use crossterm::event::{
@@ -20,6 +20,7 @@ pub fn owns(panel: &Panel) -> bool {
             | Panel::ScheduleEdit(_)
             | Panel::Away(_)
             | Panel::Contents(_)
+            | Panel::Graph(_)
     )
 }
 
@@ -32,6 +33,7 @@ impl App {
             Some(Panel::Contents(_)) => self.contents_key(key),
             Some(Panel::ScheduleEdit(_)) => self.schedule_edit_key(key),
             Some(Panel::Away(_)) => self.away_key(key),
+            Some(Panel::Graph(_)) => self.graph_key(key),
             _ => Action::None,
         }
     }
@@ -94,6 +96,7 @@ fn hits(panel: &Panel) -> &[(u16, usize)] {
         Panel::ScheduleEdit(editor) => &editor.hits,
         Panel::Away(view) => &view.hits,
         Panel::Contents(view) => &view.hits,
+        Panel::Graph(view) => &view.hits,
         _ => &[],
     }
 }
@@ -120,6 +123,12 @@ fn choose(panel: &mut Panel, item: usize) -> bool {
         Panel::Files(view) => &mut view.selected,
         Panel::Away(view) => &mut view.selected,
         Panel::Contents(view) => &mut view.selected,
+        Panel::Graph(view) => match &mut view.level {
+            crate::app::GraphLevel::File(focus) => &mut focus.selected,
+            crate::app::GraphLevel::Users(focus) => &mut focus.selected,
+            crate::app::GraphLevel::Files => &mut view.selected,
+            crate::app::GraphLevel::Loading(_) => return true,
+        },
         _ => return true,
     };
     let again = *selected == item;
