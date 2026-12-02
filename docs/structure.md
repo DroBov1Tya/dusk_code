@@ -227,19 +227,22 @@ start, stop). Everything else is the core's.
 ### clients/browser
 
 ```
-api/  (9)
+api/  (10)
 auth/  (2)
-chat/  (33)
+chat/  (36)
   data/  (2)
-  inspector/  (8)
+  inspector/  (9)
   shown/  (5)
-columns/  (3)
-dev/  (1)
-pages/  (37)
+columns/  (4)
+dev/  (3)
+  graph/  (2)
+pages/  (50)
   customize/  (16)
     workshop/  (8)
-  settings/  (13)
-  welcome/  (3)
+  graph/  (8)
+    data/  (1)
+  settings/  (16)
+  welcome/  (4)
 ui/  (8)
 ```
 
