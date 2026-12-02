@@ -384,6 +384,8 @@ mod tests {
         ("display_audio", true, false),
         ("display_image", true, false),
         ("draw_diagram", true, false),
+        // A second run would not find `old` again, and says so: asked anew instead.
+        ("edit_file", false, false),
         ("jobs", false, false), // true for list, status and output only, both ways
         ("load_skill", true, true),
         ("message_parent", false, false),
@@ -408,6 +410,7 @@ mod tests {
         ("tasks", false, false),
         ("type_text", false, false),
         ("window_session", false, false),
+        ("write_file", false, false),
     ];
 
     /// The registries a chat (depth 0) and an agent (depth 1) get, as the launcher builds
