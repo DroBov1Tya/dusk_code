@@ -545,6 +545,22 @@ impl App {
         Some(format!("Stop the team? y/n: {who}"))
     }
 
+    /// The chat's team runs and has work under way: a member at work or a task the
+    /// merge queue lands now. Read from the team, not from the agents' cards, whose
+    /// turns come and go between a member's rounds.
+    pub fn team_at_work(&self) -> bool {
+        use dusk_protocol::thread::{TaskStatus, TeamStatus};
+        self.team.as_ref().is_some_and(|team| {
+            team.status == TeamStatus::Running
+                && (team.members.iter().any(|member| {
+                    matches!(member.status, TaskStatus::Claimed | TaskStatus::Running)
+                }) || team
+                    .branch
+                    .as_ref()
+                    .is_some_and(|branch| branch.head().is_some()))
+        })
+    }
+
     pub fn agents_at_work(&self) -> bool {
         self.subagents.iter().any(SubagentView::is_working)
     }
