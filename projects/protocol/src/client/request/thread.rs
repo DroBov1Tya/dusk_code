@@ -105,6 +105,21 @@ pub enum ThreadRequest {
         thread_id: String,
         title: String,
     },
+    /// Hides the chat from every list and stops its turn, jobs and team; its worktree,
+    /// messages, sources and plans stay. What the user sent that no turn took in is kept
+    /// as unsent messages. It is read but not sent to until it is restored; a temporary
+    /// chat is refused. Every client listing it hears `Event::ArchiveChanged`.
+    Archive {
+        thread_id: String,
+    },
+    /// Answers with `Response::ArchiveEffect`: what archiving the chat would stop.
+    ArchiveEffect {
+        thread_id: String,
+    },
+    /// Brings an archived chat back to its place in the lists.
+    Unarchive {
+        thread_id: String,
+    },
     /// Erases the chat, its agents' threads and its files folder for good.
     Delete {
         thread_id: String,

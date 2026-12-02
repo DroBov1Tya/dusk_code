@@ -75,12 +75,30 @@ impl Agent {
             anyhow::Ok(tokens)
         };
         match counted.await {
-            Ok(tokens) => self.emit(ThreadEvent::Tokens {
-                tokens,
-                limit: source.limit(),
-            }),
+            Ok(tokens) => {
+                let limit = source.limit();
+                *self.reported_tokens.lock() = Some((tokens, limit));
+                self.emit(ThreadEvent::Tokens { tokens, limit });
+            }
             Err(error) => warn!("cannot count thread tokens: {error:#}"),
         }
+    }
+
+    /// The counts last told, with what the running call streamed so far added as an
+    /// estimate, so a subagent's card shows its thinking grow during a long call and not
+    /// only once the call ends. The provider's count replaces it after the call; a call
+    /// that ends without one tells the counts as they were (`reasoning` and `written` 0).
+    pub(super) fn report_streamed(&self, reasoning: u64, written: u64) {
+        let Some((mut tokens, limit)) = *self.reported_tokens.lock() else {
+            return;
+        };
+        let spent = &mut tokens.spent;
+        spent.reasoning_tokens = spent.reasoning_tokens.saturating_add(reasoning);
+        spent.completion_tokens = spent
+            .completion_tokens
+            .saturating_add(reasoning)
+            .saturating_add(written);
+        self.emit(ThreadEvent::Tokens { tokens, limit });
     }
 
     /// The turn's totals after one of its model calls, counted here so no client sums

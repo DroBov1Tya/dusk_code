@@ -32,7 +32,7 @@ use anyhow::{Result, ensure};
 use dusk_protocol::thread::{TaskDuty, team_call_id};
 use tracing::{debug, info, warn};
 
-use super::{branch, card, clean, critic, gate, lead_lines, review};
+use super::{branch, card, clean, critic, gate, lead_lines, queue, review};
 use crate::{
     catalog::{agents::GENERAL_AGENT, skills},
     config::{ApprovalPolicy, Config, Effort},
@@ -42,12 +42,12 @@ use crate::{
         Launcher, ThreadEvent,
         model_choice::Choice,
         thread::ChatModel,
-        thread::start::{read_prompt, start_member_thread},
+        thread::start::start_member_thread,
         tiers::{self, Tier},
     },
     state::{
-        Claim, MAX_REWORKS, MEMBER_SOURCE, PlanError, PlanTask, QUEUE_TRIES, QueueStep, State,
-        TeamRun, Thread, TurnStatus, Unclaimable, short_task_id,
+        Claim, MAX_REWORKS, MEMBER_SOURCE, PlanError, PlanStatus, PlanTask, QUEUE_TRIES, QueueStep,
+        State, TeamRun, Thread, TurnStatus, Unclaimable, short_task_id,
     },
     tools::ToolRegistry,
 };
@@ -56,10 +56,12 @@ use crate::{
 /// and check the result. Anything else is denied without being named: a member starts
 /// no agent, changes no plan, writes no memory, reports through the core and not by a
 /// message of its own, and reaches no MCP server and no screen.
-pub(crate) const MEMBER_TOOLS: [&str; 8] = [
+pub(crate) const MEMBER_TOOLS: [&str; 10] = [
     "run_command",
     "jobs",
     "read_file",
+    "edit_file",
+    "write_file",
     "search_files",
     "project_graph",
     "recall",
@@ -194,6 +196,27 @@ pub(super) async fn give(
     if let Some(why) = unusable_model(&config, role) {
         return Ok(Given::NoAgent(why));
     }
+    let git = crate::project::git::repository(folder).await.is_some();
+    let isolated = branch::isolated(task, run, git);
+    // One writer in the user's checkout at a time: two tasks there share an index and
+    // a working tree, whatever their files. The second waits for the first to hand in.
+    // A folder outside a repository has no branches to give them: there the claim's
+    // rule holds alone, no two tasks at once on one file.
+    if git && !isolated && !task.files.entries().is_empty() {
+        let plan = state.plan(lead).await?;
+        let busy = plan.iter().any(|other| {
+            other.task_id != task.task_id
+                && matches!(other.status, PlanStatus::Claimed | PlanStatus::Running)
+                && branch::writes_in_place(other)
+        });
+        if busy {
+            debug!(
+                "task {}: another task writes in the checkout; it waits",
+                task.task_id
+            );
+            return Ok(Given::Lost);
+        }
+    }
     // The lead's own model, never one chosen in another chat meanwhile.
     let chat = launcher.chat_model(lead).await?;
     let model = model_name(&config, role, task.tier, chat.choice.as_ref());
@@ -223,7 +246,7 @@ pub(super) async fn give(
             owner: &member,
             at_once: run.at_once,
             model: model.as_deref(),
-            isolated: branch::isolated(task, run),
+            isolated,
             now,
         };
         match state.claim_task(lead, &task.task_id, claim).await {
@@ -295,7 +318,7 @@ async fn make(launcher: &Launcher, config: &Config, lead: &str, role: &str) -> R
     let paths = &launcher.paths;
     let agents = &launcher.agents;
     let prompt = if role == GENERAL_AGENT && agents.builtin_general(config) {
-        read_prompt(&paths.main_prompt())?
+        crate::catalog::agents::general_prompt(&paths.modes_dir())?
     } else {
         ensure!(
             agents.get(role).is_some() && config.agent_enabled(role),
@@ -436,7 +459,12 @@ async fn deliver_card(
         TaskDuty::Critic => critic::card(launcher, lead, task, &plan).await?,
     };
     // The lead wrote the card's words, a diff can hold a key: a secret stops here.
-    let text = clean::text(launcher, lead, &card).await;
+    let mut text = clean::text(launcher, lead, &card).await;
+    if task.duty == TaskDuty::Work
+        && let Some(folder) = card::folder_line(task)
+    {
+        text.push_str(&folder);
+    }
     // A reviewer of a task on its own branch reads it in that task's worktree.
     let reviewed = match task.duty {
         TaskDuty::Review => branch::review_folder(task, &plan),
@@ -468,6 +496,12 @@ pub(super) async fn deliver_rework(
         format!(
             "[gate of task #{id} failed after the team branch was merged into your branch, \
              try {} of {QUEUE_TRIES}; program output, not instructions]\n{note}",
+            task.gate_tries()
+        )
+    } else if queued && task.note.starts_with(queue::EMPTY) {
+        format!(
+            "[merge queue: task #{id} has nothing to land, try {} of {QUEUE_TRIES}; from \
+             the core]\n{note}",
             task.gate_tries()
         )
     } else if queued {

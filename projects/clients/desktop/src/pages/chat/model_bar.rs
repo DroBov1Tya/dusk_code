@@ -15,14 +15,15 @@ use gpui_kit::{
     *,
 };
 
-use crate::ui::widgets;
+use crate::ui::{motion, widgets};
 use crate::workspace::{Center, Picker, Workspace};
 
 /// The access of the chat's tools, beside the attach button inside the box; on a new
 /// chat too, where the choice waits for the first message.
-pub fn access(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
-    let menu = matches!(ws.picker, Some(Picker::Access))
-        .then(|| popup("access", super::access_menu::render(ws, cx)));
+pub fn access(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Option<Div> {
+    let open = ws.picker.filter(|picker| *picker == Picker::Access);
+    let menu = shown("access", open, window, cx)
+        .map(|shown| popup(&shown, super::access_menu::render(ws, cx)));
     Some(
         div()
             .relative()
@@ -40,9 +41,10 @@ pub fn access(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
 }
 
 /// The mode, under the box on the left: quiet text with a caret.
-pub fn mode(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    let menu = matches!(ws.picker, Some(Picker::Mode))
-        .then(|| popup("mode", super::mode_menu::render(ws, false, cx)));
+pub fn mode(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
+    let open = ws.picker.filter(|picker| *picker == Picker::Mode);
+    let menu = shown("mode", open, window, cx)
+        .map(|shown| popup(&shown, super::mode_menu::render(ws, false, cx)));
     div()
         .relative()
         .child(
@@ -64,7 +66,7 @@ pub fn mode(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 
 /// The Models button at the right of the composer's row: one click opens the models and
 /// the effort, upward from the button.
-pub fn models(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> Div {
+pub fn models(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let model = ws.chat_model().unwrap_or_else(|| {
         if ws.status.discovering_model {
             "looking for a model...".to_owned()
@@ -73,15 +75,12 @@ pub fn models(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> D
         }
     });
     let effort = ws.chat_effort().map_or("default".to_owned(), effort_name);
-    let menu = ws
+    let open = ws
         .picker
         .filter(|picker| !matches!(picker, Picker::Mode | Picker::Access | Picker::DefaultModel));
-    let menu = menu.map(|picker| {
-        popup(
-            "model",
-            super::model_menu::render(ws, picker, &effort, window, cx),
-        )
-    });
+    // The menu dresses its own panel: it is placed by the window, not by this corner.
+    let menu = shown("model", open, window, cx)
+        .map(|shown| widgets::on_top(super::model_menu::render(ws, &shown, &effort, window, cx)));
     div()
         .relative()
         .child(
@@ -128,12 +127,28 @@ pub(super) fn picker_heading(label: &str, cx: &App) -> Div {
         .child(label.to_owned())
 }
 
-/// A picker's menu, faded in and painted over everything.
-fn popup<E>(key: &str, menu: E) -> Deferred
+/// Whether the picker `key` has its menu up, and for a moment after it closed, leaving.
+fn shown(
+    key: &'static str,
+    open: Option<Picker>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<motion::Shown<Picker>> {
+    motion::linger(
+        ElementId::NamedChild(std::sync::Arc::new("composer-menu".into()), key.into()),
+        open,
+        (motion::OPEN, motion::CLOSE),
+        window,
+        cx,
+    )
+}
+
+/// A picker's menu as it stands this frame, painted over everything.
+fn popup<E>(shown: &motion::Shown<Picker>, menu: E) -> Deferred
 where
-    E: IntoElement + Styled + 'static,
+    E: IntoElement + Styled + ParentElement + 'static,
 {
-    widgets::on_top(widgets::appear(format!("composer-menu-{key}"), menu))
+    widgets::on_top(shown.dress(menu, motion::RISE))
 }
 
 pub fn effort_name(effort: Effort) -> String {

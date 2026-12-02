@@ -187,6 +187,7 @@ pub fn breathe<E: IntoElement + Styled + 'static>(mark: E) -> impl IntoElement {
         let deep = 0.5 - 0.5 * (phase * std::f32::consts::TAU).cos();
         mark.opacity(1. - 0.45 * deep)
     })
+    .breathing()
 }
 
 fn square(task: &Task, cx: &App) -> Div {

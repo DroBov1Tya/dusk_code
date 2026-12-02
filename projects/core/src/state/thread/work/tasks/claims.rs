@@ -50,6 +50,8 @@ pub enum PassedBy {
     Review,
     /// The core: the branch of a task that passed is merged.
     Merge,
+    /// The core: a task that owns no file left nothing on its branch to merge.
+    Unchanged,
 }
 
 /// Two entries of `files` overlap. The same rule as `files::overlaps`.
@@ -576,8 +578,8 @@ impl State {
         let reviewed = matches!(found.waits_on, Some(WaitsOn::Review(_)));
         let merging = found.waits_on == Some(WaitsOn::Merge);
         let refused = match (by, &found.gate) {
-            (PassedBy::Merge, _) if merging => None,
-            (PassedBy::Merge, _) => Some("no merge of it waits"),
+            (PassedBy::Merge | PassedBy::Unchanged, _) if merging => None,
+            (PassedBy::Merge | PassedBy::Unchanged, _) => Some("no merge of it waits"),
             // Passed once already: only its merge is left.
             (_, _) if merging => Some("it passed; the core merges its branch"),
             (PassedBy::Review, _) if reviewed => None,
@@ -606,7 +608,7 @@ impl State {
         let unmerged = found.isolated == Some(true)
             && found.branch.is_some()
             && found.merge != Some(TaskMerge::Merged)
-            && by != PassedBy::Merge;
+            && !matches!(by, PassedBy::Merge | PassedBy::Unchanged);
         let update = match unmerged {
             // It enters the team's merge queue at the back. A merge the lead held and now
             // accepts starts its tries again: else the next conflict or gate failure holds
@@ -624,6 +626,8 @@ impl State {
             false => {
                 "UPDATE tasks SET status = 'done', done = 1, waits_on = NULL,
                      merge = CASE WHEN branch IS NULL THEN merge ELSE 'merged' END,
+                     no_changes = (?4 OR (branch IS NULL AND duty = 'work'
+                         AND json_array_length(files) = 0)),
                      merge_note = '', queue_step = NULL, queue_gate = 0, updated_at = ?1
                  WHERE task_id = ?2 AND thread_id = ?3 AND status = 'review'"
             }
@@ -631,7 +635,10 @@ impl State {
         let query = sqlx::query(update).bind(now).bind(&task_id).bind(&root);
         let query = match unmerged {
             true => query.bind(QUEUE_TRIES + 1),
-            false => query,
+            // Only a branch the queue merged is shown as merged (`no_changes`). A task
+            // that names no file and has no branch read and changed nothing either: it
+            // is shown the same, not as a bare done beside tasks marked merged.
+            false => query.bind(by == PassedBy::Unchanged),
         };
         let moved = query.execute(&mut *transaction).await?.rows_affected();
         if moved == 0 {

@@ -17,8 +17,8 @@ mod team;
 mod viewer;
 mod whats_new;
 
-use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
+use crate::ui::{Type, motion};
 use std::path::PathBuf;
 
 use gpui_kit::{
@@ -78,6 +78,19 @@ pub enum Modal {
     Delete {
         thread_id: String,
         title: String,
+    },
+    /// Deleting several entries of the archive for good; asks first.
+    DeleteArchived {
+        entries: Vec<crate::pages::archive::Entry>,
+        /// Each project among them, by name, with what its removal takes and keeps.
+        removals: Vec<(String, dusk_protocol::project::ProjectRemoval)>,
+    },
+    /// Archiving a chat or a project in which something runs; asks first, saying what
+    /// stops.
+    Archive {
+        entry: crate::pages::archive::Entry,
+        name: String,
+        effect: dusk_protocol::project::ArchiveEffect,
     },
     /// Deleting a project with its chats; asks first, saying what goes.
     RemoveProject {
@@ -150,7 +163,53 @@ pub struct ProjectForm {
     pub env_value: Entity<InputState>,
 }
 
+/// The window over the page, its shade, and for a moment after it closed the two of them
+/// leaving: the shade always, the window itself where `close_modal` kept it.
 pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Option<Div> {
+    if ws.modal.is_some() {
+        // A window opened while the last one was leaving takes its place at once.
+        ws.modal_leaving = None;
+    }
+    let shown = motion::linger(
+        "modal",
+        ws.modal.is_some().then_some(()),
+        (motion::OPEN_WINDOW, motion::CLOSE_WINDOW),
+        window,
+        cx,
+    );
+    let Some(shown) = shown else {
+        ws.modal_leaving = None;
+        return None;
+    };
+    if !shown.leaving {
+        return layer(ws, &shown, window, cx);
+    }
+    let Some(kept) = ws.modal_leaving.take() else {
+        return Some(div().absolute().inset_0().child(shade(shown.t)));
+    };
+    // Drawn as if it were open, for this call only: to the rest of the program it is
+    // closed, and `layer` gives a leaving window nothing that can be pressed.
+    ws.modal = Some(kept);
+    let drawn = layer(ws, &shown, window, cx);
+    ws.modal_leaving = ws.modal.take();
+    drawn
+}
+
+/// The dimmed page behind a window, as much of it as the window is there.
+fn shade(t: f32) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .bg(gpui_kit::black().opacity(0.45 * t))
+}
+
+fn layer(
+    ws: &mut Workspace,
+    shown: &motion::Shown<()>,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Option<Div> {
+    let leaving = shown.leaving;
     let (title, width, body) = match ws.modal.as_ref()? {
         Modal::Search => ("Search chats".to_owned(), 640., search::render(ws, cx)),
         Modal::ConnectProvider => (
@@ -182,6 +241,16 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         Modal::Delete { title, .. } => {
             ("Delete chat".to_owned(), 480., chat_menu::delete(title, cx))
         }
+        Modal::DeleteArchived { entries, removals } => (
+            "Delete from the archive".to_owned(),
+            520.,
+            crate::pages::archive::delete_dialog(entries, removals, cx),
+        ),
+        Modal::Archive { name, effect, .. } => (
+            "Archive".to_owned(),
+            480.,
+            crate::pages::archive::archive_dialog(name, effect, cx),
+        ),
         Modal::RemoveProject { removal, .. } => (
             "Delete project".to_owned(),
             520.,
@@ -357,8 +426,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .id("modal-panel")
         // The window itself takes the keys, not its close button: a focused button
         // is drawn as if the pointer were on it.
-        .when_some(agent_focus, |panel, focus| panel.track_focus(&focus))
-        .when(gallery, |panel| {
+        .when_some(agent_focus.filter(|_| !leaving), |panel, focus| {
+            panel.track_focus(&focus)
+        })
+        .when(gallery && !leaving, |panel| {
             panel.on_key_down(cx.listener(|ws, event: &KeyDownEvent, _, cx| {
                 match event.keystroke.key.as_str() {
                     "left" => ws.gallery_step(-1, cx),
@@ -425,27 +496,30 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .when(!agent_chat, |body| body.overflow_y_scroll())
                 .child(body),
         );
-    Some(
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_start()
-            .justify_center()
-            .pt(px(72.))
-            .bg(gpui_kit::black().opacity(0.45))
-            // Nothing behind takes the mouse, scrolling included.
-            .occlude()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |ws, _, window, cx| {
-                    if !inside.replace(false) {
-                        ws.close_modal_from_window(window, cx);
-                    }
-                }),
-            )
-            .child(crate::ui::widgets::appear("modal-open", panel)),
-    )
+    let layer = div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .items_start()
+        .justify_center()
+        .pt(px(72.))
+        // The shade comes and goes with the panel instead of falling at once.
+        .child(shade(shown.t));
+    // A window that is leaving takes no mouse: a click beside it lands on the page.
+    let layer = if leaving {
+        layer
+    } else {
+        // Nothing behind takes the mouse, scrolling included.
+        layer.occlude().on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |ws, _, window, cx| {
+                if !inside.replace(false) {
+                    ws.close_modal_from_window(window, cx);
+                }
+            }),
+        )
+    };
+    Some(layer.child(shown.dress(panel, motion::RISE_WINDOW)))
 }
 
 impl Workspace {
@@ -465,12 +539,23 @@ impl Workspace {
             return;
         }
         // A plugin's window that closes tells its plugin.
-        if let Some(Modal::Plugin(key)) = self.modal.take() {
+        if let Some(Modal::Plugin(key)) = &self.modal {
+            let key = key.clone();
             self.close_plugin_part(key, cx);
         }
-        self.modal = None;
+        self.drop_modal();
         self.team_unpick(cx);
         cx.notify();
+    }
+
+    /// Takes the window off the page and nothing more. It is kept to be drawn while it
+    /// leaves (see `render`), but for a plugin's window, whose view goes with it, and a
+    /// picture, which has the whole window and no panel to see off.
+    pub fn drop_modal(&mut self) {
+        match self.modal.take() {
+            Some(Modal::Plugin(_) | Modal::Picture { .. }) | None => {}
+            kept => self.modal_leaving = kept,
+        }
     }
 }
 

@@ -237,11 +237,11 @@ pub fn second_tick() -> impl IntoElement {
     .size_0()
 }
 
-/// Draws the view again on the next tick of the shared clock: the child of something
-/// that plays once (`arriving`), for as long as it plays.
+/// Draws the view again on the next display frame: the child of something that plays
+/// once (`arriving`), for as long as it plays.
 pub fn next_frame() -> impl IntoElement {
     canvas(
-        |_, window, cx| looping::ask_redraw(1, window, cx),
+        |_, window, cx| looping::ask_frame(window, cx),
         |_, _, _, _| {},
     )
     .absolute()
@@ -249,10 +249,10 @@ pub fn next_frame() -> impl IntoElement {
 }
 
 /// How far something that came at `since` is into arriving, eased, or none once it is
-/// there or when the system asks for less motion. Whoever draws by it adds `next_frame`.
+/// there or when motion stands still. Whoever draws by it adds `next_frame`.
 pub fn arriving(since: Instant, length: Duration, cx: &App) -> Option<f32> {
     let passed = Instant::now().saturating_duration_since(since);
-    if cx.reduce_motion() || passed >= length {
+    if crate::ui::motion::still(cx) || passed >= length {
         return None;
     }
     Some(crate::ui::motion::ease_out(

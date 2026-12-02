@@ -4,7 +4,7 @@ use gpui_kit::{component::ActiveTheme, *};
 
 use crate::ui::looping::Loop;
 use crate::{
-    pages::chat::{links, transcript::CommandRun},
+    pages::chat::{keys, links, transcript::CommandRun},
     ui::{Type, widgets},
     workspace::Workspace,
 };
@@ -65,14 +65,19 @@ pub fn command_card(key: &str, run: &CommandRun, cx: &mut Context<Workspace>) ->
         }
         Some(Ok(output)) => {
             let fenced = format!("```\n{}\n```", output.trim_end());
-            card = card.child(links::markdown(
-                SharedString::from(format!("command-{key}")),
-                fenced,
-                links::Links::Paths,
+            card = card.child(links::markdown_keyed(
+                &format!("command-{key}"),
+                &fenced,
+                cx,
             ));
         }
         Some(Err(error)) => {
-            card = card.child(div().meta().text_color(danger).child(error.clone()));
+            card = card.child(
+                div()
+                    .meta()
+                    .text_color(danger)
+                    .child(keys::mask(error, cx).into_owned()),
+            );
         }
     }
     card.into_any_element()

@@ -94,7 +94,7 @@ impl Runtime {
         let jobs = JobManager::new(Arc::clone(&state), Arc::clone(&mailboxes), &state_db).await?;
         let config = Arc::new(LiveConfig::load_with(
             paths.config_file(),
-            crate::secrets::Keychain::open(paths.config_root()),
+            crate::secrets::open(&paths),
         )?);
         super::api::keep_renewed_chatgpt(Arc::clone(&config));
         let choice = match Choice::configured(&config.current()) {
@@ -271,8 +271,9 @@ impl Runtime {
             if live.is_empty() {
                 break;
             }
+            // Left for the restart as the chats are, not stopped as if by the user.
             for mailbox in live.values() {
-                mailbox.send(Input::Cancel);
+                mailbox.send(Input::Close);
             }
             drop(live);
             tokio::time::sleep(Duration::from_millis(50)).await;

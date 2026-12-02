@@ -134,30 +134,44 @@ impl Choice {
             }
             return Err(last_error.unwrap_or_else(|| anyhow!("no provider configured")));
         };
+        Ok(Self::by_name(&registry, name).await?.0)
+    }
+
+    /// `name` as `provider/model`, and whether the provider listed its models without
+    /// that one: a name it does not list is still taken, as providers have unlisted
+    /// models, but the user is told.
+    pub async fn pick_named(config: &Config, name: &str) -> Result<(Choice, bool)> {
+        Self::by_name(&ProviderRegistry::from_config(config)?, name).await
+    }
+
+    async fn by_name(registry: &ProviderRegistry, name: &str) -> Result<(Choice, bool)> {
         let (provider_name, id) = name
             .split_once('/')
             .with_context(|| format!("{name} is not provider/model"))?;
         let provider = registry
             .provider(provider_name)
             .with_context(|| format!("no provider {provider_name} in the config"))?;
+        ensure!(!id.trim().is_empty(), "the model name is empty");
         // Not every server lists its models: a name it does not list is still tried,
         // with its limits unknown, and the first request says if it is wrong.
-        let listed = Self::models(&*provider, provider_name)
+        let catalogue = Self::models(&*provider, provider_name)
             .await
-            .unwrap_or_default()
-            .into_iter()
-            .find(|model| model.id == id);
-        ensure!(!id.trim().is_empty(), "the model name is empty");
+            .unwrap_or_default();
+        let listed = catalogue.iter().find(|model| model.id == id).cloned();
+        let unlisted = listed.is_none() && !catalogue.is_empty();
         let model = listed.unwrap_or_else(|| Model {
             id: id.to_owned(),
             context_window: None,
             max_output: None,
         });
-        Ok(Choice {
-            provider_name: provider_name.to_owned(),
-            provider,
-            model,
-        })
+        Ok((
+            Choice {
+                provider_name: provider_name.to_owned(),
+                provider,
+                model,
+            },
+            unlisted,
+        ))
     }
 
     /// A provider's catalogue, given up on when it does not answer soon: a dead server must
@@ -467,7 +481,8 @@ pub async fn check_providers(config: &Config) -> Result<Vec<ProviderStatus>> {
     Ok(statuses)
 }
 
-/// Asks one provider for its models and its balance, within the check's time.
+/// Asks one provider for its models, its balance and its usage windows, within the
+/// check's time.
 pub async fn check_provider(
     name: String,
     provider: Arc<crate::providers::Provider>,
@@ -479,8 +494,14 @@ pub async fn check_provider(
             None => None,
         }
     };
+    // Kept with the account's limits, which the status below reads.
+    let usage = async {
+        if let Some(settings) = &settings {
+            crate::providers::usage::fetch(settings).await;
+        }
+    };
     let listed = tokio::time::timeout(CHECK_TIMEOUT, provider.list_models());
-    let (listed, balance) = tokio::join!(listed, balance);
+    let (listed, balance, ()) = tokio::join!(listed, balance, usage);
     let (models, failure) = match listed {
         Ok(Ok(models)) => (Ok(models), None),
         Ok(Err(error)) => {

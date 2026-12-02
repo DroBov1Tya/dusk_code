@@ -171,6 +171,7 @@ pub(crate) mod tests {
                 },
                 session: None,
                 steps,
+                diff: None,
             },
             agent: None,
             thread_id: None,

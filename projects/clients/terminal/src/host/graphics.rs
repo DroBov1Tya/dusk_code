@@ -1,7 +1,8 @@
 //! Pictures in full resolution where the terminal draws them: the kitty, iTerm2 or sixel
 //! protocol, asked of the terminal once at the start. Elsewhere the half-block previews
 //! stay. DUSKCODE_GRAPHICS picks one by hand: kitty, iterm2 or sixel, or off for the
-//! half blocks everywhere.
+//! half blocks everywhere. Inside an editor's terminal nothing is asked unless a protocol
+//! is picked by hand, as the query would wait out its timeout there.
 
 use std::{
     cell::RefCell,
@@ -43,6 +44,9 @@ pub fn detect() {
             Ok("sixel") => Some(ProtocolType::Sixel),
             _ => None,
         };
+        if chosen.is_none() && super::terminal::embedded() {
+            return None;
+        }
         // The query also measures the cells, which a chosen protocol needs as well.
         let mut picker = Picker::from_query_stdio().ok()?;
         if let Some(protocol) = chosen {

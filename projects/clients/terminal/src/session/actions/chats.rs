@@ -60,6 +60,7 @@ pub async fn apply(
                 app.error(format!("cannot save the access mode: {error:#}"));
             }
         }
+        ChatAction::Archive(action) => super::archive::apply(client, app, open, action).await,
         ChatAction::WelcomeDone => {
             welcome::closed();
             Prefs::change(|prefs| prefs.welcome_done = true);

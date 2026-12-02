@@ -55,6 +55,9 @@ pub struct Prefs {
     pub fog: bool,
     /// Lights over the message box, one for each subagent at work.
     pub fireflies: bool,
+    /// Less motion than the system asks for: loops stand still and transitions are at
+    /// their end at once. The system's own setting turns it on too.
+    pub reduce_motion: bool,
     /// Where each part of the window stands; see `ui::layout`.
     pub layout: crate::ui::layout::Layout,
     /// Plugin parts pinned (true) or unpinned (false) by hand, keyed `plugin/part`; a
@@ -83,6 +86,7 @@ impl Default for Prefs {
             sky: true,
             fog: true,
             fireflies: true,
+            reduce_motion: false,
             layout: Default::default(),
             plugin_pins: Default::default(),
             welcome_done: false,
@@ -184,6 +188,7 @@ fn apply(cx: &mut App) {
         }
     };
     let mode = config.mode;
+    cx.set_reduce_motion(prefs.reduce_motion || crate::platform::motion::reduced());
     Theme::update(cx, |theme| theme.apply_config(&Rc::new(config)));
     Theme::change(mode, None, cx);
     // Theme::change reinstalls the library's text defaults, so ours goes after it.
@@ -295,7 +300,7 @@ fn danger_button(p: &Palette) -> [(&'static str, String); 4] {
 
 /// Spreads the palette's few colors over the component library's many.
 fn config(p: &Palette, prefs: &Prefs) -> Value {
-    let hairline = format!("{}14", p.foreground);
+    let hairline = p.hairline();
     let chosen = format!("{}26", p.accent);
     let selected_text = format!("{}{SELECTED_TEXT}", p.accent);
     // A pressed or hovered primary is the accent a little sunk into the page, so the

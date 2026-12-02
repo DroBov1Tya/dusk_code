@@ -57,8 +57,13 @@ pub async fn check_one(runtime: &Runtime, name: &str) -> Result<ProviderStatus> 
     Ok(status)
 }
 
-pub async fn switch(runtime: &Runtime, thread_id: Option<&str>, name: &str) -> Result<Choice> {
-    let choice = Choice::pick(&runtime.config().current(), Some(name)).await?;
+/// Switches to `name`; true when the provider lists its models without it.
+pub async fn switch(
+    runtime: &Runtime,
+    thread_id: Option<&str>,
+    name: &str,
+) -> Result<(Choice, bool)> {
+    let (choice, unlisted) = Choice::pick_named(&runtime.config().current(), name).await?;
     runtime.set_model(thread_id, choice.clone()).await?;
-    Ok(choice)
+    Ok((choice, unlisted))
 }

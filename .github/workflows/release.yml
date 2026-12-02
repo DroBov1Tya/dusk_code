@@ -88,7 +88,8 @@ jobs:
         # a nightly is a plain pre-release. A tag stays vX.Y.Z so it equals the Cargo
         # version (checked in the build jobs) and the updater can still order it; the
         # title, not the tag, says beta. The notes are the version's section of
-        # CHANGELOG.md, or generated when it has none; a nightly that builds a subset
+        # CHANGELOG.md (never GitHub's generated
+        # notes, which list contributors); a nightly that builds a subset
         # adds which programs are in it and where the others are.
         run: |
           flag=--prerelease
@@ -102,7 +103,7 @@ jobs:
           awk -v head="## $version " 'index($0, head) == 1 { on = 1; next } /^## / { on = 0 } on' \
             CHANGELOG.md > notes.md
           notes=(--notes-file notes.md)
-          [[ -s notes.md ]] || notes+=(--generate-notes)
+          [[ -s notes.md ]] || echo "No notes for this build." > notes.md
           if [[ -n "$PREVIOUS" && ( "$CLI" == false || "$DESKTOP" == false ) ]]; then
             built=()
             [[ "$CLI" == true ]] && built+=("duskcode (terminal client)")
@@ -166,7 +167,7 @@ jobs:
           cargo build --release --locked --target ${{ matrix.target }} "${packages[@]}"
       - name: Signing certificate
         # Every release is signed by the same certificate, so macOS keeps the permissions
-        # and keychain access of the last version. Without the secrets it is signed ad hoc.
+        # of the last version. Without the secrets it is signed ad hoc.
         if: runner.os == 'macOS'
         shell: bash
         env:
@@ -174,7 +175,7 @@ jobs:
           PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
         run: |
           if [[ -z "$P12" ]]; then
-            echo "::warning::MACOS_SIGN_P12 is not set; the clients are signed ad hoc and macOS will ask for keychain access again after every update"
+            echo "::warning::MACOS_SIGN_P12 is not set; the clients are signed ad hoc and macOS will ask for their permissions again after every update"
             exit 0
           fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
@@ -214,8 +215,7 @@ jobs:
           name=duskcode-${{ matrix.target }}
           mkdir -p "dist/$name"
           cp "target/${{ matrix.target }}/release/duskcode" LICENSE README.md "dist/$name/"
-          # The terminal client reads the keychain too: signed by the same certificate,
-          # the next version is the same program to macOS and is not asked again.
+          # Signed by the same certificate, the next version is the same program to macOS.
           if [[ "$RUNNER_OS" == macOS && -n "${DUSK_SIGN_IDENTITY:-}" ]]; then
             codesign --force --timestamp=none --identifier dev.duskcode.cli \
               --sign "$DUSK_SIGN_IDENTITY" "dist/$name/duskcode"

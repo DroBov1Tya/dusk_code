@@ -422,6 +422,11 @@
               "properties": {
                 "name": {
                   "type": "string"
+                },
+                "unlisted": {
+                  "default": false,
+                  "description": "The provider lists its models and this one is not among them; it is taken\nanyway, as providers have unlisted models.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -575,6 +580,13 @@
     "ApprovalRequest": {
       "description": "A request as the client sees it; `id` is what its answer names.",
       "properties": {
+        "diff": {
+          "description": "For a write of a file: the change as a unified diff without file headers, made\nbefore anything is written. A yes applies exactly this. `None` for every other\nrequest, and for a file whose text is not kept.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "format": "uint64",
           "minimum": 0,
@@ -648,6 +660,140 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "Archive": {
+      "description": "What is in the archive, the most recently archived first.",
+      "properties": {
+        "chats": {
+          "description": "Chats archived one by one. Those of an archived project are under it instead.",
+          "items": {
+            "$ref": "#/$defs/ArchivedChat"
+          },
+          "type": "array"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/ArchivedProject"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "projects",
+        "chats"
+      ],
+      "type": "object"
+    },
+    "ArchiveEffect": {
+      "description": "What archiving a chat or a project would stop, for the question a client asks first\nand the note it shows after. All zero when nothing runs there.",
+      "properties": {
+        "jobs": {
+          "description": "Background jobs still running.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "teams": {
+          "description": "Running teams. Each is ended at once, without its members' hand-overs; their\ntasks at work go back to open.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "turns": {
+          "description": "Turns under way, of the chats and of their agents.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "turns",
+        "teams",
+        "jobs"
+      ],
+      "type": "object"
+    },
+    "ArchivedChat": {
+      "description": "A chat archived on its own.",
+      "properties": {
+        "archived_at": {
+          "description": "Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "dir": {
+          "description": "The folder it was started in, and the saved project there, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "messages": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "archived_at",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "ArchivedProject": {
+      "description": "An archived project: hidden with all its chats, which come back with it.",
+      "properties": {
+        "archived_at": {
+          "description": "Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "chats": {
+          "description": "The ids of the chats hidden with it, without those archived one by one before.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "$ref": "#/$defs/Project"
+        },
+        "schedules": {
+          "description": "Its scheduled tasks, which do not run while it is archived.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project",
+        "archived_at",
+        "chats",
+        "schedules"
+      ],
       "type": "object"
     },
     "AttachedClient": {
@@ -2632,6 +2778,28 @@
           },
           "required": [
             "RepositoryStatus"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A chat or a project went into the archive, came back from it, or was deleted\nfrom it: clients read their lists and the archive again. `thread_id` names the\nchat, none for a project; given to the clients whose scope covers the chat, and\nfor a project to those that may read projects.",
+          "properties": {
+            "ArchiveChanged": {
+              "properties": {
+                "thread_id": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "ArchiveChanged"
           ],
           "type": "object"
         },
@@ -4991,8 +5159,30 @@
       "type": "object"
     },
     "PlanWindow": {
-      "description": "One usage window of a subscription: how long it is and how much of it is used.",
+      "description": "One usage window: which it is, how much of it is used and when it is empty again.\nA part the provider does not tell is none, never guessed.",
       "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowAmount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What was used of how much, in the provider's unit; none when the provider gives\nonly the share."
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which window it is; none when only its length is known, which then names it."
+        },
         "minutes": {
           "description": "How long the window is, in minutes; none when the provider did not say.",
           "format": "uint64",
@@ -5011,8 +5201,19 @@
             "null"
           ]
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the numbers came from; none from an older core."
+        },
         "used_percent": {
-          "description": "From 0 to 100.",
+          "description": "The share used, from 0 to 100.",
           "format": "uint8",
           "maximum": 255,
           "minimum": 0,
@@ -5494,6 +5695,74 @@
             "Remove"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Hides the project with all its chats: their turns, jobs and teams stop first,\nand its schedules do not run. Its folder and the chats' worktrees stay. Every\nclient hears `Event::ArchiveChanged`.",
+          "properties": {
+            "Archive": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Archive"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Answers with `Response::ArchiveEffect`: what archiving the project would stop.",
+          "properties": {
+            "ArchiveEffect": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ArchiveEffect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Brings an archived project back with the chats it hid.",
+          "properties": {
+            "Unarchive": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Unarchive"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "Archived",
+          "description": "Answers with `Response::Archive`: the archived projects and chats.",
+          "type": "string"
         },
         {
           "additionalProperties": false,
@@ -6471,10 +6740,10 @@
       "type": "object"
     },
     "RateLimits": {
-      "description": "The rate limits of a provider account, as its last answer reported them.",
+      "description": "The rate limits of a provider account, as its provider last reported them.",
       "properties": {
         "plan": {
-          "description": "A subscription's usage windows, such as ChatGPT's five hours and week, by the\nshare used; empty for a provider that counts requests and tokens.",
+          "description": "The usage windows of a subscription or key, such as ChatGPT's five hours and week\nor NanoGPT's day and week; empty for a provider that reports none.",
           "items": {
             "$ref": "#/$defs/PlanWindow"
           },
@@ -7818,6 +8087,32 @@
         },
         {
           "additionalProperties": false,
+          "description": "What is in the archive.",
+          "properties": {
+            "Archive": {
+              "$ref": "#/$defs/Archive"
+            }
+          },
+          "required": [
+            "Archive"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What archiving a chat or a project would stop.",
+          "properties": {
+            "ArchiveEffect": {
+              "$ref": "#/$defs/ArchiveEffect"
+            }
+          },
+          "required": [
+            "ArchiveEffect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "Git": {
               "$ref": "#/$defs/GitInfo"
@@ -8517,6 +8812,11 @@
             "$ref": "#/$defs/SecretInfo"
           },
           "type": "array"
+        },
+        "in_config": {
+          "default": false,
+          "description": "Without a keychain because this install keeps its keys in its config file by\ndesign, as an install outside the standard folder does; not a keychain missing.",
+          "type": "boolean"
         },
         "keychain": {
           "description": "The system keychain holds the secrets; without one, provider keys stay in the\nprivate config file and the other secrets cannot be kept.",
@@ -9929,6 +10229,11 @@
             }
           ]
         },
+        "hide_keys": {
+          "default": true,
+          "description": "Whether clients draw the keys and tokens found in a chat's text hidden, each\nrevealed by a click (`text::find_keys`). Logs hide them whatever this says.",
+          "type": "boolean"
+        },
         "idle_screen_minutes": {
           "format": "uint32",
           "minimum": 0,
@@ -10541,6 +10846,11 @@
           "type": "string"
         },
         {
+          "const": "HideKeys",
+          "description": "Whether clients hide the keys and tokens found in a chat's text until clicked.",
+          "type": "string"
+        },
+        {
           "additionalProperties": false,
           "description": "One of the switches that keep a chat's context small.",
           "properties": {
@@ -10954,6 +11264,11 @@
         {
           "const": "merged",
           "description": "Merged into the team branch.",
+          "type": "string"
+        },
+        {
+          "const": "no_changes",
+          "description": "Done with nothing to merge: a task that owns no file, such as research or a\ncheck, left no commit on its branch.",
           "type": "string"
         }
       ]
@@ -12092,7 +12407,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "The thread's token counts, when it starts and after each turn and compaction. `limit` is the largest request: the\nconfigured input limit or the model window, whichever is smaller.",
+          "description": "The thread's token counts, when it starts and after each turn and compaction. `limit` is the largest request: the\nconfigured input limit or the model window, whichever is smaller. A subagent's\nalso comes after each model call, and every few seconds while one streams, with\nwhat it streamed so far added to `spent` as an estimate.",
           "properties": {
             "Tokens": {
               "properties": {
@@ -13208,6 +13523,69 @@
           },
           "required": [
             "Rename"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Hides the chat from every list and stops its turn, jobs and team; its worktree,\nmessages, sources and plans stay. What the user sent that no turn took in is kept\nas unsent messages. It is read but not sent to until it is restored; a temporary\nchat is refused. Every client listing it hears `Event::ArchiveChanged`.",
+          "properties": {
+            "Archive": {
+              "properties": {
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Archive"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Answers with `Response::ArchiveEffect`: what archiving the chat would stop.",
+          "properties": {
+            "ArchiveEffect": {
+              "properties": {
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ArchiveEffect"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Brings an archived chat back to its place in the lists.",
+          "properties": {
+            "Unarchive": {
+              "properties": {
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Unarchive"
           ],
           "type": "object"
         },
@@ -14351,6 +14729,23 @@
       ],
       "type": "object"
     },
+    "UsageUnit": {
+      "oneOf": [
+        {
+          "enum": [
+            "requests",
+            "tokens",
+            "images"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "usd_cents",
+          "description": "Money, in hundredths of a US dollar.",
+          "type": "string"
+        }
+      ]
+    },
     "VersionControl": {
       "additionalProperties": false,
       "description": "Version control settings; clients show this section as \"Version control\".",
@@ -14909,6 +15304,72 @@
             "Activate"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "WindowAmount": {
+      "description": "A window's use in the provider's own unit.",
+      "properties": {
+        "limit": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unit": {
+          "$ref": "#/$defs/UsageUnit"
+        },
+        "used": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "used",
+        "limit",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "WindowKind": {
+      "description": "The window a provider names.",
+      "oneOf": [
+        {
+          "enum": [
+            "five_hour",
+            "daily",
+            "weekly",
+            "monthly"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Another window, by the name the provider gives it.",
+          "properties": {
+            "other": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "other"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "WindowSource": {
+      "description": "Where a window's numbers came from.",
+      "oneOf": [
+        {
+          "const": "endpoint",
+          "description": "The provider's usage or key endpoint, asked when the provider is checked.",
+          "type": "string"
+        },
+        {
+          "const": "headers",
+          "description": "The headers or stream events of ordinary answers.",
+          "type": "string"
         }
       ]
     },

@@ -44,16 +44,16 @@ mod tests {
         state.create_thread("agent", "test").await.unwrap();
         assert_eq!(state.agent_model("agent").await.unwrap(), None);
         state
-            .set_agent_model("agent", Some("big/fable"))
+            .set_agent_model("agent", Some("big/deep"))
             .await
             .unwrap();
         state
-            .set_agent_model("agent", Some("small/haiku"))
+            .set_agent_model("agent", Some("small/quick"))
             .await
             .unwrap();
         assert_eq!(
             state.agent_model("agent").await.unwrap().as_deref(),
-            Some("small/haiku")
+            Some("small/quick")
         );
         state.set_agent_model("agent", None).await.unwrap();
         assert_eq!(state.agent_model("agent").await.unwrap(), None);

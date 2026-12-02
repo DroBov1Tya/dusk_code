@@ -5,13 +5,13 @@ use crate::{
     api,
     chat::data::now_ms,
     state::state,
-    ui::{Section, Switch, confirm, run},
+    ui::{Section, Switch, UsageStrip, confirm, run},
 };
 use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
     client::{Answer, Command, SettingsRequest},
     config::{ContextPolicy, ContextPreset, ProviderKind, is_model_name},
-    model::{Effort, ProviderStatus, chats_moved_note},
+    model::{Effort, ProviderStatus, RateLimits, chats_moved_note},
 };
 use leptos::prelude::*;
 
@@ -168,7 +168,13 @@ pub fn ModelPage() -> impl IntoView {
                                 });
                             }>"Remove"</button>
                         </div>
-                        {provider.limits.as_ref().filter(|_| enabled).map(|limits| view! { <p class="muted">{format!("Limits: {}", limits.text())}</p> })}
+                        {provider.limits.as_ref().filter(|_| enabled).map(|limits| {
+                            // The usage windows as bars; the limits per minute as words.
+                            let per_minute = RateLimits { plan: Vec::new(), ..limits.clone() };
+                            let words = (per_minute.requests.is_some() || per_minute.tokens.is_some())
+                                .then(|| view! { <p class="muted">{format!("Limits: {}", per_minute.text())}</p> });
+                            view! { {words} <UsageStrip limits=limits.clone() /> }
+                        })}
                         {match &provider.models {
                             _ if !enabled => view! { <p class="muted">"Off: not asked, its key is kept"</p> }.into_any(),
                             Err(error) => view! { <p class="bad">{error.clone()}</p> }.into_any(),

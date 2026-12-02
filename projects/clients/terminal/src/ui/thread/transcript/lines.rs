@@ -82,6 +82,9 @@ pub(super) fn append_entry(
         let text = transcript.text(index).unwrap_or_default();
         vec![hidden_line(entry, &text)]
     } else {
+        // Keys are hidden here, where the entry's text becomes lines.
+        let shown = transcript.shown(index);
+        let entry = shown.as_ref().unwrap_or(entry);
         entry_lines(entry, text_width, live, ends_turn(entries, index))
     };
     // A picture stays in the thread whether or not its step is folded.
@@ -96,6 +99,13 @@ pub(super) fn append_entry(
                 previews.push((drawn.len() + preview.row, preview, artifact.clone()));
             }
             drawn.extend(indent(card, CARD_INDENT));
+        }
+    }
+    // What a step changed in the files stands under it, folded or not, as its pictures
+    // do: an edit is seen when it happens. Unfolded, the step shows every line.
+    if let Entry::Tool { open, .. } = entry {
+        for change in transcript.changes_at(index) {
+            drawn.extend(crate::ui::text::diff::block(change, text_width, *open));
         }
     }
     if browsed == Some(index)

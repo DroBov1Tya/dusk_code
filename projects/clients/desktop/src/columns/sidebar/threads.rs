@@ -5,12 +5,15 @@ use std::{borrow::Cow, collections::HashMap, path::PathBuf};
 
 use dusk_protocol::{project::Project, thread::Thread};
 use gpui_kit::{
-    component::{ActiveTheme, Icon, IconName},
+    component::{
+        ActiveTheme, Icon, IconName, Sizable,
+        button::{Button, ButtonVariants},
+    },
     prelude::FluentBuilder,
     *,
 };
 
-use crate::ui::looping::Loop;
+use crate::ui::{looping::Loop, motion};
 use crate::{
     pages::chat::transcript::Transcript,
     ui::{Type, widgets},
@@ -117,7 +120,10 @@ pub fn chat_row(
         .get(&thread.id)
         .and_then(|chat| chat.title.clone())
         .or_else(|| thread.title.clone())
-        .unwrap_or_else(|| "New chat".to_owned());
+        .map_or_else(
+            || "New chat".to_owned(),
+            |title| crate::pages::chat::keys::mask(&title, cx).into_owned(),
+        );
     let prefix = "chat";
     let fading = ws.fading.contains(&thread.id);
     // A chat whose agent works turns a small ring; the others rest on a dot, lit in the
@@ -143,7 +149,9 @@ pub fn chat_row(
     } else {
         mark.child(div().size_1p5().rounded_full().bg(muted.opacity(0.4)))
     };
+    let group = SharedString::from(format!("{prefix}-row-{id}"));
     let row = widgets::row(SharedString::from(format!("{prefix}-{id}")), shown, cx)
+        .group(group.clone())
         // Off the main chat's edge as far as a project's row, so a lit row and a long
         // title do not run into the page beside the sidebar.
         .mr_2()
@@ -165,6 +173,10 @@ pub fn chat_row(
                 .child(title),
         )
         .children(super::pulls::badge(thread, prefix, cx))
+        // A temporary chat is never archived: it goes when the core stops.
+        .when(!thread.temporary, |row| {
+            row.child(archive_button(&group, &id, cx))
+        })
         .when_some(place, |row, place| {
             row.child(
                 div()
@@ -188,14 +200,41 @@ pub fn chat_row(
             }),
         );
     if !fading {
-        return row.into_any_element();
+        return match ws.born.iter().find(|(born, _)| *born == thread.id) {
+            Some((_, since)) => {
+                let born = SharedString::from(format!("{prefix}-born-{}", thread.id));
+                motion::arrive(born, row, *since).into_any_element()
+            }
+            None => row.into_any_element(),
+        };
     }
+    // It leaves where it stands, fading from the first frame: the delete is answered.
     row.with_animation(
         SharedString::from(format!("{prefix}-fade-{}", thread.id)),
-        Animation::new(crate::modal::FADE).with_easing(ease_out_quint()),
+        motion::once(crate::modal::FADE, motion::ease_away),
         |row, delta| row.opacity(1. - delta),
     )
     .into_any_element()
+}
+
+/// Archive, at the row's end while the pointer is over it.
+fn archive_button(group: &SharedString, id: &str, cx: &mut Context<Workspace>) -> Div {
+    let id = id.to_owned();
+    div()
+        .flex_none()
+        .opacity(0.)
+        .group_hover(group.clone(), |button| button.opacity(1.))
+        .child(
+            Button::new(SharedString::from(format!("archive-{id}")))
+                .ghost()
+                .xsmall()
+                .icon(Icon::default().path(crate::ui::icons::ARCHIVE))
+                .tooltip("Archive")
+                .on_click(cx.listener(move |ws, _, _, cx| {
+                    cx.stop_propagation();
+                    ws.archive_chat(&id, cx);
+                })),
+        )
 }
 
 impl Workspace {
@@ -259,6 +298,10 @@ impl Workspace {
             .find(|thread| thread.id == thread_id)
             .cloned()
         else {
+            // Not listed: an archived chat is shown to read, anything else is gone.
+            if self.archive.hides(thread_id) {
+                self.open_archived(thread_id, cx);
+            }
             return;
         };
         let project = thread.project.as_deref().and_then(|dir| {
@@ -312,6 +355,7 @@ impl Workspace {
                                     chat.pins = pins;
                                     chat.skills_loaded(skills);
                                 }
+                                ws.load_file_changes(&thread_id, cx);
                                 ws.show(thread_id, cx);
                             }
                             Err(error) => {
@@ -329,6 +373,9 @@ impl Workspace {
     /// A new chat that holds `thread_id`'s history up to and including `message_id`,
     /// shown once the core has made it.
     pub fn fork_at(&mut self, thread_id: &str, message_id: &str, cx: &mut Context<Self>) {
+        if self.refuses_archived(cx) {
+            return;
+        }
         let cwd = self
             .threads
             .iter()

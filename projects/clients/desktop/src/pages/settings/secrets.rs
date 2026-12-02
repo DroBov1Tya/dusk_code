@@ -1,7 +1,9 @@
 //! The secrets page: which secrets the system keychain holds, never their values. The
-//! Hugging Face token is set and cleared here; provider keys go with their providers.
+//! Hugging Face token is set and cleared here; provider keys go with their providers. And
+//! whether the keys found in a chat are drawn hidden.
 
-use dusk_protocol::config::{HUGGINGFACE, SecretInfo};
+use dusk_protocol::client::Switch as CoreSwitch;
+use dusk_protocol::config::{HUGGINGFACE, SecretInfo, SettingRow};
 use gpui_kit::{
     component::{
         ActiveTheme, Sizable,
@@ -11,7 +13,8 @@ use gpui_kit::{
     *,
 };
 
-use super::{section, section_hint_color};
+use super::behavior::switch_line;
+use super::{list, section, section_hint_color};
 use crate::{
     ui::{Type, widgets},
     workspace::Workspace,
@@ -47,14 +50,31 @@ impl TokenBox {
 
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let muted = cx.theme().muted_foreground;
+    // Part of the status, which the core sends again when it changes.
+    let hide = list(
+        [switch_line(
+            ws,
+            SettingRow::HideKeys,
+            ws.status.hide_keys,
+            CoreSwitch::HideKeys,
+            cx,
+        )],
+        cx,
+    );
+    let mut column = div().flex().flex_col().gap_4().child(hide);
     let Some(info) = &ws.secrets else {
-        return div().child(widgets::muted("Asking the keychain...", cx).px_0());
+        return column.child(widgets::muted("Asking the keychain...", cx).px_0());
     };
-    let mut column = div().flex().flex_col().gap_4();
     if !info.keychain {
-        column = column.child(div().small().text_color(muted).child(
-            "No system keychain was found. Provider keys stay in the private config file, and a token cannot be kept.",
-        ));
+        let why = match info.in_config {
+            true => {
+                "This install keeps its keys in its config file. Provider keys stay there, and a token cannot be kept."
+            }
+            false => {
+                "No system keychain was found. Provider keys stay in the private config file, and a token cannot be kept."
+            }
+        };
+        column = column.child(div().small().text_color(muted).child(why));
     }
     if let Some(problem) = &info.problem {
         column = column.child(

@@ -7,7 +7,7 @@ use ratatui::text::{Line, Span};
 
 use dusk_protocol::thread::SourceKind;
 
-use crate::app::{SourceReader, compact_number};
+use crate::app::{SourceReader, compact_number, keys_hidden};
 use crate::ui::text::image_card::half_blocks;
 
 /// The most rows a picture takes, two pixels a row.
@@ -19,7 +19,8 @@ use crate::ui::windows::{
     wrap,
 };
 
-pub fn lines(reader: &SourceReader, width: usize) -> Vec<Line<'static>> {
+/// `hide` hides the keys in the text, as the setting says; `c` still copies it whole.
+pub fn lines(reader: &SourceReader, width: usize, hide: bool) -> Vec<Line<'static>> {
     let source = &reader.source;
     let kind = match reader.kind {
         Some(SourceKind::Text) => "text",
@@ -45,6 +46,7 @@ pub fn lines(reader: &SourceReader, width: usize) -> Vec<Line<'static>> {
                 .map(printable)
                 .collect::<Vec<_>>()
                 .join("\n");
+            let text = keys_hidden(hide, &text);
             let lower = source.name.to_ascii_lowercase();
             if lower.ends_with(".md") || lower.ends_with(".markdown") {
                 lines.extend(markdown::render(&text, width));
@@ -115,7 +117,7 @@ mod tests {
             row: 0,
             picture: None,
         };
-        let drawn: String = lines(&reader, 60)
+        let drawn: String = lines(&reader, 60, false)
             .iter()
             .flat_map(|line| line.spans.iter().map(|span| span.content.to_string()))
             .collect();
@@ -147,7 +149,7 @@ mod tests {
         assert!(reader.reads_on());
         reader.text = "a".repeat(SourceReader::MAX_SHOWN);
         assert!(!reader.reads_on());
-        let drawn: String = lines(&reader, 60)
+        let drawn: String = lines(&reader, 60, false)
             .iter()
             .flat_map(|line| line.spans.iter().map(|span| span.content.to_string()))
             .collect();
@@ -175,7 +177,7 @@ mod tests {
             row: 0,
             picture: Some(std::sync::Arc::new(image::RgbaImage::new(40, 20))),
         };
-        let lines = lines(&reader, 30);
+        let lines = lines(&reader, 30, false);
         assert!(lines.len() > 2);
         assert!(lines.iter().all(|line| line.width() <= 30));
         assert!(lines[2].spans.iter().any(|span| span.content == "\u{2580}"));

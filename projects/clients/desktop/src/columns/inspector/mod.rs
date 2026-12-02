@@ -197,7 +197,7 @@ fn list(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
             .child(body)
             .with_animation(
                 ("right-list", back),
-                Animation::new(SLIDE).with_easing(crate::ui::motion::ease_out),
+                crate::ui::motion::once(SLIDE, crate::ui::motion::ease_out),
                 |list, t| {
                     list.relative()
                         .left(px(-0.28 * WIDTH * (1. - t)))
@@ -311,7 +311,7 @@ fn screen_view(
         )
         .with_animation(
             ("right-screen", ws.right_moves),
-            Animation::new(SLIDE).with_easing(crate::ui::motion::ease_out),
+            crate::ui::motion::once(SLIDE, crate::ui::motion::ease_out),
             |screen, t| screen.relative().left(px(WIDTH * (1. - t))),
         )
         .into_any_element()

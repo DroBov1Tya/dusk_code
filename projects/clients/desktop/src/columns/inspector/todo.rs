@@ -190,9 +190,10 @@ fn row(item: &TaskItem, last: bool, cx: &App) -> Div {
             .border_color(accent)
             .child(div().size(px(6.)).rounded_full().bg(accent))
             .looping(Duration::from_millis(1800), |mark, at| {
-                let at = ease_in_out(at);
+                let at = crate::ui::motion::ease_in_out(at);
                 mark.opacity(0.55 + 0.45 * (1. - (2. * at - 1.).abs()))
             })
+            .breathing()
             .into_any_element()
     } else {
         div()

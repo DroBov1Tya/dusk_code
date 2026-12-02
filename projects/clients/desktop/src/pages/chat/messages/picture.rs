@@ -71,14 +71,14 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
             div()
                 .text_lg()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(selectable(format!("picture-title-{id}"), title)),
+                .child(selectable(format!("picture-title-{id}"), title, false, cx)),
         );
     }
     if let Some(description) = &image.description {
-        text = text.child(links::markdown(
-            SharedString::from(format!("picture-{id}")),
-            description.clone(),
-            links::Links::Paths,
+        text = text.child(links::markdown_keyed(
+            &format!("picture-{id}"),
+            description,
+            cx,
         ));
     }
     if image.title.is_none() && image.description.is_none() {

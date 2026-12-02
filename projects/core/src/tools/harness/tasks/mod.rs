@@ -41,7 +41,7 @@ pub struct Tasks {
 }
 
 /// Actions only the plan form has, and only the board has.
-const PLAN_ONLY: [&str; 6] = ["run", "review", "fail", "reopen", "skip", "stop"];
+const PLAN_ONLY: [&str; 7] = ["run", "review", "fail", "reopen", "skip", "stop", "deliver"];
 const BOARD_ONLY: [&str; 3] = ["add_items", "start", "done"];
 
 fn action(arguments: &Value) -> &str {
@@ -247,8 +247,8 @@ impl Tool for Tasks {
         }
     }
 
-    /// `show` reads. `run`, `review`, `fail`, `reopen`, `skip` and `stop` set a state that setting
-    /// again does not change, and the plan's `add` finds its own tasks when run again; the
+    /// `show` reads. `run`, `review`, `fail`, `reopen`, `skip`, `stop` and `deliver` set a
+    /// state that setting again does not change, and the plan's `add` finds its own tasks when run again; the
     /// board's `add` and every `edit` are left to the user after a restart.
     fn repeatable(&self, arguments: &Value) -> bool {
         match action(arguments) {

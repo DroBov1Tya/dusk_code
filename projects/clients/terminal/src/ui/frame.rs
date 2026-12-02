@@ -6,15 +6,21 @@ use windows::panels;
 use ratatui::{
     Frame,
     buffer::CellDiffOption,
-    layout::{Constraint, Layout, Rect},
+    layout::Rect,
     style::Color,
+    text::{Line, Span},
+    widgets::Paragraph,
 };
 
 use crate::app::App;
 
-use super::{sidebar, thread, windows};
+use super::{
+    layout::{self, Class, Shape},
+    sidebar,
+    theme::{DOT, DUSK, WARNING, bold, dim, fg},
+    thread, windows,
+};
 
-const SPLIT_AT: u16 = 84;
 const SIDEBAR_WIDTH: u16 = 30;
 /// Columns of air between the rail and the thread; the rail's own colour divides them.
 const GAP: u16 = 2;
@@ -28,19 +34,32 @@ pub const TITLE_SPINNER: [&str; 10] = [
 const TITLE_IDLE: &str = "\u{2733}";
 
 /// The terminal tab's title: a mark that turns while work goes on, then the thread.
-pub fn tab_title(app: &App) -> String {
+/// With `turning` off the mark stands still, so the title changes only with the state;
+/// an editor that shows it redraws its window on every change.
+pub fn tab_title(app: &App, turning: bool) -> String {
     let mark = if app.is_busy() || app.agents_at_work() || app.tabs_working() {
-        TITLE_SPINNER[(app.frame / 2) % TITLE_SPINNER.len()]
+        let frame = if turning { app.frame / 2 } else { 0 };
+        TITLE_SPINNER[frame % TITLE_SPINNER.len()]
     } else {
         TITLE_IDLE
     };
-    format!("{mark} {}", app.title.as_deref().unwrap_or("duskcode"))
+    let title = app.title.as_deref().unwrap_or("duskcode");
+    format!(
+        "{mark} {}",
+        crate::app::keys_hidden(app.status.hide_keys, title)
+    )
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let screen = frame.area();
-    app.compact_layout = screen.width < SPLIT_AT;
-    let sidebar_visible = !app.compact_layout && app.sidebar_visible;
+    let shape = Shape::of(screen, app.compact);
+    app.compact_layout = !shape.rail_docked();
+    forget_hits(app);
+    if shape.floor() {
+        floor(frame, screen, app);
+        return super::theme::recolor(frame.buffer_mut(), &app.status.theme);
+    }
+    let sidebar_visible = shape.rail_docked() && app.sidebar_visible;
     let main = if sidebar_visible {
         Rect {
             x: screen.x + SIDEBAR_WIDTH + GAP,
@@ -60,25 +79,33 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     } else {
         main
     };
-    let input_height = input::height(app, card.width);
-    // A single empty row keeps the header separate from the transcript.
-    let [top, gap, body, bottom] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Min(1),
-        Constraint::Length(input_height),
-    ])
-    .areas(main);
-    header::draw(frame, top, app);
-    sky::draw(frame, top.union(gap), app);
-    app.sidebar_overlay = None;
-    app.sidebar_area = None;
-    app.agent_area = None;
-    app.mcp_area = None;
-    app.task_hits.clear();
-    app.task_area = None;
-    app.agent_max_scroll = 0;
-    app.mcp_max_scroll = 0;
+    // The header, a row of sky where there are rows for it, then the thread over the
+    // box. The box and what it is asked take their rows first; the thread has the rest.
+    let top = Rect { height: 1, ..main };
+    let sky_rows = u16::from(shape.sky());
+    let below = main.height - 1 - sky_rows;
+    let plan = input::plan(app, card.width, shape, below);
+    let body = Rect {
+        y: main.y + 1 + sky_rows,
+        height: below - plan.height(),
+        ..main
+    };
+    let bottom = Rect {
+        y: body.bottom(),
+        height: plan.height(),
+        ..main
+    };
+    header::draw(frame, top, app, shape);
+    if shape.sky() {
+        sky::draw(
+            frame,
+            Rect {
+                height: 1 + sky_rows,
+                ..top
+            },
+            app,
+        );
+    }
     if sidebar_visible {
         let sidebar_area = Rect {
             width: SIDEBAR_WIDTH,
@@ -87,16 +114,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         app.sidebar_area = Some(sidebar_area);
         sidebar::Sidebar { app }.draw(frame, sidebar_area, false);
     }
-    transcript::TranscriptView { app }.draw(frame, body);
-    if app.compact_layout && app.sidebar_overlay_open {
-        let overlay = Rect {
-            width: SIDEBAR_WIDTH.min(body.width.saturating_sub(2)),
-            ..body
-        };
-        app.sidebar_overlay = Some(overlay);
-        app.sidebar_area = Some(overlay);
-        sidebar::Sidebar { app }.draw(frame, overlay, true);
-    }
+    transcript::TranscriptView { app }.draw(frame, body, shape);
     input::InputView { app }.draw(
         frame,
         Rect {
@@ -104,10 +122,33 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             width: card.width,
             ..bottom
         },
+        shape,
+        &plan,
     );
     input::InputView { app }.draw_commands(frame, body);
     input::InputView { app }.draw_paths(frame, body);
+    if !shape.rail_docked() && app.sidebar_overlay_open {
+        // Over the thread; where the columns are few, over the box too.
+        let under = body.union(bottom);
+        let overlay = match shape.columns {
+            Class::Tiny => under,
+            _ => Rect {
+                width: SIDEBAR_WIDTH.min(under.width.saturating_sub(2)),
+                ..under
+            },
+        };
+        app.sidebar_overlay = Some(overlay);
+        app.sidebar_area = Some(overlay);
+        sidebar::Sidebar { app }.draw(frame, overlay, true);
+    }
+    layout::forget_keys();
     panels::draw(frame, screen, app);
+    if app.keys_open {
+        match app.panel {
+            Some(_) => layout::all_keys(frame, screen, shape),
+            None => app.keys_open = false,
+        }
+    }
     pressed(frame, app);
     // Over everything, pictures too: the terminal would paint those above the window.
     if let Some(playing) = &app.screensaver {
@@ -116,6 +157,65 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         pictures(frame, app);
     }
     super::theme::recolor(frame.buffer_mut(), &app.status.theme);
+}
+
+/// What the last frame left to click, forgotten before this one draws its own: a part
+/// that is not drawn at this size must not answer the mouse.
+fn forget_hits(app: &mut App) {
+    app.sidebar_overlay = None;
+    app.sidebar_area = None;
+    app.agent_area = None;
+    app.mcp_area = None;
+    app.task_hits.clear();
+    app.task_area = None;
+    app.agent_max_scroll = 0;
+    app.mcp_max_scroll = 0;
+    app.tab_hits.clear();
+    app.pulls_mark = None;
+    app.transcript_area = None;
+    app.transcript_hits.clear();
+    app.button_hits.clear();
+    app.previews.clear();
+    app.approval_hits.clear();
+    app.queue_hits.clear();
+    app.goal_hits.clear();
+    app.input_chips.clear();
+    app.input_rows.clear();
+    app.input_area = None;
+    app.command_popup = None;
+    app.editor_hits.clear();
+    app.view_hits.clear();
+    if let Some(poll) = &mut app.poll {
+        poll.hits.clear();
+    }
+}
+
+/// A screen under the floor: how the chat stands and its title, and nothing to click.
+fn floor(frame: &mut Frame, screen: Rect, app: &App) {
+    let asks = !app.approvals.is_empty() || app.poll.is_some();
+    let (state, style) = if asks {
+        ("? asks you".to_owned(), bold(WARNING))
+    } else if app.is_busy() || app.agents_at_work() {
+        let mark = TITLE_SPINNER[(app.frame / 2) % TITLE_SPINNER.len()];
+        (format!("{mark} working"), fg(DUSK))
+    } else {
+        (format!("{DOT} idle"), dim())
+    };
+    let title = app.title.as_deref().unwrap_or("new thread");
+    let title = crate::app::keys_hidden(app.status.hide_keys, title);
+    let line = Line::from(vec![
+        Span::styled(state, style),
+        Span::raw(" "),
+        Span::styled(crate::ui::text::format::printable(&title), dim()),
+    ]);
+    // One line, cut at the edge: wrapped, the title would push the state off a short screen.
+    frame.render_widget(
+        Paragraph::new(line),
+        Rect {
+            height: 1,
+            ..screen
+        },
+    );
 }
 
 /// The button just clicked, a shade darker, so the click is felt.

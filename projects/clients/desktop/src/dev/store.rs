@@ -228,9 +228,9 @@ pub fn listings() -> Vec<Listing> {
             tier: Tier::Verified,
             permissions: Vec::new(),
             skills: vec![
-                "skills-for-claude/documents".into(),
-                "skills-for-claude/spreadsheets".into(),
-                "skills-for-claude/slides".into(),
+                "skills-for-chat/documents".into(),
+                "skills-for-chat/spreadsheets".into(),
+                "skills-for-chat/slides".into(),
             ],
             category: "writing".into(),
             categories: filed(&["writing", "productivity"]),
@@ -238,8 +238,8 @@ pub fn listings() -> Vec<Listing> {
             license: "Apache-2.0".into(),
             origin: Some("https://github.com/skill-authors/skills".into()),
             ..listing(
-                "skills-for-claude",
-                "Documents, spreadsheets and slides, written for Claude models.",
+                "skills-for-chat",
+                "Documents, spreadsheets and slides, written for chat models.",
             )
         },
         Listing {
@@ -578,7 +578,7 @@ pub fn skill_listings() -> Vec<Listing> {
             "Read a migration for locks, missing indexes and irreversible steps.",
         ),
         skill(
-            "haiku-docs",
+            "short-docs",
             "someone",
             Tier::Community,
             "Explain a module in three short lines before the details.",
@@ -589,7 +589,7 @@ pub fn skill_listings() -> Vec<Listing> {
             upstream: Some("github.com/someone/skills at 0123456".into()),
             ..skill(
                 "pdf-forms",
-                "Anthropic",
+                "Form Tools Co",
                 Tier::Unverified,
                 "Fill PDF forms from a list of fields.",
             )

@@ -5,10 +5,10 @@
 
 use crate::{
     state::state,
-    ui::{Icon, IconName, compact},
+    ui::{Icon, IconName, compact, window_tone},
 };
 use dusk_protocol::{
-    model::{PlanWindow, RateLimits},
+    model::{PlanWindow, RateLimits, WARN_PERCENT, reset_words},
     thread::duration_words_secs,
 };
 use leptos::prelude::*;
@@ -72,8 +72,8 @@ fn Limits() -> impl IntoView {
         let limits = limits()?;
         let used = plan_used(&limits)?;
         let tone = match used {
-            90.. => "ring small bad",
-            75.. => "ring small warn",
+            100.. => "ring small bad",
+            p if p >= WARN_PERCENT => "ring small warn",
             _ => "ring small",
         };
         let minute = [
@@ -102,19 +102,17 @@ fn Limits() -> impl IntoView {
 
 fn window_row(window: PlanWindow) -> impl IntoView {
     let percent = window.used_percent.min(100);
-    let fill = match percent {
-        90.. => "tone-bad",
-        75.. => "tone-warn",
-        _ => "tone-accent",
-    };
+    let fill = window_tone(percent);
+    let width = format!("{}%", window.fraction() * 100.);
     view! {
         <div class="limits-window">
             <div class="limits-row">
                 <span class="grow">{window.name()}</span>
-                {window.resets_in.map(|s| view! { <span class="muted">{format!("Resets in {}", duration_words_secs(s))}</span> })}
+                {window.resets_in.map(|s| view! { <span class="muted">{format!("Resets in {}", reset_words(s))}</span> })}
                 <span class="num">{format!("{percent}%")}</span>
             </div>
-            <div class="limits-bar"><span class=fill style:width=format!("{percent}%")></span></div>
+            <div class="limits-bar"><span class=fill style:width=width></span></div>
+            {window.amount_text().map(|amount| view! { <span class="muted usage-amount">{amount}</span> })}
         </div>
     }
 }

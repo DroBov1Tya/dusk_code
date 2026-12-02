@@ -2,6 +2,7 @@
 //! block: the struct and its start are in `runtime/start.rs`.
 
 mod agents;
+mod archive;
 mod chatgpt;
 mod context;
 mod mcp;

@@ -23,7 +23,7 @@ pub use tasks::{
 };
 pub use tasks::{QUEUE_TRIES, QueueStep, SentBack, queued};
 pub use teams::{
-    TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
+    StoppedBy, TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
     member_summary,
 };
 pub use tokens::{CallPurpose, LastPrompt, ModelCall};

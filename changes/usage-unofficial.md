@@ -1,0 +1,2 @@
+Added
+Usage windows for more coding plans, read when the provider is checked: Z.ai and BigModel's GLM Coding Plan (5 hours, week, MCP calls), Chutes (requests per day), Synthetic (weekly credits, hourly searches), Kimi For Coding (week, 5 hours) and MiniMax's coding plan (5 hours, week). These providers do not document the endpoints; the readers follow what other open-source clients use, show nothing if an endpoint changes or fails, and never affect the provider's health, balance or chat.

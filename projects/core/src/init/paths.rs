@@ -29,6 +29,9 @@ pub struct Paths {
     data_root: PathBuf,
     /// Set for temporary chats: their pictures and sounds go here, not among the records.
     artifacts: Option<PathBuf>,
+    /// Whether the secrets may go to the system keychain: only for the layout under `$HOME`
+    /// a client starts with, never for one made with `new` (tests, evals).
+    keychain: bool,
 }
 
 impl Paths {
@@ -39,15 +42,18 @@ impl Paths {
         ensure!(home.is_absolute(), "HOME must be an absolute path");
         let mut paths = Self::new(home.join(CONFIG_ROOT), home.join(WORKSPACE_ROOT));
         paths.data_root = crate::release::resources::data_root()?;
+        paths.keychain = true;
         Ok(paths)
     }
 
-    /// The same layout under other roots, e.g. for tests.
+    /// The same layout under other roots, e.g. for tests. Its secrets never go to the
+    /// system keychain.
     pub fn new(config_root: impl Into<PathBuf>, workspace_root: impl Into<PathBuf>) -> Self {
         let config_root = config_root.into();
         Self {
             data_root: config_root.join("data"),
             artifacts: None,
+            keychain: false,
             config_root,
             workspace_root: workspace_root.into(),
         }
@@ -55,6 +61,18 @@ impl Paths {
 
     pub fn config_root(&self) -> &Path {
         &self.config_root
+    }
+
+    /// Whether the secrets of this layout may go to the system keychain (see `secrets::open`).
+    pub fn may_use_keychain(&self) -> bool {
+        self.keychain
+    }
+
+    /// The same layout as `from_home` would mark it, for a test of who gets the keychain.
+    #[cfg(test)]
+    pub fn with_keychain(mut self) -> Self {
+        self.keychain = true;
+        self
     }
 
     /// The speech models installed on this machine.
@@ -192,10 +210,43 @@ pub fn expand_home(path: &str) -> PathBuf {
     home_path(path).unwrap_or_else(|| PathBuf::from(path))
 }
 
-/// The config folder of the standard install, `~/.config/duskcode`; `None` without an
-/// absolute HOME.
+/// The config folder of the standard install, `~/.config/duskcode` in the home folder of the
+/// account the process runs as. On Unix that home is the account's own, not `$HOME`: a run
+/// with a throwaway HOME is not the standard install, and the keychain, which belongs to the
+/// account, must not take it for one. `None` when there is no such home.
 pub fn standard_config_root() -> Option<PathBuf> {
-    home().map(|home| home.join(CONFIG_ROOT))
+    account_home().map(|home| home.join(CONFIG_ROOT))
+}
+
+#[cfg(unix)]
+fn account_home() -> Option<PathBuf> {
+    use std::{ffi::CStr, os::unix::ffi::OsStrExt};
+    let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
+    let mut found: *mut libc::passwd = std::ptr::null_mut();
+    let mut buffer = vec![0 as libc::c_char; 16 * 1024];
+    // SAFETY: every pointer is to memory of this frame that outlives the call; the buffer's
+    // length is given, and `found` is set only to `entry`, whose strings live in `buffer`.
+    let status = unsafe {
+        libc::getpwuid_r(
+            libc::getuid(),
+            &mut entry,
+            buffer.as_mut_ptr(),
+            buffer.len(),
+            &mut found,
+        )
+    };
+    if status != 0 || found.is_null() || entry.pw_dir.is_null() {
+        return None;
+    }
+    // SAFETY: `pw_dir` is a NUL-terminated string inside `buffer`, checked not null above.
+    let dir = unsafe { CStr::from_ptr(entry.pw_dir) };
+    let home = PathBuf::from(std::ffi::OsStr::from_bytes(dir.to_bytes()));
+    home.is_absolute().then_some(home)
+}
+
+#[cfg(not(unix))]
+fn account_home() -> Option<PathBuf> {
+    home()
 }
 
 /// HOME when it is an absolute path, as `Paths::from_home` requires; a relative one would

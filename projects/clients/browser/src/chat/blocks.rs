@@ -7,7 +7,13 @@
 
 use super::data::{ChatData, Item};
 use super::{
-    markdown::Markdown, shown::ShownBlock, skill_change::SkillChanges, voice, working::Working,
+    file_diff::FileChanges,
+    keys::{KeyedText, masked},
+    markdown::Markdown,
+    shown::ShownBlock,
+    skill_change::SkillChanges,
+    voice,
+    working::Working,
 };
 use crate::{
     state::{Chat, View, state},
@@ -275,7 +281,7 @@ pub fn Transcript(
             </For>
             <For each=pending key=|(at, text)| (*at, text.clone()) let:pair>
                 <div class="msg user queued">
-                    <div class="bubble">{pair.1}</div>
+                    <div class="bubble"><KeyedText text=pair.1 /></div>
                     <div class="muted">
                         "queued"
                         // The core gives back its newest: only that one can be edited.
@@ -427,7 +433,7 @@ fn item_view(
                     <div class="answered-row">
                         <div>{answer.question.clone()}</div>
                         {answer.lines().into_iter().map(|line| view! {
-                            <div class="answered-text">{line}</div>
+                            <div class="answered-text"><KeyedText text=line /></div>
                         }).collect_view()}
                     </div>
                 }).collect_view()}
@@ -436,7 +442,7 @@ fn item_view(
         .into_any(),
         Item::User { text, .. } => view! {
             <div class="msg user">
-                <div class="bubble">{user_text(&text)}</div>
+                <div class="bubble"><KeyedText text=user_text(&text) /></div>
                 <div class="msg-actions">{fork_button(id, source, thread.clone())}</div>
             </div>
         }
@@ -448,7 +454,7 @@ fn item_view(
             } else {
                 "steps"
             };
-            view! { <details class=class><summary>{title}</summary><pre class="tool-out">{result.output}</pre></details> }.into_any()
+            view! { <details class=class><summary>{title}</summary><pre class="tool-out"><KeyedText text=result.output /></pre></details> }.into_any()
         }
         Item::Agent { from, text, .. } => view! {
             <div class="msg agent">
@@ -472,7 +478,7 @@ fn item_view(
         Item::Image { card, .. } => view! { <ImageCard card /> }.into_any(),
         Item::Audio(card) => view! { <AudioCard card /> }.into_any(),
         Item::Run(_) => view! { <RunCardView id source /> }.into_any(),
-        Item::Notice(text) => view! { <div class="notice">{text}</div> }.into_any(),
+        Item::Notice(text) => view! { <div class="notice"><KeyedText text /></div> }.into_any(),
         // The evaluator's verdict on the goal; its reason unfolds under it.
         Item::Goal(evaluation) => {
             let tone = match evaluation.verdict {
@@ -483,7 +489,7 @@ fn item_view(
             view! {
                 <details class=format!("notice goal-verdict {tone}")>
                     <summary>{format!("\u{25CE} {}", evaluation.title())}</summary>
-                    <div class="goal-reason">{evaluation.reason}</div>
+                    <div class="goal-reason"><KeyedText text=evaluation.reason /></div>
                 </details>
             }
             .into_any()
@@ -532,24 +538,20 @@ fn assistant_view(
         fork_button(id, source, thread.get_value())
     };
     // The answer being written has a soft caret at its growing end.
-    let writing = move || {
-        source.with(|c| {
-            c.writing(super::data::now_ms())
-                .is_some_and(|at| c.id(at) == id)
-        })
-    };
+    let writing = writing(source, id);
     view! {
         <div class="msg assistant" class:writing=writing>
             <Show when=move || thinking.get() && !reasoning.with(String::is_empty)>
                 <details class="reasoning">
                     <summary>"Thinking"</summary>
-                    <Markdown text=reasoning />
+                    <Markdown text=reasoning growing=writing />
                 </details>
             </Show>
-            <Markdown text=text marks=true />
+            <Markdown text=text marks=true growing=writing />
             <div class="msg-actions">
                 <CopyButton text label="Copy the answer" />
-                <button class="icon" title="Read aloud" on:click=move |_| voice::speak(text.get_untracked())>
+                // A key read aloud is as good as shown, so it is read hidden.
+                <button class="icon" title="Read aloud" on:click=move |_| voice::speak(text.with_untracked(|t| masked(t)))>
                     <Icon name=IconName::Play />"Listen"
                 </button>
                 {fork}
@@ -558,8 +560,22 @@ fn assistant_view(
     }
 }
 
+/// Whether the answer `id` is the one being written now.
+fn writing(source: Source, id: u64) -> Signal<bool> {
+    Signal::derive(move || {
+        source.with(|c| {
+            c.writing(super::data::now_ms())
+                .is_some_and(|at| c.id(at) == id)
+        })
+    })
+}
+
 /// A button that copies `text` and shows a check mark for a moment; it comes up with
 /// the other actions of what it sits in.
+///
+/// Copying keys: this button copies the real text, keys and all, since the message is the
+/// user's own and copying it whole is asking for it. A selection copies what is drawn,
+/// so a key still hidden copies as its dots and a revealed one as itself.
 #[component]
 fn CopyButton(#[prop(into)] text: Signal<String>, label: &'static str) -> impl IntoView {
     let copied = RwSignal::new(false);
@@ -623,7 +639,7 @@ fn heading(chat: &ChatLog, steps: &[(u64, Part)], took: Option<i64>) -> Heading 
             .rev()
             .map(|tool| match tool.detail.trim().is_empty() {
                 true => tool.name.clone(),
-                false => tool.detail.clone(),
+                false => masked(&tool.detail),
             })
             .next()
             .unwrap_or_else(|| "Thinking".to_owned()),
@@ -662,7 +678,8 @@ fn TurnView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
     });
     let title = Memo::new(move |_| head.with(|h| h.title.clone()));
     let drawn = StoredValue::new(false);
-    // A folded turn still shows what its steps changed in skills, as the desktop does.
+    // A folded turn still shows what its steps changed in files and skills, as the
+    // desktop does.
     let calls = move || {
         steps.with(|steps| {
             source.with(|c| {
@@ -699,6 +716,7 @@ fn TurnView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
             </For>
         </details>
         <For each=calls key=|call_id| call_id.clone() let:call_id>
+            <FileChanges call_id=call_id.clone() source />
             <SkillChanges call_id source />
         </For>
     }
@@ -723,13 +741,14 @@ fn StepView(id: u64, part: Part, source: Source) -> impl IntoView {
             let text = answer_text(source, id, rev, true);
             let reasoning = answer_text(source, id, rev, false);
             let said = part != Part::Thought;
+            let growing = writing(source, id);
             view! {
                 <div class="step-said">
                     <Show when=move || !reasoning.with(|r| r.trim().is_empty())>
-                        <details class="reasoning"><summary>"Thinking"</summary><Markdown text=reasoning /></details>
+                        <details class="reasoning"><summary>"Thinking"</summary><Markdown text=reasoning growing /></details>
                     </Show>
                     <Show when=move || said && !text.with(|t| t.trim().is_empty())>
-                        <Markdown text marks=true />
+                        <Markdown text marks=true growing />
                     </Show>
                 </div>
             }
@@ -754,7 +773,7 @@ fn StepView(id: u64, part: Part, source: Source) -> impl IntoView {
                 Item::Image { card, .. } => view! { <ImageCard card /> }.into_any(),
                 Item::Audio(card) => view! { <AudioCard card /> }.into_any(),
                 Item::Notice(text) | Item::Summary(text) => {
-                    view! { <div class="step-said muted">{text}</div> }.into_any()
+                    view! { <div class="step-said muted"><KeyedText text /></div> }.into_any()
                 }
                 _ => ().into_any(),
             })
@@ -840,18 +859,17 @@ fn ToolStep(tool: Memo<Option<Tool>>) -> impl IntoView {
         <details class=state_class>
             <summary>
                 <span class=name_class>{phrase}</span>
-                <span class="muted">{field(|t| t.detail.clone())}</span>
+                <span class="muted">{field(|t| masked(&t.detail))}</span>
                 <Show when=move || state.get() == Some(ToolState::Failed)>
                     <span class="tool-failed">"Failed"</span>
                 </Show>
                 <span class="tool-mark" aria-hidden="true">{mark}</span>
             </summary>
             <div class="muted mono">{field(|t| t.name.clone())}</div>
-            <pre class="tool-args">{field(|t| t.arguments.clone())}</pre>
-            {move || {
-                let output = output();
-                (!output.is_empty()).then(|| view! { <pre class="tool-out">{output}</pre> })
-            }}
+            <pre class="tool-args"><KeyedText text=Signal::derive(field(|t| t.arguments.clone())) /></pre>
+            <Show when=move || !output().is_empty()>
+                <pre class="tool-out"><KeyedText text=Signal::derive(output) /></pre>
+            </Show>
         </details>
     }
 }
@@ -873,8 +891,8 @@ fn ImageCard(card: Card) -> impl IntoView {
     let caption = (card.title.is_some() || card.description.is_some()).then(|| {
         view! {
             <figcaption>
-                {card.title.map(|t| view! { <div class="card-title">{t}</div> })}
-                {card.description.map(|d| view! { <div class="muted">{d}</div> })}
+                {card.title.map(|t| view! { <div class="card-title"><KeyedText text=t /></div> })}
+                {card.description.map(|d| view! { <div class="muted"><KeyedText text=d /></div> })}
             </figcaption>
         }
     });
@@ -918,7 +936,7 @@ fn ErrorRow(id: u64, text: String, source: Source, thread: Option<String>) -> im
     view! {
         <div class="error-row" role="alert">
             <Icon name=IconName::TriangleAlert />
-            <span class="error-text">{text}</span>
+            <span class="error-text"><KeyedText text /></span>
             {move || thread.get_value().and(last_sent()).map(|again| view! {
                 <button class="ghost quiet" title="Send your last message once more" on:click=move |_| {
                     crate::state::state().send(thread.get_value(), again.clone(), false, Vec::new());
@@ -1220,13 +1238,13 @@ fn RunCardView(id: u64, source: Source) -> impl IntoView {
         // The row takes the chat's lane, so the card stands at its start at any width.
         Some(view! {
             <div class="run-row">
-                <button class="run-card" title=card.title.clone()
+                <button class="run-card" title=masked(&card.title)
                     on:click=move |_| state().show_inspector(tab)>
                     <span class="run-card-head">
-                        <span class="run-card-title">{card.title.clone()}</span>
+                        <span class="run-card-title">{masked(&card.title)}</span>
                         <Icon name=IconName::ChevronRight />
                     </span>
-                    <span class="run-card-line">{line}</span>
+                    <span class="run-card-line">{masked(&line)}</span>
                     {shown.then(|| view! { <span class="run-marks" aria-hidden="true">{marks}</span> })}
                 </button>
             </div>
@@ -1300,12 +1318,12 @@ fn ProposalCard(
             {match more {
                 true => view! {
                     <details class="proposal-brief">
-                        <summary>{head}</summary>
-                        <pre>{brief}</pre>
+                        <summary>{masked(&head)}</summary>
+                        <pre><KeyedText text=brief /></pre>
                     </details>
                 }
                 .into_any(),
-                false => view! { <pre class="proposal-brief">{brief}</pre> }.into_any(),
+                false => view! { <pre class="proposal-brief"><KeyedText text=brief /></pre> }.into_any(),
             }}
             {actions}
         </section>

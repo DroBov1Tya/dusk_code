@@ -6,7 +6,6 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -25,39 +24,49 @@ use super::unsent::unsent;
 use super::update::draw_update;
 use super::workshop::workshop;
 use crate::app::{App, EFFORTS, Panel, PlansAsk, compact_number, paste};
+use crate::ui::layout::{self, Keep, Place, Shape};
 use crate::ui::windows::{
     agent_window, settings,
-    theme::{DOT, DUSK, HAIRLINE, ON, RAISED, TEXT_MUTED, bold, dim, fg},
+    theme::{DOT, ON, RAISED, TEXT_MUTED, dim, fg},
     wrap,
 };
 
 pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
+    let shape = Shape::of(screen, app.compact);
     app.editor_hits.clear();
     if let Some(Panel::Connect(form)) = &mut app.panel {
         form.field_areas.fill(None);
     }
     match app.panel {
-        Some(Panel::Paste(_)) => return draw_paste(frame, screen, app),
-        Some(Panel::Update { .. }) => return draw_update(frame, screen, app),
-        Some(Panel::Agent(_)) => return agent_window::draw(frame, screen, app),
-        Some(Panel::Settings(_)) => return settings::draw(frame, screen, app),
-        Some(Panel::Sheet(_)) => return super::sheet::draw(frame, screen, app),
-        Some(Panel::Work(_)) => return super::work::draw(frame, screen, app),
+        Some(Panel::Paste(_)) => return draw_paste(frame, screen, shape, app),
+        Some(Panel::Update { .. }) => return draw_update(frame, screen, shape, app),
+        Some(Panel::Agent(_)) => return agent_window::draw(frame, screen, shape, app),
+        Some(Panel::Settings(_)) => return settings::draw(frame, screen, shape, app),
+        Some(Panel::Sheet(_)) => return super::sheet::draw(frame, screen, shape, app),
+        Some(Panel::Work(_)) => return super::work::draw(frame, screen, shape, app),
         Some(ref panel) if super::folder_sheet::owns(panel) => {
-            return super::folder_sheet::draw(frame, screen, app);
+            return super::folder_sheet::draw(frame, screen, shape, app);
         }
         _ => {}
     }
     let Some(panel) = &app.panel else {
         return;
     };
+    let cap = if matches!(panel, Panel::Source(_)) {
+        120
+    } else {
+        76
+    };
+    let place = Place::new(screen, shape, cap);
+    // A column of air inside each edge.
+    let text = place.text().saturating_sub(2);
     let mut connection_rows = Vec::new();
     let mut model_rows = Vec::new();
     let (title, hints, lines, selected) = match panel {
-        Panel::Threads(list) => return draw_threads(frame, screen, app, list),
+        Panel::Threads(list) => return draw_threads(frame, screen, shape, app, list),
         Panel::Settings(_) | Panel::Sheet(_) => return,
         Panel::Connect(form) => {
-            let (lines, selected, rows) = connection(form, screen.width.saturating_sub(8) as usize);
+            let (lines, selected, rows) = connection(form, text);
             connection_rows = rows;
             let hints = match form.preset {
                 None => "up/down choose  enter pick  esc cancel",
@@ -69,12 +78,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             ("connect provider", hints, lines, Some(selected))
         }
         Panel::Plugins { selected, entry } => {
-            let (lines, row) = plugins(
-                app,
-                *selected,
-                entry.as_ref(),
-                screen.width.saturating_sub(8) as usize,
-            );
+            let (lines, row) = plugins(app, *selected, entry.as_ref(), text);
             (
                 "plugins",
                 if entry.is_some() {
@@ -87,7 +91,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             )
         }
         Panel::Workshop(view) => {
-            let (lines, row) = workshop(view, screen.width.saturating_sub(8) as usize);
+            let (lines, row) = workshop(view, text);
             let hints = match (&view.confirm, &view.pack) {
                 (Some(_), _) => "left/right choose  enter do it  esc cancel",
                 (None, Some(_)) => "up/down choose  enter on/off  i install/update  esc back",
@@ -99,7 +103,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             ("workshop", hints, lines, Some(row))
         }
         Panel::Unsent { selected } => {
-            let (lines, row) = unsent(app, *selected, screen.width.saturating_sub(8) as usize);
+            let (lines, row) = unsent(app, *selected, text);
             (
                 "local unsent messages",
                 "up/down choose  enter send selected  esc close",
@@ -120,7 +124,12 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 Some(row),
             )
         }
-        Panel::Help => ("keys", "any key closes", help(), None),
+        Panel::Help => (
+            "keys",
+            "up/down pgup/pgdn scroll  esc close",
+            help(text),
+            None,
+        ),
         Panel::Effort { selected } => {
             let current = app.effort.map_or("default", |effort| effort.name());
             let lines = EFFORTS
@@ -143,7 +152,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             )
         }
         Panel::Undo { points, selected } => {
-            let room = screen.width.saturating_sub(16).min(66) as usize;
+            let room = text.saturating_sub(8).min(66);
             let lines = points
                 .iter()
                 .enumerate()
@@ -171,7 +180,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             selected,
             asking,
         } => {
-            let room = screen.width.saturating_sub(34).min(44) as usize;
+            let room = layout::name_room(text, 26).min(44);
             let lines = plans
                 .iter()
                 .enumerate()
@@ -218,7 +227,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             selected,
             removing,
         } => {
-            let room = screen.width.saturating_sub(48).min(44) as usize;
+            let room = layout::name_room(text, 40).min(44);
             let lines = sources
                 .iter()
                 .enumerate()
@@ -253,7 +262,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             )
         }
         Panel::Source(reader) => {
-            let width = screen.width.saturating_sub(8).min(116) as usize;
+            let width = text.min(116);
             (
                 "source",
                 if reader.reads_on() {
@@ -261,12 +270,12 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 } else {
                     "up/down pgup/pgdn scroll  c copy  esc back to the sources"
                 },
-                source::lines(reader, width),
+                source::lines(reader, width, app.status.hide_keys),
                 None,
             )
         }
         Panel::Jobs(view) => {
-            let width = screen.width.saturating_sub(8).min(72) as usize;
+            let width = text.min(72);
             (
                 "background jobs",
                 if view.open {
@@ -310,7 +319,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             ("overview", hints, overview(app, view), None)
         }
         Panel::Models(list) => {
-            let width = screen.width.saturating_sub(8).min(72) as usize;
+            let width = text.min(72);
             let (lines, row, rows) = models(list, &app.status.provider_health, width);
             model_rows = rows;
             ("model", model_hints(list), lines, Some(row))
@@ -324,74 +333,41 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         | Panel::Away(_)
         | Panel::Contents(_) => return,
     };
-    let cap = if matches!(app.panel, Some(Panel::Source(_))) {
-        120
-    } else {
-        76
+    let keep = match &app.panel {
+        // These scroll by their top row rather than following a selection.
+        Some(Panel::Context { row, .. }) => Keep::Top(*row),
+        Some(Panel::Overview(view)) => Keep::Top(view.row),
+        Some(Panel::Source(reader)) => Keep::Top(reader.row),
+        Some(Panel::Help) => Keep::Top(app.help_row),
+        _ => selected.map_or(Keep::Top(0), Keep::Line),
     };
-    let width = screen.width.saturating_sub(4).min(cap);
-    let height = (lines.len() as u16 + 2)
-        .min(screen.height.saturating_sub(4))
-        .max(3);
-    let area = Rect {
-        x: screen.x + (screen.width - width) / 2,
-        y: screen.y + (screen.height - height) / 3,
-        width,
-        height,
-    };
-    let inner = height.saturating_sub(2) as usize;
-    let skip = match &app.panel {
-        // The context scrolls by its top row rather than following a selection.
-        Some(Panel::Context { row, .. }) => (*row).min(lines.len().saturating_sub(inner)),
-        Some(Panel::Overview(view)) => view.row.min(lines.len().saturating_sub(inner)),
-        Some(Panel::Source(reader)) => reader.row.min(lines.len().saturating_sub(inner)),
-        _ => selected.map_or(0, |row| (row + 1).saturating_sub(inner)),
-    };
+    let lines = fit(lines, place.text());
+    let placed = place.lines(frame, layout::title(title), hints, lines, keep);
+    let (inner, skip) = (placed.inner, placed.skip);
     match &mut app.panel {
         Some(Panel::Context { row, .. }) => *row = skip,
         Some(Panel::Overview(view)) => view.row = skip,
         Some(Panel::Source(reader)) => reader.row = skip,
+        Some(Panel::Help) => app.help_row = skip,
         _ => {}
     }
+    let shown = inner.height as usize;
     if let Some(Panel::Connect(form)) = &mut app.panel {
         for (index, row) in connection_rows.into_iter().enumerate() {
             let start = row.max(skip);
-            let end = (row + 2).min(skip + inner);
+            let end = (row + 2).min(skip + shown);
             if start < end {
                 form.field_areas[index] = Some(Rect::new(
-                    area.x + 1,
-                    area.y + 1 + (start - skip) as u16,
-                    area.width.saturating_sub(2),
+                    inner.x,
+                    inner.y + (start - skip) as u16,
+                    inner.width,
                     (end - start) as u16,
                 ));
             }
         }
     }
     if let Some(Panel::Models(list)) = &mut app.panel {
-        list.view.place(area, skip, inner, model_rows);
-    }
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(fg(HAIRLINE))
-        .title(Line::from(Span::styled(format!(" {title} "), bold(DUSK))))
-        .title_bottom(Line::from(Span::styled(format!(" {hints} "), dim())).right_aligned());
-    let lines = fit(lines, width.saturating_sub(2) as usize);
-    frame.render_widget(Clear, area);
-    frame.render_widget(
-        Paragraph::new(lines).block(block).scroll((skip as u16, 0)),
-        area,
-    );
-}
-
-/// A window centred on the screen, at most `max_width` wide, with a margin around it.
-pub fn window(screen: Rect, max_width: u16) -> Rect {
-    let width = screen.width.saturating_sub(6).min(max_width);
-    let height = screen.height.saturating_sub(4).max(3);
-    Rect {
-        x: screen.x + (screen.width - width) / 2,
-        y: screen.y + (screen.height - height) / 2,
-        width,
-        height,
+        list.view.place(inner, skip, shown, model_rows);
     }
 }
 

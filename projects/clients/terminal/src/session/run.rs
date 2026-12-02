@@ -13,17 +13,20 @@ use std::{
 use anyhow::Result;
 use crossterm::event::{Event, EventStream, MouseEventKind};
 use dusk_core::{app::ArtifactStore, client::Client};
+use dusk_protocol::client::Event as CoreEvent;
 use futures::StreamExt;
 use ratatui::DefaultTerminal;
 
 use super::{
     actions::{Flow, apply, set_update_note},
-    answers::{jobs_wanted, refresh_jobs, refresh_overview, refresh_system, system_open},
+    answers::{
+        jobs_wanted, refresh_changes, refresh_jobs, refresh_overview, refresh_system, system_open,
+    },
     tabs::{self, Held},
     thread::{OpenThread, close, send, show_skill_changes},
 };
 use crate::{
-    app::{Action, App, PRESS, Panel, SettingCategory, Tone},
+    app::{Action, App, ChatAction, PRESS, Panel, SettingCategory, Tone, archive::ArchiveAction},
     screensaver, ui,
 };
 
@@ -51,9 +54,11 @@ pub async fn run(
     mut terminal: DefaultTerminal,
     thread: Option<String>,
     tabs_file: PathBuf,
+    compact: bool,
 ) -> Result<()> {
     let status = client.status.borrow_and_update().clone();
     let mut app = App::new(status.clone());
+    app.compact = compact;
     app.transcript
         .set_artifact_store(ArtifactStore::new(status.artifacts_dir.clone()));
     let mut open = None;
@@ -88,6 +93,8 @@ pub async fn run(
     let mut greeting = super::welcome::Greeting::start(client, &mut app).await;
     let mut runs_ended = super::runs::start(client);
     let mut keys = EventStream::new();
+    // An event read while a resize settled, handled on the next turn of the loop.
+    let mut held_event: Option<Event> = None;
     let mut clock = tokio::time::interval(FRAME);
     // The clock sleeps while idle; missed frames must not play back in a burst.
     clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -101,6 +108,7 @@ pub async fn run(
     let cwd = env::current_dir()?;
     let mut shown_title = String::new();
     let mut terminal_status = crate::host::terminal::TerminalStatus::new();
+    let title_turns = !crate::host::terminal::embedded();
     let mut known_model = status.model.clone();
     let mut known_chatgpt = status.chatgpt.clone();
     let mut update: Option<InstallingUpdate> = None;
@@ -157,6 +165,7 @@ pub async fn run(
             view.theme = status.theme.clone();
             view.notifications = status.notifications;
             view.sound_notifications = status.sound_notifications;
+            view.hide_keys = status.hide_keys;
         }
         let mcp_starting = status.mcp_starting;
         app.mcp = status.mcp.clone();
@@ -245,8 +254,12 @@ pub async fn run(
         super::actions::load_wanted(client, &mut app).await;
         refresh_jobs(client, &mut app).await;
         refresh_overview(client, &mut app).await;
+        refresh_changes(client, &mut app).await;
+        if std::mem::take(&mut app.git_stale) {
+            git_clock.reset_immediately();
+        }
         terminal.draw(|frame| ui::draw(frame, &mut app))?;
-        let title = ui::tab_title(&app);
+        let title = ui::tab_title(&app, title_turns);
         if title != shown_title {
             crate::host::terminal::set_title(&title);
             shown_title = title;
@@ -272,9 +285,19 @@ pub async fn run(
                 }
                 Action::None
             }
-            key = keys.next() => match key {
+            key = async {
+                match held_event.take() {
+                    Some(event) => Some(Ok(event)),
+                    None => keys.next().await,
+                }
+            } => match key {
                 Some(event) => {
                     let event = event?;
+                    // A window dragged to a new size sends a storm of sizes: only the
+                    // last one is drawn.
+                    if matches!(event, Event::Resize(..)) {
+                        held_event = settle(&mut keys).await?;
+                    }
                     let woke = wakes(&event);
                     if woke {
                         idle_since = Instant::now();
@@ -305,15 +328,27 @@ pub async fn run(
                 // Everything that has arrived meanwhile is drawn in one frame, so fast
                 // streams do not cost a frame per token.
                 let mut event = Some(event);
+                let mut archive_changed = false;
                 for _ in 0..MAX_EVENTS_PER_FRAME {
                     let Some(next) = event else {
                         break;
                     };
                     seen.hear(&next);
+                    archive_changed |= matches!(next, CoreEvent::ArchiveChanged { .. });
                     tabs::route(&mut app, &mut open, &mut held, next);
                     event = client.events.try_recv().ok();
                 }
-                Action::None
+                // Another client put something into the archive or took it out: the
+                // chats list on screen, or its archive, is read again.
+                match &app.panel {
+                    Some(Panel::Threads(list)) if archive_changed => {
+                        match list.view.archive.is_some() {
+                            true => Action::Chats(ChatAction::Archive(ArchiveAction::Refresh)),
+                            false => Action::Chats(ChatAction::List { all: list.view.all }),
+                        }
+                    }
+                    _ => Action::None,
+                }
             }
             Some(done) = runs_ended.recv() => {
                 super::runs::finish(&mut app, done);
@@ -336,11 +371,13 @@ pub async fn run(
                 Action::None
             }
             _ = git_clock.tick() => {
-                // A thread on a branch of its own works in its worktree: that is shown.
-                let dir = app.branch.as_ref().map_or_else(
-                    || env::current_dir().unwrap_or_else(|_| cwd.clone()),
-                    |own| own.dir.clone(),
-                );
+                // A thread on a branch of its own works in its worktree: that is shown;
+                // else the shown chat's own folder, else the one duskcode runs in.
+                let dir = match (&app.branch, &app.chat_dir) {
+                    (Some(own), _) => own.dir.clone(),
+                    (None, Some(dir)) => dir.clone(),
+                    (None, None) => env::current_dir().unwrap_or_else(|_| cwd.clone()),
+                };
                 app.git = dusk_core::app::git_summary(&dir).await;
                 Action::None
             }
@@ -370,8 +407,27 @@ pub async fn run(
             Flow::Quit => break,
         }
     }
-    tabs::close_all(client, open.take(), &mut held).await;
+    // The tabs' threads are not closed one by one: a close stops a running turn as the
+    // user's stop would. The core's shutdown after this leaves each turn for the next
+    // start, which goes on with it or asks, as after a stopped process.
     Ok(())
+}
+
+/// How long a resize waits for the next size before the screen is drawn again.
+const RESIZE_SETTLE: Duration = Duration::from_millis(12);
+
+/// Reads on while sizes keep coming, each within [`RESIZE_SETTLE`] of the last, so a
+/// dragged window is drawn once it rests and not once a size. Answers the first other
+/// event read meanwhile, for the loop to handle next.
+async fn settle(keys: &mut EventStream) -> Result<Option<Event>> {
+    loop {
+        match tokio::time::timeout(RESIZE_SETTLE, keys.next()).await {
+            Ok(Some(Ok(Event::Resize(..)))) => {}
+            Ok(Some(Ok(event))) => return Ok(Some(event)),
+            Ok(Some(Err(error))) => return Err(error.into()),
+            Ok(None) | Err(_) => return Ok(None),
+        }
+    }
 }
 
 /// A key, a click, a scroll or a paste counts as the user being back; a moving pointer

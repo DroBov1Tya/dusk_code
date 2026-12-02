@@ -1,20 +1,22 @@
 //! Ctrl+L: the chats, with a preview of the chosen one; `/` searches titles and what was
-//! said, pinned chats lead, `a` shows every project's chats.
+//! said, pinned chats lead, `a` or Tab shows every project's chats, `x` twice archives one,
+//! `A` shows the archive.
 
 use ratatui::{
     Frame,
     layout::Rect,
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
+    widgets::Paragraph,
 };
 
 use dusk_protocol::thread::MessageRole;
 
-use super::frame::{fit, selectable, window};
+use super::frame::{fit, selectable};
 use crate::app::{
-    App, ListRow, ThreadList, paste,
+    App, ListRow, ThreadList, keys_hidden, paste,
     thread_list::{Drawn, SEARCH_CHARS},
 };
+use crate::ui::layout::{self, Class, Place, Shape};
 use crate::ui::windows::{
     markdown,
     theme::{
@@ -38,32 +40,37 @@ pub const PREVIEW_ANSWER_LINES: usize = 6;
 /// Below this the preview leaves the whole window to the list.
 pub const PREVIEW_MIN_WIDTH: u16 = 70;
 
+/// The list's keys, by need: what opens and finds a chat first, the way out last.
+const KEYS: &str = "enter open  t tab  / search  r rename  d delete  p pin  x x archive  A archived  a all projects  y UID  n new  esc close";
+/// What the archive key asks before it archives.
+const ARCHIVING: &str =
+    "x again archives the chat and stops what runs in it  any other key keeps it";
+
 /// Threads take most of the screen: the list on the left and the selected thread at a
 /// glance on the right, how it began and how it stands, never its whole history.
-pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadList) {
-    let area = window(screen, 150);
+pub fn draw_threads(frame: &mut Frame, screen: Rect, shape: Shape, app: &App, list: &ThreadList) {
     let view = &list.view;
+    let hide = app.status.hide_keys;
+    if let Some(archive) = &view.archive {
+        return super::archive::draw(frame, screen, shape, archive);
+    }
     let title = match view.all {
-        true => " recent chats \u{00B7} every project ",
-        false => " chats \u{00B7} this folder ",
+        true => "recent chats \u{00B7} every project",
+        false => "chats \u{00B7} this folder",
     };
     let hints = if view.deleting {
-        " y delete for good  any other key keeps it "
+        "y delete for good  any other key keeps it"
+    } else if view.archiving {
+        ARCHIVING
     } else if view.renaming.is_some() {
-        " enter save the title  esc cancel "
+        "enter save the title  esc cancel"
     } else if view.typing {
-        " type to search  up/down choose  enter done  esc clear "
+        "type to search  up/down choose  enter done  esc clear"
     } else {
-        " enter open  t tab  / search  r rename  d delete  p pin  a all projects  y UID  n new  esc "
+        KEYS
     };
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(fg(HAIRLINE))
-        .title(Line::from(Span::styled(title, bold(DUSK))))
-        .title_bottom(Line::from(Span::styled(hints, dim())).right_aligned());
-    let inner = block.inner(area);
-    frame.render_widget(Clear, area);
-    frame.render_widget(block, area);
+    let placed = Place::new(screen, shape, 150).full(frame, layout::title(title), hints);
+    let inner = placed.inner;
     // The search, the rename or the delete question on the first line, then the UID.
     let mut top: Vec<Line> = Vec::new();
     if let Some(title) = &view.renaming {
@@ -74,8 +81,8 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
     } else if view.deleting {
         let name = list
             .chosen_thread()
-            .and_then(|thread| thread.title.clone())
-            .unwrap_or_else(|| "this chat".into());
+            .and_then(|thread| thread.title.as_deref())
+            .map_or_else(|| "this chat".into(), |title| keys_hidden(hide, title));
         let asked = format!(
             "Delete \"{name}\"? Its messages, its agents' threads and its folder in the \
              workspace are erased. This cannot be undone."
@@ -96,7 +103,21 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
             Span::styled(format!("{query}{cursor}"), bold(TEXT)),
         ]));
     }
-    if let Some(thread_id) = list.chosen() {
+    // The input card's status line, where a flash shows, is under this panel.
+    if let Some(flash) = &app.flash {
+        top.extend(
+            wrap::words(
+                vec![Span::styled(flash.clone(), fg(ACCENT))],
+                inner.width.saturating_sub(2) as usize,
+                0,
+            )
+            .into_iter()
+            .map(|spans| Line::from([vec![Span::raw(" ")], spans].concat())),
+        );
+    }
+    // A short screen keeps its rows for the chats; `y` still copies the UID.
+    let uid_fits = shape.rows >= Class::Regular;
+    if let Some(thread_id) = list.chosen().filter(|_| uid_fits) {
         top.extend(
             wrap::chars(
                 &format!("UID (y copy): {thread_id}"),
@@ -119,9 +140,13 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
         height: inner.height.saturating_sub(top_height),
         ..inner
     };
-    let with_preview = inner.width >= PREVIEW_MIN_WIDTH;
+    // The preview stands beside the list while both have their least width; else the
+    // list has the panel, and Enter opens the chat itself.
+    let list_width = inner.width * 2 / 5;
+    let with_preview = inner.width >= PREVIEW_MIN_WIDTH
+        && layout::two_columns(inner.width, list_width, PREVIEW_MIN_WIDTH * 3 / 5 - 3);
     let list_width = if with_preview {
-        inner.width * 2 / 5
+        list_width
     } else {
         inner.width
     };
@@ -129,7 +154,7 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
         width: list_width,
         ..inner
     };
-    let (rows, row_of_line) = threads(list, app.thread_id.as_deref());
+    let (rows, row_of_line) = threads(list, app.thread_id.as_deref(), hide);
     let selected_line = row_of_line
         .iter()
         .position(|row| *row == Some(list.selected))
@@ -159,24 +184,30 @@ pub fn draw_threads(frame: &mut Frame, screen: Rect, app: &App, list: &ThreadLis
         width: inner.width.saturating_sub(list_width + 3),
         ..inner
     };
-    let lines = preview(list, right.width as usize, right.height as usize);
+    let lines = preview(list, right.width as usize, right.height as usize, hide);
     frame.render_widget(Paragraph::new(lines), right);
 }
 
-pub fn preview(list: &ThreadList, width: usize, height: usize) -> Vec<Line<'static>> {
+/// `hide` hides the keys in titles and messages, as the setting says.
+pub fn preview(list: &ThreadList, width: usize, height: usize, hide: bool) -> Vec<Line<'static>> {
     if let Some(ListRow::Found(index)) = list.chosen_row()
         && let Some(found) = list.view.found.1.get(index)
     {
-        let title = found.title.clone().unwrap_or_else(|| "New chat".into());
+        let title = found.title.as_deref().unwrap_or("New chat");
+        let title = keys_hidden(hide, title);
         let mut lines = vec![
             Line::from(Span::styled(wrap::clip(&title, width), bold(TEXT))),
             Line::from(Span::styled("said in this chat:", dim())),
             Line::default(),
         ];
         lines.extend(
-            wrap::words(vec![Span::raw(found.snippet.clone())], width, 0)
-                .into_iter()
-                .map(Line::from),
+            wrap::words(
+                vec![Span::raw(keys_hidden(hide, &found.snippet).into_owned())],
+                width,
+                0,
+            )
+            .into_iter()
+            .map(Line::from),
         );
         lines.push(Line::default());
         lines.push(Line::from(Span::styled("enter opens the chat", dim())));
@@ -186,7 +217,8 @@ pub fn preview(list: &ThreadList, width: usize, height: usize) -> Vec<Line<'stat
         return Vec::new();
     };
     let now = dusk_protocol::system::now_ms();
-    let title = thread.title.clone().unwrap_or_else(|| "no messages".into());
+    let title = thread.title.as_deref().unwrap_or("no messages");
+    let title = keys_hidden(hide, title);
     let mut head = vec![Line::from(Span::styled(
         wrap::clip(&title, width),
         bold(TEXT),
@@ -212,7 +244,7 @@ pub fn preview(list: &ThreadList, width: usize, height: usize) -> Vec<Line<'stat
         head.push(Line::from(Span::styled("no messages yet", thought())));
         return head;
     };
-    head.extend(message_lines(first, width));
+    head.extend(message_lines(first, width, hide));
     let last = &rest[rest.len().saturating_sub(PREVIEW_LAST)..];
     let between = rest.len() - last.len();
     let mut tail = Vec::new();
@@ -223,7 +255,7 @@ pub fn preview(list: &ThreadList, width: usize, height: usize) -> Vec<Line<'stat
     }
     for message in last {
         tail.push(Line::default());
-        tail.extend(message_lines(message, width));
+        tail.extend(message_lines(message, width, hide));
     }
     // The newest messages matter most, so a short window drops the older ones first.
     let room = height.saturating_sub(head.len());
@@ -233,10 +265,15 @@ pub fn preview(list: &ThreadList, width: usize, height: usize) -> Vec<Line<'stat
 }
 
 /// A user message with its bar, or an answer as markdown, cut to a few lines.
-pub fn message_lines((role, text): &(MessageRole, String), width: usize) -> Vec<Line<'static>> {
+pub fn message_lines(
+    (role, text): &(MessageRole, String),
+    width: usize,
+    hide: bool,
+) -> Vec<Line<'static>> {
+    let text = keys_hidden(hide, text);
     let (mut lines, limit) = match role {
         MessageRole::User => {
-            let lines = labelled(text, paste::label)
+            let lines = labelled(&text, paste::label)
                 .lines()
                 .flat_map(|line| wrap::words(vec![Span::raw(line.to_owned())], width - 3, 0))
                 .map(|spans| {
@@ -270,6 +307,7 @@ pub fn message_lines((role, text): &(MessageRole, String), width: usize) -> Vec<
 pub fn threads(
     list: &ThreadList,
     current: Option<&str>,
+    hide: bool,
 ) -> (Vec<Line<'static>>, Vec<Option<usize>>) {
     let view = &list.view;
     let rows = list.rows();
@@ -304,7 +342,7 @@ pub fn threads(
                     Span::raw("   ")
                 };
                 let title = match &thread.title {
-                    Some(title) => Span::raw(title.clone()),
+                    Some(title) => Span::raw(keys_hidden(hide, title).into_owned()),
                     None => Span::styled("no messages", thought()),
                 };
                 let mut age = age_words(now - thread.active_at);
@@ -327,11 +365,12 @@ pub fn threads(
                     row_of_line.push(None);
                 }
                 let found = &view.found.1[index];
-                let title = found.title.clone().unwrap_or_else(|| "New chat".into());
+                let title = found.title.as_deref().unwrap_or("New chat");
+                let title = keys_hidden(hide, title).into_owned();
                 selectable(
                     vec![
                         Span::raw("   "),
-                        Span::raw(found.snippet.replace('\n', " ")),
+                        Span::raw(keys_hidden(hide, &found.snippet).replace('\n', " ")),
                     ],
                     Span::styled(title, dim()),
                     selected,

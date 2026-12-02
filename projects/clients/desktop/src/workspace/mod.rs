@@ -54,6 +54,8 @@ pub enum Center {
     Overview,
     /// The team that runs the shown chat's plan, as a graph.
     Team,
+    /// The chats and projects put away.
+    Archive,
 }
 
 /// The modules of the right column, in their default order top to bottom.
@@ -192,6 +194,8 @@ pub struct Workspace {
     /// The todo module shows its finished tasks; they are folded away by default.
     pub todo_done_open: bool,
     pub modal: Option<Modal>,
+    /// The window just closed, drawn while it leaves; nothing else reads it.
+    pub modal_leaving: Option<Modal>,
     pub settings_page: SettingsPage,
     /// The settings search, and the row a hit lit.
     pub settings_find: crate::pages::settings::SettingsFind,
@@ -373,8 +377,12 @@ pub struct Workspace {
     pub chat_menu: Option<(String, Point<Pixels>)>,
     /// The artifact a right click opened the menu of, and where.
     pub artifact_menu: Option<(PathBuf, Point<Pixels>)>,
+    /// The archive's entries, its search, selection and Undo.
+    pub archive: crate::pages::archive::Archived,
     /// Chats just deleted, fading out of the list before it is read again.
     pub fading: std::collections::HashSet<String>,
+    /// Chats the last reading of the list brought, and when: their rows fade in.
+    pub born: Vec<(String, std::time::Instant)>,
     /// The release the app fetched in the background and put in place; it runs after a
     /// restart.
     pub update_ready: Option<String>,
@@ -396,6 +404,8 @@ pub struct Workspace {
     pub unfolded: HashSet<(String, usize)>,
     /// The shown chat's transcript as a virtual list, and the rows it holds.
     pub list: ListState,
+    /// The scroll to the newest message, while it is on its way.
+    pub glide: Option<crate::pages::chat::Glide>,
     pub rows: Vec<crate::pages::chat::messages::Row>,
     /// The chat the list was built for; another one starts it anew.
     pub list_chat: Option<String>,

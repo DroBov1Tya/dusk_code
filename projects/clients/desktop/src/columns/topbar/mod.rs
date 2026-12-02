@@ -64,7 +64,7 @@ pub fn render(
                 .gap_1()
                 .pl_4()
                 .pr_3()
-                .child(title(ws, muted))
+                .child(title(ws, muted, cx))
                 .children(star)
                 .child(div().flex_1())
                 .children(tools(ws, chat, menu_x, cx)),
@@ -229,7 +229,7 @@ fn wordmark(cx: &App) -> Div {
 
 /// Where you are: the page, or the chat under a folder icon that names its project on
 /// hover.
-fn title(ws: &Workspace, muted: Hsla) -> Stateful<Div> {
+fn title(ws: &Workspace, muted: Hsla, cx: &App) -> Stateful<Div> {
     let page = match ws.center {
         Center::Chat => None,
         Center::Artifacts => Some("Artifacts"),
@@ -240,6 +240,7 @@ fn title(ws: &Workspace, muted: Hsla) -> Stateful<Div> {
         Center::File => Some("File"),
         Center::Overview => Some("Overview"),
         Center::Team => Some("Team"),
+        Center::Archive => Some("Archive"),
     };
     let base = div()
         .id("top-title")
@@ -260,7 +261,10 @@ fn title(ws: &Workspace, muted: Hsla) -> Stateful<Div> {
             let shown = ws.shown.as_ref()?;
             ws.threads.iter().find(|t| &t.id == shown)?.title.clone()
         })
-        .unwrap_or_else(|| "New chat".to_owned());
+        .map_or_else(
+            || "New chat".to_owned(),
+            |title| crate::pages::chat::keys::mask(&title, cx).into_owned(),
+        );
     let project = ws.selected_project().map(|project| project.name.clone());
     base.when_some(project, |title, project| {
         let project = SharedString::from(project);

@@ -137,6 +137,19 @@ impl SettingsPage {
         }
     }
 
+    /// Other names a client gives the page, and words people look for it by.
+    pub fn keywords(self) -> &'static str {
+        match self {
+            Self::Approvals => "access permissions",
+            Self::WebAccess => "browser server network",
+            Self::Secrets => "keys tokens keychain",
+            Self::Memory => "personalize",
+            Self::Usage => "system",
+            Self::Appearance => "theme",
+            _ => "",
+        }
+    }
+
     /// What the page is for, in one line under its title.
     pub fn about(self) -> &'static str {
         match self {

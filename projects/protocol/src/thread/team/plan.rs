@@ -35,7 +35,7 @@ impl TaskStatus {
 
 impl TaskBranch {
     /// Where its merge stands, as a chip beside the branch: "on branch", "in merge queue",
-    /// "merge conflict", "merge held", "merged".
+    /// "merge conflict", "merge held", "merged", "no changes".
     pub fn word(&self) -> &'static str {
         match self.merge {
             None => "on branch",
@@ -43,6 +43,7 @@ impl TaskBranch {
             Some(TaskMerge::Conflict) => "merge conflict",
             Some(TaskMerge::Held) => "merge held",
             Some(TaskMerge::Merged) => "merged",
+            Some(TaskMerge::NoChanges) => "no changes",
         }
     }
 
@@ -51,6 +52,8 @@ impl TaskBranch {
             None | Some(TaskMerge::Waiting) => Tone::Info,
             Some(TaskMerge::Conflict | TaskMerge::Held) => Tone::Warning,
             Some(TaskMerge::Merged) => Tone::Success,
+            // Nothing landed: done, and not a merge to count.
+            Some(TaskMerge::NoChanges) => Tone::Neutral,
         }
     }
 }

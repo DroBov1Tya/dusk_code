@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::{component::ActiveTheme, *};
 
 use super::Workspace;
-use crate::ui::Type;
+use crate::ui::{Type, motion};
 
 /// How long a note shows.
 const SHOWN: Duration = Duration::from_secs(5);
@@ -32,9 +32,15 @@ impl Workspace {
 }
 
 /// The note under the header, clear of the message box, while there is one; a click puts
-/// it away.
-pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
-    let (_, text) = ws.toast.as_ref()?;
+/// it away. Put away or timed out, it fades where it stood.
+pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Option<Div> {
+    // Its entrance is `appear` below, played for every new note, a note that takes the
+    // place of another too; only its leaving is kept here.
+    let lengths = (Duration::ZERO, motion::CLOSE);
+    let shown = motion::linger("toast", ws.toast.clone(), lengths, window, cx)?;
+    let (since, text) = &shown.value;
+    // A new note comes in as a menu does, so it is seen arriving, not just there.
+    let appear = SharedString::from(format!("toast-{since:?}"));
     let theme = cx.theme();
     Some(
         div()
@@ -45,21 +51,27 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
             .flex()
             .justify_center()
             .child(
-                div()
-                    .id("toast")
-                    .max_w(px(480.))
-                    .px_3()
-                    .py_2()
-                    .rounded_lg()
-                    .elevation(Level::Floating, cx)
-                    .text_color(theme.popover_foreground)
-                    .meta()
-                    .cursor_pointer()
-                    .child(text.clone())
-                    .on_click(cx.listener(|ws, _, _, cx| {
-                        ws.toast = None;
-                        cx.notify();
-                    })),
+                shown.dress(
+                    div().child(crate::ui::widgets::appear(
+                        appear,
+                        div()
+                            .id("toast")
+                            .max_w(px(480.))
+                            .px_3()
+                            .py_2()
+                            .rounded_lg()
+                            .elevation(Level::Floating, cx)
+                            .text_color(theme.popover_foreground)
+                            .meta()
+                            .cursor_pointer()
+                            .child(crate::pages::chat::keys::mask(text, cx).into_owned())
+                            .on_click(cx.listener(|ws, _, _, cx| {
+                                ws.toast = None;
+                                cx.notify();
+                            })),
+                    )),
+                    motion::RISE,
+                ),
             ),
     )
 }

@@ -1,0 +1,2 @@
+Fixed
+A team member whose branch held nothing was told to "make the changes" for its files and made one up, which was merged while the lead reported that nothing changed. It is now told to make the change only if its brief asks for one, else to answer "no change needed", which goes to the lead as a question and lands nothing. A task without files that changed nothing is shown as "no changes", and at the end the lead is given the list of files that landed, read from git.

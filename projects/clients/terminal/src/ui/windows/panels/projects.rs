@@ -42,7 +42,7 @@ pub fn sheet(view: &ProjectsView, width: usize) -> Sheet {
     }
     let mut sheet = Sheet::new(
         "projects",
-        "enter new chat here  a add  e edit, variables  d delete  r reload  esc close",
+        "enter new chat here  a add  e edit, variables  x archive  u restore  d delete  r reload  esc close",
     );
     sheet.note(&view.note, width);
     if view.projects.is_empty() {
@@ -51,7 +51,9 @@ pub fn sheet(view: &ProjectsView, width: usize) -> Sheet {
             thought(),
             width,
         );
-        return sheet;
+        if view.archived.is_empty() {
+            return sheet;
+        }
     }
     let room = width.saturating_sub(14);
     for (index, row) in view.projects.iter().enumerate() {
@@ -74,6 +76,33 @@ pub fn sheet(view: &ProjectsView, width: usize) -> Sheet {
                 Span::styled(format!("  {folder}"), dim()),
             ],
             Span::styled(format!("{chats} "), dim()),
+            index == view.selected,
+        );
+        sheet.row(line, index, index == view.selected);
+    }
+    if !view.archived.is_empty() {
+        sheet.blank();
+        sheet.words(
+            "archived: hidden with their chats, schedules paused",
+            dim(),
+            width,
+        );
+    }
+    for (at, archived) in view.archived.iter().enumerate() {
+        let index = view.projects.len() + at;
+        let project = &archived.project;
+        let line = selectable(
+            vec![
+                Span::raw("   "),
+                Span::styled(wrap::clip(&project.name, room / 2), dim()),
+            ],
+            Span::styled(
+                format!(
+                    "{} ",
+                    dusk_protocol::thread::plural(archived.chats.len(), "chat")
+                ),
+                dim(),
+            ),
             index == view.selected,
         );
         sheet.row(line, index, index == view.selected);

@@ -8,7 +8,11 @@ use dusk_protocol::project::RepositoryStatus;
 /// terminal's bytes, which is never given to all.
 fn thread_of(event: &Event) -> Option<&str> {
     match event {
-        Event::Thread { thread_id, .. } | Event::Ended { thread_id } => Some(thread_id),
+        Event::Thread { thread_id, .. }
+        | Event::Ended { thread_id }
+        | Event::ArchiveChanged {
+            thread_id: Some(thread_id),
+        } => Some(thread_id),
         Event::Terminal { .. }
         | Event::TerminalClosed { .. }
         | Event::TerminalOpened { .. }
@@ -17,6 +21,7 @@ fn thread_of(event: &Event) -> Option<&str> {
         | Event::PluginNotice { .. }
         | Event::GitChanged { .. }
         | Event::RepositoryStatus { .. }
+        | Event::ArchiveChanged { thread_id: None }
         | Event::CoreStopping { .. } => None,
     }
 }
@@ -72,6 +77,12 @@ pub(super) fn repository_status(
         project_id: project_id.to_owned(),
         status: Box::new(status.clone()),
     };
+    to_project_readers(subscribers, project_id, event);
+}
+
+/// Tells every client that may read projects that one went into the archive or out.
+pub(super) fn archive_changed(subscribers: &Subscribers, project_id: &str) {
+    let event = Event::ArchiveChanged { thread_id: None };
     to_project_readers(subscribers, project_id, event);
 }
 

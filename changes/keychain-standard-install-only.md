@@ -1,0 +1,2 @@
+Changed
+Only the standard install, `~/.config/duskcode` in the account's own home, keeps its keys in the system keychain. A run under another HOME, such as a throwaway one for screenshots, keeps its provider keys in its config file and no longer reads, changes or, on removal, deletes the keys of the standard install; `DUSK_SECRETS=keychain` gives a deliberate second install a keychain entry of its own. Tests and evals never touch the keychain.

@@ -14,6 +14,7 @@ mod command;
 mod cost;
 mod error_row;
 mod feedback;
+mod file_diff;
 mod goal;
 mod picture;
 mod row;
@@ -27,6 +28,7 @@ mod working_row;
 pub use activity::{activity_text, agent_report, notice, selectable};
 pub use block::{Pick, pills, render as block};
 pub use feedback::{answered, job};
+pub use file_diff::block as diff_block;
 pub use picture::picture_path;
 pub use row::label;
 pub use sent_picture::SentPicture;
@@ -44,6 +46,7 @@ pub(crate) const RUN: usize = 1 << 40;
 pub(crate) const STEP: usize = 1 << 41;
 pub(crate) const ACTIVITY: usize = 1 << 42;
 pub(crate) const SKILL: usize = 1 << 43;
+pub(crate) const FILE: usize = 1 << 44;
 
 /// One row of the list: a visible item, a turn disclosure, or the working figure.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -115,7 +118,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .chats
         .get_mut(&shown)
         .and_then(|chat| chat.take_changed());
-    sync(ws, &shown, &rows, changed_from, fresh);
+    sync(ws, &shown, &rows, changed_from, fresh, cx);
     if let Some(at) = jump {
         ws.jump = None;
         if let Some(item_ix) = at {
@@ -207,10 +210,19 @@ fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
 
 /// Tells the list what changed: a new chat is measured anew; rows that came or changed
 /// at the end, where streaming text grows, are measured again.
-fn sync(ws: &mut Workspace, shown: &str, rows: &[Row], changed_from: Option<usize>, fresh: bool) {
+fn sync(
+    ws: &mut Workspace,
+    shown: &str,
+    rows: &[Row],
+    changed_from: Option<usize>,
+    fresh: bool,
+    cx: &mut App,
+) {
     if ws.list_chat.as_deref() != Some(shown) {
         ws.list_chat = Some(shown.to_owned());
         ws.texts = Texts::default();
+        // Keys shown in a chat are hidden again once another is opened.
+        crate::pages::chat::keys::forget(cx);
         ws.list.reset(rows.len());
         ws.list.set_follow_mode(FollowMode::Tail);
         return;

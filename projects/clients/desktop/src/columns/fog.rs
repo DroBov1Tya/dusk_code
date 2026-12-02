@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::{component::ActiveTheme, *};
 
-use crate::ui::looping::Loop;
+use crate::ui::{looping::Loop, motion};
 use crate::workspace::Workspace;
 
 /// How often a window left alone looks whether the mist is due.
@@ -96,7 +96,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &App) -> Option<AnyElement> {
                 .inset_0()
                 .with_animation(
                     id,
-                    Animation::new(DAWN).with_easing(ease_in_out),
+                    Animation::new(DAWN).with_easing(motion::ease_in_out),
                     move |holder, delta| {
                         // The light swells and goes; the mist thins as it climbs.
                         let light = (delta * std::f32::consts::PI).sin();
@@ -131,7 +131,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &App) -> Option<AnyElement> {
             layer(height, level, 0., color)
                 .with_animation(
                     id,
-                    Animation::new(CLEAR).with_easing(ease_in_out),
+                    Animation::new(CLEAR).with_easing(motion::ease_in_out),
                     |fog, delta| fog.opacity(1. - delta),
                 )
                 .into_any_element(),

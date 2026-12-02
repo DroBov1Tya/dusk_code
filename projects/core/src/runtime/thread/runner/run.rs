@@ -39,6 +39,8 @@ pub struct ThreadRunner {
     pub goal_retries: u32,
     /// Took itself out of the mailboxes, so another runner of the thread may be there now.
     left: bool,
+    /// The app closes (`Input::Close`): the runner ends and leaves its turn to the restart.
+    pub(crate) closing: bool,
     /// The question a restart asked while the runner waits for its answer.
     pub(super) deciding: Arc<Mutex<Option<Question>>>,
     /// Keeps other processes off the thread while this runner has it.
@@ -97,6 +99,7 @@ impl ThreadRunner {
             pictures_refused: Mutex::new(None),
             effort_refused: Mutex::new(None),
             judge_effort_refused: Mutex::new(None),
+            reported_tokens: Mutex::new(None),
             pace: Mutex::default(),
             repeats: Mutex::default(),
             asking: Mutex::new(Vec::new()),
@@ -123,6 +126,7 @@ impl ThreadRunner {
             goal_unjudged_turns: 0,
             goal_retries: 0,
             left: false,
+            closing: false,
             deciding,
             _lock: setup.lock,
         };
@@ -204,6 +208,9 @@ impl ThreadRunner {
             Restart::Closed => return Ok(()),
         }
         loop {
+            if self.closing {
+                return Ok(());
+            }
             if self.ends_when_idle && self.mailboxes.is_closed() {
                 return Ok(());
             }
@@ -213,7 +220,21 @@ impl ThreadRunner {
                     return Ok(());
                 }
                 match self.inbox.wait().await {
-                    None => return Ok(()),
+                    None | Some(Input::Close) => return Ok(()),
+                    Some(Input::Cancel) => self.cancel_work().await?,
+                    Some(_) => {}
+                }
+                continue;
+            }
+            // An archived chat takes nothing in and starts nothing. An agent's runner
+            // ends; a chat's waits for its clients to let go of it.
+            if self.archived().await? {
+                self.agent.emit(ThreadEvent::Idle);
+                if self.ends_when_idle {
+                    return Ok(());
+                }
+                match self.inbox.wait().await {
+                    None | Some(Input::Close) => return Ok(()),
                     Some(Input::Cancel) => self.cancel_work().await?,
                     Some(_) => {}
                 }
@@ -249,7 +270,7 @@ impl ThreadRunner {
             // Locally owned processes use the existing event-driven inbox. A
             // reopened thread also watches durable results from other runtimes.
             match self.wait_for_work(foreign_jobs).await? {
-                None => return Ok(()),
+                None | Some(Input::Close) => return Ok(()),
                 Some(Input::Cancel) => self.cancel_work().await?,
                 Some(_) => {}
             }
@@ -357,6 +378,10 @@ impl ThreadRunner {
                 }
                 Ok(None) => return Ok(()),
             };
+            if stop == Some(Stop::Closing) {
+                self.closing = true;
+                return Ok(());
+            }
             self.take_in().await?;
             if stop == Some(Stop::Cancelled) {
                 return self.cancel_work().await;

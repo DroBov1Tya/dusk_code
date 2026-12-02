@@ -100,6 +100,10 @@ pub enum Answer {
     /// model; other chats keep theirs.
     ModelSwitched {
         name: String,
+        /// The provider lists its models and this one is not among them; it is taken
+        /// anyway, as providers have unlisted models.
+        #[serde(default)]
+        unlisted: bool,
     },
     /// The client closes the open thread and shows an empty one.
     NewThread,

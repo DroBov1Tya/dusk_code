@@ -5,6 +5,11 @@
 //! ends once they have, or when `limits.team_wrap_seconds` ran out. At the end the
 //! members still at work are cancelled, their tasks go back to open, and the lead is
 //! told once.
+//!
+//! A team that stalls `MAX_STALLS` times in a row with no task finished between them,
+//! across runs, ends itself and does not wake its lead (`Stalls`): a lead that answers
+//! every stall with the same reopen and run would otherwise go on until the user stops
+//! it. Until the plan changes, `run` is then refused with the reason (`may_run`).
 
 use std::path::Path;
 
@@ -14,14 +19,89 @@ use dusk_protocol::{
 };
 use tracing::warn;
 
-use super::{allow, branch, critic, delivery, dispatch, events, gate, lead_lines};
+use super::{allow, branch, contain, critic, delivery, dispatch, events, gate, lead_lines};
 use crate::{
     runtime::{Launcher, agent::Input},
     state::{
-        Delivery, PlanStatus, PlanTask, TeamError, TeamRun, WindWhy, Winding, current_wave,
-        short_task_id, waves,
+        Delivery, PlanStatus, PlanTask, StoppedBy, TeamError, TeamRun, TurnStatus, WindWhy,
+        Winding, current_wave, short_task_id, waves,
     },
 };
+
+/// Stalls in a row, with no task finished between them, at which a team ends itself
+/// without waking its lead.
+pub(super) const MAX_STALLS: u32 = 3;
+
+/// A chat's stalls in a row: each stall line told and each end as stalled, across the
+/// runs of its team, since a task last finished. Kept in memory: after a restart it
+/// counts again from nothing.
+#[derive(Default)]
+pub(super) struct Stalls {
+    /// Tasks done or skipped when the row began.
+    finished: u32,
+    count: u32,
+    /// The row reached `MAX_STALLS`: the end that follows is the team's own.
+    ending: bool,
+    /// The plan's newest change when the team ended itself: `run` waits for a newer.
+    stopped_at: Option<i64>,
+}
+
+/// Counts one more stall of the team of `lead` with `finished` tasks done or skipped;
+/// a task finished since the last one starts the row again. True when it is the
+/// `MAX_STALLS`th in a row: the team ends itself now.
+fn stalled_again(launcher: &Launcher, lead: &str, finished: u32) -> bool {
+    let mut stalls = launcher.team.stalls.lock();
+    let row = stalls.entry(lead.to_owned()).or_default();
+    if row.finished != finished {
+        *row = Stalls {
+            finished,
+            ..Stalls::default()
+        };
+    }
+    row.count += 1;
+    if row.count >= MAX_STALLS {
+        row.count = 0;
+        row.ending = true;
+    }
+    row.ending
+}
+
+/// Whether the end of the team of `lead` that is told now is its own, after
+/// `MAX_STALLS` stalls in a row. Asked once; `mark` is the plan's newest change, kept
+/// for `may_run`.
+fn runaway(launcher: &Launcher, lead: &str, mark: i64) -> bool {
+    let mut stalls = launcher.team.stalls.lock();
+    let Some(row) = stalls.get_mut(lead).filter(|row| row.ending) else {
+        return false;
+    };
+    row.ending = false;
+    row.stopped_at = Some(mark);
+    true
+}
+
+/// Refuses a run of the plan of `lead` as it was when its team ended itself: the same
+/// plan stalls the same way. Any change of a task lets it run again, as a reopen, an
+/// edit, a skip or the user's retry makes.
+pub(super) async fn may_run(launcher: &Launcher, lead: &str) -> anyhow::Result<()> {
+    let stopped_at = launcher
+        .team
+        .stalls
+        .lock()
+        .get(lead)
+        .and_then(|row| row.stopped_at);
+    let Some(stopped_at) = stopped_at else {
+        return Ok(());
+    };
+    if lead_lines::plan_mark(&launcher.state, lead).await? != stopped_at {
+        launcher.team.stalls.lock().remove(lead);
+        return Ok(());
+    }
+    anyhow::bail!(
+        "not run: this plan stalled {MAX_STALLS} times in a row and nothing in it changed \
+         since, so it would stall again. Change what holds it (edit, reopen or skip a \
+         task), or tell the user what is stuck and ask"
+    )
+}
 
 /// What the core sends each member at work when its team winds down. The core's words,
 /// not the lead's: the lead may be the reason it stops.
@@ -73,13 +153,71 @@ async fn end_for(
     for task in &returned {
         events::task(launcher, lead, task).await;
     }
-    let mut kept = branch::wind_down(launcher, lead).await;
+    let mut kept = strays(launcher, &run).await;
+    kept.push_str(&branch::wind_down(launcher, lead).await);
     // The team branch is offered to the user once, with where its work is.
-    kept.push_str(&delivery::offer(launcher, lead).await);
+    let offer = delivery::offer(launcher, lead).await;
+    kept.push_str(&offer.words);
     events::team(launcher, lead, now, true).await;
+    // What landed, from git and not from a member's report: read with the end line, so
+    // the lead's report cannot say nothing changed when a file did.
+    if let Some(landed) = offer.landed {
+        let uid = format!("team:{lead}:{}:landed", run.started_at);
+        lead_lines::tell(launcher, lead, lead, &uid, &landed, false).await;
+    }
     tell(launcher, &run, why, kind, &kept, now).await;
     Ok(returned)
 }
+
+/// ` Members wrote in the user's checkout, outside their worktrees: a.txt; left there
+/// as it is, on no branch.`: the end line's note of what this run's isolated tasks
+/// changed where they should not have. The core removes none of it: the user decides.
+async fn strays(launcher: &Launcher, run: &TeamRun) -> String {
+    let lead = &run.thread_id;
+    let found = async {
+        let folder = dispatch::folder(launcher, lead).await?;
+        let checkout = contain::checkout_of(&folder);
+        launcher
+            .state
+            .team_strays(lead, &checkout.to_string_lossy(), run.started_at)
+            .await
+    };
+    let found = match found.await {
+        Ok(found) => found,
+        Err(error) => {
+            warn!("team of thread {lead}: {error:#}");
+            return String::new();
+        }
+    };
+    if found.is_empty() {
+        return String::new();
+    }
+    let shown: Vec<String> = found
+        .iter()
+        .take(MAX_STRAYS)
+        .map(|path| lead_lines::quoted(path, 60))
+        .collect();
+    let more = match found.len() - shown.len() {
+        0 => String::new(),
+        left => format!(" and {left} more"),
+    };
+    format!(
+        " Members wrote in the user's checkout, outside their worktrees: {}{more}; left \
+         there as {}, on no branch. Name {} in your report.",
+        shown.join(", "),
+        match found.len() {
+            1 => "it is",
+            _ => "they are",
+        },
+        match found.len() {
+            1 => "it",
+            _ => "them",
+        }
+    )
+}
+
+/// Paths the end line names as written outside the worktrees.
+const MAX_STRAYS: usize = 4;
 
 /// Winds the chat's running team down with `why`: nothing new is given out from now on,
 /// each member at work on a task of the lead's is asked to stop and hand over, and the
@@ -249,8 +387,14 @@ async fn tell(
         return warn!("cannot read the ended team of thread {lead}");
     };
     let provider = run.winding.map(|winding| winding.why) == Some(WindWhy::Provider);
+    let mark = plan.iter().map(|task| task.updated_at).max().unwrap_or(0);
+    let runaway = why == TeamEnd::Stalled && runaway(launcher, lead, mark);
     let reason = match why {
         TeamEnd::Done => "done".to_owned(),
+        TeamEnd::Stalled if runaway => format!(
+            "stalled, nothing could start {MAX_STALLS} times in a row and no task \
+             finished in between, so it stopped itself instead of trying again"
+        ),
         // Only older cores ended a team on a budget.
         TeamEnd::Steps | TeamEnd::Tokens | TeamEnd::Time => "its budget was spent".to_owned(),
         TeamEnd::Stalled => "stalled, nothing could start".to_owned(),
@@ -258,11 +402,21 @@ async fn tell(
             "stopped, the provider kept failing the members' turns{}",
             provider_kind(kind)
         ),
+        // Who stopped it, in the lead's words: the line is written to the lead.
+        TeamEnd::Stopped if run.stopped_by == Some(StoppedBy::User) => {
+            "stopped by the user".to_owned()
+        }
+        TeamEnd::Stopped if run.stopped_by == Some(StoppedBy::Lead) => "stopped by you".to_owned(),
         TeamEnd::Stopped => "stopped".to_owned(),
         TeamEnd::Quiet => "quiet, you were written to 30 times without the user".to_owned(),
     };
     let left = match why {
         TeamEnd::Done => "",
+        // Written for the user, who reads it in the chat: the lead is not woken.
+        _ if runaway => {
+            " The lead was not woken. Say what to change, or retry a task from the team's \
+             tasks; do not run the plan again as it is."
+        }
         _ => " Tasks at work went back to open; run goes on from here.",
     };
     // The lead's own tasks; reviews and the critic are the core's.
@@ -288,7 +442,8 @@ async fn tell(
         team.used.minutes
     );
     let uid = format!("team:{lead}:{}:end", run.started_at);
-    let wake = why != TeamEnd::Stopped;
+    // A stopped team and one that stopped itself start nothing again by a woken lead.
+    let wake = why != TeamEnd::Stopped && !runaway;
     lead_lines::tell(launcher, lead, lead, &uid, &line, wake).await;
 }
 
@@ -345,7 +500,11 @@ fn tokens(count: u64) -> String {
 /// The stall rule, from the tables: the lead gets one line; once a turn of the lead that
 /// read it has ended and no task changed since, the team ends as stalled. A line the
 /// lead was just woken with for this very state of the plan (a task waits for it,
-/// failed, is blocked) is that one line; a second would say the same.
+/// failed, is blocked) is that one line; a second would say the same. While a turn of
+/// the lead runs no stall line is written: the lead is changing the plan, as when it
+/// fails a task to edit and reopen it, and a line about the state in between would
+/// only be answered with the next change. The next pass after its turn looks again.
+/// The `MAX_STALLS`th stall in a row ends the team without waking the lead.
 pub(super) async fn settle(launcher: &Launcher, run: &TeamRun, now: i64) -> Result<(), TeamError> {
     let lead = &run.thread_id;
     let state = &launcher.state;
@@ -370,12 +529,25 @@ pub(super) async fn settle(launcher: &Launcher, run: &TeamRun, now: i64) -> Resu
         Some(told) if told.mark == mark => told.uid,
         _ => stall.clone(),
     };
+    let finished = counts.done + counts.skipped;
     match state.delivery(&watched).await? {
         Delivery::Read { answered: true } => {
+            stalled_again(launcher, lead, finished);
             end(launcher, lead, TeamEnd::Stalled, now).await?;
         }
         Delivery::Read { answered: false } | Delivery::Waiting => {}
         Delivery::None => {
+            let acting = state
+                .last_turn(lead)
+                .await?
+                .is_some_and(|turn| turn.status == TurnStatus::Running);
+            if acting {
+                return Ok(());
+            }
+            if stalled_again(launcher, lead, finished) {
+                end(launcher, lead, TeamEnd::Stalled, now).await?;
+                return Ok(());
+            }
             let plan = state.plan(lead).await?;
             let line = lead_lines::stall_line(&counts, &held_wave(&plan));
             lead_lines::tell(launcher, lead, lead, &stall, &line, true).await;

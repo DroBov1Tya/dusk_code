@@ -10,12 +10,12 @@ use ratatui::{
     Frame,
     layout::Rect,
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
 };
 
 use super::frame::fit;
 use crate::app::{App, Panel, WorkPanel};
-use crate::ui::windows::theme::{DUSK, HAIRLINE, bold, dim, fg};
+use crate::ui::layout::{self, Place, Shape};
+use crate::ui::windows::theme::fg;
 
 /// The widest the window grows.
 const CAP: u16 = 100;
@@ -36,37 +36,29 @@ pub enum Keep {
     Top(usize),
 }
 
-pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
+pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
     let Some(Panel::Work(panel)) = &app.panel else {
         return;
     };
-    let width = screen.width.saturating_sub(4).min(CAP);
-    let text = width.saturating_sub(2) as usize;
+    let place = Place::new(screen, shape, CAP);
+    let text = place.text();
     let view = match &**panel {
         WorkPanel::Tasks(list) => tasks::view(app, list, text),
         WorkPanel::Log(log) => log::view(log),
         WorkPanel::Pulls(list) => pulls::view(app, list, text),
     };
-    let height = (view.lines.len() as u16 + 2)
-        .min(screen.height.saturating_sub(4))
-        .max(3);
-    let area = Rect {
-        x: screen.x + (screen.width - width) / 2,
-        y: screen.y + (screen.height - height) / 3,
-        width,
-        height,
+    let keep = match view.keep {
+        Keep::Line(line) => layout::Keep::Line(line),
+        Keep::Top(row) => layout::Keep::Top(row),
     };
-    let inner = height.saturating_sub(2) as usize;
-    let most = view.lines.len().saturating_sub(inner);
-    let skip = match view.keep {
-        Keep::Line(line) => (line + 1).saturating_sub(inner),
-        Keep::Top(row) => row.min(most),
-    };
+    let lines = fit(view.lines, text);
+    let placed = place.lines(frame, layout::title(&view.title), &view.hints, lines, keep);
+    let (inner, skip) = (placed.inner, placed.skip);
     let hits: Vec<(u16, usize)> = view
         .rows
         .iter()
-        .filter(|(line, _)| *line >= skip && *line < skip + inner)
-        .map(|&(line, index)| (area.y + 1 + (line - skip) as u16, index))
+        .filter(|(line, _)| *line >= skip && *line < skip + inner.height as usize)
+        .map(|&(line, index)| (inner.y + (line - skip) as u16, index))
         .collect();
     if let Some(Panel::Work(panel)) = &mut app.panel {
         match &mut **panel {
@@ -80,20 +72,6 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             WorkPanel::Pulls(list) => list.hits = hits,
         }
     }
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(fg(HAIRLINE))
-        .title(Line::from(Span::styled(
-            format!(" {} ", view.title),
-            bold(DUSK),
-        )))
-        .title_bottom(Line::from(Span::styled(format!(" {} ", view.hints), dim())).right_aligned());
-    let lines = fit(view.lines, text);
-    frame.render_widget(Clear, area);
-    frame.render_widget(
-        Paragraph::new(lines).block(block).scroll((skip as u16, 0)),
-        area,
-    );
 }
 
 /// A label for a short state, raised off the line in its tone's colour.
@@ -114,7 +92,10 @@ pub(crate) mod tests {
     pub fn drawn(app: &mut App, width: u16, height: u16) -> Vec<String> {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
         terminal
-            .draw(|frame| super::draw(frame, frame.area(), app))
+            .draw(|frame| {
+                let shape = crate::ui::layout::Shape::of(frame.area(), false);
+                super::draw(frame, frame.area(), shape, app)
+            })
             .expect("draw");
         let buffer = terminal.backend().buffer();
         (0..height)

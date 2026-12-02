@@ -18,6 +18,12 @@ use anyhow::Result;
 
 pub use self::clean::bounded;
 use self::clean::{Field, Secrets, clean, scrub};
+
+/// `text` on one line with whatever is shaped like a secret taken out, as an episode
+/// keeps it; for other text from outside that is shown, such as a provider's error.
+pub fn without_secrets(text: &str) -> String {
+    scrub(text, &Secrets::new(Vec::new()))
+}
 use super::ledger::may_keep_text;
 use crate::state::{EpisodeKind, NewEpisode, State};
 

@@ -111,7 +111,15 @@ pub(super) fn review_line(
         "{folded}{} waits for you: {why}. Result: ",
         named(task, who)
     );
-    let tail = ". Accept or reject with tasks review.";
+    // An isolated task's work is not in the lead's folder: a lead that looked there
+    // accepted a task whose branch was empty.
+    let tail = match task.worktree.is_some() {
+        true => {
+            ". Its work is in its own worktree, not in your folder: tasks show names it. \
+             Accept or reject with tasks review."
+        }
+        false => ". Accept or reject with tasks review.",
+    };
     line(&head, &quoted(result, MAX_QUOTED), tail)
 }
 
@@ -248,12 +256,16 @@ pub(super) async fn merge(launcher: &Launcher, lead: &str, task: &PlanTask, why:
     tell(launcher, lead, from, &uid, &line, true).await;
 }
 
-/// A line's uid: the task, where it stands, and which round of it this is.
+/// A line's uid: the task, where it stands, and which round of it this is. The retry
+/// counts too: a reopen starts attempts and reworks again, and a line of the second try
+/// under the uid of the first was never stored, so its lead read nothing and the stall
+/// rule took the old line for the answer.
 fn uid(task: &PlanTask) -> String {
     format!(
-        "line:{}:{}:{}.{}",
+        "line:{}:{}:{}.{}.{}",
         task.task_id,
         task.status.as_str(),
+        task.retries,
         task.attempts,
         task.reworks
     )

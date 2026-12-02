@@ -184,7 +184,7 @@ impl ChatGpt {
             if has_pictures && matches!(status.as_u16(), 413 | 415 | 422) {
                 bail!(UnsupportedPictures);
             }
-            bail!(refusal(response, "completion").await);
+            bail!(self.account.explain(refusal(response, "completion").await));
         }
         // The documentation names the events, not the content type: anything but JSON is
         // read as events, and JSON is an answer that says why there is no stream.
@@ -217,35 +217,32 @@ async fn body(response: Response) -> Result<Vec<u8>> {
         .map_err(|error| error.about("the provider's answer"))
 }
 
-/// Why a request was refused, from the error's code alone: its message can echo input.
+/// Why a request was refused: the plan's own refusals by their code, else the classified
+/// headline and the server's words with anything shaped like a key taken out.
 async fn refusal(response: Response, what: &str) -> ProviderError {
     let status = response.status();
-    let error = tokio::time::timeout(ERROR_BODY_TIMEOUT, body(response))
+    let body = tokio::time::timeout(ERROR_BODY_TIMEOUT, body(response))
         .await
         .ok()
         .and_then(Result::ok)
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        .and_then(|body| body.get("error").cloned())
         .unwrap_or_default();
+    let error = body.get("error").cloned().unwrap_or_default();
     let field = |name: &str| error.get(name).and_then(Value::as_str).unwrap_or_default();
+    let (kind, headline) = http::classify(what, status, Some(&body));
     // A spent plan answers 429 and does not come back until the user acts.
     let kind = match status {
         StatusCode::TOO_MANY_REQUESTS => ProviderErrorKind::Quota,
-        status => http::status_kind(status),
+        _ => kind,
     };
     let fallback = match status {
         // There is no key to change here: the token was renewed once and refused again.
         StatusCode::UNAUTHORIZED => SIGN_IN_AGAIN.to_owned(),
-        // The server's own words, short and printable, say more than the status.
-        status if !field("message").is_empty() => {
-            let message: String = field("message")
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(200)
-                .collect();
-            format!("{}: {message}", http::refused(what, status))
-        }
-        status => http::refused(what, status),
+        // The server's own words, short and with no key in them, say more than the status.
+        _ => match http::provider_words(&body) {
+            Some(words) => format!("{headline}: {words}"),
+            None => headline,
+        },
     };
     let (kind, message) = said(field("code")).unwrap_or((kind, fallback));
     ProviderError {

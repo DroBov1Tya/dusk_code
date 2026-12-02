@@ -82,6 +82,7 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
                 .looping(Duration::from_millis(1400), |dot, at| {
                     dot.opacity(0.35 + 0.65 * (at * std::f32::consts::TAU).cos().abs())
                 })
+                .breathing()
                 .into_any_element()
         } else {
             dot.bg(muted.opacity(0.45)).into_any_element()
@@ -302,13 +303,9 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
                                         .child(format!("{ago} ago")),
                                 ),
                         )
-                        .child(
-                            div()
-                                .meta()
-                                .text_color(muted)
-                                .line_clamp(2)
-                                .child(plain(&exchange.text)),
-                        ),
+                        .child(div().meta().text_color(muted).line_clamp(2).child(
+                            crate::pages::chat::keys::mask(&plain(&exchange.text), cx).into_owned(),
+                        )),
                 ),
         );
     }

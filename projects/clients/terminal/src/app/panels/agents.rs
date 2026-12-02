@@ -73,6 +73,8 @@ pub struct AgentWindow {
     dragging: bool,
     /// Fold headers on the last drawn frame.
     pub hits: Vec<TranscriptHit>,
+    /// The line each entry starts on, on the last drawn frame.
+    pub starts: Vec<usize>,
     /// The window with its border on the last drawn frame; a click outside closes it.
     pub area: Rect,
     /// The stop button on the border while the agent works, as (row, left, right).
@@ -153,9 +155,24 @@ impl AgentWindow {
             selection: None,
             dragging: false,
             hits: Vec::new(),
+            starts: Vec::new(),
             area: Rect::default(),
             stop: None,
         }
+    }
+
+    /// A click on a key in the text reveals or hides the keys of its message.
+    fn key_click(&mut self, x: u16, y: u16) -> bool {
+        if !self.body.contains(Position::new(x, y)) {
+            return false;
+        }
+        let line = self.drawn_top + (y - self.body.y) as usize;
+        let on_key = self
+            .drawn_text
+            .get(line)
+            .is_some_and(|text| crate::app::mouse::key_at(text, (x - self.body.x) as usize));
+        let index = self.starts.iter().rposition(|&start| start <= line);
+        on_key && index.is_some_and(|index| self.transcript.toggle_keys(index))
     }
 
     fn scroll_by(&mut self, lines: usize, up: bool) {
@@ -225,6 +242,10 @@ impl App {
     /// An event of the agent thread `thread_id`: its card, its window if open, and the
     /// output rate of everything at work.
     pub fn apply_subagent(&mut self, thread_id: &str, event: ThreadEvent) {
+        // A step of an agent ended: what it changed is read for its view.
+        if matches!(event, ThreadEvent::ToolFinished { .. }) && self.shown_agent().is_some() {
+            self.changes_stale = true;
+        }
         match event {
             ThreadEvent::SubagentStarted {
                 thread_id: child,
@@ -407,6 +428,22 @@ impl App {
                 }
             }
         }
+        // The answer to the team's question is said where it was asked: in the chat.
+        if super::work::delivery_asked(self.team.as_ref())
+            && let Some(delivery) = team.branch.as_ref().and_then(|b| b.delivery.as_ref())
+        {
+            use dusk_protocol::thread::DeliveryState;
+            let said = match delivery.state {
+                DeliveryState::PendingApproval => None,
+                DeliveryState::Delivered => Some(("Team branch merged", Tone::Success)),
+                DeliveryState::Kept => Some(("Team branch kept", Tone::Info)),
+            };
+            if let Some((head, tone)) = said {
+                let note = delivery.note.replace(['\n', '\r'], " ");
+                self.transcript
+                    .notice(format!("{head}: {}", note.trim()), tone);
+            }
+        }
         self.team = Some(team);
     }
 
@@ -482,6 +519,32 @@ impl App {
         }
     }
 
+    /// `Stop the team? y/n: 2 members at work (Beryl-36, Fable-97)` while the chat's team
+    /// runs; `None` when no team runs, so Esc stops the chat as before.
+    pub fn team_stop_question(&self) -> Option<String> {
+        use dusk_protocol::thread::{TaskStatus, TeamStatus};
+        let team = self.team.as_ref()?;
+        if team.status != TeamStatus::Running || self.thread_id.is_none() {
+            return None;
+        }
+        let at_work: Vec<&str> = team
+            .members
+            .iter()
+            .filter(|member| matches!(member.status, TaskStatus::Claimed | TaskStatus::Running))
+            .map(|member| member.name.as_str())
+            .collect();
+        let who = match at_work.len() {
+            0 => "no member at work".to_owned(),
+            1 => format!("1 member at work ({})", at_work[0]),
+            count => {
+                let names: Vec<&str> = at_work.iter().take(3).copied().collect();
+                let more = if count > 3 { ", ..." } else { "" };
+                format!("{count} members at work ({}{more})", names.join(", "))
+            }
+        };
+        Some(format!("Stop the team? y/n: {who}"))
+    }
+
     pub fn agents_at_work(&self) -> bool {
         self.subagents.iter().any(SubagentView::is_working)
     }
@@ -490,14 +553,18 @@ impl App {
         let Some(Panel::Agent(window)) = &mut self.panel else {
             return Action::None;
         };
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let thread_id = window.thread_id.clone();
+        // The view's own keys carry Ctrl or are not typed: every plain key is the box's.
         match key.code {
             KeyCode::Esc if window.selection.take().is_some() => window.dragging = false,
             KeyCode::Esc => self.panel = None,
-            KeyCode::Char('s') if window.stop.is_some() => {
-                return Action::StopAgent(window.thread_id.clone());
+            KeyCode::Tab | KeyCode::F(3) => return self.hop_view(true),
+            KeyCode::BackTab => return self.hop_view(false),
+            KeyCode::Char('s') if ctrl && window.stop.is_some() => {
+                return Action::StopAgent(thread_id);
             }
-            KeyCode::Char('x') => {
-                let thread_id = window.thread_id.clone();
+            KeyCode::Char('x') if ctrl => {
                 if !self.clear_agent(&thread_id) {
                     self.flash = Some("Only a finished agent nothing waits on is cleared".into());
                     return Action::None;
@@ -506,25 +573,35 @@ impl App {
                 self.flash = Some("Cleared the agent off the list".into());
                 return Action::ClearAgents(vec![thread_id]);
             }
-            KeyCode::Up => window.scroll_by(1, true),
-            KeyCode::Down => window.scroll_by(1, false),
             KeyCode::PageUp => window.scroll_by(PAGE, true),
             KeyCode::PageDown => window.scroll_by(PAGE, false),
-            KeyCode::End => window.scroll = 0,
-            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            KeyCode::End if ctrl => window.scroll = 0,
+            KeyCode::Char('r') if ctrl => {
                 window.selection = None;
                 window.transcript.toggle_reasoning()
             }
-            _ => {}
+            _ => {
+                if let Some(action) = self.agent_box_key(&thread_id, key) {
+                    return action;
+                }
+            }
         }
         Action::None
     }
 
     pub fn agent_window_mouse(&mut self, mouse: MouseEvent) -> Action {
+        if !matches!(self.panel, Some(Panel::Agent(_))) {
+            return Action::None;
+        }
+        let (x, y) = (mouse.column, mouse.row);
+        if mouse.kind == MouseEventKind::Down(MouseButton::Left)
+            && let Some(action) = self.view_click(x, y)
+        {
+            return action;
+        }
         let Some(Panel::Agent(window)) = &mut self.panel else {
             return Action::None;
         };
-        let (x, y) = (mouse.column, mouse.row);
         match mouse.kind {
             MouseEventKind::ScrollUp => window.scroll_by(WHEEL, true),
             MouseEventKind::ScrollDown => window.scroll_by(WHEEL, false),
@@ -560,6 +637,9 @@ impl App {
                     .selection
                     .is_some_and(|selection| selection.anchor == selection.cursor);
                 window.selection = None;
+                if clicked && window.key_click(x, y) {
+                    return Action::None;
+                }
                 if clicked {
                     let hit = window
                         .hits

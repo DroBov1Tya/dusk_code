@@ -118,6 +118,39 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
                 .gap_2()
                 .child(format!("{who} wants to run"))
                 .child(code(ws, (id, 0), command, budget - px(24.), cx)),
+            // A write shows the change a yes applies, in a box that scrolls.
+            Request::Path { path, write: true } if request.diff.is_some() => {
+                let name = path.file_name().map_or_else(
+                    || path.display().to_string(),
+                    |name| name.to_string_lossy().into_owned(),
+                );
+                let created = request
+                    .diff
+                    .as_deref()
+                    .is_some_and(|diff| diff.starts_with("@@ -0,0 "));
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(request.request.describe(&who))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("proposed-{id}")))
+                            // A few lines in sight and the rest a scroll away, so the
+                            // buttons stay in view under it.
+                            .max_h((budget - px(64.)).min(px(LINE * 11.)))
+                            .overflow_y_scroll()
+                            .child(messages::diff_block(
+                                &format!("approval-{id}"),
+                                if created { "new file" } else { "edit" },
+                                &name,
+                                request.diff.as_deref(),
+                                true,
+                                None,
+                                cx,
+                            )),
+                    )
+            }
             other => div().child(other.describe(&who)),
         };
         cards = cards.child(

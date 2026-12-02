@@ -1,6 +1,7 @@
 //! Keys. Typing goes to the message; Tab walks the foldable entries; panels take every
 //! key while open.
 
+mod archive;
 mod files;
 mod folders;
 mod git;
@@ -161,11 +162,27 @@ impl App {
 
     pub(super) fn key(&mut self, key: KeyEvent) -> Action {
         self.flash = None;
+        let key = escape_alias(key);
+        // The list of a panel's keys goes with the next key, which does nothing else.
+        if std::mem::take(&mut self.keys_open) {
+            return Action::None;
+        }
         // A working chat's tab closes on `y`; any other key answers no and does nothing
         // else.
         if let Some(place) = self.closing.take() {
             return match key.code {
                 KeyCode::Char('y') => Action::Tab(TabMove::CloseAt(place)),
+                _ => Action::None,
+            };
+        }
+        // An Esc over a running team stops it only on `y`, in the chat that was asked;
+        // any other key answers no and does nothing else.
+        if let Some(chat) = self.stopping_team.take() {
+            return match key.code {
+                KeyCode::Char('y') if self.thread_id.as_deref() == Some(chat.as_str()) => {
+                    self.unqueue_into_box();
+                    Action::Cancel
+                }
                 _ => Action::None,
             };
         }
@@ -202,10 +219,20 @@ impl App {
             }
             return self.interrupt_key();
         }
-        self.quit_armed = None;
+        // Ctrl+Q quits at once while nothing works; with a chat at work it asks first,
+        // as Ctrl+C does.
         if ctrl && key.code == KeyCode::Char('q') {
-            return Action::Quit;
+            let armed = self
+                .quit_armed
+                .take()
+                .is_some_and(|armed| armed.elapsed() <= QUIT_WINDOW);
+            if armed || !(self.working() || self.tabs_working()) {
+                return Action::Quit;
+            }
+            self.arm_quit("Ctrl+Q");
+            return Action::None;
         }
+        self.quit_armed = None;
         // A reply row takes Alt+1 to Alt+4 before tabs do, while it is shown.
         if self.panel.is_none()
             && alt
@@ -219,6 +246,12 @@ impl App {
             return self.tab_action(step);
         }
         if self.panel.is_some() {
+            // A keys line cut to a small screen ends in `F1 more`: all of them, listed.
+            let more = key.code == KeyCode::F(1) || (alt && key.code == KeyCode::Char('h'));
+            if more {
+                self.keys_open = true;
+                return Action::None;
+            }
             return self.panel_key(key);
         }
         match key.code {
@@ -243,15 +276,11 @@ impl App {
                 return Action::None;
             }
             KeyCode::F(1) => {
-                self.panel = Some(Panel::Help);
+                self.open_help();
                 return Action::None;
             }
             KeyCode::F(2) => {
-                if self.compact_layout {
-                    self.sidebar_overlay_open = !self.sidebar_overlay_open;
-                } else {
-                    self.sidebar_visible = !self.sidebar_visible;
-                }
+                self.toggle_rail();
                 return Action::None;
             }
             KeyCode::PageUp if key.modifiers.contains(KeyModifiers::SHIFT) => {
@@ -312,9 +341,27 @@ impl App {
         if self.poll.as_ref().is_some_and(|poll| poll.active) {
             return self.poll_key(key);
         }
+        if let Some(action) = self.delivery_key(key) {
+            return action;
+        }
         match self.focus {
             Focus::Input => self.input_key(key),
             Focus::Browse(selected) => self.browse_key(key, selected),
+        }
+    }
+
+    /// F1 and `/help`: every key and command.
+    pub fn open_help(&mut self) {
+        self.help_row = 0;
+        self.panel = Some(Panel::Help);
+    }
+
+    /// F2 and `/sidebar`: the rail beside the thread, or over it where it has no columns.
+    pub fn toggle_rail(&mut self) {
+        if self.compact_layout {
+            self.sidebar_overlay_open = !self.sidebar_overlay_open;
+        } else {
+            self.sidebar_visible = !self.sidebar_visible;
         }
     }
 
@@ -326,6 +373,16 @@ impl App {
             self.scroll.saturating_sub(lines)
         };
         self.scroll != before
+    }
+}
+
+/// Ctrl+G and Ctrl+[ stand for Esc: an editor that embeds the terminal often keeps Esc
+/// for itself, to leave its terminal mode or to give the focus back to the code.
+fn escape_alias(key: KeyEvent) -> KeyEvent {
+    let ctrl = key.modifiers == KeyModifiers::CONTROL;
+    match key.code {
+        KeyCode::Char('g' | '[') if ctrl => KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+        _ => key,
     }
 }
 

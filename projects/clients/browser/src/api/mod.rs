@@ -15,6 +15,7 @@ macro_rules! ask {
     };
 }
 
+mod archive;
 mod catalog;
 mod projects;
 mod reports;
@@ -24,6 +25,7 @@ mod threads;
 mod voice;
 mod work;
 
+pub use archive::*;
 pub use catalog::*;
 pub use projects::*;
 pub use reports::*;

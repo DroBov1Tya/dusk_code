@@ -119,6 +119,24 @@ pub fn all_models(
                     .and_then(|balance| balance.as_ref().ok())
                     .map(|balance| div().small().text_color(hint).child(balance.text())),
             )
+            .children(provider.limits.as_ref().and_then(|limits| {
+                let fullest = limits.plan.iter().max_by_key(|w| w.used_percent)?;
+                let words: Vec<String> = limits
+                    .plan
+                    .iter()
+                    .map(|w| format!("{} {}%", w.short(), w.used_percent.min(100)))
+                    .collect();
+                let color = match fullest.is_warning() {
+                    true => crate::ui::usage::fill(fullest.used_percent, cx),
+                    false => hint,
+                };
+                Some(
+                    div()
+                        .small()
+                        .text_color(color)
+                        .child(words.join(" \u{00B7} ")),
+                )
+            }))
             .child(div().small().text_color(hint).child(count))
             .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
             .on_click(cx.listener(move |ws, _, _, cx| {

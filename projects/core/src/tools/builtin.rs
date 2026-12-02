@@ -4,7 +4,7 @@ use std::path::Path;
 
 use super::{
     console::RunCommand,
-    files::{Changes, ProjectGraph, ReadFile, SearchFiles},
+    files::{Changes, EditFile, ProjectGraph, ReadFile, SearchFiles, WriteFile},
     harness::{LoadSkill, RecallTool},
     tool::Tool,
 };
@@ -13,6 +13,8 @@ use super::{
 pub fn all(skills: &Path) -> Vec<Box<dyn Tool>> {
     vec![
         Box::new(ReadFile),
+        Box::new(EditFile),
+        Box::new(WriteFile),
         Box::new(SearchFiles),
         Box::new(Changes),
         Box::new(ProjectGraph),

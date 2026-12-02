@@ -18,15 +18,16 @@ pub const DESCRIPTION: &str = "\
     general when left out), `gate` (a command that must exit 0; the core runs it) or \
     `confirm` (the user must confirm), `brief` (to a peer: goal, ruled out, files and \
     why, how to check), `phase`, `tier` (its model: strong to design, review or debug, \
-    weak for mechanical or read-only work), `effort` and `isolated` (its own git branch \
-    cut from the team branch, for code tasks that can run in parallel; the core's merge \
-    queue lands it on the team branch one task at a time, has its member resolve a \
-    conflict, and asks the user once at the end to merge the team branch; never merge \
-    branches yourself). Tasks of one add that share a file need an `after` between them \
-    unless both are isolated; a task that builds on another's work goes `after` it; a \
-    cycle is refused. \
-    `run` takes `goal` (one sentence and how done is told) and `isolate` (the default \
-    of every task), and starts the team: the core gives out one wave at a time (a wave starts \
+    weak for mechanical or read-only work) and `effort`. In a git repository a task with \
+    files is isolated: its own branch, which the core's merge queue lands on the team \
+    branch one task at a time, its member resolving a conflict. `isolated: false` with \
+    `in_place` (why) puts it in the user's folder, one such task at a time. Only the \
+    user merges the team branch: the core asks them in the chat at the end. No task or \
+    gate merges or pushes; when the user says merge, `deliver` asks them again. Tasks \
+    of one add that share a file need an `after` between them unless both are isolated; \
+    a task that builds on another's work goes `after` it; a cycle is refused. \
+    `run` takes `goal` (one sentence and how done is told) and starts the team: the core \
+    gives out one wave at a time (a wave starts \
     when the one before is all done or skipped), runs gates, has every change reviewed \
     by a fresh reviewer, and writes to you only when a task waits for you, fails or is \
     blocked, and when the team ends. End your turn and wait; never ask for status. \
@@ -44,7 +45,8 @@ pub fn schema() -> Value {
         "type": "object",
         "properties": {
             "action": {"type": "string", "enum": [
-                "add", "run", "review", "show", "edit", "fail", "reopen", "skip", "stop"]},
+                "add", "run", "review", "show", "edit", "fail", "reopen", "skip", "stop",
+                "deliver"]},
             "tasks": {"type": "array", "maxItems": 32, "items": {
                 "type": "object",
                 "properties": {
@@ -62,7 +64,8 @@ pub fn schema() -> Value {
                     "tier": {"type": "string", "enum": ["strong", "default", "weak"]},
                     "effort": {"type": "string", "enum": [
                         "off", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]},
-                    "isolated": {"type": "boolean"}
+                    "isolated": {"type": "boolean"},
+                    "in_place": {"type": "string"}
                 },
                 "additionalProperties": false
             }},
@@ -351,6 +354,16 @@ pub fn task(shown: &Shown<'_>, after: &[(String, Option<PlanStatus>)]) -> String
         if !task.merge_note.is_empty() {
             text.push_str(&format!(": {}", plain(&task.merge_note, usize::MAX)));
         }
+    }
+    // The lead reads in the project folder, where none of this work is until the user
+    // merges the team branch: it is told where to look.
+    if let Some(dir) = &task.worktree {
+        let dir = plain(dir, 400);
+        text.push_str(&format!(
+            "\nWorktree: {dir}. Its work is there, not in your folder: review it with \
+             `git -C {dir} status` and `git -C {dir} diff HEAD`, and read its files under \
+             that path."
+        ));
     }
     let gate = match &task.gate {
         Some(GoalCheck::Command { command }) => format!("`{}` exits 0", plain(command, 400)),

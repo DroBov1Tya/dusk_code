@@ -4,7 +4,10 @@ pub mod approval;
 mod blocks;
 mod composer;
 mod controls;
+mod delivery;
+mod file_diff;
 mod goal;
+pub mod keys;
 mod markdown;
 mod panel;
 mod pictures;
@@ -45,8 +48,25 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
     let chat = chat_of(app, id.as_deref());
     let open = id.is_some();
     let menu_id = id.clone();
+    let (composer_id, strips_id) = (id.clone(), id.clone());
+    // An archived chat is read only: a bar to restore it stands in the composer's place.
+    let writable = {
+        let id = id.clone();
+        move || {
+            !id.as_deref()
+                .is_some_and(|id| app.archive.with(|archive| archive.hides(id)))
+        }
+    };
     if let Some(id) = id.clone() {
-        skill_change::load(id, chat);
+        skill_change::load(id.clone(), chat);
+        file_diff::load(id.clone(), chat);
+        // A step that may have changed a file ended: its diff goes under it.
+        Effect::new(move |_| {
+            if chat.with(|c| c.changes_stale) {
+                chat.update(|c| c.changes_stale = false);
+                file_diff::load(id.clone(), chat);
+            }
+        });
     }
     let project_name = move || {
         app.project
@@ -79,11 +99,16 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
             </Show>
             {id.clone().map(|id| view! { <pins::Pins id chat /> })}
             <Transcript source=Source::of(chat) thread=id.clone() />
-            <approval::Approvals chat id=id.clone() />
-            <approval::AskUser chat id=id.clone() />
-            {id.clone().map(|id| view! { <plan::PlanStrip id chat /> })}
-            {id.clone().map(|id| view! { <goal::GoalStrip id chat /> })}
-            <Composer id chat />
+            {crate::pages::archive::restore_bar(id.clone())}
+            // Its requests, plan and goal take no answer while it is archived.
+            <Show when=writable>
+                <approval::Approvals chat id=strips_id.clone() />
+                <approval::AskUser chat id=strips_id.clone() />
+                {strips_id.clone().map(|id| view! { <plan::PlanStrip id chat /> })}
+                {strips_id.clone().map(|id| view! { <goal::GoalStrip id chat /> })}
+                {strips_id.clone().map(|id| view! { <delivery::DeliveryStrip id chat /> })}
+                <Composer id=composer_id.clone() chat />
+            </Show>
         </div>
     }
 }

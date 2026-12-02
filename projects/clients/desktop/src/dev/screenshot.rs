@@ -45,6 +45,7 @@
 //! - `fake=blocks|blocks-working|blocks-wait|blocks-decision`: a chat with a Flow, Checks and
 //!   reply buttons, and a turn at work, waiting for the provider, waiting for the user;
 //! - `fake=diagrams|diagram-KIND`: a chat with a diagram of each kind, or of one kind;
+//! - `fake=keys`: a chat with made-up keys, hidden; `fake=keys-show` shows one (see `dev::keys`);
 //! - `fake=chat|chat-open`: a long chat with folded turns, steps, markdown, a picture, tasks
 //!   and pins (see `dev::polish`); `open=pins|plan|panel|done`: the pins drawer, the plan's rows,
 //!   the composer's panel, the Todo's finished tasks; `fake=todo-short`: its board cut to
@@ -318,6 +319,7 @@ fn act(
                 "customize" | "connectors" => Center::Customize,
                 "artifacts" => Center::Artifacts,
                 "schedules" => Center::Schedules,
+                "archive" => Center::Archive,
                 "overview" => {
                     ws.overview.back = Some(Center::Chat);
                     Center::Overview
@@ -720,6 +722,7 @@ fn act(
         "fake" if value == "pulls" => fake_pulls(ws, cx),
         "fake" if value == "chat-pulls" => fake_chat_pulls(ws, cx),
         "fake" if value == "unread" => fake_unread(ws, cx),
+        "fake" if value == "archive" => super::archive::fake(ws, cx),
         // Four jobs of the shown chat in the Jobs module, one in each state; `-open`
         // unfolds the failed one with its output.
         "fake" if value == "jobs" || value == "jobs-open" => {
@@ -806,6 +809,8 @@ fn act(
         {
             super::polish::state(ws, value, cx)
         }
+        "fake" if value == "keys" => super::keys::fake(ws, cx),
+        "fake" if value == "keys-show" => super::keys::show(ws, cx),
         "fake" if value.starts_with("chat") => super::polish::fake(ws, value, cx),
         "fake" if value.starts_with("goal-") => super::goal::fake(ws, value, cx),
         "fake" if value == "team" || value == "team-ended" => super::team::fake(ws, value, cx),
@@ -907,9 +912,9 @@ fn act(
             // A second provider with a long list, and a hidden model in each, for the
             // search and the switches of the settings.
             let routed = [
-                "anthropic/claude-opus-4.7",
-                "anthropic/claude-sonnet-4.6",
-                "anthropic/claude-haiku-4.5",
+                "deepseek/deepseek-v4-pro",
+                "deepseek/deepseek-v4-flash",
+                "qwen/qwen3.5-plus",
                 "deepseek/deepseek-v4",
                 "deepseek/deepseek-r2",
                 "google/gemini-3-pro",
@@ -970,13 +975,13 @@ fn act(
                 provider("chatgpt", &["gpt-5.5", "gpt-6.1-sol", "gpt-6.2-rigel"]),
                 provider(
                     "openrouter",
-                    &["claude-opus-4.7", "claude-sonnet-4.6", "claude-haiku-4.5"],
+                    &["deepseek-v4-pro", "deepseek-v4-flash", "qwen3.5-plus"],
                 ),
             ];
             ws.status.model = Some("chatgpt/gpt-5.5".into());
             let tiers = &mut ws.status.model_tiers;
             tiers.strong = TierState {
-                chosen: Some("openrouter/claude-opus-4.7".into()),
+                chosen: Some("openrouter/deepseek-v4-pro".into()),
                 missing: false,
             };
             tiers.default = TierState::default();
@@ -1031,14 +1036,88 @@ fn act(
                         minutes: Some(300),
                         used_percent: 22,
                         resets_in: Some(7_800),
+                        ..PlanWindow::default()
                     },
                     PlanWindow {
                         minutes: Some(10_080),
                         used_percent: 64,
                         resets_in: Some(259_200),
+                        ..PlanWindow::default()
                     },
                 ],
             });
+            cx.notify();
+        }
+        // A NanoGPT subscription and an OpenRouter key with a weekly limit, as their usage
+        // endpoints report them: the windows beside each balance, one past the warning share.
+        "fake" if value == "usage-windows" => {
+            use dusk_protocol::model::{
+                Balance, Model, PlanWindow, ProviderStatus, RateLimits, UsageUnit, WindowAmount,
+                WindowKind, WindowSource,
+            };
+            let window = |kind, minutes, (used, limit, unit), resets_in| PlanWindow {
+                minutes,
+                used_percent: (used * 100 / limit) as u8,
+                resets_in,
+                kind: Some(kind),
+                amount: Some(WindowAmount { used, limit, unit }),
+                source: Some(WindowSource::Endpoint),
+            };
+            let nano = RateLimits {
+                requests: None,
+                tokens: None,
+                plan: vec![
+                    window(
+                        WindowKind::Daily,
+                        Some(1_440),
+                        (620_000, 1_000_000, UsageUnit::Tokens),
+                        Some(5 * 3_600 + 40 * 60),
+                    ),
+                    window(
+                        WindowKind::Weekly,
+                        Some(10_080),
+                        (1_860_000, 6_000_000, UsageUnit::Tokens),
+                        Some(3 * 86_400 + 4 * 3_600),
+                    ),
+                    window(
+                        WindowKind::Daily,
+                        Some(1_440),
+                        (9, 10, UsageUnit::Images),
+                        Some(5 * 3_600 + 40 * 60),
+                    ),
+                ],
+            };
+            let routed = RateLimits {
+                plan: vec![window(
+                    WindowKind::Weekly,
+                    Some(10_080),
+                    (42_000, 50_000, UsageUnit::UsdCents),
+                    None,
+                )],
+                ..nano.clone()
+            };
+            let provider = |name: &str, balance: &str, limits: RateLimits| ProviderStatus {
+                name: name.into(),
+                models: Ok(vec![Model {
+                    id: "zai-org/glm-5".into(),
+                    context_window: Some(200_000),
+                    max_output: None,
+                }]),
+                balance: Some(Ok(Balance {
+                    left: Some(balance.into()),
+                    currency: "USD".into(),
+                })),
+                limits: Some(limits),
+                enabled: true,
+                failure: None,
+                hidden: Vec::new(),
+            };
+            ws.providers = vec![
+                provider("nanogpt", "12.40", nano.clone()),
+                provider("openrouter", "80.00", routed),
+            ];
+            ws.status.model = Some("nanogpt/zai-org/glm-5".into());
+            ws.status.limits = Some(nano);
             cx.notify();
         }
         "fake" if value == "plan-unavailable" => {
@@ -1080,7 +1159,7 @@ fn act(
                         model: Some(
                             match index {
                                 3 | 7 => "chatgpt/gpt-6.1-sol",
-                                5 => "openrouter/claude-haiku-4.5",
+                                5 => "openrouter/qwen3.5-plus",
                                 _ => "chatgpt/gpt-5.5",
                             }
                             .into(),
@@ -1318,6 +1397,24 @@ fn act(
                     },
                     session: None,
                     steps: Vec::new(),
+                    diff: None,
+                }),
+                // A write outside the project, with the change a yes applies.
+                "approval-diff" => ThreadEvent::Approval(ApprovalRequest {
+                    id: 3,
+                    request: Request::Path {
+                        path: "/etc/nginx/sites-enabled/cache.conf".into(),
+                        write: true,
+                    },
+                    session: Some("/etc/nginx/sites-enabled".into()),
+                    steps: Vec::new(),
+                    diff: Some(
+                        "@@ -4,7 +4,8 @@\n server {\n     listen 443 ssl;\n     server_name \
+                         cache.example.org;\n-    proxy_cache_valid 200 10m;\n+    \
+                         proxy_cache_valid 200 60m;\n+    proxy_cache_use_stale updating;\n     \
+                         location / {\n         proxy_pass http://127.0.0.1:8080;\n     }\n"
+                            .into(),
+                    ),
                 }),
                 _ => ThreadEvent::Approval(ApprovalRequest {
                     id: 1,
@@ -1326,6 +1423,7 @@ fn act(
                     },
                     session: Some("cargo".into()),
                     steps: Vec::new(),
+                    diff: None,
                 }),
             };
             if let Some(chat) = ws.shown.clone().and_then(|id| ws.chats.get_mut(&id)) {

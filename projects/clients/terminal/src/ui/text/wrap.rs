@@ -56,6 +56,15 @@ pub fn words(spans: Vec<Span<'static>>, width: usize, indent: usize) -> Vec<Vec<
     lines
 }
 
+/// Plain text wrapped by words, each line as it is drawn; lines after the first start
+/// with `indent` spaces.
+pub fn lines(text: &str, width: usize, indent: usize) -> Vec<String> {
+    words(vec![Span::raw(text.to_owned())], width, indent)
+        .into_iter()
+        .map(|line| line.iter().map(|span| span.content.as_ref()).collect())
+        .collect()
+}
+
 /// Breaks anywhere and keeps every character, for code.
 pub fn chars(text: &str, width: usize) -> Vec<String> {
     let width = width.max(1);

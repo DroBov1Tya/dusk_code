@@ -1,6 +1,9 @@
 //! `suggest_next`: the model proposes the user's likely next message at the end of a
 //! turn. The client shows it greyed in the empty message box and Tab takes it in; it is
 //! never sent on its own. Only a chat has the tool, so a subagent never suggests.
+//!
+//! While the chat's team asks the user to merge its branch, a suggestion to merge is
+//! not shown: a typed "merge it" answers nothing, the question in the chat does.
 
 use anyhow::{Context, ensure};
 use serde_json::Value;
@@ -9,7 +12,32 @@ use crate::catalog::history::plain_line;
 use crate::tools::{Tool, ToolContext, schema, schema::parse_arguments};
 use crate::{BoxFuture, runtime::ThreadEvent};
 
-use dusk_protocol::thread::{SUGGEST_NEXT_TOOL, SUGGESTION_CHARS, SuggestNext as Arguments};
+use dusk_protocol::thread::{
+    DeliveryState, SUGGEST_NEXT_TOOL, SUGGESTION_CHARS, SuggestNext as Arguments,
+};
+
+/// What the model reads when its suggestion would stand in for the team's question.
+const MERGE_IS_ASKED: &str = "Not suggested: the user is asked in the chat to merge the team \
+                              branch, and a typed message does not answer that. End your \
+                              turn now without writing more.";
+
+/// Whether `text` proposes the merge the chat's team asks the user about right now.
+async fn stands_in_for_the_delivery(context: &ToolContext, text: &str) -> bool {
+    let lower = text.to_lowercase();
+    if !["merge", "deliver", "fast-forward"]
+        .iter()
+        .any(|word| lower.contains(word))
+    {
+        return false;
+    }
+    let Some(state) = &context.state else {
+        return false;
+    };
+    let asked = state.team_run(&context.thread_id).await.ok().flatten();
+    asked
+        .and_then(|run| run.branch)
+        .is_some_and(|branch| branch.delivery == Some(DeliveryState::PendingApproval))
+}
 
 pub struct SuggestNext;
 
@@ -60,6 +88,9 @@ impl Tool for SuggestNext {
             let Arguments { text } = parse_arguments(arguments)?;
             let text = suggestion_text(&text);
             ensure!(!text.is_empty(), "the suggestion is empty");
+            if stands_in_for_the_delivery(&context, &text).await {
+                return Ok(MERGE_IS_ASKED.into());
+            }
             let progress = context
                 .progress
                 .context("there is no user to suggest to in this thread")?;

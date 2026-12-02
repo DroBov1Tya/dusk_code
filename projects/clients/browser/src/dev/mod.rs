@@ -39,9 +39,10 @@ pub fn fill(app: AppState, fake: &str) {
             "Look at the cache from three sides.",
             "Asking three subagents.",
         ),
+        // The key is made up, to look at how keys are hidden in a chat.
         false => (
-            "Make the cache drop expired entries.",
-            "The plan is ready; setting the team to work.",
+            "Make the cache drop expired entries. The test key is s\x6b-proj-Q1w2E3r4T5y6U7i8O9p0A1s2D3f4.",
+            "The plan is ready; setting the team to work. The key `s\x6b-proj-Q1w2E3r4T5y6U7i8O9p0A1s2D3f4` stays out of the code.",
         ),
     };
     let now = now_ms();

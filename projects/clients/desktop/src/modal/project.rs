@@ -20,12 +20,20 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
     let label = |text: &'static str| div().meta().text_color(muted).child(text);
     let mut actions = div().flex().flex_row().gap_2().justify_end().pt_2();
     if let Some(id) = form.id.clone() {
+        let archived = id.clone();
         actions = actions.child(
             Button::new("project-remove")
                 .ghost()
                 .label("Delete project")
                 .tooltip("Deletes its chats; the folder stays")
                 .on_click(cx.listener(move |ws, _, _, cx| ws.ask_remove_project(&id, cx))),
+        );
+        actions = actions.child(
+            Button::new("project-archive")
+                .ghost()
+                .label("Archive project")
+                .tooltip("Hides it with its chats; Restore brings them back")
+                .on_click(cx.listener(move |ws, _, _, cx| ws.archive_project(&archived, cx))),
         );
         actions = actions.child(div().flex_1());
     }
@@ -313,7 +321,7 @@ impl Workspace {
             move |client| async move { client.projects().save(id, name, description, dir).await },
             move |ws, result, cx| match result {
                 Ok(project) => {
-                    ws.modal = None;
+                    ws.drop_modal();
                     ws.project = None;
                     // A new project may sort out of sight: the sidebar shows it.
                     if added {
@@ -328,7 +336,7 @@ impl Workspace {
     }
 
     /// Asks the core what deleting the project takes, then asks the user.
-    fn ask_remove_project(&mut self, id: &str, cx: &mut Context<Self>) {
+    pub(crate) fn ask_remove_project(&mut self, id: &str, cx: &mut Context<Self>) {
         let id = id.to_owned();
         self.core.call(
             cx,
@@ -364,7 +372,7 @@ impl Workspace {
             move |client| async move { client.projects().remove(&id).await },
             move |ws, result, cx| match result {
                 Ok(()) => {
-                    ws.modal = None;
+                    ws.drop_modal();
                     for chat in &chats {
                         ws.forget_chat(chat, cx);
                     }

@@ -1,10 +1,17 @@
 //! Decorations that go round while something works: a ring turning, a dot breathing, stars
 //! twinkling. The window is one view, so any frame one of them asks for draws all of it.
-//! gpui's repeating animation asks for every display frame, and when capped it keeps a
-//! timer of its own per element: loops that began at different moments still fill the
-//! frames between them. Here every loop reads one clock and asks for the next tick of one
-//! grid of `FPS`, so however many run, the window draws at most `FPS` times a second for
-//! them. When the system asks for less motion a loop stands still at its start.
+//!
+//! Every loop reads one clock, so its phase depends on the time and not on how many frames
+//! were drawn. A loop that moves things (a ring turning, a light wandering) asks for the
+//! next display frame, so it is smooth at 60 and 120 Hz; all of them in one frame share
+//! that frame. A loop that only fades (`breathing`) or drifts slowly (`every`) asks for
+//! the next tick of one grid of `FPS` instead: its steps are too small to see, and it may
+//! be the only thing moving in a window left alone, where display rate would cost for
+//! nothing.
+//!
+//! A window that is not in front draws its loops on the grid; one that is not on screen
+//! (behind another, minimized) asks for nothing, and the workspace draws again when it
+//! shows. When the system asks for less motion a loop stands still at its start.
 
 use std::{
     cell::RefCell,
@@ -16,8 +23,8 @@ use std::{
 
 use gpui_kit::*;
 
-/// The ticks a second of the shared grid: a ring turning, a dot breathing or the mascot
-/// read as smooth at this rate.
+/// The ticks a second of the shared grid: a fade or a slow drift reads as smooth at this
+/// rate, and so does any loop in a window that is not in front.
 pub const FPS: u32 = 30;
 const TICK_NANOS: u64 = 1_000_000_000 / FPS as u64;
 
@@ -28,6 +35,8 @@ thread_local! {
     /// Per view, the earliest redraw already asked for, so loops drawn in the same frame
     /// share one timer.
     static ASKED: RefCell<HashMap<EntityId, Instant>> = RefCell::default();
+    /// The views that already asked for the next display frame, and when.
+    static FRAME: RefCell<HashMap<EntityId, Instant>> = RefCell::default();
 }
 
 fn epoch(now: Instant) -> Instant {
@@ -49,9 +58,77 @@ fn next_tick(now: Instant, every: u32) -> Instant {
     start + Duration::from_nanos((ticks * interval) as u64)
 }
 
+/// Draws the current view again on the next display frame while the window is in front,
+/// else on the next tick of the grid; nothing while it is not on screen. For what moves:
+/// a loop, or something played once (`motion`, `activity::next_frame`).
+pub fn ask_frame(window: &mut Window, cx: &mut App) {
+    ask(Rate::Frame, window, cx);
+}
+
 /// Draws the current view again on the next tick that keeps one in `every`; a redraw
-/// already asked for at that tick or before it is enough.
+/// already asked for at that tick or before it is enough. Nothing while the window is not
+/// on screen.
 pub fn ask_redraw(every: u32, window: &mut Window, cx: &mut App) {
+    ask(Rate::Grid(every), window, cx);
+}
+
+/// How often a loop draws.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Rate {
+    /// Every display frame.
+    Frame,
+    /// One tick of the grid in so many.
+    Grid(u32),
+}
+
+fn ask(rate: Rate, window: &mut Window, cx: &mut App) {
+    // The screenshot tool draws its frames itself, often of a window not on screen: it
+    // keeps the grid, as before, so its pictures do not depend on the display.
+    let rate = if cfg!(feature = "screenshot") {
+        match rate {
+            Rate::Frame => Rate::Grid(1),
+            grid => grid,
+        }
+    } else {
+        if !window.is_visible() {
+            return;
+        }
+        match rate {
+            Rate::Frame if !window.is_window_active() => Rate::Grid(1),
+            rate => rate,
+        }
+    };
+    match rate {
+        Rate::Frame => next_frame(window),
+        Rate::Grid(every) => next_grid_tick(every, window, cx),
+    }
+}
+
+/// A frame asked for this long ago and never delivered (the window went off screen just
+/// then) no longer holds back a new ask, so a loop cannot stall on it.
+const STALE_FRAME: Duration = Duration::from_millis(250);
+
+/// One display frame for the current view, however many loops ask for it.
+fn next_frame(window: &mut Window) {
+    let view = window.current_view();
+    let now = Instant::now();
+    let pending = FRAME.with_borrow_mut(|asked| match asked.get(&view) {
+        Some(&at) if now.saturating_duration_since(at) < STALE_FRAME => true,
+        _ => {
+            asked.insert(view, now);
+            false
+        }
+    });
+    if pending {
+        return;
+    }
+    window.on_next_frame(move |_, cx| {
+        FRAME.with_borrow_mut(|asked| asked.remove(&view));
+        cx.notify(view);
+    });
+}
+
+fn next_grid_tick(every: u32, window: &mut Window, cx: &mut App) {
     let now = cx.background_executor().now();
     let at = next_tick(now, every);
     let view = window.current_view();
@@ -82,15 +159,22 @@ pub fn ask_redraw(every: u32, window: &mut Window, cx: &mut App) {
 pub struct Looping<E> {
     element: Option<E>,
     period: Duration,
-    every: u32,
+    rate: Rate,
     animator: Option<Box<dyn FnOnce(E, f32) -> AnyElement>>,
 }
 
 impl<E> Looping<E> {
-    /// Draws on one tick in `every` only: for a slow drift that is costly to draw.
+    /// Draws on one tick of the grid in `every` only: for a slow drift that is costly to
+    /// draw and may run in a window left alone.
     pub fn every(mut self, every: u32) -> Self {
-        self.every = every.max(1);
+        self.rate = Rate::Grid(every.max(1));
         self
+    }
+
+    /// Draws on the grid: for a loop that only fades in and out, whose steps at the grid's
+    /// rate are too small to see, and which may stand in a window where nothing else moves.
+    pub fn breathing(self) -> Self {
+        self.every(1)
     }
 }
 
@@ -104,7 +188,7 @@ pub trait Loop: IntoElement + Sized + 'static {
         Looping {
             element: Some(self),
             period,
-            every: 1,
+            rate: Rate::Frame,
             animator: Some(Box::new(move |element, phase| {
                 animator(element, phase).into_any_element()
             })),
@@ -144,7 +228,7 @@ impl<E: IntoElement + 'static> Element for Looping<E> {
         let phase = if cx.reduce_motion() {
             0.
         } else {
-            ask_redraw(self.every, window, cx);
+            ask(self.rate, window, cx);
             phase(self.period, cx.background_executor().now())
         };
         let element = self.element.take().expect("laid out once");

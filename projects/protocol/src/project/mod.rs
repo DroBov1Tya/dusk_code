@@ -27,6 +27,7 @@ pub struct Project {
     pub created_at: i64,
 }
 
+mod archive;
 mod diff;
 mod files;
 mod forge;
@@ -35,7 +36,9 @@ mod ledger;
 mod path;
 mod removal;
 mod schedule;
+mod unified;
 
+pub use archive::{Archive, ArchiveEffect, ArchivedChat, ArchivedProject};
 pub use diff::{DiffKind, DiffLine, DiffStat, FileDiff, Hunk};
 pub use files::{
     FileEntry, FileStamp, FileText, MAX_EDIT_BYTES, MAX_PREVIEW_BYTES, OutputFile, OutputKind,
@@ -54,3 +57,4 @@ pub use schedule::{
     MIN_INTERVAL_MINUTES, Repeat, RepeatKind, SCHEDULE_USAGE, Schedule, ScheduleDraft, WEEKDAYS,
     WEEKENDS, When, interval_name, parse_schedule,
 };
+pub use unified::{rewritten, rewritten_parts, unified_counts, unified_hunks};

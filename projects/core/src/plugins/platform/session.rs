@@ -34,6 +34,10 @@ use super::{
 /// saw, so a longer one is not offered for a yes at all.
 const MAX_APPROVAL_CHARS: usize = 3500;
 
+/// What the platform's user reads when their thread was archived in the app.
+const ARCHIVED: &str = "This chat is archived in duskcode, so nothing is sent to it. Restore \
+    it in the app, or send /new to go on in a new thread.";
+
 /// What the platform shows for a yes: the title and every step, or `None` when that
 /// does not fit, and the request may then only be denied there.
 fn approvable_text(request: &ApprovalRequest) -> Option<String> {
@@ -144,7 +148,14 @@ impl<'a> Session<'a> {
                         Ok(FromPlatform::Status { text }) => {
                             statuses.write().insert(spec.plugin.clone(), text);
                         }
-                        Ok(input) => session.take(input).await?,
+                        Ok(input) => match session.take(input).await {
+                            // The thread was archived in the app: said here, and the
+                            // platform goes on; /new starts another thread.
+                            Err(error) if crate::state::refused_as_archived(&error) => {
+                                session.reply(ARCHIVED).await?;
+                            }
+                            taken => taken?,
+                        },
                         Err(error) => {
                             if let Some(count) = dropped.count(Instant::now()) {
                                 warn!("plugin {}: {count} line(s) dropped, the last not a message: {error}", spec.plugin);
@@ -490,6 +501,7 @@ mod tests {
                     allowed: false,
                 })
                 .collect(),
+            diff: None,
         }
     }
 

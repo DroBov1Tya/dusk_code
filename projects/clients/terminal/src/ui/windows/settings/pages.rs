@@ -6,7 +6,8 @@
 use super::lines::{described, indented, manual_context_line, note, right, switch_row};
 use super::{Row, SettingsWindow};
 use crate::app::settings::{
-    AboutRow, LineTarget, PickFor, REMOVE_PROVIDERS_ROW, REMOVE_WORD, SOURCE_FORM_ROWS,
+    AboutRow, HIDE_KEYS_ROW, LineTarget, PickFor, REMOVE_PROVIDERS_ROW, REMOVE_WORD,
+    SOURCE_FORM_ROWS,
 };
 use crate::app::{HitTarget, Input, SettingCategory, SettingsHit};
 use crate::ui::windows::{
@@ -337,18 +338,32 @@ impl SettingsWindow<'_> {
 
     /// Which secrets the keychain holds; never a value.
     pub(super) fn secret_rows(&self, width: usize) -> Vec<Row> {
+        let hide = described(
+            switch_row(
+                vec![Span::raw("  hide keys in chat")],
+                self.view.hide_keys,
+                width,
+            ),
+            "    keys and tokens in messages show as their first characters; v on a selected \
+             message or a click shows them",
+            width,
+        );
         let Some(info) = &self.view.pages.secrets else {
-            return vec![note("  asking the keychain...")];
+            return vec![hide, note("  asking the keychain...")];
         };
         let mut lead = Vec::new();
         if !info.keychain {
-            lead.extend(indented(
-                "no system keychain was found. Provider keys stay in the private config file, \
-                 and a token cannot be kept.",
-                dim(),
-                "  ",
-                width,
-            ));
+            let why = match info.in_config {
+                true => {
+                    "this install keeps its keys in its config file. Provider keys stay there, \
+                     and a token cannot be kept."
+                }
+                false => {
+                    "no system keychain was found. Provider keys stay in the private config \
+                     file, and a token cannot be kept."
+                }
+            };
+            lead.extend(indented(why, dim(), "  ", width));
         }
         if let Some(problem) = &info.problem {
             lead.extend(indented(
@@ -373,7 +388,7 @@ impl SettingsWindow<'_> {
                 row.lines
                     .extend(self.line_box(LineTarget::Secret(secret.name.clone()), width));
                 let about = match (secret.editable, secret.set) {
-                    _ if removing == Some(index) => "    x again clears it",
+                    _ if removing == Some(HIDE_KEYS_ROW + 1 + index) => "    x again clears it",
                     (true, true) => "    enter replaces it, x clears it",
                     (true, false) => "    enter sets it",
                     (false, _) => "    kept with its provider",
@@ -384,12 +399,16 @@ impl SettingsWindow<'_> {
         if rows.is_empty() {
             rows.push(note("  nothing kept"));
         }
-        rows.push(note(
-            "  values are hidden and kept out of the config file; provider keys go with \
-             their providers",
-        ));
+        // Only true with a keychain: without one the lead says where the keys are.
+        if info.keychain {
+            rows.push(note(
+                "  values are hidden and kept out of the config file; provider keys go with \
+                 their providers",
+            ));
+        }
         let first = rows.remove(0);
         rows.insert(0, headed(first, lead));
+        rows.insert(HIDE_KEYS_ROW, hide);
         self.with_problem(rows, width)
     }
 

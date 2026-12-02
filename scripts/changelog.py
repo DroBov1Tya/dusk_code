@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SECTIONS = ["Added", "Changed", "Fixed", "Removed", "Security"]
 VERSION = re.compile(r"\d+\.\d+\.\d+")
+# A bare @word in release notes is read by GitHub as a user and listed as a contributor.
+MENTION = re.compile(r"(?<![`\w/])@[A-Za-z0-9-]+")
 
 
 def fragments(folder: Path) -> list[tuple[Path, str, str]]:
@@ -28,6 +30,8 @@ def fragments(folder: Path) -> list[tuple[Path, str, str]]:
             raise ValueError(f"{path.name}: first line must be one of {', '.join(SECTIONS)}, got {section!r}")
         if not text:
             raise ValueError(f"{path.name}: the entry text is empty")
+        if mention := MENTION.search(text):
+            raise ValueError(f"{path.name}: write {mention.group()} in backticks, or GitHub lists it as a contributor")
         found.append((path, section, text))
     return found
 

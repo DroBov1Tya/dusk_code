@@ -72,6 +72,10 @@ pub struct Config {
     /// Whether clients notify at all; off keeps them silent whatever sound says.
     #[serde(default = "yes")]
     notifications: bool,
+    /// Whether clients draw the keys found in a chat hidden until clicked. Logs hide them
+    /// whatever this says.
+    #[serde(default = "yes")]
+    hide_keys: bool,
     /// Version control settings; clients show this section as "Version control".
     #[serde(default, skip_serializing_if = "VersionControl::is_default")]
     version_control: VersionControl,

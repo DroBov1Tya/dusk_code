@@ -1,0 +1,2 @@
+Changed
+The built-in modes' prompts are tuned and shorter: a vague request ("clean up", "improve") now gets one question with concrete options before anything changes; deleting, overwriting and pushing happen only as far as your message names them; statements about files, command results and the app come only from what was read or run; answers stop after the answer, with no closing offers or appended notes; and the "Insight" note is a rare exception.

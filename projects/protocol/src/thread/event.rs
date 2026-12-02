@@ -131,7 +131,9 @@ pub enum ThreadEvent {
         kind: EpisodeKind,
     },
     /// The thread's token counts, when it starts and after each turn and compaction. `limit` is the largest request: the
-    /// configured input limit or the model window, whichever is smaller.
+    /// configured input limit or the model window, whichever is smaller. A subagent's
+    /// also comes after each model call, and every few seconds while one streams, with
+    /// what it streamed so far added to `spent` as an estimate.
     Tokens {
         tokens: ThreadTokens,
         limit: u64,
@@ -357,6 +359,7 @@ mod tests {
                 },
                 session: Some("cargo".into()),
                 steps: Vec::new(),
+                diff: None,
             })),
         };
         let text = serde_json::to_string(&event).unwrap();

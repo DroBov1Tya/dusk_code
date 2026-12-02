@@ -32,17 +32,17 @@ pub fn answered(key: &str, answers: &[Answered], cx: &App) -> Div {
                 .px_4()
                 .py_2()
                 .when(index > 0, |row| row.border_t_1().border_color(theme.border))
-                .child(super::super::links::markdown(
-                    SharedString::from(format!("question-{key}-{index}")),
-                    answer.question.clone(),
-                    super::super::links::Links::Paths,
+                .child(super::super::links::markdown_keyed(
+                    &format!("question-{key}-{index}"),
+                    &answer.question,
+                    cx,
                 ))
-                .children(
-                    answer
-                        .lines()
-                        .into_iter()
-                        .map(|line| div().small().text_color(theme.muted_foreground).child(line)),
-                ),
+                .children(answer.lines().into_iter().map(|line| {
+                    div()
+                        .small()
+                        .text_color(theme.muted_foreground)
+                        .child(super::super::keys::mask(&line, cx).into_owned())
+                })),
         );
     }
     card
@@ -74,13 +74,15 @@ pub fn job(
             },
         ),
         &result.output,
-        || {
+        |cx| {
             div()
                 .small()
                 .text_color(color)
                 .child(super::activity::selectable(
                     format!("job-{shown}-{index}"),
                     &result.output,
+                    false,
+                    cx,
                 ))
                 .into_any_element()
         },

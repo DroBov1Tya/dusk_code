@@ -109,6 +109,45 @@ fn a_stored_call_that_failed_or_never_finished_reads_as_failed() {
     assert!(FAILED_PREFIXES.iter().all(|prefix| stored_failure(prefix)));
 }
 
+/// After a restart a turn the app's closing cut off read only as a failed step; it now
+/// says it was interrupted, and only while nothing went on with it.
+#[test]
+fn a_turn_the_apps_closing_cut_off_reads_as_interrupted() {
+    let notices = |chat: &Chat| {
+        chat.items
+            .iter()
+            .filter(|item| matches!(item, Item::Notice(text) if text == CLOSED_TURN))
+            .count()
+    };
+    let calls = ["a", "b"]
+        .map(|id| call(id, "run_command", json!({ "command": id })))
+        .to_vec();
+    let cut = [
+        message(MessageRole::User, "go"),
+        calling(calls),
+        result(
+            "a",
+            &format!("{}, so it may still be running", CLOSED_PREFIXES[0]),
+        ),
+        result("b", CLOSED_PREFIXES[1]),
+    ];
+    let chat = Chat::from_history(&cut);
+    assert_eq!(notices(&chat), 1);
+    assert!(matches!(chat.items.last(), Some(Item::Notice(text)) if text == CLOSED_TURN));
+
+    // The notice ends that turn, before the next request.
+    let mut next = cut.to_vec();
+    next.push(message(MessageRole::User, "again"));
+    let chat = Chat::from_history(&next);
+    assert_eq!(notices(&chat), 1);
+    assert_eq!(chat.last_sent(), Some("again"));
+
+    // A turn that went on after the restart was not left cut off.
+    let mut resumed = cut.to_vec();
+    resumed.push(message(MessageRole::Assistant, "checked, done"));
+    assert_eq!(notices(&Chat::from_history(&resumed)), 0);
+}
+
 /// The terminal left a turn's unfinished calls running forever in two of the three
 /// clients; they now stop with the turn, as the core stores them.
 #[test]
@@ -287,6 +326,30 @@ fn an_undone_skill_change_stays_undone() {
     chat.skills_loaded(vec![change(false)]);
     assert_eq!(chat.skill_changes.len(), 1);
     assert!(chat.skill_changes[0].undone && !chat.skill_changes[0].can_undo);
+}
+
+/// A step that may have changed a file asks for the ledger again when it ends; one
+/// that only reads does not.
+#[test]
+fn an_edit_that_ended_makes_the_file_changes_stale() {
+    let done = |id: &str| ThreadEvent::ToolFinished {
+        call_id: id.into(),
+        result: crate::tools::ToolResult::text("ok".into()),
+    };
+    let mut chat = Chat::default();
+    chat.apply(
+        ThreadEvent::ToolStarted(call("r", "read_file", json!({}))),
+        0,
+    );
+    chat.apply(done("r"), 0);
+    assert!(!chat.changes_stale);
+    chat.apply(
+        ThreadEvent::ToolStarted(call("e", "edit_file", json!({}))),
+        0,
+    );
+    assert!(!chat.changes_stale);
+    chat.apply(done("e"), 0);
+    assert!(chat.changes_stale);
 }
 
 /// The browser joined the answer of a new turn to the last answer of the turn before.
@@ -776,6 +839,43 @@ fn a_suggested_next_message_is_no_step() {
     assert!(matches!(&restored.items[0], Item::Tool(tool) if tool.name == "read_file"));
 }
 
+/// Text the model writes after `suggest_next` is an answer of its own, live as when read
+/// back, never glued to the end of the one before.
+#[test]
+fn text_after_a_suggested_next_message_is_its_own_answer() {
+    let texts = |chat: &Chat| -> Vec<String> {
+        chat.items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Assistant { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let suggest = call("s", SUGGEST_NEXT_TOOL, json!({ "text": "commit it" }));
+    let mut live = Chat::default();
+    live.apply(text("yours to approve."), 0);
+    live.apply(ThreadEvent::ToolStarted(suggest.clone()), 0);
+    live.apply(
+        ThreadEvent::ToolFinished {
+            call_id: "s".into(),
+            result: ToolResult::text("Suggested.".into()),
+        },
+        0,
+    );
+    live.apply(text("Recorded."), 0);
+    assert_eq!(texts(&live), ["yours to approve.", "Recorded."]);
+
+    let mut answer = message(MessageRole::Assistant, "yours to approve.");
+    answer.tool_calls = vec![suggest];
+    let restored = Chat::from_history(&[
+        answer,
+        result("s", "Suggested."),
+        message(MessageRole::Assistant, "Recorded."),
+    ]);
+    assert_eq!(texts(&restored), texts(&live));
+}
+
 /// The `ask_agent` calls of one step are one run and a later step's another; the plan's
 /// `run` is the team's run, and one that failed is a step again. Live and from history
 /// alike.
@@ -933,7 +1033,7 @@ fn a_subagent_keeps_the_model_and_effort_it_was_started_on() {
             agent: "general".into(),
             task: "look".into(),
             effort: Some(crate::model::Effort::Low),
-            model: Some("openrouter/haiku".into()),
+            model: Some("openrouter/quick".into()),
             task_id: None,
         },
         1,
@@ -941,7 +1041,7 @@ fn a_subagent_keeps_the_model_and_effort_it_was_started_on() {
     let agent = chat.agent("sub").expect("the subagent is listed");
     assert_eq!(
         agent.role_and_model(),
-        "general \u{00B7} openrouter/haiku \u{00B7} low effort"
+        "general \u{00B7} openrouter/quick \u{00B7} low effort"
     );
 }
 
@@ -1040,6 +1140,7 @@ fn cleared_agents_stay_away_until_they_work_and_never_while_asked() {
                 },
                 session: None,
                 steps: Vec::new(),
+                diff: None,
             })),
         },
         3,

@@ -49,10 +49,13 @@ pub async fn answer(
         Ok(Answer::Providers { current, providers }) => {
             app.panel = Some(Panel::Models(ModelList::checked(current, providers)));
         }
-        Ok(Answer::ModelSwitched { name }) => {
+        Ok(Answer::ModelSwitched { name, unlisted }) => {
             app.panel = None;
             app.limit = client.status.borrow().input_limit;
-            app.flash = Some(format!("model {name}"));
+            app.flash = Some(match unlisted {
+                true => format!("model {name} (not in the provider's list)"),
+                false => format!("model {name}"),
+            });
             if let Some(own) = &mut app.own_model {
                 own.name.clone_from(&name);
                 own.limit = app.limit;
@@ -243,6 +246,33 @@ pub async fn read_overview(
     match client.command(command).await? {
         Answer::Context(report) => Ok((overview, report)),
         other => anyhow::bail!("the core answered {other:?}, not a context report"),
+    }
+}
+
+/// Reads what the thread's steps changed in its files, after a step or a turn ended, for
+/// the diff under each step; a turn that changed files is summed up in a line. The diffs
+/// are an extra: without them the steps stand as they are.
+pub async fn refresh_changes(client: &Client, app: &mut App) {
+    if !std::mem::take(&mut app.changes_stale) {
+        return;
+    }
+    let Some(thread_id) = app.thread_id.clone() else {
+        return;
+    };
+    match client.work().file_changes(&thread_id).await {
+        Ok(changes) => app.transcript.set_changes(changes),
+        Err(error) => return tracing::warn!("cannot read the changes of {thread_id}: {error:#}"),
+    }
+    if let Some(turn_id) = app.turn_to_sum.take()
+        && let Some(said) = crate::ui::changes_summary(&app.transcript.turn_changes(&turn_id))
+    {
+        app.transcript.notice(said, crate::app::Tone::Info);
+    }
+    // The agent whose view is open has its own thread and its own changes.
+    if let Some(Panel::Agent(window)) = &mut app.panel
+        && let Ok(changes) = client.work().file_changes(&window.thread_id).await
+    {
+        window.transcript.set_changes(changes);
     }
 }
 

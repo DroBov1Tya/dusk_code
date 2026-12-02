@@ -91,7 +91,7 @@ impl ThreadRunner {
                 None => {}
             }
             match self.inbox.wait().await {
-                None => return Ok(Restart::Closed),
+                None | Some(Input::Close) => return Ok(Restart::Closed),
                 Some(Input::Cancel) => {
                     self.agent.stop_unfinished(None).await?;
                     self.cancel_work().await?;

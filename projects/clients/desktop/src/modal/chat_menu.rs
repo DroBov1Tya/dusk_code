@@ -1,37 +1,46 @@
 //! What a right click on a chat offers: rename, pin to the top, copy its link, a task on
-//! a timetable, delete. Delete asks
+//! a timetable, archive, delete. Delete asks
 //! first, since the core erases the chat and its folder for good.
 
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName,
+        ActiveTheme, Icon, IconName,
         button::{Button, ButtonVariants},
         input::{Input, InputState},
     },
+    prelude::FluentBuilder,
     *,
 };
 
 use super::Modal;
 
 /// How long a deleted chat takes to fade from the list.
-pub const FADE: std::time::Duration = std::time::Duration::from_millis(220);
+pub const FADE: std::time::Duration = crate::ui::motion::REMOVE;
 use crate::{
     ui::{theme, widgets},
     workspace::Workspace,
 };
 
 /// The small menu at the pointer, over everything.
-/// Tall enough for the five rows and the padding.
-const MENU_HEIGHT: f32 = 176.;
+/// Tall enough for the six rows and the padding.
+const MENU_HEIGHT: f32 = 208.;
 
 pub fn render(
     ws: &Workspace,
-    window: &Window,
+    window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Option<Stateful<Div>> {
-    let (thread_id, at) = ws.chat_menu.clone()?;
+    // Closed, it stays a moment to fade; see `linger`.
+    let shown = crate::ui::motion::linger(
+        "chat-menu-shown",
+        ws.chat_menu.clone(),
+        (crate::ui::motion::OPEN, crate::ui::motion::CLOSE),
+        window,
+        cx,
+    )?;
+    let (thread_id, at) = shown.value.clone();
     // Near the bottom the menu opens upward, so it stays whole on screen.
     let room = window.viewport_size().height - at.y;
     let top = if room < px(MENU_HEIGHT + 8.) {
@@ -43,68 +52,89 @@ pub fn render(
     let muted = theme.muted_foreground;
     let pinned = theme::prefs(cx).pinned.contains(&thread_id);
     let (rename, pin, delete) = (thread_id.clone(), thread_id.clone(), thread_id.clone());
+    let archive = thread_id.clone();
+    // A temporary chat is never archived: it goes when the core stops.
+    let temporary = (ws.threads.iter()).any(|thread| thread.id == thread_id && thread.temporary);
     let link = dusk_protocol::thread::thread_link(&thread_id);
     Some(
-        div()
-            .id("chat-menu")
-            .absolute()
-            .left(at.x)
-            .top(top)
-            // Clicks on the menu never reach the chat under it.
-            .occlude()
-            .w(px(200.))
-            .p_1()
-            .flex()
-            .flex_col()
-            .rounded_lg()
-            .elevation(Level::Floating, cx)
-            .child(
-                widgets::menu_item("menu-rename", cx)
-                    .child(widgets::icon(IconName::Replace, muted))
-                    .child("Rename")
-                    .on_click(
-                        cx.listener(move |ws, _, window, cx| ws.ask_rename(&rename, window, cx)),
-                    ),
-            )
-            .child(
-                widgets::menu_item("menu-pin", cx)
-                    .child(widgets::icon(IconName::Star, muted))
-                    .child(if pinned { "Unpin" } else { "Pin to the top" })
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_pin(&pin, cx))),
-            )
-            .child(
-                widgets::menu_item("menu-link", cx)
-                    .child(widgets::icon(IconName::Copy, muted))
-                    .child("Copy link")
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.chat_menu = None;
-                        cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
-                        cx.notify();
-                    })),
-            )
-            .child(
-                widgets::menu_item("menu-schedule", cx)
-                    .child(widgets::icon(IconName::Calendar, muted))
-                    .child("Schedule a task...")
-                    .on_click(cx.listener(|ws, _, window, cx| {
-                        ws.chat_menu = None;
-                        ws.open_schedules(cx);
-                        ws.open_schedule_editor(None, window, cx);
-                    })),
-            )
-            // What cannot be undone stands apart.
-            .child(div().h(px(1.)).mx_2().my_1().bg(theme.border))
-            .child(
-                widgets::menu_item("menu-delete", cx)
-                    .text_color(theme.danger)
-                    .child(widgets::icon(IconName::Delete, theme.danger))
-                    .child("Delete")
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.ask_delete(&delete, cx))),
-            )
-            .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
-                ws.chat_menu = None;
-                cx.notify();
-            })),
+        shown.dress(
+            div()
+                .id("chat-menu")
+                .absolute()
+                .left(at.x)
+                .top(top)
+                // Clicks on the menu never reach the chat under it.
+                .occlude()
+                .w(px(200.))
+                .p_1()
+                .flex()
+                .flex_col()
+                .rounded_lg()
+                .elevation(Level::Floating, cx)
+                .child(
+                    widgets::menu_item("menu-rename", cx)
+                        .child(widgets::icon(IconName::Replace, muted))
+                        .child("Rename")
+                        .on_click(
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.ask_rename(&rename, window, cx)
+                            }),
+                        ),
+                )
+                .child(
+                    widgets::menu_item("menu-pin", cx)
+                        .child(widgets::icon(IconName::Star, muted))
+                        .child(if pinned { "Unpin" } else { "Pin to the top" })
+                        .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_pin(&pin, cx))),
+                )
+                .child(
+                    widgets::menu_item("menu-link", cx)
+                        .child(widgets::icon(IconName::Copy, muted))
+                        .child("Copy link")
+                        .on_click(cx.listener(move |ws, _, _, cx| {
+                            ws.chat_menu = None;
+                            cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    widgets::menu_item("menu-schedule", cx)
+                        .child(widgets::icon(IconName::Calendar, muted))
+                        .child("Schedule a task...")
+                        .on_click(cx.listener(|ws, _, window, cx| {
+                            ws.chat_menu = None;
+                            ws.open_schedules(cx);
+                            ws.open_schedule_editor(None, window, cx);
+                        })),
+                )
+                .when(!temporary, |menu| {
+                    menu.child(
+                        widgets::menu_item("menu-archive", cx)
+                            .child(widgets::icon(
+                                Icon::default().path(crate::ui::icons::ARCHIVE),
+                                muted,
+                            ))
+                            .child("Archive")
+                            .on_click(
+                                cx.listener(move |ws, _, _, cx| ws.archive_chat(&archive, cx)),
+                            ),
+                    )
+                })
+                // What cannot be undone stands apart.
+                .child(div().h(px(1.)).mx_2().my_1().bg(theme.border))
+                .child(
+                    widgets::menu_item("menu-delete", cx)
+                        .text_color(theme.danger)
+                        .child(widgets::icon(IconName::Delete, theme.danger))
+                        .child("Delete")
+                        .on_click(cx.listener(move |ws, _, _, cx| ws.ask_delete(&delete, cx))),
+                )
+                .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
+                    ws.chat_menu = None;
+                    cx.notify();
+                })),
+            crate::ui::motion::RISE,
+        ),
     )
 }
 
@@ -284,7 +314,7 @@ impl Workspace {
             move |client| async move { client.projects().delete_output(path).await },
             |ws, result, cx| match result {
                 Ok(()) => {
-                    ws.modal = None;
+                    ws.drop_modal();
                     ws.load_outputs(cx);
                 }
                 Err(error) => ws.fail(error, cx),
@@ -333,7 +363,7 @@ impl Workspace {
                     if let Some(chat) = ws.chats.get_mut(&id) {
                         chat.title = Some(shown);
                     }
-                    ws.modal = None;
+                    ws.drop_modal();
                     ws.reload_threads(cx);
                 }
                 Err(error) => ws.fail(error, cx),
@@ -387,7 +417,7 @@ impl Workspace {
             move |ws, result, cx| match result {
                 Ok(()) => {
                     ws.forget_chat(&id, cx);
-                    ws.modal = None;
+                    ws.drop_modal();
                     // The row fades out first; the list is read again after.
                     ws.fading.insert(id.clone());
                     cx.spawn(async move |ws, cx| {

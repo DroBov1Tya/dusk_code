@@ -40,6 +40,7 @@ impl Runtime {
     /// chat that holds the plan and the task as it is now.
     pub async fn confirm_task(&self, thread_id: &str, task_id: &str) -> Result<(String, Task)> {
         let state = self.state_of(thread_id).await;
+        state.ensure_not_archived(thread_id).await?;
         let passed = state
             .pass_task(thread_id, task_id, PassedBy::User)
             .await
@@ -57,6 +58,7 @@ impl Runtime {
     /// A review or a critic is the team's own duty and is not retried by hand. Answers with the chat that holds the plan and the task as it is now.
     pub async fn retry_task(&self, thread_id: &str, task_id: &str) -> Result<(String, Task)> {
         let state = self.state_of(thread_id).await;
+        state.ensure_not_archived(thread_id).await?;
         let found = state
             .plan_task(thread_id, task_id)
             .await
@@ -97,7 +99,10 @@ impl Runtime {
         let now = timestamp_ms()?;
         let chat = state.root_thread(thread_id).await?;
         let launcher = self.of(thread_id).await;
-        let returned = launcher.team_stop(&chat).await.map_err(team_refusal)?;
+        let returned = launcher
+            .team_stop(&chat, crate::state::StoppedBy::User)
+            .await
+            .map_err(team_refusal)?;
         let mut tasks = Vec::with_capacity(returned.len());
         for task in returned {
             tasks.push(state.present_task(task).await.map_err(plan_refusal)?);
@@ -130,6 +135,7 @@ impl Runtime {
     /// Sets how many members of the running team work at once, 1 to the setting's.
     pub async fn set_team_at_once(&self, thread_id: &str, at_once: u32) -> Result<Team> {
         let state = self.state_of(thread_id).await;
+        state.ensure_not_archived(thread_id).await?;
         let ceiling = at_once_setting(&self.config().current().limits());
         state
             .set_team_at_once(thread_id, at_once, ceiling)

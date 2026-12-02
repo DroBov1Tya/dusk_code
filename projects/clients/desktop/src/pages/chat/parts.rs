@@ -41,17 +41,17 @@ fn place(
                 cx.notify();
             }))
             .into_any_element(),
-        Part::Access => super::model_bar::access(ws, cx)?.into_any_element(),
+        Part::Access => super::model_bar::access(ws, window, cx)?.into_any_element(),
         Part::Microphone => super::composer::mic_button(ws, cx).into_any_element(),
         Part::Send => send(ws, cx),
-        Part::Mode => super::model_bar::mode(ws, cx).into_any_element(),
+        Part::Mode => super::model_bar::mode(ws, window, cx).into_any_element(),
         Part::Model => super::model_bar::models(ws, window, cx).into_any_element(),
         Part::History => (ws.sent_rows.len() > 1)
             .then(|| super::navigator::render(ws, &ws.sent_rows, window, cx))?
             .into_any_element(),
         Part::Agents => super::composer::agents_button(ws, cx)?.into_any_element(),
         Part::Plugins => crate::plugins::place::composer(ws, cx)?,
-        Part::Context => super::ring::context(ws, cx).into_any_element(),
+        Part::Context => super::ring::context(ws, window, cx).into_any_element(),
         _ => return None,
     })
 }

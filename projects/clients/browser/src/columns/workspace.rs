@@ -111,7 +111,7 @@ pub fn Workspace(children: Children) -> impl IntoView {
     let title = move || match app.view.get() {
         View::Chat(Some(id)) => app
             .chat(&id)
-            .and_then(|chat| chat.with(|chat| chat.title.clone()))
+            .and_then(|chat| chat.with(|chat| chat.title.as_deref().map(crate::chat::keys::masked)))
             .or_else(|| {
                 app.threads
                     .with(|threads| threads.iter().find(|t| t.id == id).map(chat_title))
@@ -127,6 +127,7 @@ pub fn Workspace(children: Children) -> impl IntoView {
         View::Customize(_) => "Customize".into(),
         View::Artifacts => "Artifacts".into(),
         View::Schedules => "Scheduled tasks".into(),
+        View::Archive => "Archive".into(),
         View::Project(id) => app
             .projects
             .with(|projects| projects.iter().find(|p| p.id == id).map(|p| p.name.clone()))

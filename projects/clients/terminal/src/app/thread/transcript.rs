@@ -24,6 +24,7 @@ use dusk_protocol::{
     tools::{Answered, Card},
 };
 
+#[derive(Clone)]
 pub enum Entry {
     /// A sent message; `open` shows its pasted blocks in full.
     User {
@@ -180,6 +181,47 @@ pub struct Transcript {
     asker: Option<String>,
     /// The shell runs and the messages the core holds; see `transcript::actions`.
     pub own: actions::Own,
+    /// What each step changed in the project's files, by its call, oldest first: the
+    /// core's change ledger, read again after a step ends.
+    changes: HashMap<String, Vec<dusk_protocol::project::FileChange>>,
+    /// The setting to hide keys is off: entries are drawn as they are.
+    keys_shown: bool,
+    /// Entries whose keys the user revealed; see `transcript::keys`.
+    revealed: HashSet<Key>,
+}
+
+impl Transcript {
+    /// Takes the thread's changes as the core lists them, newest first.
+    pub fn set_changes(&mut self, changes: Vec<dusk_protocol::project::FileChange>) {
+        self.changes.clear();
+        for change in changes.into_iter().rev() {
+            if let Some(call_id) = change.call_id.clone() {
+                self.changes.entry(call_id).or_default().push(change);
+            }
+        }
+    }
+
+    /// The files the step at `index` changed; none for an entry that is not a step.
+    pub fn changes_at(&self, index: usize) -> &[dusk_protocol::project::FileChange] {
+        match self.entries.get(index) {
+            Some(Entry::Tool { tool, .. }) => {
+                self.changes.get(&tool.call_id).map_or(&[], Vec::as_slice)
+            }
+            _ => &[],
+        }
+    }
+
+    /// Every change of the turn `turn_id`, oldest first.
+    pub fn turn_changes(&self, turn_id: &str) -> Vec<&dusk_protocol::project::FileChange> {
+        let mut changes: Vec<_> = self
+            .changes
+            .values()
+            .flatten()
+            .filter(|change| change.turn_id.as_deref() == Some(turn_id))
+            .collect();
+        changes.sort_by_key(|change| change.at);
+        changes
+    }
 }
 
 /// The drawn lines of every entry but the last, kept while the width holds, so a frame
@@ -642,6 +684,9 @@ impl Transcript {
     }
 
     /// What the copy button of an entry copies: its whole text, folded or not.
+    /// Copy rule for keys: copying a whole message copies its real text, keys included,
+    /// since the user owns it; a selection copies what is drawn (`Layout::text`), so a
+    /// key still hidden there copies as its dots.
     pub fn text(&self, index: usize) -> Option<String> {
         Some(match self.entries.get(index)? {
             Entry::User { text, .. } => paste::plain(text),
@@ -758,7 +803,9 @@ impl Transcript {
 
     /// The nearest entry before or after `from` that folds or offers something.
     pub fn next_foldable(&self, from: usize, forward: bool) -> Option<usize> {
-        let stops = |index: &usize| self.is_foldable(*index) || self.offers(*index);
+        let stops = |index: &usize| {
+            self.is_foldable(*index) || self.offers(*index) || self.has_keys(*index)
+        };
         if forward {
             (from + 1..self.entries.len()).find(stops)
         } else {
@@ -769,7 +816,7 @@ impl Transcript {
     pub fn last_foldable(&self) -> Option<usize> {
         (0..self.entries.len())
             .rev()
-            .find(|&index| self.is_foldable(index) || self.offers(index))
+            .find(|&index| self.is_foldable(index) || self.offers(index) || self.has_keys(index))
     }
 }
 
@@ -879,7 +926,9 @@ fn plain(c: char) -> bool {
 }
 
 mod actions;
+mod keys;
 #[cfg(test)]
 mod tests;
 
 pub use actions::CommandRun;
+pub use keys::keys_hidden;

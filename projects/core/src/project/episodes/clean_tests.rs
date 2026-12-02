@@ -162,10 +162,11 @@ fn pem_secret() -> impl Strategy<Value = Planted> {
 
 fn run_secret() -> impl Strategy<Value = Planted> {
     prop_oneof![
-        "[A-Za-z]{1,3}[0-9]{1,3}[A-Za-z0-9+/_-]{22,44}={0,2}",
-        "[a-f][0-9][0-9a-f]{30}",
+        // An upper-case letter in the first three, so it is never a path of lower-case
+        // names; lower-case hex alone is a commit, not a key.
+        "[A-Z][A-Za-z]{0,2}[0-9]{1,3}[A-Za-z0-9+/_-]{22,44}={0,2}",
         "[A-F][0-9][0-9A-F]{38}",
-        "[a-f][0-9][0-9a-f]{62}",
+        "[a-f][0-9][0-9a-f]{28}[G-Z][0-9a-f]",
     ]
     .prop_map(|body| Planted::shaped(body.clone(), &body))
 }
@@ -548,14 +549,45 @@ fn ordinary_text_survives_and_the_known_costs_are_these() {
         "https://example.com/a@b and git@github.com:org/repo.git",
         "npm install react@18.2.0",
         "see <secret> and <redacted> as they are",
+        "open migrations/0033_episodes.sql",
+        // A session's folder is named by a UUID, a build's by a hash: no key.
+        "Created `/private/tmp/c-501/c83a84e1-d287-40a3-90bc-066527ceb53f/repos/team/a.txt`",
+        "Conflict in ~/work/3f2a9c1b7d4e5f60718293a4b5c6d7e8f9012345/src/a.rs",
+        "cd /private/var/folders/h2/h3sqzm9n10z8r74yrqh16wgw0000gn/T/project && ls",
+        // A commit, whole or short, alone or as a branch's value: what git prints.
+        "at 3f2a9c1b7d4e5f60718293a4b5c6d7e8f9012345 now",
+        "committed as db99ba1c2d3e4f5061728394a5b6c7d8e9f00112 with message 'c'",
+        "will show main=b9df975ff73cd34b9504894929948d4951e4eec3.",
+        "sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 matches",
+        // Folders named in lower case, with no root and no file's extension.
+        "it is in r1-worktrees/team-241c2994) and git log",
+        "in projects/core/src/state/db/migrations/0033",
     ] {
         assert_eq!(one(kept), kept);
     }
     for (text, cleaned) in [
-        // A commit id is a long run of hex: gone.
+        // A key in hex is told by the word before it; a key beside a commit still goes.
         (
-            "at 3f2a9c1b7d4e5f60718293a4b5c6d7e8f9012345 now",
+            "token=3f2a9c1b7d4e5f60718293a4b5c6d7e8f9012345 now",
+            "token=<redacted> now",
+        ),
+        (
+            "api_key: 3f2a9c1b7d4e5f60718293a4b5c6d7e8f9012345",
+            "api_key: <redacted>",
+        ),
+        (
+            "at 3f2a9c1b7d4e5f60718293a4b5c6d7e8f9012345 with sk-abcdefgh12345678",
+            "at 3f2a9c1b7d4e5f60718293a4b5c6d7e8f9012345 with <redacted>",
+        ),
+        // Hex in upper case, or longer than any hash, is no commit.
+        (
+            "at 3F2A9C1B7D4E5F60718293A4B5C6D7E8F9012345 now",
             "at <redacted> now",
+        ),
+        // Base64 with `/` in it is not a path of names.
+        (
+            "see wJalrXUtnFEMI/K7MDENG/bPxRfiCY7EXAMPLEKEY now",
+            "see <redacted> now",
         ),
         // The word after `token` goes, whatever it is.
         (
@@ -567,8 +599,22 @@ fn ordinary_text_survives_and_the_known_costs_are_these() {
             "unexpected token <redacted> in a.js",
         ),
         ("password is wrong", "password <redacted> wrong"),
-        // A long path or name with a digit in it is a long mixed run.
-        ("open migrations/0033_episodes.sql", "open <redacted>.sql"),
+        // In a path only the segment that is a key goes, and a key beside a path goes.
+        (
+            "/srv/c83a84e1-d287-40a3-90bc-066527ceb53f/aGVsbG8gd29ybGQ1Zm9vYmFyYmF6/a.txt",
+            "/srv/c83a84e1-d287-40a3-90bc-066527ceb53f/<redacted>/a.txt",
+        ),
+        (
+            "/tmp/c83a84e1-d287-40a3-90bc-066527ceb53f/repos/team/a.txt sk-abcdefgh12345678",
+            "/tmp/c83a84e1-d287-40a3-90bc-066527ceb53f/repos/team/a.txt <redacted>",
+        ),
+        ("/etc/sk-abcdefgh12345678/conf", "/etc/<redacted>/conf"),
+        // A long folder path with a capital and a digit in it, with no root and no
+        // file's extension to tell it from base64, is a long mixed run.
+        (
+            "in Projects/Core/src/state/db/migrations/0033",
+            "in <redacted>",
+        ),
     ] {
         assert_eq!(one(text), cleaned, "{text}");
     }

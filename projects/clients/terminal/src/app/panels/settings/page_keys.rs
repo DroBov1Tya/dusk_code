@@ -33,6 +33,10 @@ pub const SOURCE_FORM_ROWS: usize = 4;
 /// while it runs.
 pub const WEB_ROWS: usize = 3;
 
+/// The secrets page's first row, the switch that hides keys in chats; the secrets follow.
+pub const HIDE_KEYS_ROW: usize = 0;
+const SECRETS_START: usize = HIDE_KEYS_ROW + 1;
+
 /// A secret as the page lists it.
 pub struct SecretRow {
     pub name: String,
@@ -56,7 +60,7 @@ impl SettingsView {
     pub(super) fn page_len(&self, category: SettingCategory) -> usize {
         match category {
             SettingCategory::WebAccess => WEB_ROWS + self.pages.web.url.is_some() as usize,
-            SettingCategory::Secrets => self.secret_rows().len(),
+            SettingCategory::Secrets => SECRETS_START + self.secret_rows().len(),
             SettingCategory::AboutMe => self.about_rows().len(),
             SettingCategory::StoreSources => {
                 SOURCE_FORM_ROWS + self.pages.sources.as_ref().map_or(0, Vec::len)
@@ -199,8 +203,14 @@ impl SettingsView {
                 Action::None
             }
             Some(SettingCategory::WebAccess) => self.web_activate(row),
+            Some(SettingCategory::Secrets) if row == HIDE_KEYS_ROW => {
+                self.switch(row).unwrap_or(Action::None)
+            }
             Some(SettingCategory::Secrets) => {
-                if let Some(secret) = self.secret_rows().get(row).filter(|row| row.editable) {
+                let secret = row
+                    .checked_sub(SECRETS_START)
+                    .and_then(|n| self.secret_rows().into_iter().nth(n));
+                if let Some(secret) = secret.filter(|row| row.editable) {
                     self.line = Some(LineEdit::new(LineTarget::Secret(secret.name.clone()), ""));
                 }
                 Action::None
@@ -323,7 +333,10 @@ impl SettingsView {
     fn removable(&self, row: usize) -> Option<(String, SettingsAsk)> {
         match self.category? {
             SettingCategory::Secrets => {
-                let secret = self.secret_rows().into_iter().nth(row)?;
+                let secret = self
+                    .secret_rows()
+                    .into_iter()
+                    .nth(row.checked_sub(SECRETS_START)?)?;
                 (secret.editable && secret.set).then(|| {
                     (
                         secret.label.clone(),

@@ -121,7 +121,12 @@ pub fn Working(chat: Chat) -> impl IntoView {
     let look =
         Memo::new(move |_| current.with(|r| r.as_ref().map(|r| (r.work.kind, r.work.stalled))));
     let words = Memo::new(move |_| {
-        current.with(|r| r.as_ref().map(|r| r.work.label.clone()).unwrap_or_default())
+        // The label may quote a command; there is no room for an eye here.
+        current.with(|r| {
+            r.as_ref()
+                .map(|r| super::keys::masked(&r.work.label))
+                .unwrap_or_default()
+        })
     });
     // When the row says something else, the new words take the old ones' place in a
     // short swap: the old go out over the new coming in, and the room they stand in

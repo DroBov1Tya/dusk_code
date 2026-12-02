@@ -1,11 +1,15 @@
 //! Model output as markdown, drawn with DOM text nodes and elements only: there is no
 //! HTML path, so what the model writes can only be text. Links open only if they are
 //! http(s); pictures are never fetched, they show as their description. In an assistant's
-//! text a `{{tone: label}}` is a coloured label, found by the protocol's parser.
+//! text a `{{tone: label}}` is a coloured label, found by the protocol's parser. Keys
+//! in any text run are drawn hidden with an eye (see `keys`).
 
+use super::keys::{KeyView, hiding};
 use dusk_protocol::thread::{Span, Tone, marks};
 use leptos::{html, prelude::*};
-use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{
+    CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd, TextMergeStream,
+};
 use web_sys::{Document, Element, Node};
 
 #[component]
@@ -14,16 +18,35 @@ pub fn Markdown(
     /// Draw `{{tone: label}}` as labels: for the assistant's own text only.
     #[prop(optional)]
     marks: bool,
+    /// The text is still being written: a key at its end is held hidden while it grows.
+    #[prop(optional, into)]
+    growing: Signal<bool>,
 ) -> impl IntoView {
     let root = NodeRef::<html::Div>::new();
+    let keys = KeyView::new();
+    // A memo, so a status that changes something else does not draw the text again.
+    let hide = Memo::new(move |_| hiding());
     Effect::new(move |_| {
         let source = text.get();
+        let keys = Keys {
+            view: keys,
+            hide: hide.get(),
+            growing: growing.get(),
+        };
         if let Some(root) = root.get() {
-            draw(&root, &source, marks);
+            draw(&root, &source, marks, keys);
             super::pull_link::claim(&root);
         }
     });
-    view! { <div class="md" node_ref=root></div> }
+    view! { <div class="md" node_ref=root on:click=move |event| keys.click(&event)></div> }
+}
+
+/// How the keys of one drawing are drawn.
+#[derive(Clone, Copy)]
+struct Keys {
+    view: KeyView,
+    hide: bool,
+    growing: bool,
 }
 
 /// Whether `url` may be followed from a message: http(s) only.
@@ -32,17 +55,31 @@ pub fn safe_link(url: &str) -> bool {
     lower.starts_with("https://") || lower.starts_with("http://")
 }
 
-fn draw(root: &Element, source: &str, with_marks: bool) {
+fn draw(root: &Element, source: &str, with_marks: bool, keys: Keys) {
     let Some(document) = root.owner_document() else {
         return;
     };
     root.set_text_content(None);
+    keys.view.restart();
     let mut stack: Vec<Element> = vec![root.clone()];
     // Labels are never read in code.
     let mut in_code = false;
     let options =
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
-    for event in Parser::new_ext(source, options) {
+    // Text runs merged, so a key is never split across two of them.
+    let events: Vec<Event> = TextMergeStream::new(Parser::new_ext(source, options)).collect();
+    // Only the last run is at the growing end of the text.
+    let last = events.iter().rposition(|e| {
+        matches!(
+            e,
+            Event::Text(_) | Event::Code(_) | Event::Html(_) | Event::InlineHtml(_)
+        )
+    });
+    for (at, event) in events.into_iter().enumerate() {
+        let keys = Keys {
+            growing: keys.growing && Some(at) == last,
+            ..keys
+        };
         match event {
             Event::Start(tag) => {
                 in_code |= matches!(tag, Tag::CodeBlock(_));
@@ -58,16 +95,19 @@ fn draw(root: &Element, source: &str, with_marks: bool) {
                 }
             }
             Event::Text(text) if with_marks && !in_code => {
-                add_marked(&document, &stack, &text);
+                add_marked(&document, &stack, &text, keys);
             }
-            Event::Text(text) => add_text(&document, &stack, &text),
+            Event::Text(text) => add_keyed(&document, &stack, &text, keys),
             Event::Code(code) => {
                 let element = make(&document, "code");
-                element.set_text_content(Some(&code));
+                keys.view
+                    .add(&document, &element, &code, keys.growing, keys.hide);
                 append(&stack, &element);
             }
             // Raw HTML in a message is shown as the characters it is.
-            Event::Html(html) | Event::InlineHtml(html) => add_text(&document, &stack, &html),
+            Event::Html(html) | Event::InlineHtml(html) => {
+                add_keyed(&document, &stack, &html, keys)
+            }
             Event::SoftBreak => add_text(&document, &stack, " "),
             Event::HardBreak => append(&stack, &make(&document, "br")),
             Event::Rule => append(&stack, &make(&document, "hr")),
@@ -97,16 +137,25 @@ fn add_text(document: &Document, stack: &[Element], text: &str) {
     }
 }
 
+/// A text run with its keys hidden, each with its eye.
+fn add_keyed(document: &Document, stack: &[Element], text: &str, keys: Keys) {
+    if let Some(parent) = stack.last() {
+        keys.view
+            .add(document, parent, text, keys.growing, keys.hide);
+    }
+}
+
 /// A text run as the protocol splits it: the words as they are and each label as a span
 /// of its own, always a text node.
-fn add_marked(document: &Document, stack: &[Element], text: &str) {
+fn add_marked(document: &Document, stack: &[Element], text: &str, keys: Keys) {
     for piece in pieces(text) {
         match piece {
-            Piece::Text(text) => add_text(document, stack, text),
+            Piece::Text(text) => add_keyed(document, stack, text, keys),
             Piece::Mark { class, text } => {
                 let span = make(document, "span");
                 span.set_class_name(class);
-                span.set_text_content(Some(text));
+                keys.view
+                    .add(document, &span, text, keys.growing, keys.hide);
                 append(stack, &span);
             }
         }

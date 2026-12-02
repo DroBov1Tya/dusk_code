@@ -184,6 +184,13 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .md pre { background: var(--panel); padding: 10px 14px; border-radius: 10px; overflow: auto; }
 .md code { background: color-mix(in srgb, var(--fg) 10%, transparent); padding: 1px 5px; border-radius: 5px; }
 .md pre code { background: none; padding: 0; }
+/* A key in a message: hidden as its first characters and dots, an eye beside it. The eye
+   stays inline with the text, so it is small; a long revealed key may break anywhere. */
+.key-text { font-family: var(--mono, ui-monospace, monospace); font-size: .95em; overflow-wrap: anywhere; }
+button.key-eye { display: inline-flex; vertical-align: -2px; padding: 2px; margin-left: 3px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
+button.key-eye:hover { background: var(--raised); color: var(--fg); }
+button.key-eye[aria-pressed="true"] { color: var(--accent); }
+button.key-eye .glyph { width: 14px; height: 14px; }
 .md blockquote { border-left: 3px solid var(--raised); margin-left: 0; padding-left: 12px; color: var(--fg2); }
 .md table { border-collapse: collapse; } .md td, .md th { border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent); padding: 4px 10px; }
 .md a { color: var(--accent); }
@@ -1111,6 +1118,9 @@ button.link.quiet:hover { color: var(--fg); }
 .goal-state.warn { display: inline; color: var(--warn); }
 .goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-clear { flex: none; height: 26px; font-size: 12px; }
+.delivery-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2); font-size: 13px; }
+.delivery-line .grow { flex: 1; min-width: 0; }
+.delivery-line button { flex: none; height: 26px; font-size: 12px; }
 .goal-card { display: flex; flex-direction: column; gap: 6px; padding: var(--s2) var(--s3, 12px); border-top: 1px solid var(--line); font-size: 13px; max-height: 40vh; overflow: auto; }
 .goal-field { display: grid; grid-template-columns: 96px 1fr; gap: var(--s2); }
 .goal-field span:last-child { overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -1162,6 +1172,11 @@ button.link.quiet:hover { color: var(--fg); }
 .limits-bar { height: 3px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .limits-bar span { display: block; height: 100%; border-radius: 999px; }
 .limits-bar .tone-accent { background: var(--accent); } .limits-bar .tone-warn { background: var(--warn); } .limits-bar .tone-bad { background: var(--bad); }
+.usage-strip { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: 12px; }
+.usage-item { display: inline-flex; align-items: center; gap: 6px; }
+.usage-item .limits-bar { width: 40px; }
+.usage-amount { font-size: 12px; }
+.usage-share { color: var(--fg); } .usage-item .tone-warn { color: var(--warn); } .usage-item .tone-bad { color: var(--bad); }
 
 /* A failure said quietly: a raised row, a thin danger edge, the words in the text color. */
 .error-row { position: relative; display: flex; align-items: center; gap: var(--s2); min-height: var(--control); margin: var(--s2) 0; padding: 6px var(--s2) 6px var(--s4); border-radius: 8px; background: var(--raised); overflow: hidden; font-size: 13px; }
@@ -1202,6 +1217,23 @@ a.pr-chip:hover .pr-card, a.pr-chip:focus-visible .pr-card { display: flex; anim
 .skill-diff .added { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .skill-diff .removed { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--muted); text-decoration: line-through; }
 
+/* A file a step changed: its name and counts, then the diff. The marks stand before
+   each changed line, so it reads without colour. */
+.file-change { padding: 4px 12px 6px 20px; border-top: 1px solid var(--line); font-size: 13px; }
+.file-change-head { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
+.file-change-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+.file-diff { margin: 6px 0 0; padding: 6px 0; overflow-x: auto; background: var(--panel); border-radius: 6px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+.file-diff > div { display: flex; padding: 0 10px; white-space: pre; }
+.file-diff .diff-number { flex: none; width: 4ch; margin-right: 1ch; text-align: right; color: var(--muted); opacity: 0.7; user-select: none; }
+.file-diff .diff-mark { flex: none; width: 2ch; user-select: none; }
+.file-diff .diff-text { tab-size: 4; }
+.file-diff .same, .file-diff .removed, .file-diff .diff-gap { color: var(--muted); }
+.file-diff .added { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.file-diff .added .diff-mark { color: var(--accent); }
+.file-diff b { font-weight: 700; }
+.file-diff-more { margin-top: 4px; padding: 2px 6px; font-size: 12px; }
+.approval-diff { margin-top: 6px; max-height: 40vh; overflow-y: auto; font-size: 13px; }
+
 /* Sources */
 .sources { display: flex; flex-direction: column; gap: 6px; }
 .source-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 8px; background: var(--raised); border: 0; color: var(--fg); cursor: pointer; }
@@ -1220,3 +1252,9 @@ a.pr-chip:hover .pr-card, a.pr-chip:focus-visible .pr-card { display: flex; anim
 .proposal-brief[open] summary { display: none; }
 .proposal-actions { display: flex; gap: var(--s2); }
 button.proposal-state { align-self: flex-start; }
+
+/* The archive: its sections, and the bar that stands in an archived chat's composer. */
+.archive .search { width: 100%; margin: 8px 0 16px; }
+.archive-head { font-size: 13px; font-weight: 600; margin: 20px 0 8px; }
+.archive-group { font-size: 12px; margin: 12px 0 6px; }
+.archive-bar { display: flex; align-items: center; gap: 12px; margin: 8px 16px 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }

@@ -117,6 +117,14 @@ impl Workspace {
         // A chat shown while the window was in the back is read once it comes forward.
         cx.observe_window_activation(window, |_, _, cx| cx.notify())
             .detach();
+        // Loops ask for no frames while the window is off screen; it draws again as it
+        // comes back, so they take up where the clock is.
+        cx.observe_window_visibility(window, |_, visibility, _, cx| {
+            if visibility.is_visible() {
+                cx.notify();
+            }
+        })
+        .detach();
         let first = status.borrow().clone();
         let legacy_theme = crate::ui::theme::follow(&first.theme, cx);
         let mut workspace = Self {
@@ -151,6 +159,7 @@ impl Workspace {
             chats_scroll: ScrollHandle::new(),
             reveal: None,
             modal: None,
+            modal_leaving: None,
             settings_page: SettingsPage::Models,
             settings_find,
             font_search,
@@ -260,12 +269,15 @@ impl Workspace {
             synthesizing: false,
             update_tried: None,
             fading: Default::default(),
+            archive: crate::pages::archive::Archived::new(window, cx),
+            born: Vec::new(),
             path_menu: false,
             system: None,
             update: None,
             update_checked: None,
             unfolded: HashSet::new(),
             list: ListState::new(0, ListAlignment::Top, px(800.)),
+            glide: None,
             rows: Vec::new(),
             reading_width: 720.,
             replied: None,
@@ -291,6 +303,7 @@ impl Workspace {
         });
         workspace.reload_projects(cx);
         workspace.reload_threads(cx);
+        workspace.archive_changed(cx);
         workspace.ask_welcome(cx);
         // The runs since the last look come up on the chat's "while you were away" card.
         workspace.load_schedules(cx);

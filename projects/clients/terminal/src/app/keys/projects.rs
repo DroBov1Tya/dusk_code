@@ -1,5 +1,5 @@
 //! Keys of /projects: the list, the form that adds or edits a project with its
-//! variables, and the `y` that deletes one.
+//! variables, `x` and `u` that archive and restore one, and the `y` that deletes one.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -23,7 +23,31 @@ impl App {
         if view.form.is_some() {
             return form_key(view, key);
         }
+        // A first `x` on a project at work asks; only a second one right after archives.
+        if key.code != KeyCode::Char('x') {
+            view.archiving = None;
+        }
         view.note = None;
+        // An archived project restores or is deleted; nothing else is done in it.
+        if let Some(project) = view.chosen_archived() {
+            let id = project.id.clone();
+            let down = matches!(key.code, KeyCode::Down | KeyCode::Char('j'));
+            let up = matches!(key.code, KeyCode::Up | KeyCode::Char('k'));
+            match key.code {
+                _ if up || down => {
+                    let rows = view.rows();
+                    step(&mut view.selected, rows, down);
+                }
+                KeyCode::Char('u') | KeyCode::Enter => {
+                    return Action::Project(ProjectAction::Unarchive(id));
+                }
+                KeyCode::Char('d') => return Action::Project(ProjectAction::AskRemove(id)),
+                KeyCode::Char('r') => return Action::Project(ProjectAction::Open),
+                KeyCode::Esc => self.panel = None,
+                _ => {}
+            }
+            return Action::None;
+        }
         let id = view.chosen().map(|project| project.id.clone());
         let down = matches!(key.code, KeyCode::Down | KeyCode::Char('j'));
         let up = matches!(key.code, KeyCode::Up | KeyCode::Char('k'));
@@ -32,11 +56,15 @@ impl App {
                 .map_or(Action::None, |id| Action::Project(action(id)))
         };
         match key.code {
-            _ if up || down => step(&mut view.selected, view.projects.len(), down),
+            _ if up || down => {
+                let rows = view.rows();
+                step(&mut view.selected, rows, down);
+            }
             KeyCode::Enter => return act(ProjectAction::Switch),
             KeyCode::Char('a') => view.form = Some(ProjectForm::new()),
             KeyCode::Char('e') => return act(ProjectAction::Edit),
             KeyCode::Char('d') => return act(ProjectAction::AskRemove),
+            KeyCode::Char('x') => return act(ProjectAction::Archive),
             KeyCode::Char('r') => return Action::Project(ProjectAction::Open),
             KeyCode::Esc => self.panel = None,
             _ => {}

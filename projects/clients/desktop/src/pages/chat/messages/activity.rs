@@ -14,7 +14,7 @@ use super::{
     step::{background_button, step},
 };
 use crate::{
-    pages::chat::{links, transcript::Item},
+    pages::chat::{keys, links, transcript::Item},
     ui::{
         Type, sticky,
         widgets::{self, Focusable},
@@ -119,10 +119,12 @@ pub fn turn_activity(
         row = row.child(background_button(shown, index, tool, cx));
     }
     let mut block = div().flex().flex_col().gap_1().child(row);
-    // A change to a skill stays in sight when the turn is folded; open, its step shows it.
+    // A change to a file or a skill stays in sight when the turn is folded; open, its
+    // step shows it.
     if !open {
         for item in items {
             if let Item::Tool(tool) = item {
+                block = block.children(super::file_diff::rows(ws, shown, &tool.call_id, cx));
                 block = block.children(super::skill_change::rows(ws, shown, &tool.call_id, cx));
             }
         }
@@ -141,13 +143,14 @@ pub fn turn_activity(
             detail = match item {
                 Item::Tool(tool) => detail.child(step(ws, shown, index, tool, cx)),
                 Item::Assistant { reasoning, .. } if !reasoning.trim().is_empty() => {
+                    let growing = growing(ws, shown, index);
                     detail.child(activity_text(
                         ws,
                         shown,
                         index,
                         ("Thinking", IconName::Asterisk),
                         reasoning,
-                        || selectable(format!("thought-{shown}-{index}"), reasoning),
+                        |cx| selectable(format!("thought-{shown}-{index}"), reasoning, growing, cx),
                         cx,
                     ))
                 }
@@ -169,7 +172,7 @@ pub fn turn_activity(
                     index,
                     ("Background task result", IconName::SquareTerminal),
                     text,
-                    || selectable(format!("background-{shown}-{index}"), text),
+                    |cx| selectable(format!("background-{shown}-{index}"), text, false, cx),
                     cx,
                 )),
                 _ => detail,
@@ -200,11 +203,12 @@ pub fn notice(key: &str, body: Div, text: &str, cx: &App) -> Div {
         .flex()
         .items_start()
         .gap_1()
-        .child(
-            body.flex_1()
-                .min_w_0()
-                .child(selectable(format!("notice-text-{key}"), text)),
-        )
+        .child(body.flex_1().min_w_0().child(selectable(
+            format!("notice-text-{key}"),
+            text,
+            false,
+            cx,
+        )))
         .child(widgets::copy(
             SharedString::from(format!("notice-copy-{key}")),
             &group,
@@ -228,7 +232,7 @@ pub fn agent_report(
         format!("{from} reported")
     } else {
         let first = text.lines().next().unwrap_or_default();
-        format!("{from} reported: {first}")
+        format!("{from} reported: {}", keys::mask(first, cx))
     };
     let key = SharedString::from(format!("report-{shown}-{index}"));
     let body = kept.filter(|_| open).map(|texts| {
@@ -244,11 +248,7 @@ pub fn agent_report(
         index,
         (&label, IconName::Bot),
         text,
-        || {
-            body.unwrap_or_else(|| {
-                links::markdown(key, text.to_owned(), links::Links::Paths).into_any_element()
-            })
-        },
+        |cx| body.unwrap_or_else(|| links::markdown_keyed(&key, text, cx).into_any_element()),
         true,
         cx,
     )
@@ -260,7 +260,7 @@ pub fn activity_text(
     index: usize,
     heading: (&str, IconName),
     text: &str,
-    body: impl FnOnce() -> AnyElement,
+    body: impl FnOnce(&App) -> AnyElement,
     cx: &mut Context<Workspace>,
 ) -> Div {
     text_row(ws, shown, index, heading, text, body, false, cx)
@@ -273,7 +273,7 @@ fn text_row(
     index: usize,
     (title, icon): (&str, IconName),
     text: &str,
-    body: impl FnOnce() -> AnyElement,
+    body: impl FnOnce(&App) -> AnyElement,
     copy_shown: bool,
     cx: &mut Context<Workspace>,
 ) -> Div {
@@ -331,7 +331,7 @@ fn text_row(
                     .border_color(cx.theme().border)
                     .small()
                     .text_color(muted)
-                    .child(body())
+                    .child(body(cx))
                     .child(sticky::top_right(
                         widgets::copy_shown(copy, text, cx)
                             .rounded_md()
@@ -351,9 +351,31 @@ fn text_row(
         })
 }
 
-/// A body that can be selected in part, not only copied whole from its button.
-pub fn selectable(id: String, text: &str) -> AnyElement {
-    gpui_kit::base::SelectableText::new(SharedString::from(id), text.to_owned()).into_any_element()
+/// A body that can be selected in part, not only copied whole from its button. Its keys
+/// are hidden under `id`, with an eye under the text when it has any; `growing` while
+/// the model still writes it.
+pub fn selectable(id: String, text: &str, growing: bool, cx: &App) -> AnyElement {
+    let (drawn, eye) = keys::plain(&id, text, growing, cx);
+    let body = gpui_kit::base::SelectableText::new(SharedString::from(id), drawn);
+    match eye {
+        None => body.into_any_element(),
+        Some(eye) => div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_1()
+            .child(body)
+            .child(eye)
+            .into_any_element(),
+    }
+}
+
+/// Whether item `index` of chat `shown` is the last while a turn runs, so its words may
+/// still grow.
+pub fn growing(ws: &Workspace, shown: &str, index: usize) -> bool {
+    ws.chats
+        .get(shown)
+        .is_some_and(|chat| chat.working && index + 1 == chat.items.len())
 }
 
 pub fn step_muted(cx: &App) -> Hsla {

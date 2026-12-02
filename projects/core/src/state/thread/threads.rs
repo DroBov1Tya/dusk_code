@@ -14,7 +14,7 @@ pub const MEMBER_SOURCE: &str = "member";
 /// Threads with their folder, their branch, when they were last active and their pull requests, then
 /// `$rest`. The last message is found by `messages_thread_time`, without reading any.
 macro_rules! select_threads {
-    ($rest:literal) => {
+    ($($rest:expr),+ $(,)?) => {
         concat!(
             "SELECT threads.*, thread_projects.dir AS project,
                 thread_worktrees.branch AS worktree_branch, thread_worktrees.base AS worktree_base,
@@ -26,10 +26,21 @@ macro_rules! select_threads {
             " AS pulls
              FROM threads LEFT JOIN thread_projects ON thread_projects.thread_id = threads.id
                 LEFT JOIN thread_worktrees ON thread_worktrees.thread_id = threads.id ",
-            $rest
+            $($rest),+
         )
     };
 }
+
+/// The condition a chat in `threads` is listed under: neither it nor the project of its
+/// folder is archived.
+macro_rules! shown {
+    () => {
+        "threads.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM thread_projects AS shown_in
+            JOIN projects AS shown_project ON shown_project.dir = shown_in.dir
+            WHERE shown_in.thread_id = threads.id AND shown_project.archived_at IS NOT NULL)"
+    };
+}
+pub(crate) use shown;
 
 // The walks of the thread tree. UNION, in each: parent links that loop, which only a
 // damaged database has, end the walk instead of running it for ever.
@@ -128,8 +139,9 @@ impl State {
     pub async fn project_threads(&self, dir: &str) -> Result<Vec<Thread>> {
         sqlx::query(select_threads!(
             "WHERE parent_thread_id IS NULL AND source != 'arbiter'
-                AND (thread_projects.dir IS NULL OR thread_projects.dir = ?)
-             ORDER BY active_at DESC, id DESC"
+                AND (thread_projects.dir IS NULL OR thread_projects.dir = ?) AND ",
+            shown!(),
+            " ORDER BY active_at DESC, id DESC"
         ))
         .bind(dir)
         .fetch_all(&self.pool)
@@ -203,12 +215,13 @@ impl State {
             .transpose()
     }
 
-    /// The threads people chat in, the most recently active first. Subagent threads are
-    /// reached through `agent_threads`.
+    /// The threads people chat in, the most recently active first, without the archived
+    /// ones. Subagent threads are reached through `agent_threads`.
     pub async fn list_threads(&self) -> Result<Vec<Thread>> {
         sqlx::query(select_threads!(
-            "WHERE parent_thread_id IS NULL AND source != 'arbiter'
-                 ORDER BY active_at DESC, id DESC"
+            "WHERE parent_thread_id IS NULL AND source != 'arbiter' AND ",
+            shown!(),
+            " ORDER BY active_at DESC, id DESC"
         ))
         .fetch_all(&self.pool)
         .await

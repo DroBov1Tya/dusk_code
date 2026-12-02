@@ -244,14 +244,27 @@ fn agent_item(
                     at,
                     ("Thinking", IconName::Asterisk),
                     reasoning,
-                    || selectable(format!("agent-thought-{agent}-{at}"), reasoning),
+                    |cx| {
+                        selectable(
+                            format!("agent-thought-{agent}-{at}"),
+                            reasoning,
+                            chat.working && at + 1 == chat.items.len(),
+                            cx,
+                        )
+                    },
                     cx,
                 ));
             }
             if !text.is_empty() {
                 said = said
                     .group(group.clone())
-                    .child(texts.answer(key("said"), at, text, cx))
+                    .child(texts.answer(
+                        key("said"),
+                        at,
+                        text,
+                        chat.working && at + 1 == chat.items.len(),
+                        cx,
+                    ))
                     .child(copy(text, cx));
             }
             said.into_any_element()
@@ -294,12 +307,12 @@ fn agent_item(
                 .gap_2()
                 .meta()
                 .text_color(muted)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(selectable(key("picture").to_string(), title)),
-                )
+                .child(div().flex_1().min_w_0().child(selectable(
+                    key("picture").to_string(),
+                    title,
+                    false,
+                    cx,
+                )))
                 .when(!words.is_empty(), |row| row.child(copy(&words, cx)))
                 .into_any_element()
         }
@@ -316,7 +329,12 @@ fn agent_item(
             .bg(danger.opacity(0.1))
             .small()
             .text_color(danger)
-            .child(selectable(format!("agent-error-{agent}-{at}"), text))
+            .child(selectable(
+                format!("agent-error-{agent}-{at}"),
+                text,
+                false,
+                cx,
+            ))
             .into_any_element(),
     }
 }

@@ -10,7 +10,13 @@ impl Server {
     pub(super) async fn project(&mut self, request: ProjectRequest) -> Result<Response> {
         let state = self.runtime.state();
         Ok(match request {
-            ProjectRequest::List => Response::Projects(state.list_projects().await?),
+            ProjectRequest::List => Response::Projects(state.shown_projects().await?),
+            ProjectRequest::Archive { id } => self.archive_project(id).await?,
+            ProjectRequest::Unarchive { id } => self.unarchive_project(id).await?,
+            ProjectRequest::Archived => Response::Archive(self.runtime.archive().await?),
+            ProjectRequest::ArchiveEffect { id } => {
+                Response::ArchiveEffect(self.runtime.project_archive_effect(&id).await?)
+            }
             ProjectRequest::Save {
                 id,
                 name,
@@ -30,11 +36,17 @@ impl Server {
             ProjectRequest::Remove { id } => {
                 // Their turns end first, so nothing writes to what is being deleted.
                 let threads = state.project_threads_all(&id).await?;
+                // Its chats archived one by one go with it: the archive lists them no more.
+                let archived =
+                    state.project_archived(&id).await? || state.project_holds_archived(&id).await?;
                 for thread in &threads {
                     self.close(thread).await;
                 }
                 self.user_runs.stop_threads(&threads);
                 self.runtime.remove_project(&id).await?;
+                if archived {
+                    super::publish::archive_changed(&self.subscribers, &id);
+                }
                 Response::Done
             }
             ProjectRequest::Git { id } => {

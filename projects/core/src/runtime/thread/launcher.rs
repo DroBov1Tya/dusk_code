@@ -287,6 +287,8 @@ impl Launcher {
             thread.parent_thread_id.is_none(),
             "thread {thread_id} belongs to an agent"
         );
+        // An archived chat is read, never opened: an open one would take in what waits.
+        self.state.ensure_not_archived(thread_id).await?;
         let workspace = start::workspace(&self.state, &self.paths, thread_id).await?;
         create_private_dir(&workspace)?;
         self.state
@@ -382,6 +384,8 @@ mod tests {
         ("display_audio", true, false),
         ("display_image", true, false),
         ("draw_diagram", true, false),
+        // A second run would not find `old` again, and says so: asked anew instead.
+        ("edit_file", false, false),
         ("jobs", false, false), // true for list, status and output only, both ways
         ("load_skill", true, true),
         ("message_parent", false, false),
@@ -406,6 +410,7 @@ mod tests {
         ("tasks", false, false),
         ("type_text", false, false),
         ("window_session", false, false),
+        ("write_file", false, false),
     ];
 
     /// The registries a chat (depth 0) and an agent (depth 1) get, as the launcher builds

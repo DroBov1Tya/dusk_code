@@ -30,6 +30,10 @@ pub struct ListView {
     pub renaming: Option<String>,
     /// `d` asked "Delete? y/n" for the chosen chat.
     pub deleting: bool,
+    /// `x` asked to archive the chosen chat; a second `x` does.
+    pub archiving: bool,
+    /// The archive, shown in place of the chats while it is open.
+    pub archive: Option<super::archive::ArchiveView>,
     /// The chats pinned to the top, from the terminal's preferences.
     pub pinned: Vec<String>,
     /// Where the rows were drawn on the last frame, for the mouse.

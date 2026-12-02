@@ -161,6 +161,7 @@ impl Server {
             Switch::AutoCompact => runtime.set_auto_compact(on),
             Switch::WaitForProvider => self.save(|config| config.set_wait_for_provider(on)),
             Switch::RecordChanges => self.save(|config| config.set_record_changes(on)),
+            Switch::HideKeys => self.save(|config| config.set_hide_keys(on)),
             Switch::SkillNudges => self.save(|config| config.set_skill_nudges(on)),
             Switch::Teams => self.save(|config| config.set_teams(on)),
             Switch::RecordReasoning => self.save(|config| {

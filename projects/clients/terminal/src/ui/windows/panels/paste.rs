@@ -4,24 +4,23 @@ use ratatui::{
     Frame,
     layout::{Position, Rect},
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
+    widgets::Paragraph,
 };
 use unicode_width::UnicodeWidthStr;
 
-use super::frame::window;
 use crate::app::{App, EditorButton, EditorHit, EditorTarget, Panel, paste};
+use crate::ui::layout::{Place, Shape};
 use crate::ui::windows::{
     input,
-    theme::{ACCENT, DUSK, HAIRLINE, NEGATIVE, RAISED, TEXT_SOFT, bold, fg},
+    theme::{ACCENT, DUSK, NEGATIVE, RAISED, TEXT_SOFT, bold, fg},
 };
 
 /// A pasted text in a window over most of the screen, with its buttons on the last row.
-pub fn draw_paste(frame: &mut Frame, screen: Rect, app: &mut App) {
+pub fn draw_paste(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
     let cursor_allowed = app.screensaver.is_none();
     let Some(Panel::Paste(editor)) = &mut app.panel else {
         return;
     };
-    let area = window(screen, 130);
     let name = match &editor.target {
         EditorTarget::Plan => "pinned plan".to_owned(),
         EditorTarget::Me => "@me".to_owned(),
@@ -32,18 +31,20 @@ pub fn draw_paste(frame: &mut Frame, screen: Rect, app: &mut App) {
     if editor.changed() {
         title.push(Span::styled("changed ", fg(ACCENT)));
     }
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(fg(HAIRLINE))
-        .title(Line::from(title));
-    let inner = block.inner(area);
-    frame.render_widget(Clear, area);
-    frame.render_widget(block, area);
-    if inner.height < 3 {
+    let keys = match editor.confirming {
+        true => "y save  n discard  esc keep editing",
+        false => "ctrl+s save  esc close",
+    };
+    let placed = Place::new(screen, shape, 130).full(frame, Line::from(title), keys);
+    let inner = placed.inner;
+    if inner.is_empty() {
         return;
     }
+    // The buttons are for the mouse and take their row only where there are rows for the
+    // text too; the keys line says the same.
+    let bar_rows = if inner.height >= 4 { 2 } else { 0 };
     let text_area = Rect {
-        height: inner.height - 2,
+        height: inner.height - bar_rows,
         ..inner
     };
     let (rows, (column, row)) = input::layout(&editor.text, text_area.width as usize);
@@ -72,14 +73,18 @@ pub fn draw_paste(frame: &mut Frame, screen: Rect, app: &mut App) {
         ]
     } else {
         let y = text_area.y + (row - editor.scroll) as u16;
-        if cursor_allowed {
-            frame.set_cursor_position(Position::new(text_area.x + column as u16, y));
+        let x = text_area.x + column as u16;
+        if cursor_allowed && x < text_area.right() && y < text_area.bottom() {
+            frame.set_cursor_position(Position::new(x, y));
         }
         vec![
             (EditorButton::Save, " save  Ctrl+S ", ACCENT),
             (EditorButton::Close, " close  Esc ", TEXT_SOFT),
         ]
     };
+    if bar_rows == 0 {
+        return;
+    }
     let mut right = inner.right();
     for &(button, label, color) in buttons.iter().rev() {
         let width = label.width() as u16;

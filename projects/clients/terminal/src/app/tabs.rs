@@ -114,8 +114,10 @@ per_thread! {
     goal: Option<Goal>,
     pulls: Vec<dusk_protocol::project::ThreadPull>,
     turn_started_at: Option<i64>,
+    chat_dir: Option<std::path::PathBuf>,
     last_turn_duration_ms: Option<i64>,
     turn_spend: Option<dusk_protocol::thread::TurnSpend>,
+    last_turn_spend: Option<dusk_protocol::thread::TurnSpend>,
     turn_running: bool,
     compacting: bool,
     sent: Vec<String>,
@@ -260,6 +262,15 @@ impl App {
         (threads, shown)
     }
 
+    /// Tab `index`, not the shown one, lost its chat to the archive: it starts a new
+    /// chat and says why, as the shown tab does.
+    pub fn empty_tab(&mut self, index: usize, why: &str) {
+        let mut tab = self.fresh_tab();
+        tab.closed = self.tabs[index].closed;
+        tab.transcript.notice(why, super::Tone::Info);
+        self.tabs[index] = tab;
+    }
+
     /// A tab for a new thread, its pictures read from the core's store.
     fn fresh_tab(&self) -> Tab {
         let mut tab = Tab::default();
@@ -397,6 +408,7 @@ pub(crate) mod tests {
             auto_compact_at: None,
             notifications: false,
             sound_notifications: false,
+            hide_keys: true,
             mcp: Vec::new(),
             mcp_starting: false,
             plugins: Vec::new(),

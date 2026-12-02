@@ -5,7 +5,8 @@
 //! `openai`, `anthropic` or `google`. Each sends a `request`, reaches its server through
 //! `transport` and turns what comes back into the events of `output`; `errors` names the
 //! failures the agent tells apart, `limits` remembers the rate limits an answer reports,
-//! `health` whether each provider's calls are answered.
+//! `balance` and `usage` read what an account has left from its own endpoints, `health`
+//! whether each provider's calls are answered.
 
 mod anthropic;
 pub mod balance;
@@ -20,6 +21,7 @@ mod rate;
 mod registry;
 mod request;
 pub(crate) mod transport;
+pub mod usage;
 
 #[cfg(test)]
 pub use errors::RefusedEffort;

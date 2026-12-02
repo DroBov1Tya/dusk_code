@@ -6,7 +6,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use dusk_protocol::{
     client::CHATGPT_USAGE_URL,
-    model::{PlanWindow, RateLimit, RateLimits},
+    model::{PlanWindow, RateLimit, RateLimits, reset_words},
     thread::duration_words_secs,
 };
 use gpui_kit::{
@@ -44,8 +44,9 @@ fn track(cx: &App) -> Hsla {
 
 /// How full the context is: a ring the size of the marks beside the box, with the share
 /// in its middle; the counts and the cost on hover. Nearly full, it breathes: time to
-/// compact, said before the limit says it.
-pub fn context(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
+/// compact, said before the limit says it. The ring and its number run to a new share
+/// rather than jump; another chat's ring starts where that chat stands.
+pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Stateful<Div> {
     let size = super::composer::SIDE_MARK;
     let muted = cx.theme().muted_foreground;
     let (used, limit) = ws
@@ -57,6 +58,14 @@ pub fn context(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
     } else {
         (used as f32 / limit as f32).min(1.)
     };
+    let key = ws.shown.clone().unwrap_or_default();
+    let share = crate::ui::motion::toward(
+        SharedString::from(format!("context-share-{key}")),
+        share,
+        crate::ui::motion::FOLLOW,
+        window,
+        cx,
+    );
     let mut tip = format!(
         "Context: {} of {} tokens",
         widgets::short(used),
@@ -77,6 +86,7 @@ pub fn context(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
             let breath = (phase * TAU).sin() * 0.5 + 0.5;
             ring.opacity(0.5 + breath * 0.5)
         })
+        .breathing()
         .into_any_element()
     } else {
         ring.into_any_element()
@@ -116,9 +126,16 @@ pub fn plan_used(limits: &RateLimits) -> Option<f32> {
 /// The plan's limits as one small ring, when the provider reported a window of the plan;
 /// under the pointer it opens a card with every window. No ring otherwise: a limit per
 /// minute is a row of the card, not a meter to watch.
-pub fn limits(ws: &Workspace, size: f32, cx: &App) -> Option<AnyElement> {
+pub fn limits(ws: &Workspace, size: f32, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let limits = ws.status.limits.clone()?;
     let used = plan_used(&limits)?;
+    let shown = crate::ui::motion::toward(
+        "plan-limits-share",
+        used,
+        crate::ui::motion::FOLLOW,
+        window,
+        cx,
+    );
     let usage_page = ws.status.chatgpt_model;
     let said = SharedString::from(format!("Plan usage limits: {:.0}% used", used * 100.));
     Some(
@@ -136,7 +153,12 @@ pub fn limits(ws: &Workspace, size: f32, cx: &App) -> Option<AnyElement> {
                     .items_center()
                     .justify_center()
                     .rounded_md()
-                    .child(render(size, used, fullness(used, cx), track(cx))),
+                    .child(render(
+                        size,
+                        shown,
+                        crate::ui::usage::fill((used * 100.).round() as u8, cx),
+                        track(cx),
+                    )),
             )
             .content(move |_, _, cx| limits_card(&limits, usage_page, cx))
             // The card pads its own rows, as the checks' card does.
@@ -189,11 +211,7 @@ fn plan_row(window: &PlanWindow, cx: &App) -> Div {
     let theme = cx.theme();
     let muted = theme.muted_foreground;
     let percent = window.used_percent.min(100);
-    let fill = match percent {
-        90.. => theme.danger,
-        75.. => theme.warning,
-        _ => theme.primary,
-    };
+    let fill = crate::ui::usage::fill(percent, cx);
     div()
         .flex()
         .flex_col()
@@ -210,7 +228,7 @@ fn plan_row(window: &PlanWindow, cx: &App) -> Div {
                     div()
                         .meta()
                         .text_color(muted)
-                        .child(format!("Resets in {}", duration_words_secs(seconds)))
+                        .child(format!("Resets in {}", reset_words(seconds)))
                 }))
                 .child(
                     div()
@@ -224,10 +242,15 @@ fn plan_row(window: &PlanWindow, cx: &App) -> Div {
             div().h(px(3.)).w_full().rounded_full().bg(track(cx)).child(
                 div()
                     .h_full()
-                    .w(relative(f32::from(percent) / 100.))
+                    .w(relative(window.fraction()))
                     .rounded_full()
                     .bg(fill),
             ),
+        )
+        .children(
+            window
+                .amount_text()
+                .map(|amount| div().meta().text_color(muted).child(amount)),
         )
 }
 
@@ -312,6 +335,7 @@ mod tests {
                     minutes: Some(minutes),
                     used_percent,
                     resets_in: None,
+                    ..PlanWindow::default()
                 })
                 .collect(),
         }

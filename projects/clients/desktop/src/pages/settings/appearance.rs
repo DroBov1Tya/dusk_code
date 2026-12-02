@@ -154,6 +154,19 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                             })),
                     ),
                     cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::ReduceMotion,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-reduce-motion")
+                            .checked(prefs.reduce_motion)
+                            .on_click(cx.listener(|_, on: &bool, _, cx| {
+                                let on = *on;
+                                theme::change(cx, move |prefs| prefs.reduce_motion = on);
+                            })),
+                    ),
+                    cx,
                 )),
         )
         .child(

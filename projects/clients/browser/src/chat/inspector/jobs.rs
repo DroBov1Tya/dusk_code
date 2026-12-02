@@ -85,7 +85,7 @@ pub fn JobsTab(id: String) -> impl IntoView {
                                         Some(text) if text.trim().is_empty() => view! { <div class="muted">"It printed nothing yet."</div> }.into_any(),
                                         Some(text) => view! {
                                             <div class="muted">"Output"</div>
-                                            <pre class="tool-out">{text.trim_end().to_owned()}</pre>
+                                            <pre class="tool-out"><crate::chat::keys::KeyedText text=text.trim_end().to_owned() /></pre>
                                         }.into_any(),
                                     }}
                                 </div>

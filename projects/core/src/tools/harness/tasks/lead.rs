@@ -1,5 +1,6 @@
 //! The lead's actions on the plan: add the whole plan, edit, show, review, fail, reopen,
-//! and run or stop the team. Each answers one line, except `show`. Everything the lead
+//! run or stop the team, and `deliver`, which puts the team's one question to the user
+//! again and answers nothing. Each answers one line, except `show`. Everything the lead
 //! writes is model text: checked here and in the store, and made plain where echoed.
 
 use std::sync::Arc;
@@ -56,6 +57,7 @@ enum PlanAction {
     Reopen,
     Skip,
     Stop,
+    Deliver,
 }
 
 /// What the lead is answered, and whether the plan changed, so clients are told.
@@ -83,6 +85,7 @@ impl PlanAction {
             Self::Reopen => "reopen",
             Self::Skip => "skip",
             Self::Stop => "stop",
+            Self::Deliver => "deliver",
         }
     }
 
@@ -91,7 +94,7 @@ impl PlanAction {
         match self {
             Self::Add => &["tasks"],
             Self::Run => &["goal", "isolate"],
-            Self::Stop => &[],
+            Self::Stop | Self::Deliver => &[],
             Self::Review => &["id", "ids", "text"],
             Self::Show => &["id"],
             Self::Reopen => &["id", "ids"],
@@ -176,6 +179,10 @@ impl Lead {
                 self.team.stop(thread).await?;
                 Ok(changed(STOPPING.into()))
             }
+            PlanAction::Deliver => Ok(Answer {
+                text: self.team.deliver(thread).await?,
+                changed: false,
+            }),
         }
     }
 
@@ -298,6 +305,12 @@ impl Lead {
         context: &ToolContext,
     ) -> Result<Answer> {
         let goal = goal.trim();
+        ensure!(
+            isolate != Some(false),
+            "isolate false is gone: in a git repository every task that names files works \
+             on a branch of its own; opt one task out with isolated false and `in_place`, \
+             the reason"
+        );
         ensure!(
             !goal.is_empty(),
             "run needs `goal`: one sentence, and how you will know it is done"

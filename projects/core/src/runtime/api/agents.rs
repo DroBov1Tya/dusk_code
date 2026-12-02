@@ -68,6 +68,32 @@ impl Runtime {
         Ok(())
     }
 
+    /// Whether the thread is one an agent was asked in, not a chat.
+    pub async fn is_agent_thread(&self, thread_id: &str) -> Result<bool> {
+        let thread = self
+            .of(thread_id)
+            .await
+            .state
+            .load_thread(thread_id)
+            .await?;
+        Ok(thread.is_some_and(|thread| thread.parent_thread_id.is_some()))
+    }
+
+    /// What the user wrote to an agent's own thread, from its window in a client: stored
+    /// there and read by the agent, which is woken or started for it. `folder` is where
+    /// a stopped agent starts again.
+    pub async fn message_agent(
+        &self,
+        thread_id: &str,
+        text: &str,
+        folder: &std::path::Path,
+    ) -> Result<()> {
+        let launcher = self.of(thread_id).await;
+        launcher.deliver_user(thread_id, text, folder).await?;
+        info!("the user wrote to agent thread {thread_id}");
+        Ok(())
+    }
+
     /// An agent's AGENT.md as it is on disk; reading it again throws edits away.
     pub fn agent(&self, name: &str) -> Result<NodeText> {
         read_node_text(&self.launcher.paths.agents_dir(), AGENT_FILE, name)

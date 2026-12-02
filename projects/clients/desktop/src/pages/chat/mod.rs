@@ -11,6 +11,8 @@ pub mod composer;
 pub mod dictation;
 pub mod dock;
 mod fireflies;
+mod glide;
+pub mod keys;
 pub mod links;
 mod marks;
 mod media;
@@ -35,16 +37,20 @@ use gpui_kit::{
         ActiveTheme, IconName, Sizable,
         button::{Button, ButtonVariants},
     },
+    prelude::FluentBuilder,
     *,
 };
 
 use crate::{ui::Type, workspace::Workspace};
+
+pub use glide::Glide;
 
 pub fn render(
     ws: &mut Workspace,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Stateful<Div> {
+    glide::step(ws, window, cx);
     composer::show_draft(ws, window, cx);
     composer::show_suggestion(ws, window, cx);
     code::show(ws.shown.as_ref(), cx);
@@ -114,10 +120,19 @@ pub fn render(
                 .children(to_bottom(ws, cx))
                 .children(pins::drawer(ws, cx)),
         )
-        .children(dock::plan_strip(ws, window, cx))
-        .children(dock::goal_strip(ws, cx))
-        .child(composer::dock_lane(approval::render(ws, window, cx)))
-        .child(composer::render(ws, window, cx))
+        // An archived chat is read: its plan, goal and requests take no answer, and the
+        // bar that restores it stands where the message box was.
+        .when(!ws.reads_archived(), |page| {
+            page.children(dock::plan_strip(ws, window, cx))
+                .children(dock::goal_strip(ws, cx))
+                // The ended team's one question, asked where the user reads its end.
+                .children(crate::pages::team::delivery_strip(ws, cx).map(composer::dock_lane))
+                .child(composer::dock_lane(approval::render(ws, window, cx)))
+        })
+        .child(match crate::pages::archive::restore_bar(ws, cx) {
+            Some(bar) => bar.into_any_element(),
+            None => composer::render(ws, window, cx).into_any_element(),
+        })
         .child(div().h(px(12.)))
 }
 
@@ -143,11 +158,7 @@ fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     .rounded(gpui_kit::component::button::ButtonRounded::Size(px(999.)))
                     .icon(IconName::ArrowDown)
                     .tooltip("To the newest message")
-                    .on_click(cx.listener(|ws, _, _, cx| {
-                        ws.list.scroll_to_end();
-                        ws.list.set_follow_mode(FollowMode::Tail);
-                        cx.notify();
-                    })),
+                    .on_click(cx.listener(|ws, _, _, cx| ws.glide_to_end(cx))),
             ),
     )
 }

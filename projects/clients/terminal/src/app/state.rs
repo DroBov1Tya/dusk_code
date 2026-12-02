@@ -64,6 +64,8 @@ pub struct App {
     pub pulls_mark: Option<ratatui::layout::Rect>,
     /// The tab, by place on the strip, whose close waits for `y` as its chat works.
     pub closing: Option<usize>,
+    /// The chat whose running team an Esc asked to stop; it stops on `y`.
+    pub stopping_team: Option<String>,
     pub focus: Focus,
     pub panel: Option<Panel>,
     pub activity: Activity,
@@ -88,10 +90,24 @@ pub struct App {
     pub pressed: Option<Pressed>,
     /// The folder duskcode runs in, by name, for the status bar.
     pub folder: String,
+    /// The folder the shown chat was started in, when the core named one; the status bar
+    /// and its git line follow it rather than the folder duskcode runs in.
+    pub chat_dir: Option<std::path::PathBuf>,
+    /// Something changed the repository, such as a team's delivery: its line is read again
+    /// at once rather than at the next tick.
+    pub git_stale: bool,
     /// Hidden by F2 when there is room.
     pub sidebar_visible: bool,
     pub sidebar_overlay_open: bool,
+    /// The rail has no columns of its own at this size; F2 lays it over the thread.
     pub compact_layout: bool,
+    /// `--compact`: the layout of a small screen whatever the size, for a terminal an
+    /// editor embeds.
+    pub compact: bool,
+    /// F1 over a panel: every key of it, one a line, until the next key.
+    pub keys_open: bool,
+    /// The help's top line in view.
+    pub help_row: usize,
     pub sidebar_overlay: Option<Rect>,
     pub sidebar_area: Option<Rect>,
     pub agent_area: Option<Rect>,
@@ -162,6 +178,9 @@ pub struct App {
     pub pulls: Vec<dusk_protocol::project::ThreadPull>,
     /// When Ctrl+C last cleared the box; another soon after quits.
     pub quit_armed: Option<Instant>,
+    /// Esc over the empty box while the agents strip shows: the next Tab switches the
+    /// mode rather than opening an agent.
+    pub mode_armed: bool,
     pub command_popup: Option<Rect>,
     /// The open thread's background jobs as last read; the rail shows the running ones.
     pub jobs: Vec<JobInfo>,
@@ -182,6 +201,16 @@ pub struct App {
     /// What the folder of a path being typed holds.
     pub paths: Option<PathPopup>,
     pub subagents: Vec<SubagentView>,
+    /// A step or a turn ended: the thread's file changes are read again.
+    pub changes_stale: bool,
+    /// The turn that just ended, whose changes are summed up once they are read.
+    pub turn_to_sum: Option<String>,
+    /// What is being written to each agent, by its thread; kept while its view is away.
+    pub agent_drafts: HashMap<String, Input>,
+    /// How far each agent's view is scrolled up, kept the same way.
+    pub agent_scrolls: HashMap<String, usize>,
+    /// The agents' strip and the views' line on the last drawn frame.
+    pub view_hits: Vec<super::ViewHit>,
     /// Finished subagents `/agents clear` put away; the team's roster does not bring them
     /// back until they work again.
     pub cleared_agents: std::collections::HashSet<String>,
@@ -198,6 +227,8 @@ pub struct App {
     pub last_turn_duration_ms: Option<i64>,
     /// What the running turn has used so far, as the core counted it.
     pub turn_spend: Option<dusk_protocol::thread::TurnSpend>,
+    /// What the last turn that ended used, for the sidebar's "last turn" line.
+    pub last_turn_spend: Option<dusk_protocol::thread::TurnSpend>,
     /// What the core last said about itself: model, settings, MCP, updates.
     pub status: Status,
     pub turn_running: bool,
@@ -252,6 +283,7 @@ impl App {
             tab_hits: Vec::new(),
             pulls_mark: None,
             closing: None,
+            stopping_team: None,
             focus: Focus::Input,
             panel: None,
             activity: Activity::Idle,
@@ -273,9 +305,14 @@ impl App {
                         .map(|name| name.to_string_lossy().into_owned())
                 })
                 .unwrap_or_default(),
+            chat_dir: None,
+            git_stale: false,
             sidebar_visible: true,
             sidebar_overlay_open: false,
             compact_layout: false,
+            compact: false,
+            keys_open: false,
+            help_row: 0,
             sidebar_overlay: None,
             sidebar_area: None,
             agent_area: None,
@@ -324,6 +361,7 @@ impl App {
             branch: None,
             pulls: Vec::new(),
             quit_armed: None,
+            mode_armed: false,
             command_popup: None,
             jobs: Vec::new(),
             jobs_stale: false,
@@ -335,12 +373,18 @@ impl App {
             previews: Vec::new(),
             pictures: Default::default(),
             subagents: Vec::new(),
+            changes_stale: false,
+            turn_to_sum: None,
+            agent_drafts: HashMap::new(),
+            agent_scrolls: HashMap::new(),
+            view_hits: Vec::new(),
             cleared_agents: Default::default(),
             tasks: Vec::new(),
             mcp: Vec::new(),
             turn_started_at: None,
             last_turn_duration_ms: None,
             turn_spend: None,
+            last_turn_spend: None,
             status,
             turn_running: false,
             compacting: false,
@@ -365,6 +409,8 @@ impl App {
         }
         self.temporary = false;
         self.access_next = None;
+        self.chat_dir = None;
+        self.git_stale = true;
         self.pins.clear();
         (self.sent_ids, self.sent) = history
             .iter()
@@ -416,12 +462,18 @@ impl App {
         self.agent_max_scroll = 0;
         self.mcp_max_scroll = 0;
         self.subagents.clear();
+        self.changes_stale = true;
+        self.turn_to_sum = None;
+        self.agent_drafts.clear();
+        self.agent_scrolls.clear();
+        self.view_hits.clear();
         self.cleared_agents.clear();
         self.tasks.clear();
         self.goal = None;
         self.turn_started_at = None;
         self.last_turn_duration_ms = None;
         self.turn_spend = None;
+        self.last_turn_spend = None;
         self.output_samples.clear();
         self.turn_running = false;
         self.compacting = false;
@@ -461,6 +513,25 @@ impl App {
             .filter(|rate| *rate >= 0.5)
             .map(|rate| format!(" \u{00B7} {rate:.0} tok/s"))
             .unwrap_or_default()
+    }
+
+    /// What the turn the sidebar times used: the running one, else the last that ended.
+    pub fn shown_turn_spend(&self) -> Option<dusk_protocol::thread::TurnSpend> {
+        match self.turn_started_at {
+            Some(_) => self.turn_spend,
+            None => self.last_turn_spend,
+        }
+    }
+
+    /// The shown chat's folder by name, else the one duskcode runs in.
+    pub fn shown_folder(&self) -> String {
+        self.chat_dir
+            .as_deref()
+            .and_then(std::path::Path::file_name)
+            .map_or_else(
+                || self.folder.clone(),
+                |name| name.to_string_lossy().into_owned(),
+            )
     }
 
     pub fn elapsed_ms(&self) -> Option<i64> {

@@ -13,6 +13,7 @@
 //! - `projects`, `git`, `browse`, `contents`: projects, git on the diff, the files panel
 //!   and a store listing's files.
 
+mod archive;
 mod browse;
 mod browser;
 mod chats;
@@ -190,6 +191,10 @@ pub async fn apply(
         Action::OpenInTab(_) => {}
         Action::Preview(thread_id) => preview(client, app, thread_id).await,
         Action::OpenAgent(thread_id) => thread::open_agent(client, app, thread_id).await,
+        Action::WriteAgent { thread_id, text } => {
+            thread::write_agent(client, app, thread_id, text).await
+        }
+        Action::UnqueueAgent(thread_id) => thread::unqueue_agent(client, app, thread_id).await,
         Action::Copy(text) => copy(app, text),
         Action::Settings(ask) => settings_pages::apply(client, app, open, ask).await,
         Action::Chats(action) => chats::apply(client, app, open, action).await,

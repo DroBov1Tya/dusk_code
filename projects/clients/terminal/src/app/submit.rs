@@ -26,6 +26,32 @@ impl App {
                 self.panel = Some(Panel::Unsent { selected: 0 });
                 return Action::None;
             }
+            "/help" | "/keys" => {
+                self.open_help();
+                return Action::None;
+            }
+            "/sidebar" => {
+                self.toggle_rail();
+                return Action::None;
+            }
+            "/agent" => {
+                return match self.subagents.last() {
+                    Some(card) => Action::OpenAgent(card.thread_id.clone()),
+                    None => {
+                        self.flash = Some("no subagent works in this chat".into());
+                        Action::None
+                    }
+                };
+            }
+            "/background" => {
+                return match self.transcript.running_command() {
+                    Some(call_id) => Action::Background(call_id),
+                    None => {
+                        self.flash = Some("no command runs in the foreground".into());
+                        Action::None
+                    }
+                };
+            }
             "/plan" => return Action::OpenPlan,
             "/plans" => return Action::OpenPlans,
             "/overview" => return Action::Overview,
@@ -33,6 +59,10 @@ impl App {
             "/schedules" => return Action::Schedule(ScheduleAction::Open),
             "/files" => return Action::Files(super::FilesAction::Open),
             "/projects" => return Action::Project(super::ProjectAction::Open),
+            "/archive" => {
+                let open = super::panels::archive::ArchiveAction::Open;
+                return Action::Chats(super::ChatAction::Archive(open));
+            }
             "/link" => {
                 return match &self.thread_id {
                     Some(id) => Action::Copy(dusk_protocol::thread::thread_link(id)),
@@ -76,6 +106,16 @@ impl App {
                 None => {
                     self.flash =
                         Some("Use /tab, /tab 2, /tab next, /tab prev or /tab close".into());
+                    Action::None
+                }
+            };
+        }
+        if let Some(number) = trimmed.strip_prefix("/reply ") {
+            let digit = number.trim().chars().next().unwrap_or(' ');
+            return match self.reply_key(digit).filter(|_| number.trim().len() == 1) {
+                Some(action) => action,
+                None => {
+                    self.flash = Some("Use /reply 1, with the number of an offered reply".into());
                     Action::None
                 }
             };
@@ -280,10 +320,10 @@ mod tests {
         let mut app = test_app();
         app.input.set("/tier".into());
         assert!(matches!(app.submit(false), Action::Tier(None)));
-        app.input.set("/tier Strong big/fable".into());
+        app.input.set("/tier Strong big/deep".into());
         assert!(matches!(
             app.submit(false),
-            Action::Tier(Some((ModelTier::Strong, Some(model)))) if model == "big/fable"
+            Action::Tier(Some((ModelTier::Strong, Some(model)))) if model == "big/deep"
         ));
         app.input.set("/tier weak unset".into());
         assert!(matches!(

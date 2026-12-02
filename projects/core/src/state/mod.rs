@@ -3,9 +3,10 @@
 //! turns to its token usage and task board; `agents` holds the agent identities and what
 //! each agent's thread keeps of its own; `project` holds named folders, their variables
 //! and schedules; `usage` holds the durable counts of skills and
-//! MCP tools the model used.
+//! MCP tools the model used; `archive` the chats and projects put away.
 
 mod agents;
+mod archive;
 pub mod artifacts;
 mod db;
 mod project;
@@ -14,6 +15,7 @@ mod thread;
 mod usage;
 
 pub use agents::{AgentPhase, Identity};
+pub use archive::refused_as_archived;
 pub use db::State;
 pub use project::graph;
 pub use project::{Episode, Recall};
@@ -41,7 +43,7 @@ pub use thread::{QUEUE_TRIES, QueueStep, SentBack, queued};
 // (R1); until they land only its tests use these.
 #[allow(unused_imports)]
 pub use thread::{
-    TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
+    StoppedBy, TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
     member_summary,
 };
 pub use usage::{ItemUsage, KIND_MCP_TOOL, KIND_SKILL};

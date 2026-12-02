@@ -7,7 +7,6 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Paragraph},
 };
 
 use dusk_protocol::{
@@ -20,10 +19,11 @@ use crate::app::{
     sheet::{Page, Sheet, Welcome},
     skill_line,
 };
+use crate::ui::layout::{self, Keep, Place, Shape};
 use crate::ui::windows::{
     theme::{
-        ACCENT, DOT, DUSK, HAIRLINE, NEGATIVE, OFF, ON, POSITIVE, RAISED, TEXT, TEXT_MUTED,
-        TEXT_SOFT, WARNING, bold, dim, fg,
+        ACCENT, DOT, DUSK, NEGATIVE, OFF, ON, POSITIVE, RAISED, TEXT, TEXT_MUTED, TEXT_SOFT,
+        WARNING, bold, dim, fg,
     },
     wrap,
 };
@@ -31,12 +31,12 @@ use crate::ui::windows::{
 /// An entry of the changelog may start with where it applies, as in "GUI: the sky".
 const AREA_CHARS: usize = 28;
 
-pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
+pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
     let Some(Panel::Sheet(sheet)) = &mut app.panel else {
         return;
     };
-    let width = screen.width.saturating_sub(4).min(92);
-    let text_width = width.saturating_sub(4) as usize;
+    let place = Place::new(screen, shape, 92);
+    let text_width = place.text().saturating_sub(2);
     match sheet.as_mut() {
         Sheet::SkillDiff {
             change,
@@ -61,12 +61,12 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             } else {
                 "up/down scroll  any other key closes"
             };
-            *row = framed(frame, screen, width, "skill change", hints, lines, *row).1;
+            *row = framed(frame, place, "skill change", hints, lines, *row).1;
         }
         Sheet::WhatsNew { from, row } => {
             let lines = whats_new(from.as_deref(), text_width);
             let hints = "up/down scroll  any other key closes";
-            *row = framed(frame, screen, width, "what's new", hints, lines, *row).1;
+            *row = framed(frame, place, "what's new", hints, lines, *row).1;
         }
         Sheet::RunPick {
             blocks,
@@ -99,7 +99,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 .find(|(_, index)| index == selected)
                 .map_or(0, |(line, _)| *line);
             let hints = "up/down choose  enter run in the chat's folder  esc cancel";
-            let (inner, skip) = framed(frame, screen, width, "run", hints, lines, keep);
+            let (inner, skip) = framed(frame, place, "run", hints, lines, keep);
             *hits = placed(&rows, inner, skip);
         }
         Sheet::Welcome(welcome) => {
@@ -121,46 +121,24 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             } else {
                 0
             };
-            let (inner, skip) = framed(frame, screen, width, "welcome", hints, lines, skip_to);
+            let (inner, skip) = framed(frame, place, "welcome", hints, lines, skip_to);
             welcome.hits = placed(&rows, inner, skip);
         }
     }
 }
 
-/// A window centred on the screen around `lines`, scrolled so line `keep` shows; the
-/// inside of the window and the first line shown.
+/// The panel around `lines`, scrolled so line `keep` is the first shown where there is
+/// more below; the inside of the panel and the first line shown.
 fn framed(
     frame: &mut Frame,
-    screen: Rect,
-    width: u16,
+    place: Place,
     title: &str,
     hints: &str,
     lines: Vec<Line<'static>>,
     keep: usize,
 ) -> (Rect, usize) {
-    let height = (lines.len() as u16 + 2)
-        .min(screen.height.saturating_sub(4))
-        .max(3);
-    let area = Rect {
-        x: screen.x + (screen.width.saturating_sub(width)) / 2,
-        y: screen.y + (screen.height.saturating_sub(height)) / 3,
-        width,
-        height,
-    };
-    let inner = height.saturating_sub(2) as usize;
-    let skip = keep.min(lines.len().saturating_sub(inner));
-    let block = Block::bordered()
-        .border_type(BorderType::Rounded)
-        .border_style(fg(HAIRLINE))
-        .title(Line::from(Span::styled(format!(" {title} "), bold(DUSK))))
-        .title_bottom(Line::from(Span::styled(format!(" {hints} "), dim())).right_aligned());
-    let inside = block.inner(area);
-    frame.render_widget(Clear, area);
-    frame.render_widget(
-        Paragraph::new(lines).block(block).scroll((skip as u16, 0)),
-        area,
-    );
-    (inside, skip)
+    let placed = place.lines(frame, layout::title(title), hints, lines, Keep::Top(keep));
+    (placed.inner, placed.skip)
 }
 
 /// The screen row of each line that stands for a choice, as drawn.

@@ -89,6 +89,11 @@ impl RunCommand {
             .jobs
             .as_ref()
             .context("background jobs require a running thread")?;
+        if let Some(closed) = crate::runtime::team::closed_checkouts(context).await
+            && let Some(why) = closed.refusal(command, &self.start_dir(&context.scope))
+        {
+            bail!("{why}");
+        }
         let id = owner
             .manager
             .start(
@@ -118,7 +123,20 @@ impl RunCommand {
         context: &ToolContext,
     ) -> Result<crate::tools::ToolResult> {
         let scope = &*context.scope;
+        let closed = crate::runtime::team::closed_checkouts(context).await;
+        if let Some(why) = closed
+            .as_ref()
+            .and_then(|closed| closed.refusal(command, &self.start_dir(scope)))
+        {
+            bail!("{why}");
+        }
         let confinement = confinement(context).await;
+        // Without a confinement nothing stops a write in the user's checkout: it is
+        // looked at before and after, so the write is at least found.
+        let strays = match (&closed, &confinement) {
+            (Some(closed), None) => closed.watch().await,
+            _ => None,
+        };
         let marker = scope.workspace().join(format!(
             "{MARKER}{}-{}",
             std::process::id(),
@@ -195,6 +213,11 @@ impl RunCommand {
         if let Some(watch) = watch {
             watch.record(context, MARKER).await;
         }
+        if let Some(strays) = strays
+            && let Some(note) = strays.record(context).await
+        {
+            result.content.push_str(&format!("\n{note}"));
+        }
         if let Some(note) = self.keep_dir(scope, ended) {
             result.content.push_str(&format!("\n{note}"));
         }
@@ -269,9 +292,8 @@ impl Tool for RunCommand {
              carries over to the next, so `cd` once, not in every command. Stdin is empty. \
              Returns the exit code, stdout and stderr; a long stream keeps its first 8 KiB \
              and last 24 KiB. A non-zero exit code is a failed result. Put temporary and \
-             downloaded files in {}. Change files here too: a quoted heredoc \
-             (cat > file <<'EOF') for a new file; for an edit, a short script that replaces \
-             one exact, unique piece and fails otherwise; then check with git diff. Do more \
+             downloaded files in {}. Change files with edit_file and write_file when you \
+             have them, not with sed or a heredoc; move and delete files here. Do more \
              per call: join commands with `&&` or `;`, and keep output small with `head`, \
              `tail` or `grep`; never dump whole logs or files. Never wait with `sleep`. \
              The project may hold environment variables the user set, such as API tokens: \
@@ -409,8 +431,19 @@ pub async fn run_check(
     context: &ToolContext,
     timeout_seconds: u64,
 ) -> Result<crate::tools::ToolResult> {
+    run_check_under(command, context, timeout_seconds, None).await
+}
+
+/// `run_check` under `guard` when the thread's own mode confines nothing: a team's gate,
+/// which runs for the lead's thread and is kept where the task's member is kept.
+pub async fn run_check_under(
+    command: &str,
+    context: &ToolContext,
+    timeout_seconds: u64,
+    guard: Option<Confinement>,
+) -> Result<crate::tools::ToolResult> {
     platform::login_path::load().await;
-    let confinement = confinement(context).await;
+    let confinement = confinement(context).await.or(guard);
     let scope = &*context.scope;
     let ran = run(
         command,
@@ -439,18 +472,22 @@ async fn project_env(context: &ToolContext) -> Result<Vec<(String, String)>> {
     state.project_env_for_dir(dir).await
 }
 
-/// How the command is confined in sandbox mode, by the scope it runs in.
+/// How the command is confined, by the scope it runs in: in sandbox mode to the folders
+/// the thread works in; in any other mode a team's member in a worktree of its own is
+/// kept from writing in the user's checkout and the other tasks' worktrees, where the
+/// system can do that.
 pub async fn confinement(context: &ToolContext) -> Option<Confinement> {
     let scope = &*context.scope;
-    (context.approvals_policy().await == ApprovalPolicy::Sandbox).then(|| {
-        let mut confinement =
-            Confinement::around(scope.cwd(), scope.workspace(), scope.protected());
-        // In a worktree a commit writes objects and refs in the repository's shared data.
-        confinement
-            .writable
-            .extend(scope.git_writable().iter().cloned());
-        confinement
-    })
+    if context.approvals_policy().await != ApprovalPolicy::Sandbox {
+        let closed = crate::runtime::team::closed_checkouts(context).await?;
+        return closed.guard(scope);
+    }
+    let mut confinement = Confinement::around(scope.cwd(), scope.workspace(), scope.protected());
+    // In a worktree a commit writes objects and refs in the repository's shared data.
+    confinement
+        .writable
+        .extend(scope.git_writable().iter().cloned());
+    Some(confinement)
 }
 
 /// The command ready to start, with the user's shell PATH when it was read.
@@ -508,9 +545,8 @@ mod tests {
              carries over to the next, so `cd` once, not in every command. Stdin is empty. \
              Returns the exit code, stdout and stderr; a long stream keeps its first 8 KiB \
              and last 24 KiB. A non-zero exit code is a failed result. Put temporary and \
-             downloaded files in {}. Change files here too: a quoted heredoc \
-             (cat > file <<'EOF') for a new file; for an edit, a short script that replaces \
-             one exact, unique piece and fails otherwise; then check with git diff. Do more \
+             downloaded files in {}. Change files with edit_file and write_file when you \
+             have them, not with sed or a heredoc; move and delete files here. Do more \
              per call: join commands with `&&` or `;`, and keep output small with `head`, \
              `tail` or `grep`; never dump whole logs or files. Never wait with `sleep`. \
              The project may hold environment variables the user set, such as API tokens: \

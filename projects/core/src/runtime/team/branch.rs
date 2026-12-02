@@ -21,10 +21,20 @@ use crate::{
     tools::git::{folder, free_name, listed},
 };
 
-/// Whether `task` works on a branch of its own: the lead's word for it, else the team's.
-/// Reviews and the critic read and change nothing, so they never do.
-pub(super) fn isolated(task: &PlanTask, run: &TeamRun) -> bool {
-    task.duty == TaskDuty::Work && task.isolated.unwrap_or(run.worktrees)
+/// Whether `task` works on a branch of its own. The lead's word for it decides; left
+/// out, a task that names files does in a git repository (`git`), since two members
+/// that write in the user's checkout write over each other and past the user's one
+/// approval, and a task that names none (a scout) does when the team's `isolate` says
+/// so. Reviews and the critic read and change nothing, so they never do.
+pub(super) fn isolated(task: &PlanTask, run: &TeamRun, git: bool) -> bool {
+    let default = run.worktrees || (git && !task.files.entries().is_empty());
+    task.duty == TaskDuty::Work && task.isolated.unwrap_or(default)
+}
+
+/// Whether `task` writes in the user's checkout: work that names files and has no
+/// branch of its own.
+pub(super) fn writes_in_place(task: &PlanTask) -> bool {
+    task.duty == TaskDuty::Work && task.isolated != Some(true) && !task.files.entries().is_empty()
 }
 
 /// The worktree of `task`, ready for `member`: the one it has, moved to `member` when
@@ -173,8 +183,13 @@ pub(super) async fn resolve(launcher: &Launcher, task: &PlanTask, uid: &str) -> 
         }
         false => format!(
             "\nMerging {base} into your branch left conflicts in {}. Resolve every conflict \
-             marker there, keeping what both sides meant; the core commits it when you hand \
-             in.",
+             marker there so that the file holds what both tasks changed: the other \
+             side's lines are another task's finished work, and keeping only yours undoes \
+             it. Where both cannot stand, as when one line must have one value, do not \
+             choose: leave that conflict, answer Status: blocked and say under Open which \
+             task's change would be lost, so the lead decides. Otherwise run your checks \
+             and hand in; the core commits the merge. In Result say how each conflict \
+             was resolved, and name any line of the other task that is not in the result.",
             listed(&conflicts)
         ),
     })
@@ -193,6 +208,27 @@ pub(super) async fn finish(launcher: &Launcher, lead: &str, task: &PlanTask) {
     };
     if let Err(error) = remove(launcher, lead, task, &record).await {
         warn!("task {}: the worktree {dir} stays: {error:#}", task.task_id);
+    }
+}
+
+/// A task done with nothing on its branch: the branch goes, once git itself says the
+/// team branch has every commit of it (`branch --delete` in the team branch's worktree,
+/// never forced). Whatever cannot go is a warning.
+pub(super) async fn drop_empty(launcher: &Launcher, lead: &str, task: &PlanTask) {
+    let Some(branch) = &task.branch else { return };
+    let gone = async {
+        let trunk = integration::ensure(launcher, lead).await?;
+        let (ahead, _) = git::apart(&trunk.dir, &trunk.name, branch).await?;
+        anyhow::ensure!(ahead == 0, "it has {ahead} commits {} lacks", trunk.name);
+        git::remove_merged(&trunk.dir, branch).await
+    };
+    match gone.await {
+        Ok(true) => {}
+        Ok(false) => warn!("task {}: the empty branch {branch} stays", task.task_id),
+        Err(error) => warn!(
+            "task {}: the branch {branch} stays: {error:#}",
+            task.task_id
+        ),
     }
 }
 
@@ -248,8 +284,15 @@ async fn clean_up(launcher: &Launcher, lead: &str, task: &PlanTask, dir: &str) -
         return Ok(false);
     }
     remove(launcher, lead, task, &record).await?;
-    // A branch with no commit of its own is gone with it; one with commits stays.
-    let _ = git::remove_merged(Path::new(&record.worktree_of), &record.branch).await;
+    // A branch with no commit of its own is gone with it; one with commits stays. Asked
+    // where the team branch is checked out, which an empty task branch is merged into
+    // even when the user's branch is not there yet.
+    let merged_into = match integration::current(launcher, lead).await {
+        Ok(Some(row)) => row.dir.map(PathBuf::from).filter(|dir| dir.is_dir()),
+        _ => None,
+    }
+    .unwrap_or_else(|| PathBuf::from(&record.worktree_of));
+    let _ = git::remove_merged(&merged_into, &record.branch).await;
     Ok(true)
 }
 

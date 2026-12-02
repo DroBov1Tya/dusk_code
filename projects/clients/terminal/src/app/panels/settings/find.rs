@@ -14,6 +14,7 @@ use dusk_protocol::config::{ApprovalPolicy, SearchHit, SettingRow, search};
 /// code size and interface font (a terminal's text is the terminal's own).
 pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
     use super::chat::{AUTO_COMPACT_ROW, COMPACT_AT_ROW, ECONOMY_START, MODE_ROW};
+    use super::page_keys::HIDE_KEYS_ROW;
     use super::view::{
         ARBITER_MODEL_ROW, ARBITER_PROMPT_ROW, BY_NAME_ROW, CONTEXT_ROW, EFFORT_ROW, MODEL_ROW,
         TIER_ROW,
@@ -42,6 +43,7 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         R::ArbiterPrompt => (C::Access, ARBITER_PROMPT_ROW),
         R::ServeChats => (C::WebAccess, 0),
         R::OtherDevices => (C::WebAccess, 1),
+        R::HideKeys => (C::Secrets, HIDE_KEYS_ROW),
         R::AgentsAtOnce => (C::Limits, 0),
         R::ModelTimeout => (C::Limits, 1),
         R::Attempts => (C::Limits, 2),
@@ -64,7 +66,13 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         R::Traces => (C::Advanced, 1),
         R::KeepReasoning => (C::Advanced, 2),
         R::RecordChanges => (C::Advanced, 3),
-        R::Sky | R::Mist | R::Fireflies | R::InterfaceSize | R::CodeSize | R::InterfaceFont => {
+        R::Sky
+        | R::Mist
+        | R::Fireflies
+        | R::ReduceMotion
+        | R::InterfaceSize
+        | R::CodeSize
+        | R::InterfaceFont => {
             return None;
         }
     })
@@ -201,7 +209,18 @@ mod tests {
             .into_iter()
             .filter(|row| place(*row).is_none())
             .count();
-        assert_eq!(unplaced, 6);
+        assert_eq!(unplaced, 7);
+    }
+
+    /// `/settings access` opens the approvals, not the web access page whose name only
+    /// holds the word; a prefix of a page's name opens it too.
+    #[test]
+    fn a_page_name_wins_over_a_word_in_another() {
+        let mut view = crate::app::panels::settings::tests::view();
+        view.find("access");
+        assert_eq!(view.category, Some(SettingCategory::Access));
+        view.find("notif");
+        assert_eq!(view.category, Some(SettingCategory::Notifications));
     }
 
     /// The chat page's rows are found by search and open on their line.

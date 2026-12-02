@@ -8,13 +8,14 @@
 //! - Surfaces step up in lightness: panel, page, surface, raised. Structure is told by
 //!   those steps and by space; a hairline appears only where two areas of one surface meet.
 //! - One accent (selection, focus, the primary action) and one signal (work going on).
-//! - Motion answers a person's action or what arrived, eased out in 120-250 ms and played
-//!   once (see `motion`): a menu opens in 160 ms, a page fades in over 150 ms.
+//! - Motion answers a person's action or what arrived, eased and played once; `motion`
+//!   holds the whole language: what enters, what leaves, what follows, what never moves.
 
 pub mod avatar;
 pub mod clipboard;
 pub mod controls;
 pub mod elevation;
+pub mod hover;
 pub mod icons;
 pub mod layout;
 pub mod looping;
@@ -23,6 +24,7 @@ pub mod phone;
 pub mod press;
 pub mod sticky;
 pub mod theme;
+pub mod usage;
 pub mod widgets;
 
 use std::time::Duration;
@@ -34,10 +36,7 @@ use gpui_kit::{
 
 use self::looping::Loop;
 
-/// How long a menu takes to appear.
-pub const OPEN: Duration = Duration::from_millis(160);
-/// How long a fold takes to open.
-pub const UNFOLD: Duration = Duration::from_millis(180);
+pub use motion::{OPEN, UNFOLD};
 
 /// The scale every size is taken from: multiples of the 4 px grid, so edges line up
 /// across columns.

@@ -42,6 +42,7 @@ impl Render for Workspace {
         crate::plugins::settle(self, window, cx);
         welcome::settle(self, window, cx);
         super::seen::settle(self, window, cx);
+        crate::pages::chat::keys::follow(self.status.hide_keys, cx);
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let (frame, theme_border) = (rail::color(cx), theme.border);
@@ -56,6 +57,7 @@ impl Render for Workspace {
             Center::Schedules => schedules::render(self, window, cx).into_any_element(),
             Center::Overview => inspector::overview::page(self, cx).into_any_element(),
             Center::Team => crate::pages::team::render(self, cx).into_any_element(),
+            Center::Archive => crate::pages::archive::render(self, cx).into_any_element(),
         };
         let terminal = crate::columns::terminal::render(self, window, cx);
         let right_dock = crate::plugins::right_dock(self, window, cx);
@@ -167,13 +169,14 @@ impl Render for Workspace {
                             .children(right_dock),
                     ),
             )
-            .children(crate::columns::flyout::render(self, cx))
+            .children(crate::columns::flyout::render(self, window, cx))
             .children(modal)
             .children(chat_menu)
             .children(artifact_menu)
             .children(audio_menu)
             .children(plugins_menu)
-            .children(super::toast::render(self, cx))
+            .children(super::toast::render(self, window, cx))
+            .children(crate::pages::archive::undo(self, cx))
             .children(crate::columns::fog::render(self, window, cx))
             // While the terminal's or the bottom dock's edge is held, the whole window
             // follows the pointer.

@@ -32,6 +32,10 @@ pub enum ProjectAction {
         id: String,
         name: String,
     },
+    /// Puts the project away with its chats; its folder is not touched.
+    Archive(String),
+    /// Brings an archived project back with the chats it hid.
+    Unarchive(String),
     /// Ask the core what deleting the project takes, for the question.
     AskRemove(String),
     Remove(String),
@@ -46,12 +50,16 @@ pub struct ProjectRow {
 #[derive(Default)]
 pub struct ProjectsView {
     pub projects: Vec<ProjectRow>,
+    /// The archived projects, listed after the others; `selected` runs on into them.
+    pub archived: Vec<dusk_protocol::project::ArchivedProject>,
     pub selected: usize,
     /// The project this session's new chats start in.
     pub here: Option<String>,
     pub form: Option<ProjectForm>,
     /// The project whose deletion waits for `y`, and what it takes.
     pub removing: Option<(String, ProjectRemoval)>,
+    /// The project `x` asked to archive while something runs in it; a second `x` does.
+    pub archiving: Option<String>,
     /// What the last step did, or why it failed.
     pub note: Option<Result<String, String>>,
     /// Screen rows of the last frame and the item each shows, for clicks.
@@ -61,6 +69,16 @@ pub struct ProjectsView {
 impl ProjectsView {
     pub fn chosen(&self) -> Option<&Project> {
         self.projects.get(self.selected).map(|row| &row.project)
+    }
+
+    /// The chosen row when it is an archived project.
+    pub fn chosen_archived(&self) -> Option<&Project> {
+        let at = self.selected.checked_sub(self.projects.len())?;
+        self.archived.get(at).map(|archived| &archived.project)
+    }
+
+    pub fn rows(&self) -> usize {
+        self.projects.len() + self.archived.len()
     }
 }
 

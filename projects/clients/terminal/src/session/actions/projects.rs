@@ -75,6 +75,52 @@ pub async fn apply(
                 let names = projects.remove_env(&id, &name).await?;
                 form_vars(app, names, format!("{name} removed"));
             }
+            ProjectAction::Archive(id) => {
+                // The chat on screen stops with its project; a new one takes its place.
+                let dir = find(client, &id).await?.dir.to_string_lossy().into_owned();
+                let shown = match &app.thread_id {
+                    Some(thread_id) => (client.threads().list().await?.iter())
+                        .any(|t| t.id == *thread_id && t.project.as_deref() == Some(dir.as_str())),
+                    None => false,
+                };
+                let effect = projects.archive_effect(&id).await?;
+                // Something runs in it: said first, and a second `x` is the yes.
+                if !effect.is_empty()
+                    && let Some(view) = projects_view(app)
+                    && view.archiving.as_deref() != Some(id.as_str())
+                {
+                    view.archiving = Some(id);
+                    view.note = Some(Ok(format!(
+                        "This stops {}; x again archives the project",
+                        effect.words()
+                    )));
+                    return Ok(());
+                }
+                projects.archive(&id, true).await?;
+                if shown {
+                    crate::session::thread::close(client, open.take()).await;
+                    let panel = app.panel.take();
+                    app.open(None, None, &[]);
+                    app.panel = panel;
+                }
+                if let Some(view) = projects_view(app) {
+                    view.note = Some(Ok(match effect.is_empty() {
+                        true => "Archived with its chats; u restores it".into(),
+                        false => format!(
+                            "Archived with its chats; stopped {}. u restores it",
+                            effect.words()
+                        ),
+                    }));
+                }
+                reload(client, app).await?;
+            }
+            ProjectAction::Unarchive(id) => {
+                projects.archive(&id, false).await?;
+                if let Some(view) = projects_view(app) {
+                    view.note = Some(Ok("Restored with its chats".into()));
+                }
+                reload(client, app).await?;
+            }
             ProjectAction::AskRemove(id) => {
                 let removal = projects.removal(&id).await?;
                 if let Some(view) = projects_view(app) {
@@ -124,6 +170,7 @@ fn form_vars(app: &mut App, names: Vec<String>, note: String) {
 /// Reads the projects and counts each one's chats into the open panel.
 async fn reload(client: &Client, app: &mut App) -> Result<()> {
     let projects = client.projects().list().await?;
+    let archived = client.projects().archived().await?.projects;
     let threads = client.threads().list().await?;
     let mut chats: HashMap<String, usize> = HashMap::new();
     for thread in threads.iter().filter(|t| t.parent_thread_id.is_none()) {
@@ -146,8 +193,11 @@ async fn reload(client: &Client, app: &mut App) -> Result<()> {
         })
         .collect();
     if let Some(view) = projects_view(app) {
-        view.selected = view.selected.min(rows.len().saturating_sub(1));
+        view.selected = view
+            .selected
+            .min((rows.len() + archived.len()).saturating_sub(1));
         view.projects = rows;
+        view.archived = archived;
         view.here = here;
         view.removing = None;
     }

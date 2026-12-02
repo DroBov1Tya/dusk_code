@@ -1,6 +1,6 @@
 //! A chat read from its stored messages.
 
-use super::{ChatLog, Item};
+use super::{CLOSED_PREFIXES, CLOSED_TURN, ChatLog, Item};
 use crate::thread::{JobResult, Message, MessageRole, ToolState};
 
 impl<L> ChatLog<L> {
@@ -8,9 +8,12 @@ impl<L> ChatLog<L> {
     /// human message ends what came before it and opens a turn after it, as `TurnStarted`
     /// does once the core took the message in; an answer without calls ends the turn. The
     /// stored answer to the agent's `ask_user` question goes on with the turn that asked.
+    /// A turn the app's closing cut off, which nothing went on with, says so at its end.
     pub fn from_history(history: &[Message]) -> Self {
         let mut chat = Self::default();
         let mut question = None;
+        // When the newest call was cut off by the app's closing: no answer came since.
+        let mut closed_at = None;
         for message in history {
             let mut opens = false;
             if message.role == MessageRole::User && message.from_thread_id.is_none() {
@@ -23,6 +26,9 @@ impl<L> ChatLog<L> {
                         .starts_with(&format!("QUESTION: {prompt}\nANSWER: "))
                 });
                 if !is_answer {
+                    if let Some(at) = closed_at.take() {
+                        chat.push(Item::Notice(CLOSED_TURN.into()), at);
+                    }
                     // A turn the history left without an answer ends here.
                     chat.boundary(message.created_at);
                     opens = true;
@@ -30,6 +36,18 @@ impl<L> ChatLog<L> {
                 question = None;
             }
             chat.add_message(message, message.created_at);
+            match message.role {
+                MessageRole::Tool
+                    if CLOSED_PREFIXES
+                        .iter()
+                        .any(|prefix| message.content.starts_with(prefix)) =>
+                {
+                    closed_at = Some(message.created_at);
+                }
+                // The turn went on after the restart: it was not left cut off.
+                MessageRole::Assistant => closed_at = None,
+                _ => {}
+            }
             if opens {
                 chat.boundary(message.created_at);
             }
@@ -48,6 +66,9 @@ impl<L> ChatLog<L> {
                         .and_then(serde_json::Value::as_str);
                 }
             }
+        }
+        if let Some(at) = closed_at {
+            chat.push(Item::Notice(CLOSED_TURN.into()), at);
         }
         chat
     }

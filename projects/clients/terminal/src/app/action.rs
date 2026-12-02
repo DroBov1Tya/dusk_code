@@ -194,6 +194,13 @@ pub enum Action {
     Copy(String),
     /// Open the window of the subagent working in this thread.
     OpenAgent(String),
+    /// What the user wrote to a subagent in its view, for its own thread.
+    WriteAgent {
+        thread_id: String,
+        text: String,
+    },
+    /// Up over the empty box of an agent's view: its newest unread message comes back.
+    UnqueueAgent(String),
     /// Load the thread the threads panel points at, for its preview.
     Preview(String),
     /// What a later page of the settings asks of the core.
@@ -222,6 +229,20 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/tab",
             "a new tab; /tab 2 shows tab 2, /tab next, /tab prev, /tab close",
+        ),
+        ("/help", "every key and command; F1 and /keys too"),
+        (
+            "/sidebar",
+            "show or hide the statistics sidebar, as F2 does",
+        ),
+        ("/agent", "open the newest subagent's window, as F3 does"),
+        (
+            "/background",
+            "send the running command to the background, as Ctrl+B does",
+        ),
+        (
+            "/reply",
+            "answer with an offered reply by its number: /reply 2, as Alt+2 does",
         ),
         ("/plan", "read and edit this chat's pinned plan"),
         ("/plans", "this chat's plans; delete old ones"),
@@ -261,6 +282,10 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/projects",
             "the projects: switch, add with variables, delete",
+        ),
+        (
+            "/archive",
+            "the archived chats and projects: restore or delete for good",
         ),
         (
             "/link",

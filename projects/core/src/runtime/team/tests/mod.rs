@@ -3,8 +3,10 @@
 //! waits for the 30 s tick: a pass is run at the time the test names.
 
 mod branches;
+mod contain;
 mod ends;
 mod gates;
+mod guards;
 mod limits;
 mod recovery;
 mod resumes;

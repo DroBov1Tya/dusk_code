@@ -77,10 +77,16 @@ impl SettingsWindow<'_> {
     /// The rows of the list: the search's hits while it is open, else the category's,
     /// a changed one with a dot before its name.
     pub(super) fn rows(&self, width: usize) -> Vec<Row> {
-        if self.view.search.is_some() {
-            return self
-                .view
-                .hits()
+        if let Some(input) = &self.view.search {
+            let hits = self.view.hits();
+            if hits.is_empty() && !input.text.trim().is_empty() {
+                return vec![Row {
+                    lines: vec![Line::from(Span::styled("  Nothing found", dim()))],
+                    switch: None,
+                    lead: 0,
+                }];
+            }
+            return hits
                 .into_iter()
                 .map(|hit| {
                     let place = match hit {

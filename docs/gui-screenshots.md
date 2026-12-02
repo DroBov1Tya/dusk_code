@@ -17,12 +17,13 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 |---|---|
 | `wait=MS` | lets the core answer and the window draw |
 | `project=N`, `thread=N` | chooses the Nth project or chat of the lists |
-| `center=chat\|review\|settings\|customize\|artifacts\|overview\|team` | switches the middle column (`connectors` still names Customize) (it does not load that page's data; use the click paths for that) |
+| `center=chat\|review\|settings\|customize\|artifacts\|overview\|team\|archive` | switches the middle column (`connectors` still names Customize) (it does not load that page's data; use the click paths for that) |
 | `review` | opens the review page |
 | `settings=models\|voice\|chat\|approvals\|web\|secrets\|limits\|memory\|me\|vcs\|sources\|appearance\|notifications\|keyboard\|updates\|usage\|advanced\|plugins` | opens that settings page and loads what it shows (`llm` still names Models) |
 | `find=TEXT`, `hit=N` | types TEXT into the settings search, opens its Nth hit (a row is lit and scrolled to) |
 | `file=PATH[:LINE]` | opens a file in the viewer |
 | `fake=welcome`, `welcome=page:N`, `welcome=form`, `welcome=address:URL`, `welcome=connected:NAME` | the first run's welcome, its Nth page (1 Hello, 2 Model, 3 Access, 4 Tools, 5 Ready), the Model page, an address typed in it (`key=enter` connects), the Model page as after a connection to NAME |
+| `fake=keys`, `fake=keys-show` | a chat whose messages hold made-up API keys, drawn hidden with their eyes; `fake=keys-show` reveals one, and must come after a first `shot` (the first draw of a newly opened chat hides every key) |
 | `fake=providers` | two saved providers, to look at a row's switch and buttons |
 | `fake=models` | two providers with models, one long, each with a model hidden, and one model in use: `picker=more` opens More models as a click does (the provider in use unfolded, its search focused): a digit picks while the search is empty, other `key=` steps type into it; `settings=llm` shows each provider's switches |
 | `fake=tiers` | two providers with models and the subagent tiers in each state (chosen, the chat's model, a provider no longer connected), for `settings=llm` after its models loaded |
@@ -30,17 +31,20 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `fake=chat-pulls` | the first chat of the chosen project made three pull requests, merged, open and closed, and a fourth whose state no forge told yet: the row's icon and count (`hover=` on it shows their card) |
 | `fake=branch` | the shown chat works on `agent/fix-login` in a worktree: the Changes module says so under the project's branch |
 | `fake=unread` | three loose chats at the top of the sidebar: one unread, one read, one unread whose agent works again |
+| `fake=archive` | an archive of two projects (one with paused schedules) and five chats under three projects and none, one selected, and the Undo note of one just archived; `center=archive` shows it |
 | `fake=jobs`, `fake=jobs-open` | four background jobs of the shown chat in the Jobs module, one in each state, by name; `-open` unfolds the failed one with its command and output (after `right=all`, since reading the column again replaces the fake) |
 | `fake=forge-signin`, `fake=forge-unserved` | the quiet line in Changes when the forge asks to sign in (its hint as a command to copy), or when no plugin serves the host |
 | `fake=plan-limits` | the ChatGPT plan's 5-hour and weekly windows in the limits ring |
+| `fake=usage-windows` | a NanoGPT subscription's daily and weekly windows and an OpenRouter key's weekly limit beside their balances (`settings=models`), and NanoGPT's in the limits ring |
 | `fake=store` | fills the Workshop with made-up listings of every tier and kind, packs and a failed source instead of the store's, drawn with the Workshop's real covers and screenshots (`dev/media/`, built in only with the feature) |
 | `fake=suggest` | after `fake=store`: a chat whose agent put a card of three of its listings in it, one installed |
 | `fake=proposal` | a chat whose agent proposed three sessions with `propose_session`: one waiting (its long brief folded; a click on it unfolds), one started, one dismissed |
 | `workshop`, `workshop=connectors\|skills\|agents`, `workshop=installed:SHELF`, `workshop=install:NAME\|remove:NAME\|busy:NAME\|failed:NAME\|coming:NAME\|pack:NAME\|open:NAME`, `workshop=offline:`, `workshop=gallery:N\|hero:N\|next:N\|scroll:PX`, `workshop=tier:TIER\|all:TIER`, `workshop=filters:`, `workshop=report` | shows the Workshop of Plugins, or of another shelf of Customize, or a shelf's Installed list; opens its confirmation for a listing, shows a capsule at work or failed, its cover still coming, the store not read again (covers not here drawn offline), a pack's page, a listing's window and its Nth picture, the Nth featured pick, the Official shelf from its Nth capsule, the page scrolled down, a tier filtered or its shelf whole, the filter menu, or what "Update all" did |
 | `fake=diagrams`, `fake=diagram-KIND` | a chat with a diagram of each kind the `draw_diagram` tool draws (flow, architecture, sequence, state, timeline, tree), or of one kind; works without a provider |
-| `fake=chat`, `fake=chat-open` | a long chat with folded turns, steps of each state, markdown with code and a table, a picture, a notice, an error, tasks and pins; `-open` unfolds the first turn and a step |
+| `fake=approval-diff` | after `fake=chat`: a request to write a file outside the project, with the proposed diff in its card |
+| `fake=chat`, `fake=chat-open` | a long chat with folded turns, two edits with their diffs under them, steps of each state, markdown with code and a table, a picture, a notice, an error, tasks and pins; `-open` unfolds the first turn and a step |
 | `fake=todo-short` | after `fake=chat`: its board cut to three open tasks, so the Todo unfolds in place instead of opening as a screen |
-| `fake=activity-thinking\|stalled\|writing\|planning\|steps\|agents\|waiting\|compacting` | after `fake=chat`: a running turn in each kind of work the working row tells apart (`fake=retry` and `fake=unreachable` show the held one) |
+| `fake=activity-thinking\|stalled\|writing\|editing\|planning\|steps\|agents\|waiting\|compacting` | after `fake=chat`: a running turn in each kind of work the working row tells apart (`fake=retry` and `fake=unreachable` show the held one) |
 | `fake=goal-active\|goal-paused\|goal-stalled\|goal-achieved\|goal-failed` | a chat working toward a standing goal, built from the core's goal events: its indicator over the composer (`open=goal` opens its card) and the evaluator's verdict rows (a click unfolds a reason); running, paused on a spent limit, stalled after three turns without a tool, met or found impossible |
 | `fake=team`, `fake=team-ended` | after `fake=chat`: the chat leads a team on a plan of eight tasks, one in each status, with two fresh reviews (one approved, one asking for a fix), a skipped task and the critic to come (the core's `Team`, `TaskChanged` and member events), running or ended; the Overview and the plan strip get the answers their requests would give; then `modal=team-stop|team-at-once|task-card` opens the yes Stop team asks for, the members-at-once stepper or the card of task #4 |
 | `fake=subagents`, `fake=subagents-ended` | after `fake=chat`: the chat asks three subagents in one step, one done, one at work and one failed, or all ended; the chat shows their run's card |
@@ -66,7 +70,8 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 
 Use a throwaway `HOME` with a copy of `config.yml` (mode 0600, folder 0700) and a project row
 inserted into `state.db`, so no real chat is shown; `duskcode run "..." ` in the project folder
-makes a chat to look at.
+makes a chat to look at. A throwaway HOME is not the standard install, so it does not use the
+keychain: put the provider keys the run needs in its copy of `config.yml`, where they stay.
 
 The window draws no frames of its own, so an animation or a picture decoded after the first
 draw shows only on a second `shot`: take one, `wait`, and take the one to keep.

@@ -179,6 +179,18 @@ impl Server {
                 text,
                 now,
             } => {
+                // Before the pastes are kept: nothing is stored for an archived chat.
+                runtime.ensure_not_archived(&thread_id).await?;
+                // An agent's thread is not opened by a client: its chat runs it. What the
+                // user writes to it goes to its mail and is read at its next step; `now`
+                // does not stop its turn, which its chat waits for.
+                if !self.threads.contains_key(&thread_id)
+                    && runtime.is_agent_thread(&thread_id).await?
+                {
+                    let folder = std::env::current_dir().context("no current folder")?;
+                    runtime.message_agent(&thread_id, &text, &folder).await?;
+                    return Ok(Response::Done);
+                }
                 let open = self.open_thread(&thread_id)?;
                 let text = runtime
                     .keep_pastes(&thread_id, &text, self.host_files())
@@ -227,8 +239,17 @@ impl Server {
                     .await?;
                 Response::Done
             }
+            ThreadRequest::Archive { thread_id } => self.archive_thread(thread_id).await?,
+            ThreadRequest::Unarchive { thread_id } => self.unarchive_thread(thread_id).await?,
+            ThreadRequest::ArchiveEffect { thread_id } => {
+                Response::ArchiveEffect(runtime.thread_archive_effect(&thread_id).await?)
+            }
             ThreadRequest::Delete { thread_id } => {
+                let archived = runtime.thread_archived(&thread_id).await?;
                 self.erase(&thread_id).await?;
+                if archived {
+                    self.archive_changed_thread(thread_id);
+                }
                 Response::Done
             }
             ThreadRequest::Approve {
@@ -288,6 +309,7 @@ impl Server {
                 thread_id,
                 proposal_id,
             } => {
+                runtime.ensure_not_archived(&thread_id).await?;
                 let started = runtime.start_proposal(self.source(), &thread_id, &proposal_id);
                 let (handle, proposal, _answering) = started.await?;
                 let new_id = handle.thread_id.clone();
@@ -525,6 +547,16 @@ impl Server {
 
     /// Stops the thread's turn and waits for its task to end, so it can be opened again.
     pub(super) async fn close(&mut self, thread_id: &str) {
+        self.end_thread(thread_id, false).await;
+    }
+
+    /// The core stops: the thread's turn is left for the next start, which goes on with
+    /// it or asks the user, as after a stopped process. Quitting is not the user's stop.
+    pub(super) async fn close_for_exit(&mut self, thread_id: &str) {
+        self.end_thread(thread_id, true).await;
+    }
+
+    async fn end_thread(&mut self, thread_id: &str, app_closes: bool) {
         let Some(OpenThread {
             input, mut forward, ..
         }) = self.threads.remove(thread_id)
@@ -534,8 +566,11 @@ impl Server {
         if forward.is_finished() {
             return;
         }
-        // Cancelling a thread that already ended has nothing to stop.
-        let _ = input.cancel().await;
+        // Stopping a thread that already ended has nothing to stop.
+        let _ = match app_closes {
+            true => input.close(),
+            false => input.cancel().await,
+        };
         drop(input);
         // A task that does not finish is cut, so it cannot go on beside a new one.
         if tokio::time::timeout(CLOSE_TIMEOUT, &mut forward)

@@ -62,6 +62,41 @@ impl Projects<'_> {
             .await
     }
 
+    /// Puts the project with its chats in the archive, or (`false`) brings it back.
+    pub async fn archive(&self, id: &str, archived: bool) -> Result<()> {
+        let id = id.to_owned();
+        let request = match archived {
+            true => ProjectRequest::Archive { id },
+            false => ProjectRequest::Unarchive { id },
+        };
+        self.0.done(Request::Project(request)).await
+    }
+
+    /// What archiving the project would stop in its chats.
+    pub async fn archive_effect(&self, id: &str) -> Result<dusk_protocol::project::ArchiveEffect> {
+        let id = id.to_owned();
+        match self
+            .0
+            .call(Request::Project(ProjectRequest::ArchiveEffect { id }))
+            .await?
+        {
+            Response::ArchiveEffect(effect) => Ok(effect),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// What is in the archive: projects and chats put away.
+    pub async fn archived(&self) -> Result<dusk_protocol::project::Archive> {
+        match self
+            .0
+            .call(Request::Project(ProjectRequest::Archived))
+            .await?
+        {
+            Response::Archive(archive) => Ok(archive),
+            other => Err(unexpected(other)),
+        }
+    }
+
     /// The names of the project's environment variables.
     pub async fn env(&self, id: &str) -> Result<Vec<String>> {
         let id = id.to_owned();

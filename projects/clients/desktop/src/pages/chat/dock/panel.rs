@@ -90,7 +90,7 @@ pub fn tab(
         } else {
             "composer-tab-out"
         },
-        Animation::new(TAB_SLIDE).with_easing(ease_in_out),
+        crate::ui::motion::once(TAB_SLIDE, crate::ui::motion::ease_in_out),
         move |slide, delta| {
             let sunk = match (shown, seen) {
                 (true, _) => 1. - delta,
@@ -121,6 +121,7 @@ pub fn tab(
 pub fn panel(
     ws: &Workspace,
     border: Hsla,
+    window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Option<AnimationElement<Div>> {
     if !ws.dock.panel_open {
@@ -141,7 +142,7 @@ pub fn panel(
         .bg(surface(cx))
         .child(folder(ws, cx))
         .child(div().flex_1())
-        .children(ring::limits(ws, RING, cx));
+        .children(ring::limits(ws, RING, window, cx));
     Some(widgets::unfold("composer-panel-open", band))
 }
 
