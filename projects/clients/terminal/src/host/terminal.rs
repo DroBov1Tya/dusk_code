@@ -1,10 +1,12 @@
 //! Taking the terminal over and giving it back. Mouse reporting is on for scrolling and folding;
 //! most terminals still select text with Shift held. Where the terminal speaks the kitty
 //! keyboard protocol, keys come with all their modifiers, so Shift+Enter is not Enter.
+//! A terminal inside an editor answers no query, so none is asked there.
 
 use std::{
     env,
     io::{Write, stdout},
+    sync::OnceLock,
 };
 
 use anyhow::Result;
@@ -29,7 +31,8 @@ pub fn enter() -> Result<DefaultTerminal> {
         EnableBracketedPaste,
         EnableFocusChange
     )?;
-    if supports_keyboard_enhancement().unwrap_or(false) {
+    // Each query waits 2 s for an answer an editor's terminal never gives.
+    if !embedded() && supports_keyboard_enhancement().unwrap_or(false) {
         execute!(
             stdout(),
             PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
@@ -48,6 +51,25 @@ pub fn leave() {
         DisableFocusChange
     );
     ratatui::restore();
+}
+
+/// Whether the terminal is one an editor embeds, by the variables each sets in it.
+pub fn embedded() -> bool {
+    static EMBEDDED: OnceLock<bool> = OnceLock::new();
+    *EMBEDDED.get_or_init(|| embedded_in(|name| env::var(name).ok()))
+}
+
+/// `embedded` over the variables `var` reads: Neovim's `NVIM` (its server address), Vim's
+/// `VIM_TERMINAL` (not `VIM`, which a `:!` shell gets as well), VS Code's and Zed's
+/// `TERM_PROGRAM`, Zed's `ZED_TERM`, JetBrains' `TERMINAL_EMULATOR` and Emacs' `INSIDE_EMACS`.
+fn embedded_in(var: impl Fn(&str) -> Option<String>) -> bool {
+    let set = |name| var(name).is_some_and(|value| !value.is_empty());
+    set("NVIM")
+        || set("VIM_TERMINAL")
+        || set("ZED_TERM")
+        || set("INSIDE_EMACS")
+        || var("TERM_PROGRAM").is_some_and(|value| value == "vscode" || value == "zed")
+        || var("TERMINAL_EMULATOR").is_some_and(|value| value.starts_with("JetBrains"))
 }
 
 /// Names the terminal tab. The text may come from the model, so control characters are
@@ -125,4 +147,44 @@ fn write_status(payload: &[u8]) -> bool {
         .write_all(payload)
         .and_then(|()| output.flush())
         .is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::embedded_in;
+
+    fn with(pairs: &[(&str, &str)]) -> bool {
+        embedded_in(|name| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| (*value).to_owned())
+        })
+    }
+
+    #[test]
+    fn each_editor_is_recognised() {
+        for pairs in [
+            [("NVIM", "/run/user/1000/nvim.123.0")],
+            [("VIM_TERMINAL", "901")],
+            [("TERM_PROGRAM", "vscode")],
+            [("TERM_PROGRAM", "zed")],
+            [("ZED_TERM", "true")],
+            [("TERMINAL_EMULATOR", "JetBrains-JediTerm")],
+            [("INSIDE_EMACS", "29.1,vterm")],
+        ] {
+            assert!(with(&pairs), "{pairs:?}");
+        }
+    }
+
+    #[test]
+    fn a_plain_terminal_is_not_embedded() {
+        assert!(!with(&[]));
+        assert!(!with(&[("TERM_PROGRAM", "iTerm.app")]));
+        assert!(!with(&[("TERM_PROGRAM", "Apple_Terminal")]));
+        // A shell started by `:!` in Vim gets VIM, but no terminal of Vim's.
+        assert!(!with(&[("VIM", "/usr/share/vim")]));
+        // Set but empty, as a shell that cleared it leaves it.
+        assert!(!with(&[("NVIM", "")]));
+    }
 }

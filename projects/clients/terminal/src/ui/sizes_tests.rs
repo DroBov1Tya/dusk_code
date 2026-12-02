@@ -1455,3 +1455,20 @@ fn shots() {
         }
     }
 }
+
+/// Inside an editor the title is written again only when the chat's state changes, not on
+/// every turn of the spinner.
+#[test]
+fn a_still_title_does_not_change_while_the_agent_works() {
+    let mut app = chat();
+    app.activity = Activity::Thinking;
+    let first = super::tab_title(&app, false);
+    let turning = super::tab_title(&app, true);
+    for _ in 0..4 {
+        app.tick();
+    }
+    assert_eq!(super::tab_title(&app, false), first);
+    assert_ne!(super::tab_title(&app, true), turning);
+    app.activity = Activity::Idle;
+    assert_ne!(super::tab_title(&app, false), first);
+}
