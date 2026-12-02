@@ -292,9 +292,8 @@ impl Tool for RunCommand {
              carries over to the next, so `cd` once, not in every command. Stdin is empty. \
              Returns the exit code, stdout and stderr; a long stream keeps its first 8 KiB \
              and last 24 KiB. A non-zero exit code is a failed result. Put temporary and \
-             downloaded files in {}. Change files here too: a quoted heredoc \
-             (cat > file <<'EOF') for a new file; for an edit, a short script that replaces \
-             one exact, unique piece and fails otherwise; then check with git diff. Do more \
+             downloaded files in {}. Change files with edit_file and write_file when you \
+             have them, not with sed or a heredoc; move and delete files here. Do more \
              per call: join commands with `&&` or `;`, and keep output small with `head`, \
              `tail` or `grep`; never dump whole logs or files. Never wait with `sleep`. \
              The project may hold environment variables the user set, such as API tokens: \
@@ -546,9 +545,8 @@ mod tests {
              carries over to the next, so `cd` once, not in every command. Stdin is empty. \
              Returns the exit code, stdout and stderr; a long stream keeps its first 8 KiB \
              and last 24 KiB. A non-zero exit code is a failed result. Put temporary and \
-             downloaded files in {}. Change files here too: a quoted heredoc \
-             (cat > file <<'EOF') for a new file; for an edit, a short script that replaces \
-             one exact, unique piece and fails otherwise; then check with git diff. Do more \
+             downloaded files in {}. Change files with edit_file and write_file when you \
+             have them, not with sed or a heredoc; move and delete files here. Do more \
              per call: join commands with `&&` or `;`, and keep output small with `head`, \
              `tail` or `grep`; never dump whole logs or files. Never wait with `sleep`. \
              The project may hold environment variables the user set, such as API tokens: \

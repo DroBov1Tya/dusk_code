@@ -56,10 +56,12 @@ use crate::{
 /// and check the result. Anything else is denied without being named: a member starts
 /// no agent, changes no plan, writes no memory, reports through the core and not by a
 /// message of its own, and reaches no MCP server and no screen.
-pub(crate) const MEMBER_TOOLS: [&str; 8] = [
+pub(crate) const MEMBER_TOOLS: [&str; 10] = [
     "run_command",
     "jobs",
     "read_file",
+    "edit_file",
+    "write_file",
     "search_files",
     "project_graph",
     "recall",

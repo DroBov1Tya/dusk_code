@@ -14,6 +14,7 @@ mod command;
 mod cost;
 mod error_row;
 mod feedback;
+mod file_diff;
 mod goal;
 mod picture;
 mod row;
@@ -27,6 +28,7 @@ mod working_row;
 pub use activity::{activity_text, agent_report, notice, selectable};
 pub use block::{Pick, pills, render as block};
 pub use feedback::{answered, job};
+pub use file_diff::block as diff_block;
 pub use picture::picture_path;
 pub use row::label;
 pub use sent_picture::SentPicture;
@@ -44,6 +46,7 @@ pub(crate) const RUN: usize = 1 << 40;
 pub(crate) const STEP: usize = 1 << 41;
 pub(crate) const ACTIVITY: usize = 1 << 42;
 pub(crate) const SKILL: usize = 1 << 43;
+pub(crate) const FILE: usize = 1 << 44;
 
 /// One row of the list: a visible item, a turn disclosure, or the working figure.
 #[derive(Clone, Copy, PartialEq, Eq)]

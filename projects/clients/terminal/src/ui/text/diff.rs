@@ -423,6 +423,35 @@ pub fn block(change: &FileChange, width: usize, open: bool) -> Vec<Line<'static>
     lines
 }
 
+/// The change an approval asks a yes for, as the block of a step that made it: the
+/// file's name with its counts, then every hunk, `width` columns wide.
+pub fn proposed(path: &str, diff: &str, width: usize) -> Vec<Line<'static>> {
+    // A diff from nothing is a file that is not there yet.
+    let kind = match diff.starts_with("@@ -0,0 ") {
+        true => EditKind::Created,
+        false => EditKind::Modified,
+    };
+    let change = FileChange {
+        change_id: String::new(),
+        thread_id: String::new(),
+        turn_id: None,
+        turn: None,
+        call_id: None,
+        path: path.to_owned(),
+        kind,
+        size_before: None,
+        size_after: None,
+        hash_after: None,
+        diff: Some(diff.to_owned()),
+        diff_cut: diff
+            .lines()
+            .last()
+            .is_some_and(|line| line.starts_with("[diff cut")),
+        at: 0,
+    };
+    block(&change, width, true)
+}
+
 /// One line for a turn that changed files: how many, the lines in all, then file by
 /// file while they fit, and where to read them.
 pub fn summary(changes: &[&FileChange]) -> Option<String> {

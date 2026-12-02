@@ -5,13 +5,26 @@
 
 use crate::model::ModelEvent;
 use crate::thread::{Retry, RetryRow, ThreadEvent, TurnWait, retry_row};
-use crate::tools::{is_agent_tool, phrase};
+use crate::tools::{is_agent_tool, is_edit_tool, phrase, streamed_path};
 
 /// After this long without a word from the core, a thinking turn counts as stalled.
 pub const STALLED_AFTER_MS: i64 = 30_000;
 
 /// The tool that writes the plan.
 const PLAN_TOOL: &str = "tasks";
+/// How much of a streaming edit call is kept to find its path: the path comes first.
+const DRAFT_BYTES: usize = 2048;
+/// The end of a path the row names; a longer one keeps its file's name.
+const PATH_CHARS: usize = 48;
+
+/// A call of an edit tool the model is still writing: its place among the step's calls,
+/// its arguments so far, and the file they name once that is known.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Draft {
+    index: u32,
+    arguments: String,
+    path: Option<String>,
+}
 
 /// The kinds of work a client tells apart. Each has a look of its own; `Writing` and
 /// `WaitingForUser` are drawn without motion.
@@ -68,6 +81,8 @@ pub struct LiveTurn {
     /// The tools that run, by call and name, oldest first.
     tools: Vec<(String, String)>,
     stream: Stream,
+    /// The file edit the model is writing the call of, until the call starts.
+    draft: Option<Draft>,
     approvals: Vec<u64>,
     questions: u32,
     /// The agents of this burst by thread, and whether each is at work.
@@ -114,6 +129,7 @@ impl LiveTurn {
                 self.waiting = turn.waiting;
                 self.tools.clear();
                 self.stream = Stream::Nothing;
+                self.draft = None;
                 self.questions = 0;
             }
             ThreadEvent::TurnRunning(turn) | ThreadEvent::TurnWaiting(turn) => {
@@ -127,15 +143,31 @@ impl LiveTurn {
                 self.retry = None;
                 self.tools.clear();
                 self.stream = Stream::Nothing;
+                self.draft = None;
             }
             ThreadEvent::Model(ModelEvent::Reasoning(_)) => self.stream = Stream::Reasoning,
             ThreadEvent::Model(ModelEvent::Text(_)) => self.stream = Stream::Text,
-            ThreadEvent::Model(ModelEvent::ToolCall { name, .. }) => {
+            ThreadEvent::Model(ModelEvent::ToolCall { index, name, .. }) => {
                 self.stream = Stream::Call(name == PLAN_TOOL);
+                self.draft = is_edit_tool(name).then(|| Draft {
+                    index: *index,
+                    ..Draft::default()
+                });
+            }
+            ThreadEvent::Model(ModelEvent::ToolArguments { index, fragment }) => {
+                if let Some(draft) = &mut self.draft
+                    && draft.index == *index
+                    && draft.path.is_none()
+                    && draft.arguments.len() < DRAFT_BYTES
+                {
+                    draft.arguments.push_str(fragment);
+                    draft.path = streamed_path(&draft.arguments);
+                }
             }
             ThreadEvent::ToolStarted(call) => {
                 self.tools.push((call.id.clone(), call.name.clone()));
                 self.stream = Stream::Nothing;
+                self.draft = None;
             }
             ThreadEvent::ToolFinished { call_id, .. } => {
                 self.tools.retain(|(id, _)| id != call_id);
@@ -269,6 +301,9 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
         }
         return work(WorkKind::Steps, phrase(name, id));
     }
+    if let (Stream::Call(false), Some(draft)) = (live.stream, &live.draft) {
+        return work(WorkKind::Steps, &writing(draft.path.as_deref()));
+    }
     match live.stream {
         Stream::Text => work(WorkKind::Writing, "Writing"),
         Stream::Call(true) => work(WorkKind::Planning, "Updating the plan"),
@@ -277,6 +312,22 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
             label: "Thinking".to_owned(),
             stalled: now.saturating_sub(live.heard) >= STALLED_AFTER_MS,
         }),
+    }
+}
+
+/// The words for a file edit whose call is still streaming: "Writing src/main.rs".
+/// The path is the model's text: control characters are left out and a long one keeps
+/// its end.
+fn writing(path: Option<&str>) -> String {
+    let Some(path) = path else {
+        return "Writing a file".to_owned();
+    };
+    let plain: Vec<char> = path.chars().filter(|c| !c.is_control()).collect();
+    let skip = plain.len().saturating_sub(PATH_CHARS);
+    let shown: String = plain[skip..].iter().collect();
+    match skip {
+        0 => format!("Writing {shown}"),
+        _ => format!("Writing \u{2026}{shown}"),
     }
 }
 
@@ -468,6 +519,35 @@ mod tests {
     }
 
     #[test]
+    fn a_file_edit_names_its_file_while_its_call_streams() {
+        let call = ThreadEvent::Model(ModelEvent::ToolCall {
+            index: 0,
+            id: "e".into(),
+            name: "edit_file".into(),
+        });
+        let piece = |fragment: &str| {
+            ThreadEvent::Model(ModelEvent::ToolArguments {
+                index: 0,
+                fragment: fragment.into(),
+            })
+        };
+        let mut drafting = live(&[call, piece("{\"path\": \"src/")]);
+        let work = activity(&drafting, 0).unwrap();
+        assert_eq!(
+            (work.kind, work.label.as_str()),
+            (WorkKind::Steps, "Writing a file")
+        );
+        drafting.apply(&piece("main.rs\", \"old\": \"fn"), 0);
+        assert_eq!(activity(&drafting, 0).unwrap().label, "Writing src/main.rs");
+        // The call starts: the step's own phrase takes over.
+        drafting.apply(&started("e", "edit_file"), 0);
+        assert_eq!(
+            activity(&drafting, 0).unwrap().label,
+            phrase("edit_file", "e")
+        );
+    }
+
+    #[test]
     fn agents_are_counted_while_the_thread_only_waits_for_them() {
         let mut live = live(&[
             started("call-a", "ask_agent"),
@@ -541,6 +621,7 @@ mod tests {
             },
             session: None,
             steps: Vec::new(),
+            diff: None,
         };
         let mut live = live(&[started("a", "run_command"), ThreadEvent::Approval(approval)]);
         let work = activity(&live, 0).unwrap();

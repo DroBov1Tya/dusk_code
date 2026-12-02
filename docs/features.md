@@ -23,8 +23,15 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
 
 ## Changes and context
 
-- **Change ledger.** `limits.record_changes` (on): the files each command changes in its
-  project are recorded (sizes, hash, a capped diff when the earlier text was read; never
+- **File edits.** `edit_file` replaces one exact piece of a text file (`path`, `old`,
+  `new`, `replace_all`): `old` must be in the file once, or every occurrence is replaced
+  when the call says so. `write_file` writes a whole file. Both refuse a file the chat
+  did not read with `read_file`, and one that changed since; both keep the file's line
+  endings, byte-order mark and permissions, stay inside the tools' folders as `read_file`
+  does, and record their change in the ledger. Outside those folders the approval shows
+  the diff. `tools: { edit_file: false, write_file: false }` leaves changes to commands.
+- **Change ledger.** `limits.record_changes` (on): the files each command or edit changes in
+  its project are recorded (sizes, hash, a capped diff when the earlier text was read; never
   for `.env*` or `.ssh`). It feeds the chat's list of changed files. The read-only
   `changes` tool asks it by path, time and thread; `tools: { changes: false }` hides it.
 - **Result stubs.** `limits.stub_results` (on): old results of `run_command`,
@@ -198,7 +205,7 @@ board too and no team runs.
   and the team goes on when the chat is back in TEAM mode.
 - **Members.** A member gets a card the core writes: the task, its files, how done is
   told, what was done before it, and the rules. Its tools are an allowlist (`run_command`,
-  `jobs`, `read_file`, `search_files`, `project_graph`, `recall`, `read_history`,
+  `jobs`, `read_file`, `edit_file`, `write_file`, `search_files`, `project_graph`, `recall`, `read_history`,
   `load_skill`); a role's own `tools` and `team: { tools: { <role>: [..] } }` only take
   from it. Its approval mode is the chat's, read again before each step. It answers on
   `team: { models: { <role>: provider/model } }`, else `team.model`, else the chat's

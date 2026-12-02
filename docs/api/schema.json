@@ -580,6 +580,13 @@
     "ApprovalRequest": {
       "description": "A request as the client sees it; `id` is what its answer names.",
       "properties": {
+        "diff": {
+          "description": "For a write of a file: the change as a unified diff without file headers, made\nbefore anything is written. A yes applies exactly this. `None` for every other\nrequest, and for a file whose text is not kept.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "format": "uint64",
           "minimum": 0,
@@ -12400,7 +12407,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "The thread's token counts, when it starts and after each turn and compaction. `limit` is the largest request: the\nconfigured input limit or the model window, whichever is smaller.",
+          "description": "The thread's token counts, when it starts and after each turn and compaction. `limit` is the largest request: the\nconfigured input limit or the model window, whichever is smaller. A subagent's\nalso comes after each model call, and every few seconds while one streams, with\nwhat it streamed so far added to `spent` as an estimate.",
           "properties": {
             "Tokens": {
               "properties": {
