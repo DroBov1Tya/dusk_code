@@ -4,11 +4,13 @@
 //! time (`GraphFile`) and walks from it. Every text here is model or user text: a client
 //! draws it as plain text.
 //!
-//! `ask` reads the argument of `/graph`; `layout` places a file's nodes as a honeycomb
-//! with the files it reaches around it, the same in every client that draws one.
+//! `ask` reads the argument of `/graph`; `shown` groups a file's edges by the files they
+//! reach and builds the file list; `layout` places the file's nodes as a honeycomb with
+//! those files around it, the same in every client that draws one.
 
 mod ask;
 pub mod layout;
+pub mod shown;
 
 use serde::{Deserialize, Serialize};
 

@@ -1,5 +1,5 @@
 use super::*;
-use dusk_protocol::project::{GraphNode, Reach};
+use crate::project::{GraphNode, Reach};
 
 fn link(path: Option<&str>, node: Option<&str>, to: &str) -> GraphLink {
     GraphLink {

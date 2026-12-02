@@ -79,7 +79,7 @@ pub fn honeycomb(cells: &[Cell], satellites: &[Satellite], size: f32, small: f32
     let clusters: Vec<(Vec<Point>, f32)> = satellites
         .iter()
         .map(|satellite| {
-            let slots = spiral(satellite.cells.max(1), small);
+            let slots = centred(spiral(satellite.cells.max(1), small));
             let radius = blob_radius(&slots, small);
             (slots, radius)
         })
@@ -180,6 +180,27 @@ fn spiral(count: usize, size: f32) -> Vec<Point> {
     slots
 }
 
+/// `slots` moved so the middle of their box is the origin: a cluster of two cells
+/// stands evenly about its place, and its circle is no wider than it must be.
+fn centred(mut slots: Vec<Point>) -> Vec<Point> {
+    let (mut low, mut high) = (Point::default(), Point::default());
+    for slot in &slots {
+        low = Point {
+            x: low.x.min(slot.x),
+            y: low.y.min(slot.y),
+        };
+        high = Point {
+            x: high.x.max(slot.x),
+            y: high.y.max(slot.y),
+        };
+    }
+    for slot in &mut slots {
+        slot.x -= (low.x + high.x) / 2.;
+        slot.y -= (low.y + high.y) / 2.;
+    }
+    slots
+}
+
 fn blob_radius(slots: &[Point], size: f32) -> f32 {
     slots.iter().map(|slot| slot.length()).fold(0., f32::max) + size
 }
@@ -199,7 +220,7 @@ fn angles(satellites: &[Satellite]) -> Vec<f32> {
 /// How far from the middle the clusters stand: clear of the focused file, and of each
 /// other along the ring.
 fn ring(radius: f32, size: f32, clusters: &[(Vec<Point>, f32)], angles: &[f32]) -> f32 {
-    let gap = size * 2.2;
+    let gap = size * 1.5;
     let widest = clusters
         .iter()
         .map(|(_, radius)| *radius)
