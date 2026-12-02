@@ -2,7 +2,7 @@
 //! log and the pull requests. A confirm or a retry asks `y` first; any other key keeps
 //! the task as it is.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 
 use crate::app::{
     Action, App, Focus, Panel,
@@ -16,22 +16,22 @@ use crate::app::{
 const PAGE: usize = 10;
 
 impl App {
-    /// The ended team's question over the message box: `y` merges its branch into the
-    /// user's, `n` keeps it. Only while nothing is typed and the box has the keys, so a
-    /// message that starts with either letter is typed after the first one is in.
-    pub fn delivery_key(&self, key: KeyEvent) -> Option<Action> {
-        let bare = key.modifiers.is_empty() || key.modifiers == KeyModifiers::SHIFT;
-        let asked = delivery_asked(self.team.as_ref())
-            && self.input.text.is_empty()
-            && matches!(self.focus, Focus::Input);
-        if !asked || !bare {
+    /// The ended team's question over the message box: `y` or `yes` and Enter merges its
+    /// branch into the user's, `n` or `no` and Enter keeps it. The letters are typed like
+    /// any others and only Enter answers, so a message that starts with either letter is
+    /// never taken for the answer to a merge.
+    pub fn delivery_key(&mut self, key: KeyEvent) -> Option<Action> {
+        let asked = delivery_asked(self.team.as_ref()) && matches!(self.focus, Focus::Input);
+        if !asked || key.code != KeyCode::Enter || !key.modifiers.is_empty() {
             return None;
         }
-        match key.code {
-            KeyCode::Char('y' | 'Y') => Some(Action::Work(WorkAction::Deliver(true))),
-            KeyCode::Char('n' | 'N') => Some(Action::Work(WorkAction::Deliver(false))),
-            _ => None,
-        }
+        let approve = match self.input.text.trim().to_ascii_lowercase().as_str() {
+            "y" | "yes" => true,
+            "n" | "no" => false,
+            _ => return None,
+        };
+        self.input.take();
+        Some(Action::Work(WorkAction::Deliver(approve)))
     }
 
     /// `/team`, `/log` or `/pulls`, and their keys in /overview: opens the panel, and

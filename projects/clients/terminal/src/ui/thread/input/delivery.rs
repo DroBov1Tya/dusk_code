@@ -1,5 +1,5 @@
 //! The ended team's one question, shown over the input, where the user is: merge its
-//! branch into theirs, or keep it. `y` and `n` answer it while the box is empty
+//! branch into theirs, or keep it. `y` or `n` typed in the box and Enter answer it
 //! (`App::delivery_key`); the team's tasks (`/team`, `m`) ask the same.
 
 use super::{InputView, approval::fitting};
@@ -14,10 +14,9 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-/// What the keys do, the longest wording that fits.
-const KEYS: [&str; 2] = ["y merge \u{00B7} n keep", "y/n"];
-/// With text in the box the keys go to it.
-const KEYS_TYPING: [&str; 2] = ["empty the box, then y or n", "empty box: y/n"];
+/// What answers it, the longest wording that fits. The answer is typed and sent with
+/// Enter, so no single key merges.
+const KEYS: [&str; 2] = ["y\u{21B5} merge n\u{21B5} keep", "y/n \u{21B5}"];
 
 /// The question in rows `width` columns wide, each as (what is asked, how much, the
 /// keys): one row where it fits, else the question over its keys. Empty when no team
@@ -33,10 +32,7 @@ fn rows(app: &App, width: u16) -> Vec<[String; 3]> {
         return Vec::new();
     };
     let width = width as usize;
-    let keys = match app.input.text.is_empty() {
-        true => KEYS,
-        false => KEYS_TYPING,
-    };
+    let keys = KEYS;
     let question = format!(" {}?", TeamDelivery::question(branch));
     let summary = format!("  {}", delivery.summary());
     let long = format!("   {}", keys[0]);

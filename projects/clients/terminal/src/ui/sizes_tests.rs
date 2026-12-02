@@ -899,8 +899,8 @@ fn the_teams_merge_question_is_asked_and_answered_in_the_chat() {
         "Merge team branch into main?",
         "5 commits",
         "2 files",
-        "y merge",
-        "n keep",
+        "y\u{21B5} merge",
+        "n\u{21B5} keep",
     ] {
         assert!(wide.contains(said), "80x24 lacks {said:?}:\n{wide}");
     }
@@ -910,7 +910,7 @@ fn the_teams_merge_question_is_asked_and_answered_in_the_chat() {
         "30x10:\n{small}"
     );
     assert!(
-        small.contains("y merge") && small.contains("n keep"),
+        small.contains("y\u{21B5} merge") && small.contains("n\u{21B5} keep"),
         "30x10:\n{small}"
     );
     // The box is still there to write in.
@@ -927,25 +927,38 @@ fn the_teams_merge_question_is_asked_and_answered_in_the_chat() {
     }
 
     use crossterm::event::KeyCode;
+    // A letter alone answers nothing: it is typed, and Enter sends the answer.
+    let mut yes = delivering();
+    assert!(!matches!(
+        yes.handle(press(KeyCode::Char('y'))),
+        Action::Work(_)
+    ));
+    assert_eq!(yes.input.text, "y");
     assert!(matches!(
-        delivering().handle(press(KeyCode::Char('y'))),
+        yes.handle(press(KeyCode::Enter)),
         Action::Work(WorkAction::Deliver(true))
     ));
+    assert!(yes.input.text.is_empty());
+    let mut no = delivering();
+    no.handle(press(KeyCode::Char('n')));
+    no.handle(press(KeyCode::Char('o')));
     assert!(matches!(
-        delivering().handle(press(KeyCode::Char('n'))),
+        no.handle(press(KeyCode::Enter)),
         Action::Work(WorkAction::Deliver(false))
     ));
-    // Any other letter starts a message, and then `y` and `n` are letters of it.
+    // A message that starts with either letter is a message.
     let mut typing = delivering();
-    for letter in ['o', 'n', 'l', 'y'] {
+    for letter in ['y', 'e', 's', 't', 'e', 'r'] {
         assert!(!matches!(
             typing.handle(press(KeyCode::Char(letter))),
             Action::Work(_)
         ));
     }
-    assert_eq!(typing.input.text, "only");
-    let typed = text(&mut typing, 80, 24);
-    assert!(typed.contains("empty the box, then y or n"), "{typed}");
+    assert_eq!(typing.input.text, "yester");
+    assert!(!matches!(
+        typing.handle(press(KeyCode::Enter)),
+        Action::Work(WorkAction::Deliver(_))
+    ));
     // With no question asked the letters are typed as ever.
     let mut plain = chat();
     plain.handle(press(KeyCode::Char('y')));
