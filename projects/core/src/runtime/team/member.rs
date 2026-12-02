@@ -46,8 +46,8 @@ use crate::{
         tiers::{self, Tier},
     },
     state::{
-        Claim, MAX_REWORKS, MEMBER_SOURCE, PlanError, PlanTask, QUEUE_TRIES, QueueStep, State,
-        TeamRun, Thread, TurnStatus, Unclaimable, short_task_id,
+        Claim, MAX_REWORKS, MEMBER_SOURCE, PlanError, PlanStatus, PlanTask, QUEUE_TRIES, QueueStep,
+        State, TeamRun, Thread, TurnStatus, Unclaimable, short_task_id,
     },
     tools::ToolRegistry,
 };
@@ -194,6 +194,27 @@ pub(super) async fn give(
     if let Some(why) = unusable_model(&config, role) {
         return Ok(Given::NoAgent(why));
     }
+    let git = crate::project::git::repository(folder).await.is_some();
+    let isolated = branch::isolated(task, run, git);
+    // One writer in the user's checkout at a time: two tasks there share an index and
+    // a working tree, whatever their files. The second waits for the first to hand in.
+    // A folder outside a repository has no branches to give them: there the claim's
+    // rule holds alone, no two tasks at once on one file.
+    if git && !isolated && !task.files.entries().is_empty() {
+        let plan = state.plan(lead).await?;
+        let busy = plan.iter().any(|other| {
+            other.task_id != task.task_id
+                && matches!(other.status, PlanStatus::Claimed | PlanStatus::Running)
+                && branch::writes_in_place(other)
+        });
+        if busy {
+            debug!(
+                "task {}: another task writes in the checkout; it waits",
+                task.task_id
+            );
+            return Ok(Given::Lost);
+        }
+    }
     // The lead's own model, never one chosen in another chat meanwhile.
     let chat = launcher.chat_model(lead).await?;
     let model = model_name(&config, role, task.tier, chat.choice.as_ref());
@@ -223,7 +244,7 @@ pub(super) async fn give(
             owner: &member,
             at_once: run.at_once,
             model: model.as_deref(),
-            isolated: branch::isolated(task, run),
+            isolated,
             now,
         };
         match state.claim_task(lead, &task.task_id, claim).await {

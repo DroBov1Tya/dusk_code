@@ -34,11 +34,14 @@ pub(super) async fn prepare(launcher: &Launcher, lead: &str) -> Result<()> {
         return Ok(());
     };
     let plan = launcher.state.plan(lead).await?;
+    let team = dispatch::folder(launcher, lead).await?;
+    if git::repository(&team).await.is_none() {
+        return Ok(());
+    }
     let wanted = plan
         .iter()
-        .any(|task| branch::isolated(task, &run) && task.status != PlanStatus::Done);
-    let team = dispatch::folder(launcher, lead).await?;
-    if !wanted || git::repository(&team).await.is_none() {
+        .any(|task| branch::isolated(task, &run, true) && task.status != PlanStatus::Done);
+    if !wanted {
         return Ok(());
     }
     ensure(launcher, lead).await.map(drop)

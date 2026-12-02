@@ -207,8 +207,9 @@ async fn the_plan_form_costs_what_the_design_says() {
     // `tier` and `effort` per task: 263 bytes more than before them; editing any field,
     // several ids at once and retrying in place: 167 more; a branch of its own for a
     // task, and as the team's default: 293 more; the merge queue and the one delivery
-    // at the end: 184 more.
-    assert_eq!(plan, (5, 2081, 964));
+    // at the end: 184 more; isolation as the rule with its opt-out and reason, and the
+    // delivery as the user's alone with `deliver`: 137 more.
+    assert_eq!(plan, (5, 2179, 1003));
     let main = ToolContext {
         config: tool_context_with(&f.context.scope, "limits:\n  plan_graph: true\n").config,
         ..f.context.clone()
@@ -217,7 +218,7 @@ async fn the_plan_form_costs_what_the_design_says() {
     let growth = (plan.0 + plan.1 + plan.2) - (board.0 + board.1 + board.2);
     println!("board {board:?}, plan {plan:?}, growth {growth}");
     assert_eq!(board.0 + board.1 + board.2, 1274);
-    assert_eq!(growth, 1776);
+    assert_eq!(growth, 1913);
 }
 
 fn seven() -> Value {
@@ -941,8 +942,7 @@ async fn a_task_needs_accept_and_files_and_tasks_at_once_share_none() {
         { "key": "b", "text": "two", "accept": "x", "files": ["src/main.rs"] }] });
     assert_eq!(
         refused(shared).await,
-        "task a and task b share src/main.rs; give it to one, put one after the other, or set \
-         isolated on both"
+        "task a and task b share src/main.rs; give it to one, or put one after the other"
     );
     assert!(f.ids().await.is_empty());
     // One after the other may share; a scout needs no files.
@@ -954,4 +954,70 @@ async fn a_task_needs_accept_and_files_and_tasks_at_once_share_none() {
         .await
         .unwrap();
     assert_eq!(f.ids().await.len(), 3);
+}
+
+/// The second live run: the lead made a task to merge the team branch, then put the
+/// merge into the task's gate. Both are refused with where the delivery is; and in a
+/// repository a task leaves its branch only with a reason.
+#[tokio::test]
+async fn the_delivery_and_a_task_in_place_are_not_the_leads_to_take() {
+    let f = fixture("plan_delivery").await;
+    let project = f.context.scope.project_dir().to_owned();
+    let git = |args: &[&str]| {
+        let done = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&project)
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "git {args:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    let refused = |arguments: Value| {
+        let f = &f;
+        async move { format!("{:#}", f.call_as_is(arguments).await.unwrap_err()) }
+    };
+
+    let merge = refused(json!({ "action": "add", "tasks": [{
+        "text": "Merge team/b93c2fb9 into main", "accept": "main has a.txt",
+        "files": ["src/main.rs"] }] }))
+    .await;
+    assert!(
+        merge.starts_with("task 1: it would merge or push"),
+        "{merge}"
+    );
+    assert!(
+        merge.contains("delivery is the user's one approval"),
+        "{merge}"
+    );
+    assert!(merge.contains("call deliver"), "{merge}");
+    let gate = refused(json!({ "action": "add", "tasks": [{
+        "text": "land the files", "accept": "they are there", "files": ["src/main.rs"],
+        "gate": "git -C /repo merge --ff-only work" }] }))
+    .await;
+    assert!(gate.contains("its gate runs `git merge`"), "{gate}");
+    assert!(f.ids().await.is_empty());
+
+    // A task that works: isolated without a word; in place only with a reason.
+    f.call_as_is(json!({ "action": "add", "tasks": [{
+        "text": "change main", "accept": "it builds", "files": ["src/main.rs"] }] }))
+        .await
+        .unwrap();
+    let id = f.ids().await.remove(0);
+    let edited = refused(json!({ "action": "edit", "id": id, "tasks": [{
+        "gate": "git push origin main" }] }))
+    .await;
+    assert!(edited.contains("its gate runs `git push`"), "{edited}");
+    let bare =
+        refused(json!({ "action": "edit", "id": id, "tasks": [{ "isolated": false }] })).await;
+    assert!(
+        bare.starts_with("isolated false needs `in_place`"),
+        "{bare}"
+    );
+    f.call_as_is(json!({ "action": "edit", "id": id, "tasks": [{
+        "isolated": false, "in_place": "it regenerates a file other tools read from the checkout" }] }))
+        .await
+        .unwrap();
+    assert_eq!(f.state.plan(LEAD).await.unwrap()[0].isolated, Some(false));
+    let run = refused(json!({ "action": "run", "goal": "it builds", "isolate": false })).await;
+    assert!(run.starts_with("isolate false is gone"), "{run}");
 }

@@ -4,6 +4,7 @@ pub mod approval;
 mod blocks;
 mod composer;
 mod controls;
+mod delivery;
 mod goal;
 pub mod keys;
 mod markdown;
@@ -96,6 +97,7 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
                 <approval::AskUser chat id=strips_id.clone() />
                 {strips_id.clone().map(|id| view! { <plan::PlanStrip id chat /> })}
                 {strips_id.clone().map(|id| view! { <goal::GoalStrip id chat /> })}
+                {strips_id.clone().map(|id| view! { <delivery::DeliveryStrip id chat /> })}
                 <Composer id=composer_id.clone() chat />
             </Show>
         </div>

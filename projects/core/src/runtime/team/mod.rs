@@ -105,6 +105,8 @@ pub struct Teams {
     /// The teams, by lead, whose merge queue works on its head now: one at a time each.
     /// After a restart it is empty, and a pass starts the head again.
     queues: parking_lot::Mutex<HashSet<String>>,
+    /// Each chat's stalls in a row with no task finished between them (`end::Stalls`).
+    stalls: parking_lot::Mutex<HashMap<String, end::Stalls>>,
 }
 
 /// The team behind a chat's `tasks`: what its `run`, `stop` and `show` reach.
@@ -193,6 +195,7 @@ impl TeamRunner for Runner {
     ) -> BoxFuture<'a, Started> {
         Box::pin(async move {
             self.may_lead(lead).await?;
+            end::may_run(&self.launcher, lead).await?;
             // Before the start, so no member works before the user answered.
             let gates = allow::ask(&self.launcher, lead, progress).await?;
             let now = timestamp_ms()?;
@@ -226,6 +229,10 @@ impl TeamRunner for Runner {
 
     fn team<'a>(&'a self, lead: &'a str) -> BoxFuture<'a, Option<Team>> {
         Box::pin(async move { Ok(self.launcher.state.team(lead, timestamp_ms()?).await?) })
+    }
+
+    fn deliver<'a>(&'a self, lead: &'a str) -> BoxFuture<'a, String> {
+        Box::pin(async move { self.launcher.team_raise_delivery(lead).await })
     }
 
     fn changed<'a>(&'a self, lead: &'a str) -> BoxFuture<'a, ()> {

@@ -1,7 +1,9 @@
 //! The Team page's merge queue strip and the delivery card: the team branch isolated
 //! tasks land on, the queue in order with what the head does, and, once the team is
 //! over, the one question whether to merge the team branch into the user's branch. The
-//! words are the protocol's (`TeamBranch`, `TeamDelivery`); this module lays them out.
+//! question is asked in the chat too, over the message box (`dock_strip`): that is
+//! where the user reads that the team ended. The words are the protocol's
+//! (`TeamBranch`, `TeamDelivery`); this module lays them out.
 
 use dusk_protocol::thread::{DeliveryState, QueueStep, Task, TeamBranch, TeamDelivery, Tone};
 use gpui_kit::{
@@ -185,6 +187,54 @@ pub fn card(
         );
     }
     div().pt_1().pb_3().child(body)
+}
+
+/// The question in the chat's dock while it is asked: what would be merged, and the two
+/// answers. `None` when the shown chat's team asks nothing.
+pub fn dock_strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
+    let branch = ws.shown_chat()?.team.as_ref()?.branch.as_ref()?;
+    let delivery = branch
+        .delivery
+        .as_ref()
+        .filter(|delivery| delivery.state == DeliveryState::PendingApproval)?;
+    let muted = cx.theme().muted_foreground;
+    Some(
+        widgets::card(cx).id("chat-delivery").child(
+            div()
+                .flex()
+                .flex_row()
+                .flex_wrap()
+                .items_center()
+                .gap_x_3()
+                .gap_y_1()
+                .child(
+                    div()
+                        .small()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(format!("{}?", TeamDelivery::question(branch))),
+                )
+                .child(
+                    div()
+                        .mr_auto()
+                        .meta()
+                        .text_color(muted)
+                        .child(delivery.summary()),
+                )
+                .child(
+                    Button::new("chat-delivery-keep")
+                        .outline()
+                        .label("Keep branch")
+                        .on_click(cx.listener(|ws, _, _, cx| ws.deliver_team(false, cx))),
+                )
+                .child(
+                    Button::new("chat-delivery-approve")
+                        .primary()
+                        .label("Merge")
+                        .on_click(cx.listener(|ws, _, _, cx| ws.deliver_team(true, cx))),
+                ),
+        ),
+    )
+    .map(|card| div().pb_2().child(card))
 }
 
 /// `#77aa01bc`: the end of a task's id, as the core names it.

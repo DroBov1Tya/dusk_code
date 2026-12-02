@@ -73,7 +73,7 @@ pub(super) fn isolated(text: &str) -> NewTask {
 
 /// A member writes what its card names, then hands in. Sent back to resolve a merge, it
 /// writes both lines.
-fn writer(asked: &Asked) -> Out {
+pub(super) fn writer(asked: &Asked) -> Out {
     if asked.lead {
         return Out::Say("Noted.".into());
     }

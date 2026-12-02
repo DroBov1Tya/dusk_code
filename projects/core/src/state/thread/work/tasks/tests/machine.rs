@@ -132,7 +132,11 @@ fn legal(from: From, mv: Move, task: &mut PlanTask) -> bool {
             task.note = "outside its files: x".to_owned();
         }
         (From::Review, Move::GateJob) => task.gate_job = Some("job-1".to_owned()),
-        (From::Review, Move::Pass(PassedBy::Lead)) => task.status = Done,
+        // The target names no file and has no branch: it is done with no changes.
+        (From::Review, Move::Pass(PassedBy::Lead)) => {
+            task.status = Done;
+            task.merge = Some(dusk_protocol::thread::TaskMerge::NoChanges);
+        }
         (From::Review, Move::Rework) => {
             task.status = Running;
             task.lease_until = lease;

@@ -269,8 +269,8 @@ macro_rules! select_tasks {
              t.retries, t.retried_at, t.waits_on, t.note, t.gate_job, t.checkpoint, t.model, \
              t.tier, t.effort, t.result, \
              t.duty, t.review_of, t.skipped, t.isolated, t.branch, t.worktree, \
-             CASE WHEN t.no_changes = 1 AND t.merge = 'merged' THEN 'no_changes' \
-             ELSE t.merge END AS merge, \
+             CASE WHEN t.no_changes = 1 AND (t.merge = 'merged' OR t.merge IS NULL) \
+             THEN 'no_changes' ELSE t.merge END AS merge, \
              t.merge_note, t.queued_at, t.queue_step, t.sync_attempts, t.gate_attempts, \
              t.queue_gate, t.created_at, t.updated_at FROM tasks t ",
             $rest

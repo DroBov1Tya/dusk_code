@@ -11,6 +11,6 @@ mod terminal;
 
 pub use file_changes::skipped_folders;
 pub use jobs::Jobs;
-pub use run_command::{RunCommand, run_check, run_for_user};
+pub use run_command::{RunCommand, run_check_under, run_for_user};
 pub use shape::Shaped;
 pub use terminal::Terminal;

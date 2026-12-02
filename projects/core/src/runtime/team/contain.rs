@@ -12,6 +12,10 @@
 //!   changed in it is kept in the change ledger under that checkout's folder, so the
 //!   hand-in holds the task for the lead with the paths (`outside`). Found after the
 //!   fact; the file is never moved or removed by the core.
+//!
+//! The command gate of such a task is the lead's text run by the core in that worktree:
+//! it runs under the same guard and the same reading of its text (`closed_to_gate`), so
+//! a gate cannot do in the user's checkout what the member may not.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -21,6 +25,7 @@ use super::member::is_member;
 use crate::{
     platform::Confinement,
     project::ledger::{self, Snapshot},
+    state::State,
     tools::{ToolContext, ToolScope},
 };
 
@@ -55,6 +60,22 @@ pub(crate) async fn closed(context: &ToolContext) -> Option<Closed> {
     if !is_member(&thread) {
         return None;
     }
+    around(state, scope, thread.parent_thread_id.as_deref()).await
+}
+
+/// What is closed to the command gate of a task of the chat `lead` that runs in `scope`:
+/// what is closed to the task's member. `None` for a task that works in the user's
+/// checkout, where its member writes too.
+pub(super) async fn closed_to_gate(state: &State, scope: &ToolScope, lead: &str) -> Option<Closed> {
+    if scope.project_dir() == scope.cwd() {
+        return None;
+    }
+    around(state, scope, Some(lead)).await
+}
+
+/// The checkouts closed to whoever works in the worktree `scope` acts in, for the team
+/// of `lead`.
+async fn around(state: &State, scope: &ToolScope, lead: Option<&str>) -> Option<Closed> {
     let own = top_of(scope.cwd());
     let main = top_of(&resolved(scope.project_dir()));
     if own == main {
@@ -66,11 +87,11 @@ pub(crate) async fn closed(context: &ToolContext) -> Option<Closed> {
             .map(|worktree| top_of(&resolved(Path::new(&worktree.dir))))
             .collect(),
         Err(error) => {
-            warn!("thread {}: {error:#}", context.thread_id);
+            warn!("cannot read the worktrees of the threads: {error:#}");
             Vec::new()
         }
     };
-    if let Some(lead) = thread.parent_thread_id.as_deref()
+    if let Some(lead) = lead
         && let Ok(Some(run)) = state.team_run(lead).await
         && let Some(dir) = run.branch.and_then(|branch| branch.dir)
     {

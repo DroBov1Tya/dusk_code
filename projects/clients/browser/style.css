@@ -1118,6 +1118,9 @@ button.link.quiet:hover { color: var(--fg); }
 .goal-state.warn { display: inline; color: var(--warn); }
 .goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-clear { flex: none; height: 26px; font-size: 12px; }
+.delivery-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2); font-size: 13px; }
+.delivery-line .grow { flex: 1; min-width: 0; }
+.delivery-line button { flex: none; height: 26px; font-size: 12px; }
 .goal-card { display: flex; flex-direction: column; gap: 6px; padding: var(--s2) var(--s3, 12px); border-top: 1px solid var(--line); font-size: 13px; max-height: 40vh; overflow: auto; }
 .goal-field { display: grid; grid-template-columns: 96px 1fr; gap: var(--s2); }
 .goal-field span:last-child { overflow-wrap: anywhere; white-space: pre-wrap; }

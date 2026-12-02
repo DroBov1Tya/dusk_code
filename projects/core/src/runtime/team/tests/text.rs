@@ -333,3 +333,28 @@ fn a_retry_counts_review_rounds_from_its_own_start() {
     let new = [review(10, "r1"), review(20, "r2"), review(40, "r3")];
     assert_eq!(rounds(&plan(Some(30), &new), &retried.task_id), 1);
 }
+
+/// A commit's subject is a title: short, with no backticks and no absolute path, and
+/// the task whole in the body. The short id in it is what finds the task again.
+#[test]
+fn a_commit_subject_is_a_short_clean_title() {
+    use super::super::queue::{message, named_task, subject};
+    let mut long = task("");
+    long.description = "Create `c.txt` in /private/tmp/claude-501/c83a84e1/scratchpad/repos-2/r1 \
+                        with the single line gamma and commit it with the message c. Then \
+                        report the commit."
+        .into();
+    let title = subject(&long);
+    assert_eq!(
+        title,
+        "Team task #77aa01bc: Create c.txt in r1 with the single line gamma and\u{2026}"
+    );
+    assert!(title.chars().count() <= 72, "{title}");
+    let whole = message(&long);
+    let (first, body) = whole.split_once("\n\n").unwrap();
+    assert_eq!(first, title);
+    assert!(body.contains("/private/tmp/claude-501/c83a84e1/scratchpad/repos-2/r1"));
+    assert!(named_task(&title, std::slice::from_ref(&long)).is_some());
+    // A task that is its own title has no body.
+    assert_eq!(message(&task("")), "Team task #77aa01bc: make it");
+}

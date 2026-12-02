@@ -10,7 +10,9 @@
 //! 2. syncing: the team branch's tip is merged into the task's branch, in its worktree
 //!    (a merge, never a rebase or a reset). A conflict is left there and the task goes back to its
 //!    member with the files and what the tasks on the other side were for; it enters
-//!    the queue again when it hands in. The third conflict holds it for the lead;
+//!    the queue again when it hands in. The third conflict holds it for the lead. A
+//!    task with no command gate whose branch git says merges cleanly skips this step:
+//!    step 4 makes the same merge, and the sync's commit would only repeat it;
 //! 3. gating: when the sync brought commits, or it comes back from its member, its
 //!    command gate runs again in its worktree. A failure goes back to the member with the
 //!    output, the third holds it for the lead;
@@ -20,8 +22,16 @@
 //!
 //! A branch with no commit the team branch lacks is never merged and never counted as
 //! one. A task that owns files goes back to its member, as a failed gate does and
-//! with the same tries, then to the lead; only a task that owns no file is done so
-//! (`TaskMerge::NoChanges`), and its empty branch goes with its worktree.
+//! with the same tries, then to the lead; the note asks for the brief's change or for
+//! the words that none is needed, never for a file made up to have something to land.
+//! A task that owns no file, or whose member said no change is needed and whose lead
+//! accepted that (`NO_CHANGE`), is done so (`TaskMerge::NoChanges`), and its empty
+//! branch goes with its worktree.
+//!
+//! What makes a commit: a member's own commits, or one commit of the core for what it
+//! left uncommitted (step 1); a sync that brought commits into a gated task's branch
+//! (step 2); and the one merge commit a task that lands (step 4), which the delivery
+//! counts and a conflict's note names.
 //!
 //! The queue's order and the head's step are in the store, so a restart, or a team that
 //! runs again, goes on with the head from step 1 (`resume`): every step can run twice.
@@ -46,6 +56,13 @@ use crate::{
 
 /// How the note of a task sent back with nothing on its branch starts.
 pub(super) const EMPTY: &str = "nothing to land";
+
+/// How the note of a task starts that is held for the lead because its member said its
+/// files need no change. The lead's accept ends such a task without a merge.
+pub(super) const NO_CHANGE: &str = "its member says no change is needed";
+
+/// The most characters of a commit's subject line.
+const SUBJECT_CHARS: usize = 72;
 
 /// The tasks on the other side of a conflict a member is told of.
 const MAX_SIDES: usize = 3;
@@ -109,7 +126,11 @@ fn run(
         launcher.team.queues.lock().remove(&lead);
         // A team that ended meanwhile asks again with what it holds now.
         if settled.is_ok() && ended(&launcher, &lead).await {
-            delivery::offer(&launcher, &lead).await;
+            let offer = delivery::offer(&launcher, &lead).await;
+            if let Some(landed) = offer.landed {
+                let uid = format!("team:{lead}:landed:{task_id}");
+                lead_lines::tell(&launcher, &lead, &lead, &uid, &landed, false).await;
+            }
         }
         drop(one);
         match settled {
@@ -199,24 +220,22 @@ pub(super) async fn land(launcher: &Launcher, lead: &str, task_id: &str) -> Resu
         // Its merge commit is on the team branch already: a stop came between the merge
         // and its outcome, and the step runs twice.
         let landed = git::merges_between(dir, &record.branch, &trunk.name, &[]).await?;
-        if landed.contains(&message(&task)) {
+        if landed.contains(&subject(&task)) {
             return Ok(Outcome::Merged(format!("{how}: it was merged before")));
         }
-        return Ok(match task.files.entries().is_empty() {
+        // The lead read its member's "no change needed" and accepted it.
+        let agreed = task.note.starts_with(NO_CHANGE);
+        return Ok(match task.files.entries().is_empty() || agreed {
             true => Outcome::NoChanges(how),
-            // Its folder is in its card; a path here would pass the cleaner.
-            false => Outcome::Empty(format!(
-                "{EMPTY}: nothing was committed or changed on your branch {}, so the \
-                 task has no work to land. Make the changes for {} in your own folder, \
-                 the worktree your card names, and nowhere else; check them with git \
-                 status there, and hand in.",
-                record.branch,
-                listed(task.files.entries())
-            )),
+            false => Outcome::Empty(empty_note(&record.branch, task.files.entries())),
         });
     }
-    // 2. The team branch's tip into the task's branch, in its worktree.
-    if behind > 0 {
+    // 2. The team branch's tip into the task's branch, in its worktree. Without a gate
+    // to run on the result, a branch that merges cleanly goes straight to step 4.
+    let gated = matches!(task.gate, Some(GoalCheck::Command { .. }));
+    let sync = behind > 0
+        && (gated || git::merges_cleanly(dir, &trunk.name, &record.branch).await? != Some(true));
+    if sync {
         // Written before the merge: a stop right after it finds nothing behind, and the
         // gate must still run on what came in.
         gate_due = true;
@@ -281,11 +300,67 @@ async fn step(
     Ok(())
 }
 
-/// `Team task #77aa01bc: add the login form`, one line: the merge commit's message, which
-/// is also how the queue finds the task on the other side of a conflict.
+/// What a member sent back with an empty branch reads. It names both ways on: the
+/// change, when the brief asks for one, or the words that none is needed, which go to
+/// the lead as a question. It never asks for a change by itself: a member told only to
+/// "make the changes" for its files made one up to have something to land. Its folder
+/// is in its card; a path here would pass the cleaner.
+pub(super) fn empty_note(branch: &str, files: &[String]) -> String {
+    format!(
+        "{EMPTY}: nothing was committed on your branch {branch} and nothing is changed in \
+         your folder, though the task names {}. Read your brief again. If it asks for a \
+         change there, make it in your own folder, the worktree your card names, check \
+         it with git status, and hand in. If it asks for no change, create and change \
+         nothing, no placeholder either: answer Status: blocked, and under Open write \
+         \"no change needed\" and why. The lead decides.",
+        listed(files)
+    )
+}
+
+/// `Team task #77aa01bc: add the login form`: the subject of a task's commits, `SUBJECT_CHARS`
+/// at most, which is also how the queue finds the task on the other side of a conflict
+/// and how the delivery counts the tasks that landed. The task's first sentence, made
+/// plain, without backticks, a path as its last name only.
+pub(super) fn subject(task: &PlanTask) -> String {
+    let head = format!("Team task #{}: ", short_task_id(&task.task_id));
+    let words: Vec<String> = plain(&task.description)
+        .split_whitespace()
+        .map(|word| {
+            let word = word.replace('`', "");
+            match word.starts_with('/') && word[1..].contains('/') {
+                true => word
+                    .trim_end_matches(|c: char| !c.is_alphanumeric())
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned(),
+                false => word,
+            }
+        })
+        .filter(|word| !word.is_empty())
+        .collect();
+    let text = words.join(" ");
+    let sentence = text
+        .split_once(". ")
+        .map_or(text.as_str(), |(first, _)| first);
+    let room = SUBJECT_CHARS.saturating_sub(head.chars().count());
+    let mut title: String = sentence.chars().take(room).collect();
+    if title.chars().count() < sentence.chars().count() {
+        title.pop();
+        title = format!("{}\u{2026}", title.trim_end());
+    }
+    format!("{head}{}", title.trim_end_matches('.'))
+}
+
+/// A commit's whole message: the subject, and the task as the lead wrote it when the
+/// subject does not hold all of it.
 pub(super) fn message(task: &PlanTask) -> String {
-    let title: String = plain(&task.description).chars().take(200).collect();
-    format!("Team task #{}: {title}", short_task_id(&task.task_id))
+    let subject = subject(task);
+    let whole: String = plain(&task.description).chars().take(1000).collect();
+    match subject.ends_with(whole.trim_end_matches('.')) {
+        true => subject,
+        false => format!("{subject}\n\n{whole}"),
+    }
 }
 
 /// The task a merge commit's message names, by the short id `message` wrote.

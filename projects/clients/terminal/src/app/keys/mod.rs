@@ -341,6 +341,9 @@ impl App {
         if self.poll.as_ref().is_some_and(|poll| poll.active) {
             return self.poll_key(key);
         }
+        if let Some(action) = self.delivery_key(key) {
+            return action;
+        }
         match self.focus {
             Focus::Input => self.input_key(key),
             Focus::Browse(selected) => self.browse_key(key, selected),

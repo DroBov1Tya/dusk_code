@@ -15,18 +15,30 @@ use tracing::warn;
 use super::{
     clean,
     dispatch::{self, Loss},
-    events, footer, gate, lead_lines, lease, outside, review,
+    events, footer, gate, lead_lines, lease, outside, queue, review,
 };
 use crate::{
     message::plain::plain,
     runtime::{Launcher, ThreadEvent},
     state::{GoalCheck, MAX_RESULT, PlanError, PlanTask, QueueStep, Thread, Turn, TurnStatus},
+    tools::git::listed,
 };
 
 /// The labels of the lines that end a member's answer, as the card asks for them.
 const LABELS: [&str; 5] = ["Status:", "Result:", "Checked:", "Not checked:", "Open:"];
 /// The most characters of a member's words kept as a task's note.
 const MAX_NOTE: usize = 300;
+/// How a member says its task's files need no change, as the queue's note asks it to
+/// and as members write it unasked.
+const NO_CHANGE: [&str; 7] = [
+    "no change needed",
+    "no changes needed",
+    "no change is needed",
+    "no changes are needed",
+    "no change required",
+    "no changes required",
+    "nothing to change",
+];
 
 /// What a member says of its task in its footer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +65,8 @@ pub(super) struct Report {
     pub not_checked: Option<String>,
     /// The footer as written, each line made plain: what the task keeps as its report.
     pub footer: String,
+    /// Its `Result:` or `Open:` line says the task needs no change.
+    pub no_change: bool,
 }
 
 impl Report {
@@ -79,6 +93,8 @@ impl Report {
             .text("Not checked:")
             .filter(|said| !is_nothing(said))
             .map(|said| lead_lines::quoted(&said, MAX_NOTE / 2));
+        let said = format!("{result}\n{}", footer.text("Open:").unwrap_or_default()).to_lowercase();
+        let no_change = NO_CHANGE.iter().any(|words| said.contains(words));
         // Without a footer, the last lines are what the lead reads under the task.
         let lines = match footer.lines.is_empty() {
             false => footer.lines,
@@ -93,6 +109,7 @@ impl Report {
         };
         let kept: Vec<String> = lines.iter().map(|line| plain(line)).collect();
         Self {
+            no_change,
             status,
             blocked,
             result: lead_lines::quoted(&result, MAX_NOTE),
@@ -303,6 +320,22 @@ pub(super) async fn completed(
     if report.blocked.is_some() {
         lead_lines::blocked(launcher, lead, member, &task).await;
         events::task(launcher, lead, &task).await;
+        return Ok(true);
+    }
+    // A task that names files and a member that says they need no change: the lead
+    // decides whether that answers the task, before any gate, review or merge. Its
+    // accept ends the task without one (`queue::NO_CHANGE`).
+    if report.no_change && !task.files.entries().is_empty() {
+        let why = format!(
+            "{}, though the task names {}; accept it to end the task with no change, or \
+             reject it with what to change",
+            queue::NO_CHANGE,
+            listed(task.files.entries())
+        );
+        let why = clean::note(launcher, lead, &why).await;
+        let held = state.hold_for_lead(lead, &task.task_id, &why).await?;
+        lead_lines::review(launcher, lead, &member.id, &held, &report.line(), &why).await;
+        events::task(launcher, lead, &held).await;
         return Ok(true);
     }
     // Back from the merge queue, it enters the queue again: the queue checks the

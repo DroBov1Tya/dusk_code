@@ -1,7 +1,9 @@
 //! The one question at the end of a team with a team branch: take it into the user's
 //! branch, or keep it. Asked when the team ends, done or stopped (`offer`); answered by
 //! the user from a client (`Launcher::team_deliver`). Neither runs while the merge queue
-//! lands a task: the worker asks again once it is done.
+//! lands a task: the worker asks again once it is done. Only the user answers: the
+//! lead's `deliver` raises the question again (`Launcher::team_raise_delivery`), as when
+//! the user writes "merge it" to the chat, and merges nothing.
 //!
 //! A yes merges the team branch into the user's checkout, the one git call there that
 //! changes it: a fast-forward when the user's branch has nothing new, else a merge
@@ -18,7 +20,7 @@ use anyhow::{Context, Result, bail, ensure};
 use dusk_protocol::thread::{DeliveryState, TaskMerge, TeamStatus, plural};
 use tracing::{info, warn};
 
-use super::{dispatch, events, integration, queue};
+use super::{dispatch, events, integration, lead_lines, queue};
 use crate::{
     project::git,
     runtime::Launcher,
@@ -26,32 +28,52 @@ use crate::{
     tools::git::folder,
 };
 
+/// Files named in the line that says what landed.
+const MAX_LANDED: usize = 12;
+
+/// What the end of a team says of its branch.
+#[derive(Default)]
+pub(super) struct Offer {
+    /// What the lead's end line adds: where the work is.
+    pub words: String,
+    /// A line of its own for the lead: the files on the team branch, read from git.
+    pub landed: Option<String>,
+}
+
 /// The team of `lead` ended: asks the user to take its branch, with what it holds now.
-/// A branch that holds nothing goes. Answers what the lead's end line adds: where the
-/// work is.
-pub(super) async fn offer(launcher: &Launcher, lead: &str) -> String {
-    match ask(launcher, lead).await {
-        Ok(words) => words,
+/// A branch that holds nothing goes.
+pub(super) async fn offer(launcher: &Launcher, lead: &str) -> Offer {
+    let row = match integration::current(launcher, lead).await {
+        Ok(Some(row)) => row,
+        Ok(None) => return Offer::default(),
         Err(error) => {
             warn!("team of thread {lead}: cannot offer its branch: {error:#}");
-            String::new()
+            return Offer::default();
+        }
+    };
+    match ask(launcher, lead, row).await {
+        Ok(offer) => offer,
+        Err(error) => {
+            warn!("team of thread {lead}: cannot offer its branch: {error:#}");
+            Offer::default()
         }
     }
 }
 
-async fn ask(launcher: &Launcher, lead: &str) -> Result<String> {
+/// Asks the user about the team branch `row`, which the queue does not work on now.
+async fn ask(launcher: &Launcher, lead: &str, row: TeamBranchRow) -> Result<Offer> {
     let state = &launcher.state;
-    let Some(row) = integration::current(launcher, lead).await? else {
-        return Ok(String::new());
-    };
     // The head the queue lands now may still change the team branch: the worker asks
     // once its outcome is written (`queue::run`).
     if queue::busy(launcher, lead) {
-        return Ok(format!(
-            " The merge queue still lands a task on the team branch {}; the user is asked \
-             once it is done.",
-            row.name
-        ));
+        return Ok(Offer {
+            words: format!(
+                " The merge queue still lands a task on the team branch {}; the user is \
+                 asked once it is done.",
+                row.name
+            ),
+            landed: None,
+        });
     }
     let team = dispatch::folder(launcher, lead).await?;
     let plan = state.plan(lead).await?;
@@ -64,9 +86,17 @@ async fn ask(launcher: &Launcher, lead: &str) -> Result<String> {
             warn!("team of thread {lead}: the empty branch {} stays", row.name);
         }
         state.forget_team_branch(lead).await?;
-        return Ok(unmerged);
+        return Ok(Offer {
+            words: unmerged,
+            landed: Some(
+                "Landed: nothing. No task of this team left a change on the team branch, \
+                 so no file was created or changed by it."
+                    .to_owned(),
+            ),
+        });
     }
-    let files = git::files_between(&team, &row.into, &row.name).await?.len();
+    let changed = git::files_between(&team, &row.into, &row.name).await?;
+    let files = changed.len();
     let mut tasks: Vec<String> = Vec::new();
     for subject in git::merges_between(&team, &row.into, &row.name, &[]).await? {
         if let Some(task) = queue::named_task(&subject, &plan)
@@ -79,15 +109,39 @@ async fn ask(launcher: &Launcher, lead: &str) -> Result<String> {
     let commits = u32::try_from(commits).unwrap_or(u32::MAX);
     let files = u32::try_from(files).unwrap_or(u32::MAX);
     state.offer_delivery(lead, commits, files, &tasks).await?;
-    Ok(format!(
-        " The work is on the team branch {}: {}, {}, {}; the user is asked once to merge it \
-         into {}.{unmerged}",
+    let ids: Vec<String> = tasks
+        .iter()
+        .map(|id| format!("#{}", crate::state::short_task_id(id)))
+        .collect();
+    let named: Vec<String> = changed
+        .iter()
+        .take(MAX_LANDED)
+        .map(|path| lead_lines::quoted(path, 80))
+        .collect();
+    let more = match changed.len().saturating_sub(MAX_LANDED) {
+        0 => String::new(),
+        left => format!(" and {left} more"),
+    };
+    let landed = format!(
+        "Landed on {} ({}), read from git: {}{more}. Not in {} until the user merges. Your \
+         report's Changed names these files, whatever a member's report says.",
         row.name,
-        plural(commits, "commit"),
-        plural(files, "file"),
-        plural(tasks.len(), "task"),
+        ids.join(" "),
+        named.join(", "),
         row.into
-    ))
+    );
+    Ok(Offer {
+        words: format!(
+            " The work is on the team branch {}: {}, {}, {}; the user is asked in the chat \
+             to merge it into {}, and only they answer.{unmerged}",
+            row.name,
+            plural(commits, "commit"),
+            plural(files, "file"),
+            plural(tasks.len(), "task"),
+            row.into
+        ),
+        landed: Some(landed),
+    })
 }
 
 /// ` Task branches not landed: agent/team-1, agent/team-2.`: where the work of tasks
@@ -105,6 +159,61 @@ fn unmerged_branches(plan: &[PlanTask]) -> String {
 }
 
 impl Launcher {
+    /// The lead's `deliver`: the question about the team branch is put to the user
+    /// again, as when they wrote "merge it" to the chat instead of answering it. Nothing
+    /// is merged here; only `team_deliver`, a client's request, answers. A branch the
+    /// user kept before is offered again while git still has it. Answers what the lead
+    /// reads.
+    pub(crate) async fn team_raise_delivery(&self, lead: &str) -> Result<String> {
+        let _one = self.team.pass.lock().await;
+        let run = self
+            .state
+            .team_run(lead)
+            .await?
+            .context("no team has run in this chat: there is nothing to deliver")?;
+        ensure!(
+            run.status != TeamStatus::Running,
+            "the team still runs; the user is asked when it ends"
+        );
+        ensure!(
+            !queue::busy(self, lead),
+            "the merge queue is still landing a task; the user is asked once it is done"
+        );
+        let row = run.branch.context(
+            "this team has no team branch: its tasks were not isolated, so their work is \
+             in the user's folder already and nothing waits to be merged",
+        )?;
+        match row.delivery {
+            Some(DeliveryState::PendingApproval) => {}
+            Some(DeliveryState::Delivered) => {
+                bail!("the team branch was merged already: {}", row.note)
+            }
+            None | Some(DeliveryState::Kept) => {
+                let team = dispatch::folder(self, lead).await?;
+                ensure!(
+                    git::names(&team).await?.contains(&row.name),
+                    "the team branch {} is gone from the repository",
+                    row.name
+                );
+                ask(self, lead, row.clone()).await?;
+                let asked = self
+                    .state
+                    .team_run(lead)
+                    .await?
+                    .and_then(|run| run.branch)
+                    .is_some_and(|row| row.delivery == Some(DeliveryState::PendingApproval));
+                ensure!(asked, "the team branch {} holds nothing to merge", row.name);
+            }
+        }
+        events::team(self, lead, timestamp_ms()?, true).await;
+        Ok(format!(
+            "asked: the user sees \"Merge team branch into {}\" in the chat and answers it \
+             there, yes or no. Only they can; you merge nothing and add no task for it. \
+             Tell them in one line to answer the merge question, and end your turn.",
+            row.into
+        ))
+    }
+
     /// The user's answer to the ended team's question: `approve` merges the team branch
     /// into their branch, else it is kept. What was done is the delivery's note.
     pub async fn team_deliver(&self, lead: &str, approve: bool) -> Result<()> {
