@@ -882,3 +882,41 @@ async fn start_takes_only_a_card_propose_session_made() {
     assert_eq!(settled, ProposalState::Started { thread_id: new });
     assert!(server.thread(start).await.is_err(), "started once");
 }
+
+/// A thread whose runner ended is still on a client's screen: a message sent to it
+/// starts it again instead of being refused with "thread has ended".
+#[tokio::test]
+async fn a_message_to_an_ended_thread_starts_it_again() {
+    let (mut server, _) = rig_with_chats("send_resumes").await;
+    let cwd = temp_dir("send_resumes_cwd");
+    std::fs::create_dir_all(&cwd).unwrap();
+    let resume = ThreadRequest::Resume {
+        thread_id: "a".into(),
+        cwd,
+    };
+    server.thread(resume).await.unwrap();
+    // The runner ends by itself, as it does on an error; the client still has the chat.
+    let input = &server.threads["a"].input;
+    input.close().unwrap();
+    while !input.has_ended() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let send = ThreadRequest::Send {
+        thread_id: "a".into(),
+        text: "still there?".into(),
+        now: false,
+    };
+    assert_eq!(server.thread(send).await.unwrap(), Response::Done);
+    assert!(!server.threads["a"].input.has_ended());
+    // No model is set in this core, so the message is kept for it, not lost.
+    let Response::LocalUnsent(kept) = server
+        .thread(ThreadRequest::LocalUnsent {
+            thread_id: "a".into(),
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("local unsent");
+    };
+    assert_eq!(kept.len(), 1);
+}
