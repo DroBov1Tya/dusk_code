@@ -678,6 +678,13 @@ impl App {
             }
             ThreadEvent::CompactionFinished(_) => card.compactions += 1,
             ThreadEvent::AgentPhase { phase, note } => card.phase = Some((*phase, note.clone())),
+            // A new turn on the thread, such as a member's rework, works again: its timer
+            // times this turn, as the chat's own timer does.
+            ThreadEvent::TurnStarted(_) if !card.is_working() => {
+                card.started_at = now_ms();
+                card.finished_at = None;
+                card.unavailable_at = None;
+            }
             ThreadEvent::TurnFinished(_) | ThreadEvent::Failed(_) if card.finished_at.is_none() => {
                 card.finished_at = Some(now_ms());
             }

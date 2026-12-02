@@ -191,6 +191,11 @@ impl Subagent {
 
     /// Follows an event of its thread; whether what it does changed.
     pub fn follow(&mut self, event: &ThreadEvent, now: i64) -> bool {
+        // A new turn after one that ended, such as a member's rework, is timed from its
+        // start, as the chat's own turn is.
+        if matches!(event, ThreadEvent::TurnStarted(_)) && self.ended_at.is_some() {
+            self.started_at = now;
+        }
         let changed = self.state.follow(&mut self.running, event);
         self.ended_at = match self.working() {
             true => None,
