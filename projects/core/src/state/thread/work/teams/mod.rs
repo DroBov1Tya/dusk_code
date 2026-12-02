@@ -75,7 +75,7 @@ impl State {
                 ceiling: MAX_TEAM_AT_ONCE,
             });
         }
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         if let Some(run) = read_run(&mut transaction, &root).await?
             && run.status == TeamStatus::Running
@@ -121,7 +121,7 @@ impl State {
     /// Writes the goal the lead runs the chat's team toward. `goal` is checked by the
     /// caller; the column refuses one over `MAX_GOAL`.
     pub async fn set_team_goal(&self, thread: &str, goal: &str) -> Result<(), TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         sqlx::query("UPDATE teams SET goal = ? WHERE thread_id = ?")
             .bind(goal)
@@ -135,7 +135,7 @@ impl State {
     /// Whether the chat's team gives each task a branch of its own unless the task says
     /// otherwise (`worktrees`). The lead's last word stays for the chat's next runs.
     pub async fn set_team_worktrees(&self, thread: &str, on: bool) -> Result<(), TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         sqlx::query("UPDATE teams SET worktrees = ? WHERE thread_id = ?")
             .bind(on)
@@ -177,7 +177,7 @@ impl State {
 
     /// The chat's team as stored; `None` when none has run.
     pub async fn team_run(&self, thread: &str) -> Result<Option<TeamRun>, TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         read_run(&mut transaction, &root).await
     }
@@ -185,7 +185,7 @@ impl State {
     /// The chat's team as clients see it: its members at once, what it used by `now` and
     /// its members. `None` when none has run.
     pub async fn team(&self, thread: &str, now: i64) -> Result<Option<Team>, TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let Some(run) = read_run(&mut transaction, &root).await? else {
             return Ok(None);
@@ -229,7 +229,7 @@ impl State {
         why: TeamEnd,
         now: i64,
     ) -> Result<(TeamRun, Vec<PlanTask>), TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let ended = sqlx::query(
             "UPDATE teams SET status = 'ended', ended_why = ?, ended_at = ?

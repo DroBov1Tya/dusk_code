@@ -56,7 +56,7 @@ impl State {
         lease_path: &str,
         call_id: Option<&str>,
     ) -> Result<()> {
-        let mut transaction = self.pool.begin().await.context("begin background job")?;
+        let mut transaction = self.begin().await.context("begin background job")?;
         if let Some(call_id) = call_id {
             let recorded: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM tool_executions e
@@ -125,7 +125,7 @@ impl State {
         status: &str,
         output: &str,
     ) -> Result<()> {
-        let mut transaction = self.pool.begin().await.context("begin job completion")?;
+        let mut transaction = self.begin().await.context("begin job completion")?;
         let owner: Option<(String, String, String)> = sqlx::query_as(
             "UPDATE background_jobs SET status = ?, output = ?, finished_at = ?
              WHERE job_id = ? AND owner_runtime_id = ? AND status = 'running'

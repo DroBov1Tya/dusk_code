@@ -5,5 +5,8 @@ mod legacy;
 // Named after its primary item, `State`, as the style guide asks.
 #[allow(clippy::module_inception)]
 mod state;
+#[cfg(test)]
+mod tests;
 
-pub use state::{State, timestamp_ms};
+pub(crate) use state::begin;
+pub use state::{State, is_busy, timestamp_ms};

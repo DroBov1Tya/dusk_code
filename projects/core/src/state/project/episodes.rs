@@ -110,7 +110,7 @@ impl State {
     /// transaction. Answers with the episode's id.
     pub async fn record_episode(&self, episode: &NewEpisode) -> Result<i64> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin the episode")?;
+        let mut transaction = self.begin().await.context("begin the episode")?;
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO episodes (project, thread_id, turn_id, kind, signature, tool, model,
                 problem, failed, worked, lesson, created_at, seen_at)

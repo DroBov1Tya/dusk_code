@@ -65,7 +65,7 @@ pub enum Settle<'a> {
 impl State {
     /// The thread's running turn with its open calls; `None` when no turn runs.
     pub async fn unfinished_turn(&self, thread_id: &str) -> Result<Option<Unfinished>> {
-        let mut transaction = self.pool.begin().await.context("begin unfinished turn")?;
+        let mut transaction = self.begin().await.context("begin unfinished turn")?;
         let row = sqlx::query(concat!(
             "SELECT ",
             turn_row!(),
@@ -108,7 +108,7 @@ impl State {
         settle: Settle<'_>,
     ) -> Result<Turn> {
         let timestamp = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin decision")?;
+        let mut transaction = self.begin().await.context("begin decision")?;
         let turn = read_running_turn(&mut transaction, turn_id).await?;
         ensure!(
             matches!(turn.waiting, Some(TurnWait::Decision { .. })),
@@ -162,7 +162,7 @@ impl State {
     /// The user chose to stop the turn a restart cut off: it is interrupted as any turn a
     /// restart finds, and the answer is dropped with it.
     pub async fn stop_decided(&self, thread_id: &str, answer: i64) -> Result<Option<Turn>> {
-        let mut transaction = self.pool.begin().await.context("begin decided stop")?;
+        let mut transaction = self.begin().await.context("begin decided stop")?;
         take_answer(&mut transaction, answer).await?;
         let turn = interrupt(&mut transaction, thread_id).await?;
         transaction.commit().await.context("commit decided stop")?;

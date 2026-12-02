@@ -48,4 +48,4 @@ pub use thread::{
 };
 pub use usage::{ItemUsage, KIND_MCP_TOOL, KIND_SKILL};
 
-pub use db::timestamp_ms;
+pub use db::{is_busy, timestamp_ms};

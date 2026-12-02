@@ -146,7 +146,7 @@ impl State {
         ensure!(!calls.is_empty(), "a tool step needs a call");
         let new = NewMessage::assistant(answer.content, answer.reasoning, calls.clone());
         let timestamp = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin tool calls")?;
+        let mut transaction = self.begin().await.context("begin tool calls")?;
         let turn = read_running_turn(&mut transaction, turn_id).await?;
         let message = insert_message(&mut transaction, &turn.thread_id, &new, None, timestamp);
         let message = message.await?;
@@ -204,7 +204,7 @@ impl State {
         exit_code: Option<i32>,
     ) -> Result<Message> {
         let timestamp = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin tool result")?;
+        let mut transaction = self.begin().await.context("begin tool result")?;
         let turn = read_running_turn(&mut transaction, turn_id).await?;
         let open = open_calls(&mut transaction, &turn.thread_id).await?;
         ensure!(
@@ -267,7 +267,7 @@ impl State {
             None => (None, None),
         };
         let timestamp = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin turn finish")?;
+        let mut transaction = self.begin().await.context("begin turn finish")?;
         let turn = read_running_turn(&mut transaction, turn_id).await?;
         let unfinished = "no result: the turn ended before this call finished";
         close_open_calls(&mut transaction, &turn.thread_id, unfinished, timestamp).await?;
@@ -307,7 +307,7 @@ impl State {
     /// return it. A tool that was running then may have taken effect and may still run,
     /// and its result says so.
     pub async fn interrupt_running_turns(&self, thread_id: &str) -> Result<Option<Turn>> {
-        let mut transaction = self.pool.begin().await.context("begin recovery")?;
+        let mut transaction = self.begin().await.context("begin recovery")?;
         let turn = interrupt(&mut transaction, thread_id).await?;
         transaction.commit().await.context("commit recovery")?;
         Ok(turn)

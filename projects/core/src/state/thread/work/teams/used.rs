@@ -60,7 +60,7 @@ pub struct TeamCounts {
 impl State {
     /// What the chat's team has used by `now`.
     pub async fn team_used(&self, thread: &str, now: i64) -> Result<TeamUsed, TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let run = read_run(&mut transaction, &root)
             .await?
@@ -72,7 +72,7 @@ impl State {
     /// step. Members at once count for a claim only; a team that winds down gives
     /// nothing out, and nothing else bounds a running team.
     pub async fn team_check(&self, thread: &str, ask: TeamAsk) -> Result<TeamCheck, TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let run = read_run(&mut transaction, &root)
             .await?
@@ -92,14 +92,14 @@ impl State {
     /// The threads that hold a task of the chat's plan, newest first, each with the task
     /// it works on, or else the one it touched last.
     pub async fn team_members(&self, thread: &str) -> Result<Vec<TeamMember>, TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         members(&mut transaction, &root).await
     }
 
     /// The chat's plan by where its tasks stand. A plan with no team has counts too.
     pub async fn team_counts(&self, thread: &str) -> Result<TeamCounts, TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         // A dependency whose row is gone counts as not done, as in `ready_tasks`.
         let row = sqlx::query(

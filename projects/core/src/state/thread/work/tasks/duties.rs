@@ -58,7 +58,7 @@ impl State {
         duty: Duty<'_>,
     ) -> Result<(PlanTask, PlanTask), PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, lead).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let reviewed = load(&mut transaction, &root, &task_id).await?;
@@ -98,7 +98,7 @@ impl State {
     /// wave past every other.
     pub async fn add_critic(&self, lead: &str, duty: Duty<'_>) -> Result<PlanTask, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, lead).await?;
         let row = insert(&mut transaction, &root, duty, &[], None, now).await?;
         let row = load(&mut transaction, &root, &row).await?;
@@ -116,7 +116,7 @@ impl State {
     ) -> Result<PlanTask, PlanError> {
         capped("the result", result, MAX_RESULT)?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, owner).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
@@ -160,7 +160,7 @@ impl State {
     ) -> Result<Vec<PlanTask>, PlanError> {
         capped("the note", note, MAX_NOTE)?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(

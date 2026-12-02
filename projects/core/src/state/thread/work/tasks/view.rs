@@ -40,7 +40,7 @@ impl State {
         limit: u32,
     ) -> Result<PlanPage, PlanError> {
         let limit = limit.clamp(1, PLAN_PAGE_DONE);
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         // The cursor must be a task of this plan, so another chat's id finds nothing.
         let cursor = match done_before {
@@ -91,7 +91,7 @@ impl State {
 
     /// One task of the thread's plan as clients see it, by its id or the end of it.
     pub async fn plan_task_view(&self, thread: &str, task: &str) -> Result<Task, PlanError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let found = load(&mut transaction, &root, &task_id).await?;

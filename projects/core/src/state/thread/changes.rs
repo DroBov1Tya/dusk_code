@@ -55,7 +55,7 @@ impl State {
         edits: &[Edit],
     ) -> Result<()> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin the changes")?;
+        let mut transaction = self.begin().await.context("begin the changes")?;
         for edit in edits {
             sqlx::query(
                 "INSERT INTO changes (change_id, thread_id, turn_id, call_id, project, path,
@@ -163,7 +163,7 @@ impl State {
         paths: &[String],
     ) -> Result<()> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin the changes")?;
+        let mut transaction = self.begin().await.context("begin the changes")?;
         for path in paths {
             sqlx::query(
                 "INSERT INTO changes (change_id, thread_id, turn_id, project, path, kind,

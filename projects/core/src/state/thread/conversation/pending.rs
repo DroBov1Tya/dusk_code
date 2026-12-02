@@ -244,11 +244,7 @@ impl State {
         pending: &PendingMessage,
         only_waiting: bool,
     ) -> Result<Option<Message>> {
-        let mut transaction = self
-            .pool
-            .begin()
-            .await
-            .context("begin admitting a message")?;
+        let mut transaction = self.begin().await.context("begin admitting a message")?;
         // The write comes first, so the transaction holds the write lock before it reads.
         let removed = sqlx::query("DELETE FROM pending_messages WHERE pending_id = ?")
             .bind(pending.pending_id)

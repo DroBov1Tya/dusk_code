@@ -63,7 +63,7 @@ pub async fn convert(pool: &SqlitePool, migrator: &Migrator) -> Result<()> {
         last >= TABLES_THROUGH,
         "the state database is older than this version can upgrade"
     );
-    let mut transaction = pool.begin().await.context("begin upgrade")?;
+    let mut transaction = super::begin(pool).await.context("begin upgrade")?;
     for (version, change) in OLD_CHANGES.iter().filter(|(version, _)| *version > last) {
         sqlx::raw_sql(*change)
             .execute(&mut *transaction)
@@ -133,7 +133,7 @@ pub async fn convert_tasks(pool: &SqlitePool, migrator: &Migrator) -> Result<()>
     if recorded[..] == migrations[0].checksum[..] {
         return Ok(());
     }
-    let mut transaction = pool.begin().await.context("begin task upgrade")?;
+    let mut transaction = super::begin(pool).await.context("begin task upgrade")?;
     sqlx::raw_sql(
         "DROP INDEX tasks_thread;
          ALTER TABLE task_items RENAME TO old_task_items;
@@ -208,7 +208,7 @@ pub async fn convert_messages(pool: &SqlitePool, migrator: &Migrator) -> Result<
         .iter()
         .find(|migration| migration.version == 2)
         .context("no messages migration")?;
-    let mut transaction = pool.begin().await.context("begin message upgrade")?;
+    let mut transaction = super::begin(pool).await.context("begin message upgrade")?;
     if !columns.iter().any(|column| column == "artifacts_json") {
         sqlx::raw_sql(MESSAGE_ARTIFACTS)
             .execute(&mut *transaction)
@@ -273,7 +273,7 @@ pub async fn convert_jobs(pool: &SqlitePool, migrator: &Migrator) -> Result<()> 
             .map(|migration| migration.checksum.to_vec())
             .context("a migration is missing")
     };
-    let mut transaction = pool.begin().await.context("begin jobs upgrade")?;
+    let mut transaction = super::begin(pool).await.context("begin jobs upgrade")?;
     if !pending.iter().any(|column| column == "from_job_id") {
         sqlx::raw_sql(PENDING_JOBS)
             .execute(&mut *transaction)
@@ -343,7 +343,7 @@ pub async fn convert_unreleased(pool: &SqlitePool) -> Result<()> {
     if !ledger {
         return Ok(());
     }
-    let mut transaction = pool.begin().await.context("begin unreleased undo")?;
+    let mut transaction = super::begin(pool).await.context("begin unreleased undo")?;
     for (version, checksum, undo) in UNRELEASED {
         let recorded: Option<Vec<u8>> =
             sqlx::query_scalar("SELECT checksum FROM _sqlx_migrations WHERE version = ?")

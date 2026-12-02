@@ -61,7 +61,7 @@ impl State {
     /// that waits already, for the user or the provider, is returned as it is.
     pub async fn wait_for_decision(&self, thread_id: &str) -> Result<Turn> {
         let since = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin decision wait")?;
+        let mut transaction = self.begin().await.context("begin decision wait")?;
         let updated = sqlx::query(concat!(
             "UPDATE turns SET waiting_for = ?, waiting_since = ?
              WHERE thread_id = ? AND status = 'running' AND waiting_for IS NULL RETURNING ",
@@ -94,7 +94,7 @@ impl State {
     /// Ends the running turn's wait; a turn that does not wait is returned as it is and
     /// nothing is written.
     pub async fn end_wait(&self, turn_id: &str) -> Result<Turn> {
-        let mut transaction = self.pool.begin().await.context("begin wait end")?;
+        let mut transaction = self.begin().await.context("begin wait end")?;
         let updated = sqlx::query(concat!(
             "UPDATE turns SET waiting_for = NULL, waiting_since = NULL, wake_at = NULL
              WHERE turn_id = ? AND status = 'running' AND waiting_for IS NOT NULL

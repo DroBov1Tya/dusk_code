@@ -419,7 +419,7 @@ impl State {
     /// no foreign key to a thread stay: the skill changes, kept for undo, and a schedule's
     /// last thread.
     pub async fn delete_thread(&self, id: &str) -> Result<Vec<String>> {
-        let mut transaction = self.pool.begin().await.context("begin the delete")?;
+        let mut transaction = self.begin().await.context("begin the delete")?;
         // Every check waits for the commit, when no row may point at a deleted one.
         sqlx::query("PRAGMA defer_foreign_keys = ON")
             .execute(&mut *transaction)

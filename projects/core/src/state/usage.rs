@@ -34,7 +34,7 @@ impl State {
     ) -> Result<()> {
         ensure!(KINDS.contains(&kind), "unknown usage kind {kind:?}");
         ensure!(!name.trim().is_empty(), "usage needs a name");
-        let mut transaction = self.pool.begin().await.context("begin item use")?;
+        let mut transaction = self.begin().await.context("begin item use")?;
         // The insert stands on its own; only the count updates ride in the transaction.
         sqlx::query(
             "INSERT INTO item_usage (kind, name, uses_total) VALUES (?, ?, 0)

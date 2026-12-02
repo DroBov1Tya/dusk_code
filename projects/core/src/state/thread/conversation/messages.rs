@@ -48,7 +48,7 @@ impl State {
         content: &str,
         from: Option<&str>,
     ) -> Result<Message> {
-        let mut transaction = self.pool.begin().await.context("begin user message")?;
+        let mut transaction = self.begin().await.context("begin user message")?;
         let message = message_from(&mut transaction, thread_id, request_uid, content, from).await?;
         transaction.commit().await.context("commit user message")?;
         Ok(message)
@@ -62,7 +62,7 @@ impl State {
     ) -> Result<Message> {
         let content = serde_json::to_string(evaluation).context("encode goal verdict")?;
         let timestamp = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin goal verdict")?;
+        let mut transaction = self.begin().await.context("begin goal verdict")?;
         ensure_thread_exists(&mut transaction, thread_id).await?;
         let new = NewMessage::plain(MessageRole::Goal, &content);
         let message = insert_message(&mut transaction, thread_id, &new, None, timestamp).await?;
@@ -74,7 +74,7 @@ impl State {
     pub async fn add_system_message(&self, thread_id: &str, content: &str) -> Result<Message> {
         ensure!(!content.trim().is_empty(), "system prompt is empty");
         let timestamp = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin system message")?;
+        let mut transaction = self.begin().await.context("begin system message")?;
         ensure_thread_exists(&mut transaction, thread_id).await?;
         let new = NewMessage::system(content);
         let message = insert_message(&mut transaction, thread_id, &new, None, timestamp).await?;

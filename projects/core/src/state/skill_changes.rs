@@ -92,7 +92,7 @@ impl State {
             SkillSaveAction::Deleted => "deleted",
         };
         let changed_at_ms = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin skill change")?;
+        let mut transaction = self.begin().await.context("begin skill change")?;
         let id = sqlx::query(
             "INSERT INTO skill_changes
                (skill, thread_id, call_id, action, reason, before, after, changed_at_ms)

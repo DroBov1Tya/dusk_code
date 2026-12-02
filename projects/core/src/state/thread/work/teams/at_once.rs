@@ -17,7 +17,7 @@ impl State {
         if !(1..=ceiling).contains(&at_once) {
             return Err(TeamError::PastCeiling { ceiling });
         }
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let run = read_run(&mut transaction, &root)
             .await?
