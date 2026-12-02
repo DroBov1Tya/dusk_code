@@ -264,6 +264,14 @@ pub struct ChatLog<L = Infallible> {
     /// What agents changed in skills, oldest first; a change hangs under the step whose
     /// `call_id` it names.
     pub skill_changes: Vec<SkillChange>,
+    /// What the chat's steps changed in files, as the change ledger answered last,
+    /// newest first; a change hangs under the step whose `call_id` it names.
+    pub file_changes: Vec<crate::project::FileChange>,
+    /// A step that may have changed a file ended since `file_changes` was read: the
+    /// client asks the ledger again and clears this.
+    pub changes_stale: bool,
+    /// The running calls that may change a file: an edit tool's or a command's.
+    writing: BTreeSet<String>,
     /// The subagents, by thread ID.
     pub agents: BTreeMap<String, Subagent>,
     /// What each subagent said and did, by its thread ID.
@@ -322,6 +330,9 @@ impl<L> Default for ChatLog<L> {
             team: None,
             pins: Vec::new(),
             skill_changes: Vec::new(),
+            file_changes: Vec::new(),
+            changes_stale: false,
+            writing: BTreeSet::new(),
             agents: BTreeMap::new(),
             agent_chats: BTreeMap::new(),
             cleared: BTreeSet::new(),
@@ -559,6 +570,17 @@ impl<L> ChatLog<L> {
             .map_or_else(|| agent_name(thread_id), |agent| agent.name.clone())
     }
 
+    /// The files the step `call_id` changed, as the ledger recorded them.
+    pub fn file_changes_of<'a>(
+        &'a self,
+        call_id: &'a str,
+    ) -> impl Iterator<Item = &'a crate::project::FileChange> {
+        self.file_changes
+            .iter()
+            .rev()
+            .filter(move |change| change.call_id.as_deref() == Some(call_id))
+    }
+
     /// The skill changes made by the step `call_id`, oldest first.
     pub fn skill_changes_of<'a>(
         &'a self,
@@ -773,8 +795,14 @@ impl<L> ChatLog<L> {
                 self.stream(index, &text, false);
             }
             ThreadEvent::Model(_) => {}
-            ThreadEvent::ToolStarted(call) => self.start_tool(&call, ToolState::Running, now),
+            ThreadEvent::ToolStarted(call) => {
+                if crate::tools::is_edit_tool(&call.name) || call.name == "run_command" {
+                    self.writing.insert(call.id.clone());
+                }
+                self.start_tool(&call, ToolState::Running, now)
+            }
             ThreadEvent::ToolFinished { call_id, result } => {
+                self.changes_stale |= self.writing.remove(&call_id);
                 let shown = !result.is_error
                     && (self.suggestion(&call_id, &result.content)
                         || self.proposal(&call_id, &result.content));
