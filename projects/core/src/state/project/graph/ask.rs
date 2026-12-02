@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashSet};
 use anyhow::{Context, Result};
 use sqlx::{Row, sqlite::SqliteRow};
 
-use super::like_escaped;
+use super::{facts::Stamp, like_escaped};
 use crate::state::State;
 
 /// A file with its summary.
@@ -21,6 +21,10 @@ pub struct FileView {
     pub summary: String,
     pub stale: bool,
     pub by_user: bool,
+    /// The commit its record was written against, with when it was made.
+    pub commit: Option<Stamp>,
+    /// When an agent last recorded it, Unix milliseconds.
+    pub recorded_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +35,8 @@ pub struct NodeView {
     pub line: Option<u32>,
     pub end_line: Option<u32>,
     pub summary: String,
+    /// Of the protocol's `TAGS`, sorted.
+    pub tags: Vec<String>,
     pub stale: bool,
     pub by_user: bool,
 }
@@ -68,12 +74,13 @@ pub struct Impacted {
 macro_rules! file_columns {
     () => {
         "f.path, f.lines, f.bytes, f.hash != '' AS hashed, f.summary,
-    f.summary_hash IS NOT NULL AND f.summary_hash != f.hash AS stale, f.by_user"
+    f.summary_hash IS NOT NULL AND f.summary_hash != f.hash AS stale, f.by_user,
+    f.commit_sha, f.commit_ms, f.commit_dirty, f.recorded_at"
     };
 }
 macro_rules! node_columns {
     () => {
-        "f.path, n.name, n.kind, n.line, n.end_line, n.summary,
+        "f.path, n.name, n.kind, n.line, n.end_line, n.summary, n.tags,
     n.source_hash != f.hash AS stale, n.by_user"
     };
 }
@@ -88,7 +95,7 @@ macro_rules! edge_columns {
 const INTO_FILE: &str = "SELECT f.path, (SELECT name FROM graph_nodes WHERE id = e.from_node)
         AS from_name, e.to_name, e.kind, e.source_hash != f.hash AS stale
     FROM graph_edges e JOIN graph_files f ON f.id = e.from_file
-    WHERE f.project = ?1 AND f.path != ?2 AND (e.to_name = ?2
+    WHERE f.project = ?1 AND f.path != ?2 AND e.removed = 0 AND (e.to_name = ?2
         OR substr(e.to_name, 1, length(?2) + 1) = ?2 || '#'
         OR e.to_name IN (SELECT n.name FROM graph_nodes n JOIN graph_files t ON t.id = n.file_id
             WHERE t.project = ?1 AND t.path = ?2))
@@ -145,7 +152,7 @@ impl State {
             "SELECT ",
             edge_columns!(),
             " FROM graph_edges e JOIN graph_files f ON f.id = e.from_file
-             WHERE f.project = ?1 AND f.path = ?2
+             WHERE f.project = ?1 AND f.path = ?2 AND e.removed = 0
                  AND (?3 IS NULL OR e.from_node IN
                      (SELECT id FROM graph_nodes WHERE file_id = f.id AND name = ?3))
              ORDER BY e.from_node, e.kind, e.to_name LIMIT ?4"
@@ -211,7 +218,8 @@ impl State {
             "SELECT ",
             edge_columns!(),
             " FROM graph_edges e JOIN graph_files f ON f.id = e.from_file
-             WHERE f.project = ?1 AND (e.to_name = ?2 OR e.to_name = ?3 || '#' || ?2)
+             WHERE f.project = ?1 AND e.removed = 0
+                 AND (e.to_name = ?2 OR e.to_name = ?3 || '#' || ?2)
              ORDER BY f.path, e.kind LIMIT ?4"
         ))
         .bind(project)
@@ -311,7 +319,7 @@ impl State {
     }
 }
 
-fn file_view(row: SqliteRow) -> sqlx::Result<FileView> {
+pub(super) fn file_view(row: SqliteRow) -> sqlx::Result<FileView> {
     let lines: i64 = row.try_get("lines")?;
     let bytes: i64 = row.try_get("bytes")?;
     Ok(FileView {
@@ -322,10 +330,19 @@ fn file_view(row: SqliteRow) -> sqlx::Result<FileView> {
         summary: row.try_get("summary")?,
         stale: row.try_get("stale")?,
         by_user: row.try_get("by_user")?,
+        commit: match row.try_get::<Option<String>, _>("commit_sha")? {
+            Some(sha) => Some(Stamp {
+                sha,
+                time_ms: row.try_get::<Option<i64>, _>("commit_ms")?.unwrap_or(0),
+                dirty: row.try_get("commit_dirty")?,
+            }),
+            None => None,
+        },
+        recorded_at: row.try_get("recorded_at")?,
     })
 }
 
-fn node_view(row: SqliteRow) -> sqlx::Result<NodeView> {
+pub(super) fn node_view(row: SqliteRow) -> sqlx::Result<NodeView> {
     Ok(NodeView {
         path: row.try_get("path")?,
         name: row.try_get("name")?,
@@ -333,12 +350,18 @@ fn node_view(row: SqliteRow) -> sqlx::Result<NodeView> {
         line: row.try_get("line")?,
         end_line: row.try_get("end_line")?,
         summary: row.try_get("summary")?,
+        tags: row
+            .try_get::<String, _>("tags")?
+            .split(',')
+            .filter(|tag| !tag.is_empty())
+            .map(str::to_owned)
+            .collect(),
         stale: row.try_get("stale")?,
         by_user: row.try_get("by_user")?,
     })
 }
 
-fn edge_view(row: SqliteRow) -> sqlx::Result<EdgeView> {
+pub(super) fn edge_view(row: SqliteRow) -> sqlx::Result<EdgeView> {
     Ok(EdgeView {
         path: row.try_get("path")?,
         from: row.try_get("from_name")?,

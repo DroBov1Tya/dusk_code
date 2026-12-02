@@ -10,10 +10,15 @@
 //! folder run one at a time, and each stops reading files at its time budget: the rest
 //! wait for the next one, so a huge repository never holds a turn.
 //!
+//! A record is tied to the commit of the work tree it was written in (`commit`). A
+//! client's view of the graph is answered by `shown`.
+//!
 //! A thread's worktree has a graph of its own once asked (`branch`): refreshed the same
 //! way against the worktree's files, so the project's facts stay as they are.
 
 mod branch;
+mod commit;
+pub mod shown;
 #[cfg(test)]
 mod tests;
 mod walk;
@@ -28,6 +33,7 @@ use std::{
 use anyhow::{Context, Result};
 
 pub use branch::{fold, owner};
+pub use commit::stamp;
 pub use walk::{MAX_READ_BYTES, measure};
 
 use crate::state::{State, graph::WalkedFile};
