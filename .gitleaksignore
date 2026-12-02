@@ -16,3 +16,10 @@ d59429f25943a070cd6bb300f50a07ad144d85f9:projects/web/tests/browser.rs:generic-a
 # never reaches the stored graph.
 877046114c4ce2dbc916278acc9da89ef16f475b:projects/core/src/tools/files/graph/tests.rs:generic-api-key:265
 877046114c4ce2dbc916278acc9da89ef16f475b:projects/core/src/tools/files/graph/tests.rs:generic-api-key:214
+# Made-up values in the tests of the redaction and of the key finder: a hex string and
+# random-looking text placed after `token=` and `api_key`, which is what those tests prove
+# is found and cut out.
+224c4bf37840641f9be71bd7b0cb11fecbe82791:projects/core/src/project/episodes/clean_tests.rs:generic-api-key:571
+224c4bf37840641f9be71bd7b0cb11fecbe82791:projects/core/src/project/episodes/clean_tests.rs:generic-api-key:575
+0b9df8ca015080b4da6219e3fda6d0b5873016b2:projects/protocol/src/text/keys/tests.rs:generic-api-key:60
+0b9df8ca015080b4da6219e3fda6d0b5873016b2:projects/protocol/src/text/keys/tests.rs:generic-api-key:64
