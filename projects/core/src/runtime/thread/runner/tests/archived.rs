@@ -42,9 +42,15 @@ async fn archiving_a_chat_at_work_runs_no_queued_turn_and_keeps_the_message() {
     ]);
     let (runner, input, mut output) = runner(&state, &provider, &config, model(None));
     let marked = Arc::clone(&state);
+    let asked = Arc::clone(&provider);
     let client = async move {
         input.send("first").await.unwrap();
         while !matches!(output.next_event().await, Some(ThreadEvent::TurnStarted(_))) {}
+        // The archive lands while the model is asked, not before: a stop before the
+        // call would make none, and the count below would depend on timing.
+        while asked.requests.lock().unwrap().is_empty() {
+            tokio::task::yield_now().await;
+        }
         input.send("queued").await.unwrap();
         assert!(marked.archive_thread("thread").await.unwrap());
         input.cancel().await.unwrap();
