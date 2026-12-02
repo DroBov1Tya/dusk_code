@@ -597,6 +597,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
                 },
                 session: None,
                 steps: Vec::new(),
+                diff: None,
             }),
         ],
         "compacting" => vec![ThreadEvent::CompactionStarted],

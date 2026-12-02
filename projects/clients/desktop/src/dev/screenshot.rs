@@ -1397,6 +1397,7 @@ fn act(
                     },
                     session: None,
                     steps: Vec::new(),
+                    diff: None,
                 }),
                 _ => ThreadEvent::Approval(ApprovalRequest {
                     id: 1,
@@ -1405,6 +1406,7 @@ fn act(
                     },
                     session: Some("cargo".into()),
                     steps: Vec::new(),
+                    diff: None,
                 }),
             };
             if let Some(chat) = ws.shown.clone().and_then(|id| ws.chats.get_mut(&id)) {

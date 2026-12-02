@@ -1042,6 +1042,7 @@ mod team_tests {
                 },
                 session: None,
                 steps: Vec::new(),
+                diff: None,
             })),
         });
         assert_eq!(app.clear_agents().len(), 1);

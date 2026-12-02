@@ -269,6 +269,7 @@ impl Approvals {
             request: request.clone(),
             session,
             steps,
+            diff: None,
         };
         let offered = asked.session.is_some();
         self.pending.lock().insert(

@@ -111,6 +111,7 @@ mod tests {
             },
             session: None,
             steps: Vec::new(),
+            diff: None,
         }
     }
 

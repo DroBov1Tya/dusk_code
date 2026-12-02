@@ -94,6 +94,11 @@ pub struct ApprovalRequest {
     /// The user answers for all of them, so a client shows each one, never a summary.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<ApprovalStep>,
+    /// For a write of a file: the change as a unified diff without file headers, made
+    /// before anything is written. A yes applies exactly this. `None` for every other
+    /// request, and for a file whose text is not kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diff: Option<String>,
 }
 
 /// One step of a batch as the user sees it before saying yes.

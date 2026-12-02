@@ -1116,6 +1116,7 @@ fn cleared_agents_stay_away_until_they_work_and_never_while_asked() {
                 },
                 session: None,
                 steps: Vec::new(),
+                diff: None,
             })),
         },
         3,
