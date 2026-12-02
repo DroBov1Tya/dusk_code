@@ -301,7 +301,9 @@ impl Agent {
             TurnOutcome::Failed(failure) => Some(failure.clone()),
             _ => None,
         };
-        let turn = self.state.finish_turn(&turn.turn_id, outcome).await?;
+        let Some(turn) = self.save_turn_end(turn, outcome).await? else {
+            return Ok((stop, TurnStatus::Failed));
+        };
         let took = turn.finished_at.unwrap_or(turn.started_at) - turn.started_at;
         match &turn.error_message {
             Some(error) => warn!(
