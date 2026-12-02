@@ -77,6 +77,25 @@ impl ToolContext {
         Ok(resolved)
     }
 
+    /// Asks before a file outside the tools' folders is written, showing the change;
+    /// `resolve` asks the same for a path alone.
+    pub async fn approve_write(&self, path: &std::path::Path, diff: Option<String>) -> Result<()> {
+        let approvals = self
+            .approvals
+            .as_ref()
+            .context("path is outside the working directory and the thread workspace")?;
+        let policy = self.approvals_policy().await;
+        approvals
+            .ask_write(
+                &self.thread_id,
+                path.to_owned(),
+                diff,
+                self.progress.clone(),
+                policy,
+            )
+            .await
+    }
+
     /// Screen actions, asked as one request: see [`Approvals::ask_all`]. The screen needs
     /// the user's yes once a session, the keyboard every time, unless full access gives
     /// it. A screen grant never permits the system pointer or a window, and without an

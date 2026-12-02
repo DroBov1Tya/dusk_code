@@ -222,6 +222,8 @@ async fn read_and_keep(context: &ToolContext, path: &Path) -> Result<String> {
         .ok()
         .and_then(|meta| Stamp::from_metadata(&meta));
     let text = read_text(path).await?;
+    // An edit of the file is checked against what this thread read here.
+    super::known::note(&context.thread_id, path, text.as_bytes());
     if let Some(stamp) = stamp {
         keep_seen(context, path, stamp, &text);
     }
