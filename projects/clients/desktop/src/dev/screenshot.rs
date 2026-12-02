@@ -320,6 +320,10 @@ fn act(
                 "artifacts" => Center::Artifacts,
                 "schedules" => Center::Schedules,
                 "archive" => Center::Archive,
+                "graph" => {
+                    ws.open_graph(cx);
+                    Center::Graph
+                }
                 "overview" => {
                     ws.overview.back = Some(Center::Chat);
                     Center::Overview
@@ -723,6 +727,27 @@ fn act(
         "fake" if value == "chat-pulls" => fake_chat_pulls(ws, cx),
         "fake" if value == "unread" => fake_unread(ws, cx),
         "fake" if value == "archive" => super::archive::fake(ws, cx),
+        "fake" if value == "graph" || value == "graph-empty" => {
+            super::graph::fake(ws, value == "graph-empty", cx)
+        }
+        // `graph=focus:PATH[#NODE]` walks the fake graph to a file; `tree` and `comb`
+        // switch the middle.
+        "graph" => {
+            match value.split_once(':') {
+                Some(("focus", place)) => {
+                    let (path, node) = match place.split_once('#') {
+                        Some((path, node)) => (path, Some(node.to_owned())),
+                        None => (place, None),
+                    };
+                    ws.graph_focus(path.to_owned(), node, cx);
+                }
+                _ => {
+                    ws.graph.trees = value == "tree";
+                    ws.graph_trees(cx);
+                }
+            }
+            cx.notify();
+        }
         // Four jobs of the shown chat in the Jobs module, one in each state; `-open`
         // unfolds the failed one with its output.
         "fake" if value == "jobs" || value == "jobs-open" => {
