@@ -68,6 +68,7 @@ pub fn run(
     }
     // A step folded into "earlier" still shows the skill it changed.
     for tool in &tools[..first] {
+        block = block.children(super::file_diff::rows(ws, shown, &tool.call_id, cx));
         block = block.children(super::skill_change::rows(ws, shown, &tool.call_id, cx));
     }
     if open && tools.len() > 4 {
@@ -220,6 +221,7 @@ pub fn step(
         row = row.child(background_button(shown, index, tool, cx));
     }
     let mut line = div().flex().flex_col().child(row);
+    line = line.children(super::file_diff::rows(ws, shown, &tool.call_id, cx));
     line = line.children(super::skill_change::rows(ws, shown, &tool.call_id, cx));
     if open {
         // The look of the plain monospace cells: `meta` size in the mono font.
