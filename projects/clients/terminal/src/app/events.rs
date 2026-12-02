@@ -51,7 +51,12 @@ impl App {
                 if self.thread_id.as_deref() == Some(message.thread_id.as_str())
                     && self.sent_ids.insert(message.message_id.clone()) =>
             {
-                self.sent.push(message.content);
+                // Recalled, a message that starts with `!` must not come back as a command.
+                let content = match message.content.starts_with('!') {
+                    true => format!("\\{}", message.content),
+                    false => message.content,
+                };
+                self.sent.push(content);
             }
             ThreadEvent::UserMessage(_) => {}
             ThreadEvent::ModelSelected {

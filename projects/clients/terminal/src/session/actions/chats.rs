@@ -12,7 +12,7 @@ use crate::session::{
     answers::preview,
     prefs::Prefs,
     runs,
-    thread::{OpenThread, close, show_skill_changes},
+    thread::{self, OpenThread, close, show_skill_changes},
     welcome,
 };
 
@@ -36,6 +36,14 @@ pub async fn apply(
         ChatAction::List { all } => list(client, app, all).await,
         ChatAction::ForkAt(message_id) => fork_at(client, app, open, message_id).await,
         ChatAction::Run { run, command } => {
+            // A `!` line typed before the first message opens the chat as that would.
+            if app.thread_id.is_none()
+                && let Err(error) = thread::ensure_open(client, app, open).await
+            {
+                app.transcript
+                    .finish_run(run, Err(format!("cannot open a chat: {error:#}")));
+                return;
+            }
             let Some(thread_id) = app.thread_id.clone() else {
                 return;
             };

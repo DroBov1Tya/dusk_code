@@ -18,7 +18,7 @@ mod thread;
 
 pub use action::{Action, PinAsk, commands};
 pub use composer::PathPopup;
-pub use composer::{EditorButton, EditorHit, EditorTarget, Input, PasteEditor, paste};
+pub use composer::{EditorButton, EditorHit, EditorTarget, Input, PasteEditor, paste, shell};
 pub use hits::{
     Activity, Button, ButtonHit, ChipHit, Focus, InputRow, PRESS, Pressed, Selection, TEXT_COLUMN,
     TranscriptHit,

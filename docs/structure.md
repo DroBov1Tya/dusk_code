@@ -256,8 +256,8 @@ calls; it decides nothing.
 ### clients/terminal
 
 ```
-app/  (69)
-  composer/  (6)
+app/  (70)
+  composer/  (7)
   keys/  (15)
   panels/  (26)
     settings/  (10)

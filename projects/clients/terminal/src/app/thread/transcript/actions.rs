@@ -195,6 +195,14 @@ impl Transcript {
         self.sync();
     }
 
+    /// The newest run still under way, which Esc and Ctrl+C stop.
+    pub fn newest_running(&self) -> Option<u64> {
+        self.log.items.iter().rev().find_map(|item| match item {
+            Item::Local(Local { run: Some(run), .. }) if run.result.is_none() => Some(run.id),
+            _ => None,
+        })
+    }
+
     /// Whether a run of this command is under way, and its number.
     pub fn running(&self, command: &str) -> Option<u64> {
         self.log.items.iter().find_map(|item| match item {

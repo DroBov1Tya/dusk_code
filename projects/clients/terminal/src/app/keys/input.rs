@@ -9,6 +9,14 @@ impl App {
     /// Ctrl+C clears the box; a second one within the window quits, so one press
     /// never loses the session.
     pub(super) fn interrupt_key(&mut self) -> Action {
+        // Over the empty box it stops a command the user runs first, as in a shell.
+        if self.panel.is_none()
+            && self.input.text.is_empty()
+            && let Some(run) = self.transcript.newest_running()
+        {
+            self.quit_armed = None;
+            return Action::Chats(crate::app::ChatAction::StopRun(run));
+        }
         if self
             .quit_armed
             .is_some_and(|armed| armed.elapsed() <= QUIT_WINDOW)
@@ -160,6 +168,12 @@ impl App {
                 self.transcript.disarm();
                 if let Some(last) = self.transcript.last_foldable() {
                     self.focus = Focus::Browse(last);
+                }
+            }
+            // A command the user runs stops before the agent: it is what they just started.
+            KeyCode::Esc if self.transcript.newest_running().is_some() => {
+                if let Some(run) = self.transcript.newest_running() {
+                    return Action::Chats(crate::app::ChatAction::StopRun(run));
                 }
             }
             // Agents can work on after the turn that asked them; Esc stops them too.
