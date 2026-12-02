@@ -465,6 +465,11 @@ fn a_second_cleaning_changes_nothing_where_rules_meet() {
         "authorization: bearer token basic x y z",
         "<sec<secret>ret> <redac<redacted>ted> hunter<secret>42",
         "secret-token_AKIA12345678=x my-token_AKIAABCDEFGH=x",
+        // Base64 with `/` before a key: the key is no file's extension.
+        "aGVsbG8gd29ybGQ+Zm9v/YmFy.s\x6b-a0aa0_a0",
+        // A path cut by the cap before its last `/`: the rest would be a long mixed run.
+        "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j k l m n o p q r s t \
+         0123456789abcdef0123456789abcdefsecret/",
     ] {
         for secrets in [none(), odd_secrets()] {
             for field in FIELDS {
