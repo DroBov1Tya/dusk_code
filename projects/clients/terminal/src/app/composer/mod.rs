@@ -4,6 +4,7 @@ mod editor;
 mod input;
 pub mod paste;
 mod paths;
+pub mod shell;
 mod suggest;
 
 use super::{App, Panel, compact_number};

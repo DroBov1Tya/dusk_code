@@ -5,7 +5,10 @@ use dusk_protocol::{
     config::ModelTier,
 };
 
-use super::{Action, Activity, App, Connection, Panel, TabMove, Tone, schedule::ScheduleAction};
+use super::{
+    Action, Activity, App, ChatAction, Connection, Panel, TabMove, Tone, schedule::ScheduleAction,
+    shell,
+};
 
 impl App {
     /// Takes the typed text for sending; commands show as notices, messages as the user's.
@@ -13,7 +16,19 @@ impl App {
         if self.input.is_empty() {
             return Action::None;
         }
-        let text = self.input.take();
+        if let Some(command) = shell::command(&self.input.text) {
+            // A lone `!` runs nothing; the box keeps it.
+            if command.is_empty() {
+                return Action::None;
+            }
+            let command = command.to_owned();
+            let line = self.input.take();
+            self.recall = None;
+            self.recall_draft = None;
+            self.sent.push(line);
+            return self.run_shell(command);
+        }
+        let text = shell::unescape(self.input.take());
         self.recall = None;
         self.recall_draft = None;
         let trimmed = text.trim();
@@ -257,6 +272,14 @@ impl App {
         }
     }
 
+    /// Runs a `!` line in the chat's folder as an answer's shell block runs: no queue and
+    /// no approval, as the user typed it. Without a chat, one opens first.
+    fn run_shell(&mut self, command: String) -> Action {
+        self.scroll = 0;
+        let run = self.transcript.start_run(command.clone());
+        Action::Chats(ChatAction::Run { run, command })
+    }
+
     /// Steps through what was sent before, newest first.
     pub fn recall(&mut self, older: bool) {
         let next = match (self.recall, older) {
@@ -312,8 +335,58 @@ fn parse_tier(arguments: &str) -> Option<Option<(ModelTier, Option<String>)>> {
 
 #[cfg(test)]
 mod tests {
-    use crate::app::{Action, Panel, test_app};
+    use crate::app::{Action, Activity, ChatAction, Panel, test_app};
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
     use dusk_protocol::config::ModelTier;
+
+    /// A `!` line runs as the user's command, never as a message: not queued while the
+    /// agent works, kept for Up, and stopped by Esc and by Ctrl+C over the empty box.
+    #[test]
+    fn a_shell_line_runs_past_the_agent_and_the_queue() {
+        let mut app = test_app();
+        app.activity = Activity::Thinking;
+        app.input.set("! cargo test ".into());
+        let Action::Chats(ChatAction::Run { run, command }) = app.submit(false) else {
+            panic!("a run");
+        };
+        assert_eq!(command, "cargo test");
+        assert!(app.queued.is_empty());
+        assert!(app.input.text.is_empty());
+        assert_eq!(app.sent.last().map(String::as_str), Some("! cargo test "));
+        assert_eq!(app.transcript.running("cargo test"), Some(run));
+
+        let key = |code, modifiers| Event::Key(KeyEvent::new(code, modifiers));
+        assert!(matches!(
+            app.handle(key(KeyCode::Esc, KeyModifiers::NONE)),
+            Action::Chats(ChatAction::StopRun(stopped)) if stopped == run
+        ));
+        assert!(matches!(
+            app.handle(key(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+            Action::Chats(ChatAction::StopRun(stopped)) if stopped == run
+        ));
+        app.transcript
+            .finish_run(run, Err("stopped by the user".into()));
+        assert!(matches!(
+            app.handle(key(KeyCode::Esc, KeyModifiers::NONE)),
+            Action::Cancel
+        ));
+    }
+
+    /// A lone `!` does nothing; `\!` and a text of more lines are messages.
+    #[test]
+    fn a_lone_mark_waits_and_the_escape_or_more_lines_send_a_message() {
+        let mut app = test_app();
+        app.input.set("!".into());
+        assert!(matches!(app.submit(false), Action::None));
+        assert_eq!(app.input.text, "!");
+
+        app.input.set("\\!important: read this".into());
+        assert!(matches!(app.submit(false), Action::Send(text) if text == "!important: read this"));
+
+        app.input.set("!ls\nrm -rf target".into());
+        assert!(matches!(app.submit(false), Action::Send(text) if text == "!ls\nrm -rf target"));
+        assert_eq!(app.transcript.running("ls"), None);
+    }
 
     #[test]
     fn tier_sets_shows_or_unsets_a_subagent_model() {

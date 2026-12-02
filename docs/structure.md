@@ -252,7 +252,7 @@ calls; it decides nothing.
 
 ```
 app/  (42)
-  composer/  (6)
+  composer/  (7)
   keys/  (4)
   panels/  (14)
     settings/  (10)
