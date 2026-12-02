@@ -504,6 +504,7 @@ pub fn agent_approvals(ws: &mut Workspace, cx: &mut Context<Workspace>) {
             },
             session: Some("uv".into()),
             steps: Vec::new(),
+            diff: None,
         })
     };
     chat.apply(command(1, "git push origin agent/cache-fix"));

@@ -501,6 +501,7 @@ mod tests {
                     allowed: false,
                 })
                 .collect(),
+            diff: None,
         }
     }
 

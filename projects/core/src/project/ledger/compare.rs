@@ -141,13 +141,25 @@ fn read_after(root: &Path, absolute: &Path, stamp: Stamp) -> Option<Vec<u8>> {
 
 /// A unified diff without file headers, the row names the file, cut to the caps.
 fn unified(old: &str, new: &str) -> Diff {
-    let text = TextDiff::configure()
+    counted(old, new).0
+}
+
+/// `unified`, with the lines the whole change adds and removes, a cut diff's included.
+pub fn counted(old: &str, new: &str) -> (Diff, usize, usize) {
+    let diff = TextDiff::configure()
         .timeout(DIFF_TIMEOUT)
-        .diff_lines(old, new)
-        .unified_diff()
-        .context_radius(3)
-        .to_string();
-    cap(&text)
+        .diff_lines(old, new);
+    let count = |tag| {
+        diff.iter_all_changes()
+            .filter(|change| change.tag() == tag)
+            .count()
+    };
+    let (added, removed) = (
+        count(similar::ChangeTag::Insert),
+        count(similar::ChangeTag::Delete),
+    );
+    let text = diff.unified_diff().context_radius(3).to_string();
+    (cap(&text), added, removed)
 }
 
 fn cap(text: &str) -> Diff {

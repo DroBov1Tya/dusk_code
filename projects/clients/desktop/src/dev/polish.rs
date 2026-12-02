@@ -179,6 +179,40 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     if std::fs::create_dir_all(&folder).is_ok() {
         let _ = std::fs::write(folder.join("image"), super::screenshot::demo_png());
     }
+    // What the two edits of the first turn changed, as the ledger would answer.
+    let edited = |id: &str, diff: &str| dusk_protocol::project::FileChange {
+        change_id: id.into(),
+        thread_id: "shot".into(),
+        turn_id: None,
+        turn: Some(1),
+        call_id: Some(id.into()),
+        path: "src/lib.rs".into(),
+        kind: dusk_protocol::project::EditKind::Modified,
+        size_before: Some(1840),
+        size_after: Some(2012),
+        hash_after: None,
+        diff: Some(diff.into()),
+        diff_cut: false,
+        at: 0,
+    };
+    chat.file_changes = vec![
+        edited(
+            "a5",
+            "@@ -31,7 +31,7 @@\n     pub fn get(&self, key: &K) -> Option<&V> {\n         let \
+             entry = self.map.get(key)?;\n-        if entry.deadline < Instant::now() {\n+        \
+             if entry.deadline <= Instant::now() {\n             return None;\n         }\n         \
+             Some(&entry.value)\n",
+        ),
+        edited(
+            "a3",
+            "@@ -8,6 +8,7 @@\n pub struct Cache<K, V> {\n     map: HashMap<K, Entry<V>>,\n+    \
+             ttl: Duration,\n }\n \n struct Entry<V> {\n@@ -28,5 +29,9 @@\n     pub fn \
+             get(&self, key: &K) -> Option<&V> {\n-        self.map.get(key).map(|entry| \
+             &entry.value)\n+        let entry = self.map.get(key)?;\n+        if entry.deadline \
+             < Instant::now() {\n+            return None;\n+        }\n+        \
+             Some(&entry.value)\n     }\n }\n",
+        ),
+    ];
     let thread_id = ws.shown.clone().unwrap_or_else(|| "shot".to_owned());
     if value == "chat-open" {
         use crate::pages::chat::messages::ACTIVITY;
@@ -535,6 +569,18 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
              that row is sent back to its top. Keeping the scroll anchor through the measure"
                 .into(),
         ))],
+        // The call of an edit is still streaming: the row names its file.
+        "editing" => vec![
+            ThreadEvent::Model(ModelEvent::ToolCall {
+                index: 0,
+                id: "edit".into(),
+                name: "edit_file".into(),
+            }),
+            ThreadEvent::Model(ModelEvent::ToolArguments {
+                index: 0,
+                fragment: "{\"path\": \"src/cache.rs\", \"old\": \"fn get".into(),
+            }),
+        ],
         "planning" => vec![
             ThreadEvent::Tasks(tasks(now_ms())),
             call("plan", "tasks", serde_json::json!({ "action": "add" })),
@@ -597,6 +643,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
                 },
                 session: None,
                 steps: Vec::new(),
+                diff: None,
             }),
         ],
         "compacting" => vec![ThreadEvent::CompactionStarted],

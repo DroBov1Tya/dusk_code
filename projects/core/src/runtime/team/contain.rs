@@ -116,6 +116,21 @@ impl Closed {
             .map(PathBuf::as_path)
     }
 
+    /// Why the file at `path`, resolved, is not written: it lies in a closed checkout.
+    pub(crate) fn write_refusal(&self, path: &Path) -> Option<String> {
+        let closed = self.holding(path)?;
+        let whose = match closed == self.main {
+            true => "the user's checkout",
+            false => "another task's worktree",
+        };
+        Some(format!(
+            "not written: {} is in {whose}, which you may read and not change. Your folder \
+             is {}: write there, with paths relative to it.",
+            path.display(),
+            self.own.display()
+        ))
+    }
+
     /// Why `command`, started in `start`, is not run: it changes directory into a closed
     /// checkout (`cd`, `pushd`, `git -C`). Words the shell would expand are not followed.
     pub(crate) fn refusal(&self, command: &str, start: &Path) -> Option<String> {
@@ -349,6 +364,19 @@ mod tests {
             "cd \"$HOME\" && ls",
         ] {
             assert_eq!(closed.refusal(run, own), None, "{run}");
+        }
+    }
+
+    /// An edit tool writes in the member's own worktree and in no other checkout.
+    #[test]
+    fn a_file_in_another_checkout_is_not_written() {
+        let closed = closed();
+        for refused in ["/w/repo/src/a.rs", "/w/repo-worktrees/agent/team-2/a.rs"] {
+            let why = closed.write_refusal(Path::new(refused)).expect(refused);
+            assert!(why.contains("/w/repo-worktrees/agent/team-1"), "{why}");
+        }
+        for written in ["/w/repo-worktrees/agent/team-1/src/a.rs", "/tmp/scratch"] {
+            assert_eq!(closed.write_refusal(Path::new(written)), None, "{written}");
         }
     }
 

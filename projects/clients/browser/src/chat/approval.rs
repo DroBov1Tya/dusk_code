@@ -7,7 +7,7 @@ use crate::{
     state::{Chat, state},
     ui::{Icon, IconName, run},
 };
-use dusk_protocol::tools::{ApprovalRequest, Decision, QuestionQueue};
+use dusk_protocol::tools::{ApprovalRequest, Decision, QuestionQueue, Request};
 use leptos::prelude::*;
 
 /// One request at a time, with its place among the open ones: answering it shows the
@@ -64,6 +64,19 @@ fn ApprovalCard(request: ApprovalRequest, who: String, thread: String) -> impl I
     let thread = StoredValue::new(thread);
     let lines: Vec<String> = request.steps.iter().map(|step| step.line()).collect();
     let session = request.session.is_some();
+    // A write shows the change a yes applies, in a box that scrolls.
+    let proposed = match (&request.request, &request.diff) {
+        (Request::Path { path, write: true }, Some(diff)) => {
+            let name = path.file_name().unwrap_or(path.as_os_str());
+            let word = if diff.starts_with("@@ -0,0 ") {
+                "new file"
+            } else {
+                "edit"
+            };
+            Some((word, name.to_string_lossy().into_owned(), diff.clone()))
+        }
+        _ => None,
+    };
     let answer = move |decision: Decision| {
         run(api::approve(thread.get_value(), id, decision), move |_| {
             // The core closes the request itself; every client sees that event.
@@ -77,6 +90,11 @@ fn ApprovalCard(request: ApprovalRequest, who: String, thread: String) -> impl I
             {(!lines.is_empty()).then(|| view! {
                 <div class="approval-steps">
                     {lines.into_iter().map(|line| view! { <div><KeyedText text=line /></div> }).collect_view()}
+                </div>
+            })}
+            {proposed.map(|(word, path, diff)| view! {
+                <div class="approval-diff">
+                    <super::file_diff::DiffBlock word path diff=Some(diff) folded=false />
                 </div>
             })}
             <div class="approval-actions">

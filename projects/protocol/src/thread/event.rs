@@ -362,6 +362,7 @@ mod tests {
                 },
                 session: Some("cargo".into()),
                 steps: Vec::new(),
+                diff: None,
             })),
         };
         let text = serde_json::to_string(&event).unwrap();

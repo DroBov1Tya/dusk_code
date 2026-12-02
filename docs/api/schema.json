@@ -580,6 +580,13 @@
     "ApprovalRequest": {
       "description": "A request as the client sees it; `id` is what its answer names.",
       "properties": {
+        "diff": {
+          "description": "For a write of a file: the change as a unified diff without file headers, made\nbefore anything is written. A yes applies exactly this. `None` for every other\nrequest, and for a file whose text is not kept.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "format": "uint64",
           "minimum": 0,

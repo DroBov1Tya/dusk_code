@@ -328,6 +328,30 @@ fn an_undone_skill_change_stays_undone() {
     assert!(chat.skill_changes[0].undone && !chat.skill_changes[0].can_undo);
 }
 
+/// A step that may have changed a file asks for the ledger again when it ends; one
+/// that only reads does not.
+#[test]
+fn an_edit_that_ended_makes_the_file_changes_stale() {
+    let done = |id: &str| ThreadEvent::ToolFinished {
+        call_id: id.into(),
+        result: crate::tools::ToolResult::text("ok".into()),
+    };
+    let mut chat = Chat::default();
+    chat.apply(
+        ThreadEvent::ToolStarted(call("r", "read_file", json!({}))),
+        0,
+    );
+    chat.apply(done("r"), 0);
+    assert!(!chat.changes_stale);
+    chat.apply(
+        ThreadEvent::ToolStarted(call("e", "edit_file", json!({}))),
+        0,
+    );
+    assert!(!chat.changes_stale);
+    chat.apply(done("e"), 0);
+    assert!(chat.changes_stale);
+}
+
 /// The browser joined the answer of a new turn to the last answer of the turn before.
 #[test]
 fn a_new_turn_writes_a_new_answer() {
@@ -1116,6 +1140,7 @@ fn cleared_agents_stay_away_until_they_work_and_never_while_asked() {
                 },
                 session: None,
                 steps: Vec::new(),
+                diff: None,
             })),
         },
         3,

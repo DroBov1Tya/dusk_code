@@ -355,6 +355,7 @@ impl Workspace {
                                     chat.pins = pins;
                                     chat.skills_loaded(skills);
                                 }
+                                ws.load_file_changes(&thread_id, cx);
                                 ws.show(thread_id, cx);
                             }
                             Err(error) => {

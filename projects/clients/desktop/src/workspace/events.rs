@@ -112,10 +112,16 @@ impl Workspace {
                     dusk_protocol::thread::ThreadEvent::ToolFinished { .. }
                 );
                 let mut finished = false;
+                let mut changed_files = false;
                 if let Some(chat) = self.chats.get_mut(&thread_id) {
                     let was_working = chat.working;
                     chat.apply(*event);
                     finished = was_working && !chat.working;
+                    changed_files = chat.changes_stale;
+                }
+                // A step that may have changed a file ended: its diff goes under it.
+                if changed_files {
+                    self.load_file_changes(&thread_id, cx);
                 }
                 // A card of the Workshop shows what is installed now, read once it comes.
                 if tool_done && self.shown.as_deref() == Some(thread_id.as_str()) {

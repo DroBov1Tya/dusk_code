@@ -7,6 +7,7 @@
 
 use super::data::{ChatData, Item};
 use super::{
+    file_diff::FileChanges,
     keys::{KeyedText, masked},
     markdown::Markdown,
     shown::ShownBlock,
@@ -677,7 +678,8 @@ fn TurnView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
     });
     let title = Memo::new(move |_| head.with(|h| h.title.clone()));
     let drawn = StoredValue::new(false);
-    // A folded turn still shows what its steps changed in skills, as the desktop does.
+    // A folded turn still shows what its steps changed in files and skills, as the
+    // desktop does.
     let calls = move || {
         steps.with(|steps| {
             source.with(|c| {
@@ -714,6 +716,7 @@ fn TurnView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
             </For>
         </details>
         <For each=calls key=|call_id| call_id.clone() let:call_id>
+            <FileChanges call_id=call_id.clone() source />
             <SkillChanges call_id source />
         </For>
     }
