@@ -217,7 +217,8 @@ fn command_access(command: &Command) -> Access<'_> {
         | Command::Fork { .. }
         | Command::Update { .. }
         | Command::Effort { .. }
-        | Command::Goal { .. } => apart(Area::Command),
+        | Command::Goal { .. }
+        | Command::Graph { .. } => apart(Area::Command),
     }
 }
 
@@ -311,6 +312,11 @@ fn project(request: &Project) -> Area {
         | Project::CreatePull { .. }
         | Project::PullSummaries
         | Project::Files { .. }
+        | Project::Graph { .. }
+        | Project::GraphFile { .. }
+        | Project::GraphTree { .. }
+        | Project::GraphFind { .. }
+        | Project::GraphFix { .. }
         | Project::Outputs
         | Project::Env { .. }
         | Project::SetEnv { .. }

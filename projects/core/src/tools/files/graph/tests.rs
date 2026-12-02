@@ -158,8 +158,14 @@ async fn an_agent_records_a_file_and_the_map_and_about_show_it() {
     let about = call(&context, json!({"action": "about", "path": "src/main.rs"}))
         .await
         .unwrap();
-    assert!(about.contains("function main 1-3"), "{about}");
-    assert!(about.contains("main calls run"), "{about}");
+    assert!(
+        about.contains("  calls out (1):\n    function main 1-3\n"),
+        "{about}"
+    );
+    assert!(
+        about.contains("      calls run (not in the graph)\n"),
+        "{about}"
+    );
     let found = call(&context, json!({"action": "find", "find": "MAIN"}))
         .await
         .unwrap();
@@ -242,10 +248,8 @@ async fn record_refuses_paths_out_of_the_project_and_files_of_secrets() {
             assert!(result.is_err(), "{action} {path}");
         }
     }
-    // Untrusted shapes: an unknown kind, an unknown field, too many nodes.
+    // Untrusted shapes: an unknown field, too many nodes, a summary too long, nothing.
     for arguments in [
-        json!({"action": "record", "path": "README.md",
-               "nodes": [{"name": "a", "kind": "virus"}]}),
         json!({"action": "record", "path": "README.md", "summary": "x", "sql": "drop"}),
         json!({"action": "record", "path": "README.md",
                "nodes": (0..65).map(|n| json!({"name": format!("n{n}"), "kind": "other"}))
@@ -374,4 +378,317 @@ async fn outside_a_saved_project_only_the_map_answers() {
         .await
         .unwrap_err();
     assert!(error.to_string().contains("not a saved project"), "{error}");
+}
+
+/// What a weak model sends: kinds by other words, a kind that is none, tags that are
+/// none, lines that cannot be, a field the tool does not know. The record is taken, a
+/// kind is never free text, and the answer says what was changed.
+#[tokio::test]
+async fn a_loose_record_is_taken_and_its_kinds_stay_a_closed_set() {
+    let (_scope, context) = saved("graph_loose", "").await;
+    let recorded = call(
+        &context,
+        json!({
+            "action": "record",
+            "path": "src/main.rs",
+            "summary": "Starts the program.",
+            "nodes": [
+                {"name": "Config", "kind": "struct", "description": "Settings read at start.",
+                 "tags": ["Configuration", "shiny"], "line": 0, "end_line": 3, "visibility": "pub"},
+                {"name": "main", "tags": ["entry point"]},
+                {"name": "odd", "kind": "virus", "line": 9, "end_line": 2}
+            ],
+            "edges": [
+                {"from": "main", "to": "Config", "kind": "use"},
+                {"from": "main", "to": "tools/read_file.rs"},
+                {"from": "main", "to": "nowhere", "kind": "teleports"}
+            ]
+        }),
+    )
+    .await
+    .unwrap();
+    assert!(recorded.contains("summary, 3 nodes, 3 edges"), "{recorded}");
+    assert!(recorded.contains("no tag `shiny`, left out"), "{recorded}");
+    assert!(
+        recorded.contains("no node kind `virus`, kept as other"),
+        "{recorded}"
+    );
+    assert!(
+        recorded.contains("no edge kind `teleports`, kept as uses"),
+        "{recorded}"
+    );
+    assert!(
+        recorded.contains("edges to names not in the graph yet: `nowhere`"),
+        "{recorded}"
+    );
+    let about = call(&context, json!({"action": "about", "path": "src/main.rs"}))
+        .await
+        .unwrap();
+    assert!(
+        about.contains(
+            "  leaf (2):\n    other odd 9\n    type Config [config]: Settings read at start.\n"
+        ),
+        "{about}"
+    );
+    assert!(about.contains("    function main [entry]\n"), "{about}");
+    assert!(about.contains("      uses Config\n"), "{about}");
+    // A path written by its end is stored whole, so the file it leads to finds it.
+    assert!(
+        about.contains("      calls src/tools/read_file.rs\n"),
+        "{about}"
+    );
+    let used = call(
+        &context,
+        json!({"action": "about", "path": "src/tools/read_file.rs"}),
+    )
+    .await
+    .unwrap();
+    assert!(
+        used.contains("  used by (1):\n    src/main.rs#main calls\n"),
+        "{used}"
+    );
+}
+
+#[tokio::test]
+async fn uses_lists_callers_of_callers_and_status_what_is_left() {
+    let (_scope, context) = saved("graph_uses", "").await;
+    for (path, node, to) in [
+        ("src/tools/read_file.rs", "read", None),
+        ("src/main.rs", "main", Some("src/tools/read_file.rs#read")),
+        ("README.md", "intro", Some("src/main.rs#main")),
+    ] {
+        let edges = match to {
+            Some(to) => json!([{"from": node, "to": to}]),
+            None => json!([]),
+        };
+        call(
+            &context,
+            json!({"action": "record", "path": path, "summary": "x",
+                   "nodes": [{"name": node}], "edges": edges}),
+        )
+        .await
+        .unwrap();
+    }
+    let uses = call(&context, json!({"action": "uses", "node": "read"}))
+        .await
+        .unwrap();
+    assert_eq!(
+        uses,
+        "uses of src/tools/read_file.rs#read (callers, depth 3):\n  src/main.rs#main calls\n    \
+         README.md#intro calls\n"
+    );
+    let shallow = call(
+        &context,
+        json!({"action": "uses", "node": "src/tools/read_file.rs#read", "depth": 1}),
+    )
+    .await
+    .unwrap();
+    assert!(
+        shallow.ends_with("[more callers exist; ask with a larger `depth`]\n"),
+        "{shallow}"
+    );
+    let none = call(&context, json!({"action": "uses", "node": "intro"}))
+        .await
+        .unwrap();
+    assert!(
+        none.starts_with("nothing recorded uses README.md#intro"),
+        "{none}"
+    );
+    assert!(
+        call(&context, json!({"action": "uses", "node": "ghost"}))
+            .await
+            .is_err()
+    );
+    let route = call(
+        &context,
+        json!({"action": "route", "node": "intro", "to": "read"}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        route,
+        "route (2 edges):\n  README.md#intro\n  calls src/main.rs#main\n  calls \
+         src/tools/read_file.rs#read\n"
+    );
+    let status = call(&context, json!({"action": "status"})).await.unwrap();
+    assert!(
+        status.starts_with("graph: no commit recorded, 3 of 4 files described, 0 stale\n"),
+        "{status}"
+    );
+    assert!(
+        status.contains("not described (1):\n  .gitignore\n"),
+        "{status}"
+    );
+    // Reading stays read-only for the runtime; writing does not.
+    assert!(ProjectGraph.read_only(&json!({"action": "uses", "node": "read"})));
+    assert!(!ProjectGraph.read_only(&json!({"action": "record"})));
+}
+
+#[tokio::test]
+async fn the_first_record_in_an_unsaved_folder_saves_it_as_a_project() {
+    let scope = scope("graph_unsaved");
+    let cwd = scope.cwd().canonicalize().unwrap();
+    let scope = ToolScope::new(&cwd, scope.workspace()).unwrap();
+    let state = Arc::new(State::in_memory().await.unwrap());
+    let context = ToolContext {
+        state: Some(Arc::clone(&state)),
+        ..tool_context(&scope)
+    };
+    // Reading does not save anything.
+    assert!(
+        call(&context, json!({"action": "about", "path": "README.md"}))
+            .await
+            .is_err()
+    );
+    assert!(state.list_projects().await.unwrap().is_empty());
+    let recorded = call(
+        &context,
+        json!({"action": "record", "path": "README.md", "summary": "Says what this is."}),
+    )
+    .await
+    .unwrap();
+    assert!(recorded.starts_with("recorded `README.md`"), "{recorded}");
+    assert!(
+        recorded.ends_with("this folder was not a saved project, so it was saved as project `cwd`"),
+        "{recorded}"
+    );
+    let projects = state.list_projects().await.unwrap();
+    assert_eq!(projects.len(), 1);
+    assert_eq!(projects[0].dir, cwd);
+    // The second record finds the project and says nothing of saving.
+    let again = call(
+        &context,
+        json!({"action": "record", "path": "src/main.rs", "summary": "Starts it."}),
+    )
+    .await
+    .unwrap();
+    assert!(!again.contains("saved as project"), "{again}");
+    assert_eq!(state.list_projects().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_scratch_folder_is_not_saved_as_a_project() {
+    let scope = scope("graph_scratch");
+    let cwd = scope.cwd().canonicalize().unwrap();
+    // The thread works in its own workspace: no project to make of it.
+    let scope = ToolScope::new(&cwd, &cwd).unwrap();
+    let state = Arc::new(State::in_memory().await.unwrap());
+    let context = ToolContext {
+        state: Some(Arc::clone(&state)),
+        ..tool_context(&scope)
+    };
+    let refused = call(
+        &context,
+        json!({"action": "record", "path": "README.md", "summary": "x"}),
+    )
+    .await
+    .unwrap_err();
+    assert!(refused.to_string().contains("not one to save"), "{refused}");
+    assert!(state.list_projects().await.unwrap().is_empty());
+}
+
+/// Runs git in `dir` with an identity of its own, so the test needs none of the user's.
+fn git(dir: &std::path::Path, args: &[&str]) {
+    let done = std::process::Command::new("git")
+        .current_dir(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        done.status.success(),
+        "{}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+}
+
+#[tokio::test]
+async fn a_record_is_stamped_with_the_commit_and_goes_stale_when_the_file_changes() {
+    let (scope, context) = saved("graph_commit", "").await;
+    let dir = scope.cwd();
+    git(dir, &["init", "-q"]);
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-q", "-m", "first"]);
+    let head = std::process::Command::new("git")
+        .current_dir(dir)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    let head = String::from_utf8(head.stdout).unwrap();
+    let short = &head[..8];
+
+    let clean = call(
+        &context,
+        json!({"action": "record", "path": "src/main.rs", "summary": "Starts it."}),
+    )
+    .await
+    .unwrap();
+    assert!(
+        clean.starts_with(&format!("recorded `src/main.rs` at {short}: ")),
+        "{clean}"
+    );
+    // A file with changes that are not committed is marked with `+`.
+    fs::write(dir.join("README.md"), "changed\n").unwrap();
+    let dirty = call(
+        &context,
+        json!({"action": "record", "path": "README.md", "summary": "Says what this is."}),
+    )
+    .await
+    .unwrap();
+    assert!(
+        dirty.starts_with(&format!("recorded `README.md` at {short}+: ")),
+        "{dirty}"
+    );
+    let status = call(&context, json!({"action": "status"})).await.unwrap();
+    assert!(
+        status.starts_with(&format!("graph: built from {short}+ (")),
+        "{status}"
+    );
+    assert!(
+        status.contains("), 2 of 4 files described, 0 stale\n"),
+        "{status}"
+    );
+    let about = call(&context, json!({"action": "about", "path": "src/main.rs"}))
+        .await
+        .unwrap();
+    assert!(
+        about.contains(&format!("; recorded at {short}\n")),
+        "{about}"
+    );
+
+    // The file changes after its record: the graph counts it stale and lists it.
+    let path = dir.join("src/main.rs");
+    fs::write(&path, "fn main() { run() }\n").unwrap();
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    crate::project::graph::refresh_within(
+        context.state.as_deref().unwrap(),
+        dir,
+        &[],
+        std::time::Duration::ZERO,
+        std::time::Duration::from_secs(30),
+    )
+    .await
+    .unwrap();
+    let status = call(&context, json!({"action": "status"})).await.unwrap();
+    assert!(
+        status.contains("2 of 4 files described, 1 stale\n"),
+        "{status}"
+    );
+    assert!(status.contains("stale (1):\n  src/main.rs\n"), "{status}");
+    // Recorded again, it is fresh, and still tied to the commit it was read at.
+    call(
+        &context,
+        json!({"action": "record", "path": "src/main.rs", "summary": "Starts it and runs."}),
+    )
+    .await
+    .unwrap();
+    let status = call(&context, json!({"action": "status"})).await.unwrap();
+    assert!(status.contains("0 stale\n"), "{status}");
 }

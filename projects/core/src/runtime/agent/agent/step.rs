@@ -7,6 +7,7 @@ use super::{
 };
 use crate::runtime::ThreadEvent;
 use crate::runtime::agent::{Inbox, Loaded, repeats};
+use crate::tools::Progress;
 use crate::{
     message::sources::ThreadSources,
     providers::{
@@ -20,7 +21,7 @@ use crate::{
     },
 };
 use anyhow::{Context, Result};
-use dusk_protocol::thread::RepeatRung;
+use dusk_protocol::thread::{RepeatRung, SUGGEST_NEXT_TOOL};
 use tracing::info;
 
 /// An answer this short may stand beside a call the model wrote in its reasoning
@@ -319,6 +320,27 @@ impl Agent {
         // The model answered: the waits for it are over, and a later one counts anew.
         if waited {
             self.state.end_wait(&turn.turn_id).await?;
+        }
+        // A suggestion beside the final answer is the turn's last word: it is made, and
+        // the answer ends the turn here. Asked again, the model wrote its answer twice.
+        if !answer.content.trim().is_empty()
+            && calls.iter().all(|call| call.name == SUGGEST_NEXT_TOOL)
+        {
+            let scope = self.working_scope();
+            for call in &calls {
+                let progress = Progress {
+                    call_id: call.id.clone(),
+                    events: self.events.clone(),
+                };
+                let result = self.tools.call(call, &scope, &config, progress).await;
+                if result.is_error {
+                    info!(
+                        "thread {}: no suggestion: {}",
+                        self.thread_id, result.content
+                    );
+                }
+            }
+            return Ok(StepEnd::Answered(TurnOutcome::Completed(answer)));
         }
 
         // On record before anything runs, so no tool takes effect without a trace.

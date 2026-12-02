@@ -47,6 +47,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "keep working until a condition holds, judged after each turn; alone it shows the goal; clear",
     ),
     (
+        "/graph",
+        "have the agent describe the project into its graph; a path describes one file or folder; update redoes the stale files; show opens the graph",
+    ),
+    (
         "/jobs",
         "background commands: their state and output; stop one",
     ),
@@ -87,6 +91,9 @@ pub fn parse(text: &str) -> Option<Result<Command>> {
         }),
         "update" => Ok(Command::Update { channel: argument }),
         "goal" => Ok(Command::Goal { argument }),
+        "graph" => crate::project::GraphAsk::parse(argument.as_deref())
+            .map(|_| Command::Graph { argument })
+            .map_err(|error| anyhow::anyhow!("/graph: {error}")),
         "undo" => match argument.map(|number| number.parse::<u64>()) {
             None => Ok(Command::Undo {
                 thread_id: None,
@@ -128,5 +135,31 @@ mod tests {
             ));
         }
         assert!(parse("/session").unwrap().is_err());
+    }
+
+    #[test]
+    fn graph_takes_nothing_a_word_or_a_path() {
+        for (text, argument) in [
+            ("/graph", None),
+            ("/graph update", Some("update")),
+            ("/graph  src/tools/ ", Some("src/tools/")),
+        ] {
+            assert_eq!(
+                parse(text).unwrap().unwrap(),
+                Command::Graph {
+                    argument: argument.map(str::to_owned)
+                },
+                "{text}"
+            );
+        }
+        assert!(parse("/graph a\u{7}b").unwrap().is_err());
+        assert!(Command::Graph { argument: None }.runs_in_thread());
+        // Showing the graph is the client's own: no turn starts.
+        assert!(
+            !Command::Graph {
+                argument: Some("show".into())
+            }
+            .runs_in_thread()
+        );
     }
 }

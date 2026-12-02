@@ -168,6 +168,19 @@ pub(super) async fn remove_worktree(
     Ok(())
 }
 
+/// Whether git's branch `name` is one `free_name` gives the team of `lead`: its own, or
+/// one of the numbered ones beside it.
+pub(super) fn named_for(prefix: &str, lead: &str, name: &str) -> bool {
+    let Ok(base) = free_name(prefix, lead, &[]) else {
+        return false;
+    };
+    name == base
+        || name
+            .strip_prefix(base.as_str())
+            .and_then(|rest| rest.strip_prefix('-'))
+            .is_some_and(|number| number.parse::<u32>().is_ok())
+}
+
 /// `<prefix>team/<the end of the chat's id>`, a number added while git has the name.
 fn free_name(prefix: &str, lead: &str, taken: &[String]) -> Result<String> {
     let short: String = lead

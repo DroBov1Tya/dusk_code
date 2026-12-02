@@ -48,6 +48,7 @@ pub enum SettingRow {
     IdleMinutes,
     Fireflies,
     ReduceMotion,
+    EditDiffs,
     InterfaceSize,
     CodeSize,
     InterfaceFont,
@@ -62,7 +63,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 51] = [
+    pub const ALL: [Self; 52] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -104,6 +105,7 @@ impl SettingRow {
         Self::IdleMinutes,
         Self::Fireflies,
         Self::ReduceMotion,
+        Self::EditDiffs,
         Self::InterfaceSize,
         Self::CodeSize,
         Self::InterfaceFont,
@@ -157,6 +159,7 @@ impl SettingRow {
             | Self::IdleMinutes
             | Self::Fireflies
             | Self::ReduceMotion
+            | Self::EditDiffs
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => P::Appearance,
@@ -212,6 +215,7 @@ impl SettingRow {
             Self::IdleMinutes => "Idle screen after, minutes",
             Self::Fireflies => "Fireflies",
             Self::ReduceMotion => "Reduce motion",
+            Self::EditDiffs => "Show edits as diffs in chat",
             Self::InterfaceSize => "Interface size",
             Self::CodeSize => "Code size",
             Self::InterfaceFont => "Interface font",
@@ -305,6 +309,9 @@ impl SettingRow {
             Self::ReduceMotion => {
                 "Rings, lights and transitions stand still; the system's setting does this too"
             }
+            Self::EditDiffs => {
+                "Draw what each edit changed under its step. The terminal client always shows them"
+            }
             Self::InterfaceSize => "Text in every column",
             Self::CodeSize => "Commands, paths and code",
             Self::InterfaceFont => "The font of the interface",
@@ -358,6 +365,7 @@ impl SettingRow {
             Self::Sky | Self::Mist | Self::Fireflies => "animation effects",
             Self::IdleMinutes => "idle screen screensaver",
             Self::ReduceMotion => "motion animation",
+            Self::EditDiffs => "diff edit changes",
             Self::HideKeys => "mask api key token secret eye",
             Self::InterfaceSize | Self::CodeSize => "font size zoom text",
             Self::InterfaceFont => "font typeface",
@@ -407,6 +415,7 @@ impl SettingRow {
             Self::BranchPrefix => "version_control.branch_prefix",
             Self::Theme => "appearance.theme",
             Self::IdleMinutes => "appearance.idle_screen_minutes",
+            Self::EditDiffs => "appearance.edit_diffs",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",
             Self::DevBuilds => "update_channel",

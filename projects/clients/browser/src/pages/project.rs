@@ -134,7 +134,12 @@ pub fn ProjectPage(id: String) -> impl IntoView {
             <h2>{project.name.clone()}</h2>
             <p class="muted">{project.dir.display().to_string()}</p>
             <p>{project.description.clone()}</p>
-            <button class="primary" on:click={let id = id.clone(); move |_| app.new_chat(Some(id.clone()))}>"New chat here"</button>
+            <div class="row-actions">
+                <button class="primary" on:click={let id = id.clone(); move |_| app.new_chat(Some(id.clone()))}>"New chat here"</button>
+                <button class="ghost" on:click={let id = id.clone(); move |_| crate::pages::graph::open(id.clone())}>
+                    <Icon name=IconName::Map />"Project graph"
+                </button>
+            </div>
             <GitSection id=id.clone() />
             <FilesSection id=id.clone() />
             <EnvSection id />

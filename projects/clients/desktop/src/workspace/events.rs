@@ -33,11 +33,25 @@ impl Workspace {
                 let alive = this.update(cx, |this, cx| {
                     // A sign-in that just ended brought a provider: show it.
                     let signed = this.status.chatgpt != next.chatgpt;
+                    // The diffs under the steps were switched: the rows change height, and
+                    // switched on they are read for the open chats.
+                    let diffs =
+                        (next.edit_diffs != this.status.edit_diffs).then_some(next.edit_diffs);
                     if let Some(id) = crate::ui::theme::follow(&next.theme, cx) {
                         this.wear_theme(id, cx);
                     }
                     this.status = next;
                     this.prune_plugin_parts(cx);
+                    if diffs.is_some() {
+                        this.measure_again = true;
+                        this.agent_list.measure_again = true;
+                    }
+                    if diffs == Some(true) {
+                        let open: Vec<String> = this.chats.keys().cloned().collect();
+                        for thread in open {
+                            this.load_file_changes(&thread, cx);
+                        }
+                    }
                     if signed {
                         this.load_settings(cx);
                     }

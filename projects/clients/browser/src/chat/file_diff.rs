@@ -23,10 +23,20 @@ pub fn load(thread_id: String, chat: Chat) {
     );
 }
 
-/// The blocks of the files the step `call_id` changed.
+/// Whether the switch in Appearance draws the diffs under the steps; the status carries it.
+pub fn shown() -> Memo<bool> {
+    let status = crate::state::state().status;
+    Memo::new(move |_| status.with(|s| s.as_ref().is_some_and(|s| s.edit_diffs)))
+}
+
+/// The blocks of the files the step `call_id` changed, while the switch draws them.
 #[component]
 pub fn FileChanges(call_id: String, source: Source) -> impl IntoView {
+    let on = shown();
     let changes = move || {
+        if !on.get() {
+            return Vec::new();
+        }
         source.with(|c| {
             c.file_changes_of(&call_id)
                 .map(|change| {

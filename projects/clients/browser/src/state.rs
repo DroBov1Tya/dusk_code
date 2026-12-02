@@ -31,6 +31,8 @@ pub enum View {
     Artifacts,
     Schedules,
     Project(String),
+    /// The project graph of the project with this id.
+    Graph(String),
     /// The chats and projects put away.
     Archive,
 }
