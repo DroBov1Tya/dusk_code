@@ -3383,6 +3383,14 @@
           },
           "type": "array"
         },
+        "repositories": {
+          "default": [],
+          "description": "Outside a repository: the folders right inside the project that are repositories,\nby name, so a client can offer to open each as a project of its own.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "stat": {
           "$ref": "#/$defs/DiffStat",
           "default": {

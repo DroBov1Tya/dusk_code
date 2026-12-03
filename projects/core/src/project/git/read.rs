@@ -7,11 +7,20 @@ use dusk_protocol::project::{Change, ChangeKind, GitInfo, GitSummary, Project, W
 
 use super::run::git;
 
-/// An empty record outside a repository, or where git is missing.
+/// Folders never looked into for repositories: installed packages and build output.
+const VENDORED: [&str; 4] = ["node_modules", "vendor", "target", "dist"];
+/// The most repositories listed inside a folder that is not one.
+const MAX_INSIDE: usize = 50;
+
+/// An empty record outside a repository, or where git is missing; outside one it names
+/// the repositories right inside the folder.
 pub async fn info(project: &Project) -> Result<GitInfo> {
     let dir = &project.dir;
     let Ok(prefix) = git(dir, &["rev-parse", "--show-prefix"]).await else {
-        return Ok(GitInfo::default());
+        return Ok(GitInfo {
+            repositories: repositories_inside(dir).await,
+            ..GitInfo::default()
+        });
     };
     let branch = git(dir, &["branch", "--show-current"]).await?;
     let branches = git(
@@ -41,7 +50,34 @@ pub async fn info(project: &Project) -> Result<GitInfo> {
         changes,
         web,
         stat,
+        repositories: Vec::new(),
     })
+}
+
+/// The folders one level inside `dir` that hold a `.git`, by name and sorted. Hidden and
+/// vendored folders and symbolic links are skipped, so nothing outside `dir` is read.
+pub async fn repositories_inside(dir: &Path) -> Vec<String> {
+    let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') || VENDORED.contains(&name.as_str()) {
+            continue;
+        }
+        let is_dir = entry.file_type().await.is_ok_and(|kind| kind.is_dir());
+        if is_dir
+            && tokio::fs::symlink_metadata(entry.path().join(".git"))
+                .await
+                .is_ok()
+        {
+            found.push(name);
+        }
+    }
+    found.sort();
+    found.truncate(MAX_INSIDE);
+    found
 }
 
 /// The repository the client's own folder is in, for its status line. Unlike `info`

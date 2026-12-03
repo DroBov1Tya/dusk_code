@@ -59,3 +59,22 @@ fn a_push_is_never_forced() {
     assert!(push_args("main", Some(("--force", "refs/heads/main"))).is_err());
     assert!(push_args("main", Some(("origin", "refs/heads/+main"))).is_err());
 }
+
+#[tokio::test]
+async fn only_the_repositories_right_inside_are_named() {
+    let (project, root) = project("git-inside");
+    for repo in [
+        "p/b/.git",
+        "p/a/.git",
+        "p/.hidden/.git",
+        "p/node_modules/.git",
+        "p/target/.git",
+    ] {
+        std::fs::create_dir_all(root.join(repo)).unwrap();
+    }
+    std::fs::create_dir_all(root.join("p/deep/inner/.git")).unwrap();
+    std::fs::create_dir_all(root.join("elsewhere/.git")).unwrap();
+    std::os::unix::fs::symlink(root.join("elsewhere"), project.dir.join("link")).unwrap();
+    let found = super::read::repositories_inside(&project.dir).await;
+    assert_eq!(found, ["a", "b"]);
+}

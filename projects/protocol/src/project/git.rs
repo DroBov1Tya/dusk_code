@@ -22,6 +22,10 @@ pub struct GitInfo {
     /// Lines added and removed in all changes against the last commit.
     #[serde(default)]
     pub stat: DiffStat,
+    /// Outside a repository: the folders right inside the project that are repositories,
+    /// by name, so a client can offer to open each as a project of its own.
+    #[serde(default)]
+    pub repositories: Vec<String>,
 }
 
 /// The repository a client's own folder is in, for a status line.

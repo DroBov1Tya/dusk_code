@@ -5,7 +5,7 @@ use crate::{
     api,
     chat::data::now_ms,
     state::state,
-    ui::{Section, Switch, UsageStrip, confirm, run},
+    ui::{Icon, IconName, Section, Switch, UsageStrip, confirm, run},
 };
 use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
@@ -84,8 +84,14 @@ pub fn ModelPage() -> impl IntoView {
     view! {
         <p class="muted">{scope}</p>
         <Section title="Model">
-            <input type="search" placeholder="Find a model" aria-label="Find a model"
-                prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
+            // The search heads the card whose models and providers it filters.
+            <div class="row search-row">
+                <div class="search-field">
+                    <Icon name=IconName::Search />
+                    <input type="search" class="search" placeholder="Find a model or provider" aria-label="Find a model"
+                        prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
+                </div>
+            </div>
             <Setting row=SettingRow::Model>
                 <select aria-label="Model" on:change=move |ev| choose(event_target_value(&ev))>
                     {move || model_options(providers.get(), current.get(), query.get())}
@@ -141,6 +147,7 @@ pub fn ModelPage() -> impl IntoView {
                             {provider.balance.as_ref().and_then(|b| b.as_ref().ok()).map(|b| view! { <span class="muted">{b.text()}</span> })}
                             {move || health().map(|text| view! { <span class="muted">{text}</span> })}
                             <span class="grow"></span>
+                            <span class="provider-actions">
                             <button class="ghost" on:click=move |_| {
                                 let name = switched.clone();
                                 if !enabled {
@@ -167,6 +174,7 @@ pub fn ModelPage() -> impl IntoView {
                                     }
                                 });
                             }>"Remove"</button>
+                            </span>
                         </div>
                         {provider.limits.as_ref().filter(|_| enabled).map(|limits| {
                             // The usage windows as bars; the limits per minute as words.
@@ -204,8 +212,10 @@ pub fn ModelPage() -> impl IntoView {
                             let hide_all = set_all.clone();
                             let bulk = (!models.is_empty()).then(|| view! {
                                 <div class="model-bulk">
-                                    <button class="ghost quiet" on:click=move |_| set_all(false)>{format!("Show {what}")}</button>
-                                    <button class="ghost quiet" on:click=move |_| hide_all(true)>{format!("Hide {what}")}</button>
+                                    <span class="muted">"Offered in the model menus"</span>
+                                    <span class="grow"></span>
+                                    <button class="ghost" on:click=move |_| set_all(false)>{format!("Show {what}")}</button>
+                                    <button class="ghost" on:click=move |_| hide_all(true)>{format!("Hide {what}")}</button>
                                 </div>
                             });
                             let rows = models.iter().map(|model| {
@@ -332,23 +342,34 @@ pub fn ConnectProvider(done: impl Fn() + Clone + Send + Sync + 'static) -> impl 
     };
     view! {
         <Section title="Connect a provider">
-            <select on:change=move |ev| kind.set(match event_target_value(&ev).as_str() {
-                "openai" => ProviderKind::OpenAi,
-                "anthropic" => ProviderKind::Anthropic,
-                "google" => ProviderKind::Google,
-                _ => ProviderKind::OpenAiCompatible,
-            })>
-                <option value="openai_compatible">"OpenAI-compatible"</option>
-                <option value="openai">"OpenAI"</option>
-                <option value="anthropic">"Anthropic"</option>
-                <option value="google">"Google AI"</option>
-            </select>
-            <input placeholder="Name (optional)" prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev)) />
-            <input placeholder=move || kind.get().base_url().unwrap_or("Base URL, such as http://localhost:11434/v1")
-                prop:value=move || base.get() on:input=move |ev| base.set(event_target_value(&ev)) />
-            <input type="password" autocomplete="off" placeholder="API key (stays in the keychain)"
-                prop:value=move || key.get() on:input=move |ev| key.set(event_target_value(&ev)) />
-            <button class="primary" on:click=connect>"Connect"</button>
+            <div class="form-card">
+                <div class="form-grid">
+                    <label class="field">"Kind"
+                        <select on:change=move |ev| kind.set(match event_target_value(&ev).as_str() {
+                            "openai" => ProviderKind::OpenAi,
+                            "anthropic" => ProviderKind::Anthropic,
+                            "google" => ProviderKind::Google,
+                            _ => ProviderKind::OpenAiCompatible,
+                        })>
+                            <option value="openai_compatible">"OpenAI-compatible"</option>
+                            <option value="openai">"OpenAI"</option>
+                            <option value="anthropic">"Anthropic"</option>
+                            <option value="google">"Google AI"</option>
+                        </select>
+                    </label>
+                    <label class="field">"Name"
+                        <input placeholder="Optional" prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev)) /></label>
+                    <label class="field">"Base URL"
+                        <input placeholder=move || kind.get().base_url().unwrap_or("http://localhost:11434/v1")
+                            prop:value=move || base.get() on:input=move |ev| base.set(event_target_value(&ev)) /></label>
+                    <label class="field">"API key"
+                        <input type="password" autocomplete="off" placeholder="Stays in the keychain"
+                            prop:value=move || key.get() on:input=move |ev| key.set(event_target_value(&ev)) /></label>
+                </div>
+                <div class="form-actions">
+                    <button class="primary" on:click=connect>"Connect"</button>
+                </div>
+            </div>
         </Section>
     }
 }

@@ -68,6 +68,29 @@ pub fn Empty(
     }
 }
 
+/// Whether a text is long enough to fold, as the desktop app decides it: over 500
+/// characters or 8 lines.
+pub fn is_long(text: &str) -> bool {
+    text.len() > 500 || text.lines().count() > 8
+}
+
+/// A long text folded to its first lines, with Show more under it; open, Show less stays
+/// at its end, so it folds from where the reading stopped. A short one is shown whole.
+#[component]
+pub fn Fold(#[prop(into)] text: Signal<String>, children: Children) -> impl IntoView {
+    let open = RwSignal::new(false);
+    let long = move || text.with(|text| is_long(text));
+    view! {
+        <div class="fold" class:folded=move || long() && !open.get()>{children()}</div>
+        <Show when=long>
+            <button type="button" class="fold-toggle" aria-expanded=move || open.get().to_string()
+                on:click=move |_| open.update(|open| *open = !*open)>
+                {move || if open.get() { "Show less" } else { "Show more" }}
+            </button>
+        </Show>
+    }
+}
+
 /// A native yes/no question; the page has nothing else to ask it with.
 pub fn confirm(question: &str) -> bool {
     web_sys::window()

@@ -17,7 +17,7 @@ use super::{
 };
 use crate::{
     state::{Chat, View, state},
-    ui::{Icon, IconName},
+    ui::{Fold, Icon, IconName},
 };
 use dusk_protocol::thread::{ChatLog, GoalVerdict, Tool, ToolState, labelled};
 use dusk_protocol::tools::Card;
@@ -314,8 +314,10 @@ pub fn Transcript(
     }
 }
 
+/// A scroll asked for just before the chat on screen changed finds its list gone: it
+/// does nothing then, rather than stop the page.
 fn element_to_end(scroller: &NodeRef<html::Div>) {
-    if let Some(div) = scroller.get_untracked() {
+    if let Some(div) = scroller.try_get_untracked().flatten() {
         let element: &web_sys::Element = div.unchecked_ref();
         element.set_scroll_top(element.scroll_height());
     }
@@ -442,7 +444,7 @@ fn item_view(
         .into_any(),
         Item::User { text, .. } => view! {
             <div class="msg user">
-                <div class="bubble"><KeyedText text=user_text(&text) /></div>
+                <div class="bubble"><Fold text=user_text(&text)><KeyedText text=user_text(&text) /></Fold></div>
                 <div class="msg-actions">{fork_button(id, source, thread.clone())}</div>
             </div>
         }
@@ -454,7 +456,8 @@ fn item_view(
             } else {
                 "steps"
             };
-            view! { <details class=class><summary>{title}</summary><pre class="tool-out"><KeyedText text=result.output /></pre></details> }.into_any()
+            let output = result.output;
+            view! { <details class=class><summary>{title}</summary><Fold text=output.clone()><pre class="tool-out"><KeyedText text=output /></pre></Fold></details> }.into_any()
         }
         Item::Agent { from, text, .. } => view! {
             <div class="msg agent">
@@ -868,7 +871,7 @@ fn ToolStep(tool: Memo<Option<Tool>>) -> impl IntoView {
             <div class="muted mono">{field(|t| t.name.clone())}</div>
             <pre class="tool-args"><KeyedText text=Signal::derive(field(|t| t.arguments.clone())) /></pre>
             <Show when=move || !output().is_empty()>
-                <pre class="tool-out"><KeyedText text=Signal::derive(output) /></pre>
+                <Fold text=Signal::derive(output)><pre class="tool-out"><KeyedText text=Signal::derive(output) /></pre></Fold>
             </Show>
         </details>
     }
