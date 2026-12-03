@@ -157,9 +157,9 @@ fn Sundown(state: AgentState, seed: String) -> impl IntoView {
     let hash = seed.bytes().fold(0u32, |hash, byte| {
         hash.wrapping_mul(31).wrapping_add(byte.into())
     });
-    let delay = format!("--d: -{}ms", hash % 4300);
+    let delay = format!("-{}ms", hash % 4300);
     view! {
-        <span class="sun" data-doing=doing style=delay aria-hidden="true">
+        <span class="sun" data-doing=doing style:--d=delay aria-hidden="true">
             <span class="sun-sky"><span class="sun-rise"><span class="sun-disc"><span class="sun-eyes">
                 <i class="sun-eye"></i><i class="sun-eye"></i>
             </span></span></span></span>

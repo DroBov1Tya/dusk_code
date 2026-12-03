@@ -22,52 +22,56 @@ pub enum Picture {
     Offline,
 }
 
-/// The frame for every state but `Shown`, coloured for the plugin called `name`.
+/// The frame for every state but `Shown`, coloured for the plugin called `name`. The
+/// colours are set one property at a time: the page's policy refuses a `style` attribute.
 pub fn placeholder(kind: Kind, name: &str, picture: &Picture) -> AnyView {
-    let style = colours(
+    let [angle, from, to, ink, from_l, to_l, ink_l] = colours(
         name,
         !matches!(picture, Picture::Missing | Picture::Shown(_)),
     );
-    match picture {
-        Picture::Loading => view! {
-            <div class="ph loading" style=style role="img" aria-label="Cover loading"></div>
+    let (class, label, inner) = match picture {
+        Picture::Loading => ("ph loading", "Cover loading", None),
+        Picture::Offline => (
+            "ph quiet",
+            "No cover (offline)",
+            Some(
+                view! {
+                    {glyph(kind_paths(kind))}
+                    <span class="off" aria-hidden="true">{glyph(CLOUD_OFF)}"Offline"</span>
+                }
+                .into_any(),
+            ),
+        ),
+        Picture::Missing | Picture::Shown(_) => {
+            ("ph", "No cover", Some(glyph(kind_paths(kind)).into_any()))
         }
-        .into_any(),
-        Picture::Offline => view! {
-            <div class="ph quiet" style=style role="img" aria-label="No cover (offline)">
-                {glyph(kind_paths(kind))}
-                <span class="off" aria-hidden="true">{glyph(CLOUD_OFF)}"Offline"</span>
-            </div>
-        }
-        .into_any(),
-        Picture::Missing | Picture::Shown(_) => view! {
-            <div class="ph" style=style role="img" aria-label="No cover">{glyph(kind_paths(kind))}</div>
-        }
-        .into_any(),
+    };
+    view! {
+        <div class=class role="img" aria-label=label
+            style:--ph-angle=angle style:--ph-from=from style:--ph-to=to style:--ph-ink=ink
+            style:--ph-from-l=from_l style:--ph-to-l=to_l style:--ph-ink-l=ink_l>
+            {inner}
+        </div>
     }
+    .into_any()
 }
 
-/// The inline custom properties `.ph` paints with: the dark pair and ink, then the light.
-fn colours(name: &str, quiet: bool) -> String {
+/// The custom properties `.ph` paints with: the angle, the dark pair and ink, then the light.
+fn colours(name: &str, quiet: bool) -> [String; 7] {
     let art = |dark| {
         let art = cover_art(name, dark);
         if quiet { art.quiet(dark) } else { art }
     };
-    let (dark, light) = (art(true), art(false));
-    let props = |suffix: &str, art: &CoverArt| {
-        format!(
-            "--ph-from{suffix}:{};--ph-to{suffix}:{};--ph-ink{suffix}:{};",
-            css(art.from),
-            css(art.to),
-            css(art.ink)
-        )
-    };
-    format!(
-        "--ph-angle:{}deg;{}{}",
-        dark.angle,
-        props("", &dark),
-        props("-l", &light)
-    )
+    let (dark, light): (CoverArt, CoverArt) = (art(true), art(false));
+    [
+        format!("{}deg", dark.angle),
+        css(dark.from),
+        css(dark.to),
+        css(dark.ink),
+        css(light.from),
+        css(light.to),
+        css(light.ink),
+    ]
 }
 
 fn css(c: Hsl) -> String {

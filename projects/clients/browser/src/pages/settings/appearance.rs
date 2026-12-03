@@ -41,7 +41,7 @@ pub fn Appearance() -> impl IntoView {
                             }>
                             <span class="swatches" aria-hidden="true">
                                 {theme.swatches().into_iter().map(|color| view! {
-                                    <span style=format!("background:{color}")></span>
+                                    <span style:background-color=color></span>
                                 }).collect_view()}
                             </span>
                             <span class="grow">{theme.name}</span>

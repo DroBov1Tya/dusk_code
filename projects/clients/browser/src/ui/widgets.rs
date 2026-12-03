@@ -51,6 +51,23 @@ pub fn Row(
     }
 }
 
+/// An empty place, as the desktop app draws it: the place's icon in a round well, one line
+/// that says what goes here, and the one thing to do about it, so it is never a dead end.
+#[component]
+pub fn Empty(
+    icon: super::IconName,
+    #[prop(into)] line: String,
+    #[prop(optional)] children: Option<Children>,
+) -> impl IntoView {
+    view! {
+        <div class="empty-place">
+            <span class="empty-icon"><super::Icon name=icon /></span>
+            <p>{line}</p>
+            {children.map(|children| children())}
+        </div>
+    }
+}
+
 /// A native yes/no question; the page has nothing else to ask it with.
 pub fn confirm(question: &str) -> bool {
     web_sys::window()
