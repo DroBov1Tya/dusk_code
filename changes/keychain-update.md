@@ -1,2 +1,0 @@
-Fixed
-On macOS an update no longer asks for keychain access again. The keychain knows a program without an Apple team id by the hash of one build, so every new version was a stranger to it, whatever certificate signed it; the keys are now kept through the system's `security` tool, which every version of the desktop and terminal clients reads without a question. The first start after this update asks one last time ("Duskcode wants to use your confidential information"), moves the keys over and removes the old item; versions older than this one no longer find the keys.

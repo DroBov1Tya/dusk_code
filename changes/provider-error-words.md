@@ -1,2 +1,0 @@
-Fixed
-When a provider refuses a request, its own message follows the error line for every kind of refusal, with anything shaped like a key taken out; a refusal that names the model, such as an unavailable or misspelled model, now says the model is not available instead of blaming the key. `/model provider/name` with a name the provider does not list still switches, and says the name is not in the provider list.

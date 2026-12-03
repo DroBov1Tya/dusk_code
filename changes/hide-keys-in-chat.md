@@ -1,2 +1,0 @@
-Added
-API keys and tokens in a chat (`sk-…`, `ghp_…`, AWS ids, JSON web tokens, private key blocks, `Bearer` tokens, values of names such as `API_KEY`) are drawn hidden as their first characters and a fixed run of dots, in the desktop app, the web page and the terminal. An eye beside a key shows it (in the terminal, `v` on a selected message or a click on the key); copying a message still copies it whole, and the message box shows what you type. "Hide keys in chat" on the Secrets page turns it off.

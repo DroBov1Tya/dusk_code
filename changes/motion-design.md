@@ -1,2 +1,0 @@
-Changed
-Desktop: motion has one language. A row's highlight and the chosen row's fill fade under the pointer instead of switching; windows, context menus, the composer's menus, the rail's panel and notes now leave with a short fade the way they came, and take no clicks while they go; the three context menus fade in like every other menu; the button to the newest message glides there; a new chat's row fades into the list and a deleted one fades at once.
