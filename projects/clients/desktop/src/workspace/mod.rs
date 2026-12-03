@@ -151,6 +151,8 @@ pub enum Picker {
     MoreModels,
     /// The models list of Settings, for the model new chats start with.
     DefaultModel,
+    /// The same list, for a subagent tier's model.
+    Tier(dusk_protocol::config::ModelTier),
 }
 
 pub struct Workspace {

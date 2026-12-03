@@ -1,6 +1,7 @@
 //! What new chats start with, on the LLM page: the model, picked from the list the chat's
 //! More models shows (hidden models left out, with its search), and the effort. A chat
-//! keeps its own once it has one; the message box changes that.
+//! keeps its own once it has one; the message box changes that. The subagent tiers pick
+//! theirs from the same list (`models_list`).
 
 use dusk_protocol::model::Effort;
 use gpui_kit::{
@@ -28,22 +29,6 @@ pub fn picker(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         "" => "No model chosen".to_owned(),
         name => name.to_owned(),
     };
-    let open = ws.picker == Some(Picker::DefaultModel);
-    let list = open.then(|| {
-        let list = div()
-            .absolute()
-            .top(px(40.))
-            .right_0()
-            .occlude()
-            .child(all_models(ws, &current, 420., 344., true, cx))
-            .on_mouse_down_out(cx.listener(|ws, _, window, cx| {
-                ws.picker = None;
-                ws.picker_closed = Some(std::time::Instant::now());
-                ws.leave_models_search(window, cx);
-                cx.notify();
-            }));
-        widgets::on_top(widgets::appear("settings-models-open", list))
-    });
     div()
         .relative()
         .flex()
@@ -57,7 +42,40 @@ pub fn picker(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .tooltip("Pick the model new chats start with")
                 .on_click(cx.listener(|ws, _, window, cx| ws.toggle_default_models(window, cx))),
         )
-        .children(list)
+        .children(models_list(ws, Picker::DefaultModel, &current, None, cx))
+}
+
+/// The models list of Settings under the button that opened it, when `picker` is the one
+/// open: the list of the chat's More models, with its search, picking `current` for
+/// `picker` (new chats, or a subagent tier). `top` is a row above the providers.
+pub fn models_list(
+    ws: &Workspace,
+    picker: Picker,
+    current: &str,
+    top: Option<AnyElement>,
+    cx: &mut Context<Workspace>,
+) -> Option<impl IntoElement + use<>> {
+    if ws.picker != Some(picker) {
+        return None;
+    }
+    let list = div()
+        .occlude()
+        .child(all_models(ws, current, top, 420., 344., true, cx))
+        .on_mouse_down_out(cx.listener(|ws, _, window, cx| {
+            ws.picker = None;
+            ws.picker_closed = Some(std::time::Instant::now());
+            ws.leave_models_search(window, cx);
+            cx.notify();
+        }));
+    // Under the button; a button low on the page (the tiers) opens it above instead,
+    // since the list flips about the button's top corner, not past the window's foot.
+    let placed = anchored()
+        .anchor(Anchor::TopRight)
+        .offset(point(px(0.), px(40.)))
+        .child(widgets::appear("settings-models-open", list));
+    Some(widgets::on_top(
+        div().absolute().top_0().right_0().child(placed),
+    ))
 }
 
 /// The effort new chats start with; default leaves it to the model.
@@ -87,14 +105,26 @@ pub fn effort(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 }
 
 impl Workspace {
-    /// Opens the models list of Settings on the provider in use, its search empty and
-    /// taking the keys, or closes it.
+    /// Opens the models list of Settings for new chats, or closes it.
     pub(crate) fn toggle_default_models(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.toggle_picker(Picker::DefaultModel, cx);
-        if self.picker != Some(Picker::DefaultModel) {
+        let current = self.status.model.clone();
+        self.toggle_models_list(Picker::DefaultModel, current.as_deref(), window, cx);
+    }
+
+    /// Opens the models list of Settings for `picker` on the provider of `current`, its
+    /// search empty and taking the keys, or closes it.
+    pub(crate) fn toggle_models_list(
+        &mut self,
+        picker: Picker,
+        current: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.toggle_picker(picker, cx);
+        if self.picker != Some(picker) {
             return;
         }
-        if let Some((provider, _)) = self.status.model.as_deref().and_then(|m| m.split_once('/')) {
+        if let Some((provider, _)) = current.and_then(|m| m.split_once('/')) {
             self.models_open.insert(provider.to_owned());
         }
         self.models_search.update(cx, |search, cx| {

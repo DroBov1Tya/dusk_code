@@ -83,8 +83,10 @@ impl Workspace {
         if keys.key == "escape" {
             cx.stop_propagation();
             // The first Escape empties the search, the next one closes the menu.
-            if matches!(picker, Picker::MoreModels | Picker::DefaultModel)
-                && !super::more::models_query(self, cx).is_empty()
+            if matches!(
+                picker,
+                Picker::MoreModels | Picker::DefaultModel | Picker::Tier(_)
+            ) && !super::more::models_query(self, cx).is_empty()
             {
                 self.models_search
                     .update(cx, |search, cx| search.set_value("", window, cx));

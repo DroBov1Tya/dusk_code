@@ -535,6 +535,13 @@ fn act(
             if value == "new" {
                 ws.picker = None;
                 ws.toggle_default_models(window, cx);
+            } else if let Some(tier) = value
+                .strip_prefix("tier:")
+                .and_then(dusk_protocol::config::ModelTier::parse)
+            {
+                ws.picker = None;
+                let chosen = ws.status.model_tiers.get(tier).chosen.clone();
+                ws.toggle_models_list(Picker::Tier(tier), chosen.as_deref(), window, cx);
             } else {
                 ws.picker = Some(match value {
                     "mode" => Picker::Mode,

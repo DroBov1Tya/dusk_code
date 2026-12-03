@@ -41,9 +41,28 @@ pub fn models_query(ws: &Workspace, cx: &App) -> String {
     ws.models_search.read(cx).value().trim().to_lowercase()
 }
 
+/// Whether a provider's name holds the search, and its shown models that match: a
+/// matching name keeps all of them, otherwise only the models whose id holds it.
+fn matching<'a>(
+    provider: &'a ProviderStatus,
+    current: &str,
+    query: &str,
+) -> (bool, Vec<&'a Model>) {
+    let name_matches = provider.name.to_lowercase().contains(query);
+    let models = shown_models(provider, current)
+        .into_iter()
+        .filter(|model| name_matches || model.id.to_lowercase().contains(query))
+        .collect();
+    (name_matches, models)
+}
+
+/// Every enabled provider's models under a search. `current` is marked as chosen;
+/// `top`, when given, is the first row, above the providers (a tier's "Same as the
+/// chat").
 pub fn all_models(
     ws: &Workspace,
     current: &str,
+    top: Option<AnyElement>,
     max_height: f32,
     width: f32,
     side_by_side: bool,
@@ -54,7 +73,11 @@ pub fn all_models(
         .max_h(px(max_height - 54. - ROW))
         .flex()
         .flex_col()
-        .overflow_y_scroll();
+        .overflow_y_scroll()
+        // The wheel over the list moves the list, not the page under it.
+        .occlude();
+    let has_top = top.is_some();
+    scroll = scroll.children(top);
     if ws.providers.is_empty() {
         scroll = scroll.child(widgets::muted(catalog_status(ws), cx));
     }
@@ -66,12 +89,7 @@ pub fn all_models(
     for provider in ws.providers.iter().filter(|provider| provider.enabled) {
         let name = provider.name.clone();
         let pending = ws.models_pending.contains(&provider.name);
-        // A provider's name matching keeps all its models; otherwise only the matching ones.
-        let name_matches = provider.name.to_lowercase().contains(&query);
-        let models: Vec<&Model> = shown_models(provider, current)
-            .into_iter()
-            .filter(|model| name_matches || model.id.to_lowercase().contains(&query))
-            .collect();
+        let (name_matches, models) = matching(provider, current, &query);
         if searching && !name_matches && models.is_empty() {
             continue;
         }
@@ -176,7 +194,7 @@ pub fn all_models(
             Err(error) => scroll = scroll.child(widgets::muted(error.clone(), cx)),
         }
     }
-    if searching && !matched {
+    if searching && !matched && !has_top {
         scroll = scroll.child(widgets::muted("No models match", cx));
     }
     // Beside the menu the row it opened from already names it; alone, it needs the way back.
@@ -230,4 +248,66 @@ fn refresh_row(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .h(px(ROW))
         .child(div().small().text_color(hint).child("Providers"))
         .child(control)
+}
+
+impl Workspace {
+    /// The model the open list marks as chosen: a tier's, the one new chats start with,
+    /// or the shown chat's.
+    pub fn listed_current(&self) -> String {
+        match self.picker {
+            Some(Picker::Tier(tier)) => self.status.model_tiers.get(tier).chosen.clone(),
+            Some(Picker::DefaultModel) => self.status.model.clone(),
+            _ => self.chat_model(),
+        }
+        .unwrap_or_default()
+    }
+
+    /// A pick from the list goes where the list was opened for: a tier takes it, `None`
+    /// being the chat's model; otherwise the chat or new chats do.
+    pub fn choose_listed_model(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        match self.picker {
+            Some(Picker::Tier(tier)) => {
+                self.picker = None;
+                self.set_model_tier(tier, name, cx);
+                cx.notify();
+            }
+            _ => {
+                if let Some(name) = name {
+                    self.choose_model(name, cx);
+                }
+            }
+        }
+    }
+
+    /// Enter in the search picks its first match, the row at the top of the list.
+    pub fn choose_first_match(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let query = models_query(self, cx);
+        if query.is_empty() {
+            return;
+        }
+        let first = match self.picker {
+            Some(Picker::Tier(_)) if crate::pages::settings::tiers::same_matches(&query) => {
+                Some(None)
+            }
+            Some(_) => {
+                let current = self.listed_current();
+                self.providers
+                    .iter()
+                    .filter(|provider| provider.enabled)
+                    // A provider still being asked lists no rows yet.
+                    .filter(|provider| !self.models_pending.contains(&provider.name))
+                    .find_map(|provider| {
+                        let (_, models) = matching(provider, &current, &query);
+                        let model = models.first()?;
+                        Some(Some(format!("{}/{}", provider.name, model.id)))
+                    })
+            }
+            None => None,
+        };
+        let Some(first) = first else {
+            return;
+        };
+        self.leave_models_search(window, cx);
+        self.choose_listed_model(first, cx);
+    }
 }

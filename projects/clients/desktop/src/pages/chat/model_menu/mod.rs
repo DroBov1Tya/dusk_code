@@ -9,7 +9,7 @@ mod more;
 
 pub use efforts::EFFORTS;
 use efforts::efforts;
-pub use more::all_models;
+pub use more::{all_models, models_query};
 
 use gpui_kit::{
     component::{
@@ -142,7 +142,9 @@ pub fn render(
                 ),
         );
     let side = match picker {
-        Picker::Model | Picker::Mode | Picker::Access | Picker::DefaultModel => None,
+        Picker::Model | Picker::Mode | Picker::Access | Picker::DefaultModel | Picker::Tier(_) => {
+            None
+        }
         Picker::Effort => Some(efforts(
             effort,
             max_height,
@@ -153,6 +155,7 @@ pub fn render(
         Picker::MoreModels => Some(all_models(
             ws,
             &current,
+            None,
             max_height,
             width,
             side_by_side,
@@ -301,7 +304,7 @@ pub fn model_row(
         })
         .on_click(cx.listener(move |ws, _, window, cx| {
             ws.leave_models_search(window, cx);
-            ws.choose_model(target.clone(), cx);
+            ws.choose_listed_model(Some(target.clone()), cx);
         }))
 }
 

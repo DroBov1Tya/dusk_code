@@ -56,9 +56,14 @@ impl Workspace {
         )
         .detach();
         let models_search = cx.new(|cx| InputState::new(window, cx).placeholder("Search models"));
-        cx.subscribe_in(&models_search, window, |_, _, _: &InputEvent, _, cx| {
-            cx.notify()
-        })
+        cx.subscribe_in(
+            &models_search,
+            window,
+            |ws, _, event: &InputEvent, window, cx| match event {
+                InputEvent::PressEnter { .. } => ws.choose_first_match(window, cx),
+                _ => cx.notify(),
+            },
+        )
         .detach();
         let model_input = cx.new(|cx| InputState::new(window, cx).placeholder("provider/model"));
         cx.subscribe_in(&model_input, window, |ws, _, event: &InputEvent, _, cx| {
