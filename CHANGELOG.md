@@ -6,6 +6,22 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.78.3 - 2026-12-03
+
+### Changed
+
+- The desktop app sizes its controls by role: inputs, selects and the buttons of forms, dialogs and Settings rows are 36 px tall, buttons inside list rows 32 px, toolbar buttons 28 px, with the text at the size it was. Archive, Scheduled tasks and Settings centre their content in one reading width, and the right column no longer squeezes its titles a letter a line while it slides away.
+
+- In Settings → Models, the Show and Hide buttons and the search of a provider's unfolded models are taller and easier to hit; their text stays the same size.
+
+- The web client takes the desktop app's look: the same type scale, spacing, radii, hairlines and raised cards, the desktop's sidebar and header geometry, settings sections as cards, the agents of Customize as aligned rows in one card, a composer whose buttons stay in one row, quiet step lines in the chat, and empty pages that say what goes there with the one thing to do. The theme list in Appearance shows each theme's colours again, and everything the page coloured or placed inline (theme swatches, plugin cover colours, the subagents' mascots, the team bar, the pull request card's place, the project graph's indents) is drawn again: the page's security policy had refused it.
+
+### Fixed
+
+- In Settings → Models, the wheel over a provider's list of models scrolls only that list, not the page behind it.
+
+- The web client no longer stops responding after switching between settings pages or opening a settings search hit.
+
 ## 0.78.2 - 2026-12-03
 
 ### Added
