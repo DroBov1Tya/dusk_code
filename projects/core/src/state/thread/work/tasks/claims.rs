@@ -89,7 +89,7 @@ impl State {
         claim: Claim<'_>,
     ) -> Result<PlanTask, PlanError> {
         capped("the model", claim.model.unwrap_or_default(), MAX_MODEL)?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         if root_of(&mut transaction, claim.owner).await? != root {
@@ -148,7 +148,7 @@ impl State {
         turn_id: &str,
     ) -> Result<PlanTask, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, owner).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
@@ -229,7 +229,7 @@ impl State {
     /// Moves the lease on, for the owner's runner alone: the statement names the thread,
     /// so no other thread and no tool can hold a task it was not given. `task_id` is whole.
     pub async fn renew_lease(&self, owner: &str, task_id: &str, now: i64) -> Result<(), PlanError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let renewed = sqlx::query(
             "UPDATE tasks SET lease_until = ?
              WHERE task_id = ? AND owner_thread_id = ? AND status IN ('claimed', 'running')",
@@ -267,7 +267,7 @@ impl State {
     ) -> Result<PlanTask, PlanError> {
         capped("the note", note, MAX_NOTE)?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let released = release(
@@ -299,7 +299,7 @@ impl State {
     ) -> Result<PlanTask, PlanError> {
         capped("the note", note, MAX_NOTE)?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, owner).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         // The claim counted the attempt; this takes it back.
@@ -335,7 +335,7 @@ impl State {
     /// Forgets the member that lost `task`, which is open: the next claim gives it to a
     /// fresh member, or to that thread as a spare, with a card.
     pub async fn forget_last_owner(&self, thread: &str, task: &str) -> Result<(), PlanError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         sqlx::query(
@@ -373,7 +373,7 @@ impl State {
         now: i64,
         counted: bool,
     ) -> Result<Vec<PlanTask>, PlanError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let released = release(
             &mut transaction,
@@ -394,7 +394,7 @@ impl State {
     /// off, which was not the members' doing.
     pub async fn return_work(&self, thread: &str) -> Result<Vec<PlanTask>, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let returned: Vec<String> = sqlx::query_scalar(
             "UPDATE tasks SET status = 'open', owner_thread_id = NULL, lease_until = NULL,
@@ -439,7 +439,7 @@ impl State {
     ) -> Result<PlanTask, PlanError> {
         capped("the note", note, MAX_NOTE)?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, owner).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let waits_on = match waits_on {
@@ -477,7 +477,7 @@ impl State {
         task: &str,
         now: i64,
     ) -> Result<PlanTask, PlanError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
@@ -536,7 +536,7 @@ impl State {
         value: &str,
     ) -> Result<PlanTask, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let written = sqlx::query(update)
@@ -563,7 +563,7 @@ impl State {
         by: PassedBy,
     ) -> Result<PlanTask, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let found = load(&mut transaction, &root, &task_id).await?;
@@ -659,7 +659,7 @@ impl State {
     ) -> Result<PlanTask, PlanError> {
         capped("the note", note, MAX_NOTE)?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
@@ -692,7 +692,7 @@ impl State {
     ) -> Result<PlanTask, PlanError> {
         capped("the branch", branch, MAX_MODEL)?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         sqlx::query(
@@ -720,7 +720,7 @@ impl State {
         now: i64,
     ) -> Result<PlanTask, PlanError> {
         capped("the note", note, MAX_NOTE)?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         // The lead's reject of a held merge starts its queue tries again, as its accept
@@ -766,7 +766,7 @@ impl State {
     ) -> Result<PlanTask, PlanError> {
         capped("the note", note, MAX_NOTE)?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
@@ -814,7 +814,7 @@ impl State {
         only_failed: bool,
     ) -> Result<PlanTask, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let found = load(&mut transaction, &root, &task_id).await?;

@@ -148,7 +148,7 @@ async fn parent_links_that_loop_end_every_walk() {
             stopped_by: None,
             branch: None,
         };
-        let mut transaction = state.pool.begin().await.unwrap();
+        let mut transaction = state.begin().await.unwrap();
         used::used(&mut transaction, &run, START).await.unwrap()
     };
     let counted = tokio::time::timeout(Duration::from_secs(10), walks)

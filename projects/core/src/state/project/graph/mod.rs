@@ -92,7 +92,7 @@ impl State {
     ) -> Result<()> {
         let now = timestamp_ms()?;
         for chunk in files.chunks(CHUNK) {
-            let mut transaction = self.pool.begin().await.context("begin the graph update")?;
+            let mut transaction = self.begin().await.context("begin the graph update")?;
             for file in chunk {
                 sqlx::query(
                     "INSERT INTO graph_files (project, path, lines, bytes, hash, modified_ms,
@@ -116,7 +116,7 @@ impl State {
             transaction.commit().await.context("store the graph")?;
         }
         for chunk in gone.chunks(CHUNK) {
-            let mut transaction = self.pool.begin().await.context("begin the graph update")?;
+            let mut transaction = self.begin().await.context("begin the graph update")?;
             for path in chunk {
                 sqlx::query("DELETE FROM graph_files WHERE project = ? AND path = ?")
                     .bind(project)

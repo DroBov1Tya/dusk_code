@@ -63,7 +63,7 @@ impl State {
             return Ok(0);
         }
         let ids = serde_json::to_string(threads).context("list the threads to clear")?;
-        let mut transaction = self.pool.begin().await.context("begin clearing")?;
+        let mut transaction = self.begin().await.context("begin clearing")?;
         let kept = sqlx::query(
             "INSERT INTO local_unsent (id, thread_id, content, created_at)
              SELECT request_uid, thread_id, content, created_at FROM pending_messages

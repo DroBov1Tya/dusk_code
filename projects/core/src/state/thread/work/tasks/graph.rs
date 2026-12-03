@@ -68,7 +68,7 @@ impl State {
             }
         }
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let open: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM tasks WHERE thread_id = ? AND status != 'done'",
@@ -169,7 +169,7 @@ impl State {
             });
         }
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let mut ids: Vec<String> = Vec::with_capacity(tasks.len());
         for task in tasks {
@@ -190,14 +190,14 @@ impl State {
 
     /// The plan of the thread's chat, oldest task first.
     pub async fn plan(&self, thread: &str) -> Result<Vec<PlanTask>, PlanError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         plan_of(&mut transaction, &root).await
     }
 
     /// One task of the plan, by its id or the end of it.
     pub async fn plan_task(&self, thread: &str, task: &str) -> Result<PlanTask, PlanError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         load(&mut transaction, &root, &task_id).await
@@ -206,7 +206,7 @@ impl State {
     /// The open tasks whose every dependency is done and that stand in the current wave
     /// (`barrier`), by phase label, oldest first. A task the lead skipped is never ready.
     pub async fn ready_tasks(&self, thread: &str) -> Result<Vec<PlanTask>, PlanError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         // A dependency whose row is gone counts as not done.
         let ready: Vec<PlanTask> = sqlx::query(select_tasks!(

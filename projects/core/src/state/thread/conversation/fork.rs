@@ -27,7 +27,7 @@ impl State {
     /// that answer the chosen message come along, so no call is left unanswered. Job
     /// results are left out: their job belongs to the source. Returns the messages copied.
     pub async fn copy_history(&self, source: &str, target: &str, message_id: &str) -> Result<u64> {
-        let mut tx = self.pool.begin().await.context("begin fork")?;
+        let mut tx = self.begin().await.context("begin fork")?;
         let chosen: Option<i64> = sqlx::query_scalar(
             "SELECT sequence FROM messages WHERE thread_id = ? AND message_id = ?",
         )

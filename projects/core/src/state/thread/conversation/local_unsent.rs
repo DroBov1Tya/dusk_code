@@ -48,7 +48,7 @@ impl State {
     /// The only transition into the runner queue. One SQLite transaction prevents a
     /// crash from losing or duplicating the message between the two tables.
     pub async fn promote_local_unsent(&self, thread_id: &str, id: &str) -> Result<()> {
-        let mut transaction = self.pool.begin().await.context("begin local resend")?;
+        let mut transaction = self.begin().await.context("begin local resend")?;
         let row = sqlx::query("SELECT content FROM local_unsent WHERE id = ? AND thread_id = ?")
             .bind(id)
             .bind(thread_id)

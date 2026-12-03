@@ -63,6 +63,12 @@ impl ThreadInput {
         Ok(())
     }
 
+    /// Whether the thread's runner is gone, as after an error that ended it: nothing sent
+    /// here would be answered until the thread is picked up again.
+    pub fn has_ended(&self) -> bool {
+        self.inputs.is_closed()
+    }
+
     async fn deliver(&self, text: String, input: Input) -> Result<()> {
         ensure!(!self.inputs.is_closed(), "thread has ended");
         // Every way a message reaches a chat ends here: a client, the timetable, a

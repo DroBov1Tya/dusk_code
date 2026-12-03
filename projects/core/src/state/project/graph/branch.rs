@@ -35,11 +35,7 @@ impl State {
     /// facts. Nothing changes when it has one.
     pub async fn graph_branch_open(&self, worktree: &str, project: &str, from: &str) -> Result<()> {
         let key = branch_key(worktree);
-        let mut transaction = self
-            .pool
-            .begin()
-            .await
-            .context("begin the branch's graph")?;
+        let mut transaction = self.begin().await.context("begin the branch's graph")?;
         let made = sqlx::query(
             "INSERT INTO graph_branches (worktree, project, created_at) VALUES (?, ?, ?)
              ON CONFLICT (worktree) DO NOTHING",
@@ -127,7 +123,7 @@ impl State {
     /// where the merged file differs, they are stale. Says how many files it folded.
     pub async fn graph_branch_fold(&self, worktree: &str, into: &str) -> Result<usize> {
         let key = branch_key(worktree);
-        let mut transaction = self.pool.begin().await.context("begin the fold")?;
+        let mut transaction = self.begin().await.context("begin the fold")?;
         let paths: Vec<String> = sqlx::query_scalar(
             "SELECT path FROM graph_branch_touched WHERE worktree = ? ORDER BY path",
         )

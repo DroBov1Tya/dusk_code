@@ -61,7 +61,7 @@ impl State {
         );
         let task_id = Uuid::now_v7().to_string();
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin task")?;
+        let mut transaction = self.begin().await.context("begin task")?;
         // A model that lost track of its board adds the same task again; one is enough.
         let open: Vec<(String, String)> = sqlx::query_as(
             "SELECT task_id, description FROM tasks WHERE thread_id = ? AND done = 0",
@@ -109,7 +109,7 @@ impl State {
         let Found::Task(task_id) = self.find(thread_id, task).await? else {
             bail!("{task} is a step, not a task");
         };
-        let mut transaction = self.pool.begin().await.context("begin task steps")?;
+        let mut transaction = self.begin().await.context("begin task steps")?;
         // New steps open a done task again. One that a member handed in, or that another
         // task waited for, stays done: what was built on it would lose its ground.
         let (owned, needed): (bool, bool) = sqlx::query_as(
@@ -156,7 +156,7 @@ impl State {
     pub async fn complete(&self, thread_id: &str, id: &str) -> Result<Task> {
         let found = self.find(thread_id, id).await?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin completion")?;
+        let mut transaction = self.begin().await.context("begin completion")?;
         let task_id = match found {
             Found::Task(task_id) => {
                 sqlx::query(
@@ -210,7 +210,7 @@ impl State {
         ensure!(!description.trim().is_empty(), "the new text is empty");
         let found = self.find(thread_id, id).await?;
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin edit")?;
+        let mut transaction = self.begin().await.context("begin edit")?;
         let task_id = match found {
             Found::Task(task_id) => {
                 sqlx::query("UPDATE tasks SET description = ? WHERE task_id = ?")

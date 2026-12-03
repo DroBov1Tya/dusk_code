@@ -11,6 +11,7 @@ mod place;
 mod report;
 mod resume;
 mod retry;
+mod save;
 mod shaped;
 mod skill_nudge;
 mod step;
@@ -112,6 +113,8 @@ pub struct Agent {
     pub skill_state: Arc<crate::state::State>,
     /// The skill check: which skills are in use and the note due, if one is.
     pub skill_nudge: Mutex<crate::runtime::agent::skill_nudge::Nudges>,
+    /// A turn whose end the busy database refused, with how it ended; see `save`.
+    pub unsaved: Mutex<Option<(String, crate::state::TurnOutcome)>>,
 }
 
 /// How one step ended.

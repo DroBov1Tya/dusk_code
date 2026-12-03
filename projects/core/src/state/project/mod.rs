@@ -83,7 +83,7 @@ impl State {
         description: &str,
         dir: &str,
     ) -> Result<bool> {
-        let mut transaction = self.pool.begin().await.context("begin the project save")?;
+        let mut transaction = self.begin().await.context("begin the project save")?;
         let old: Option<String> = sqlx::query_scalar("SELECT dir FROM projects WHERE id = ?")
             .bind(id)
             .fetch_optional(&mut *transaction)
@@ -143,7 +143,7 @@ impl State {
     /// a crash leaves both or neither. Its variables, schedules, episodes and graph go
     /// by their keys. Answers with the chats' files folders, for the caller to remove.
     pub async fn remove_project(&self, id: &str) -> Result<Vec<String>> {
-        let mut transaction = self.pool.begin().await.context("begin the delete")?;
+        let mut transaction = self.begin().await.context("begin the delete")?;
         sqlx::query("PRAGMA defer_foreign_keys = ON")
             .execute(&mut *transaction)
             .await?;

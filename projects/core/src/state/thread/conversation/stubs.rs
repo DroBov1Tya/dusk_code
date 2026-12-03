@@ -87,7 +87,7 @@ impl State {
     ) -> Result<()> {
         let made_at = i64::try_from(made_at_sequence).context("sequence is too large")?;
         ensure!(made_at > 0, "a stub is made after a message");
-        let mut transaction = self.pool.begin().await.context("begin stubs")?;
+        let mut transaction = self.begin().await.context("begin stubs")?;
         for stub in stubs {
             ensure!(!stub.text.trim().is_empty(), "stub is empty");
             let row = sqlx::query(

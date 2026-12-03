@@ -76,7 +76,7 @@ pub struct Winding {
 impl State {
     /// Keeps who stopped the chat's running team; the first to stop it stays.
     pub async fn note_team_stopper(&self, thread: &str, by: StoppedBy) -> Result<(), TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         sqlx::query(
             "UPDATE teams SET stopped_by = ?
@@ -93,7 +93,7 @@ impl State {
     /// Marks the chat's running team as winding down from `now`. Answers false when it
     /// already was, which keeps the first reason and time.
     pub async fn wind_team(&self, thread: &str, why: WindWhy, now: i64) -> Result<bool, TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let run = read_run(&mut transaction, &root)
             .await?

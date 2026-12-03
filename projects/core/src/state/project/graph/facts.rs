@@ -260,7 +260,7 @@ impl State {
             "the core does not keep facts about `{path}`"
         );
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin the record")?;
+        let mut transaction = self.begin().await.context("begin the record")?;
         let file = file_id(&mut transaction, project, path, hash).await?;
         let mut done = Recorded::default();
         if !author.by_user {
@@ -428,7 +428,7 @@ impl State {
         author: Author<'_>,
     ) -> Result<bool> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin the fix")?;
+        let mut transaction = self.begin().await.context("begin the fix")?;
         let file: Option<i64> =
             sqlx::query_scalar("SELECT id FROM graph_files WHERE project = ? AND path = ?")
                 .bind(project)

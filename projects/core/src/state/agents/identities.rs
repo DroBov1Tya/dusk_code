@@ -26,7 +26,7 @@ impl State {
     /// raises the version, agents no longer found are dropped.
     pub async fn sync_identities(&self, found: &[Identity]) -> Result<Vec<Identity>> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await.context("begin identity sync")?;
+        let mut transaction = self.begin().await.context("begin identity sync")?;
         for identity in found {
             let tools = identity
                 .tools

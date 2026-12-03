@@ -25,7 +25,7 @@ impl State {
     /// never rewritten, since that would change a request the provider has cached.
     pub async fn add_shaped(&self, thread_id: &str, message_id: &str, text: &str) -> Result<u64> {
         ensure!(!text.trim().is_empty(), "shaped text is empty");
-        let mut transaction = self.pool.begin().await.context("begin shaped result")?;
+        let mut transaction = self.begin().await.context("begin shaped result")?;
         let row = sqlx::query(
             "SELECT m.content_tokens, s.message_id IS NOT NULL AS shaped
              FROM messages m LEFT JOIN shaped_results s ON s.message_id = m.message_id

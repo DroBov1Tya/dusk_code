@@ -85,7 +85,7 @@ impl State {
         repository: &str,
         prefix: &str,
     ) -> Result<Vec<String>> {
-        let mut transaction = self.pool.begin().await.context("begin the link search")?;
+        let mut transaction = self.begin().await.context("begin the link search")?;
         // UNION: parent links that loop, which only a damaged database has, end the walk.
         let threads: Vec<(String, String, i64, i64)> = sqlx::query_as(
             "WITH RECURSIVE tree(id, chat) AS (
@@ -418,7 +418,7 @@ mod tests {
             .await
             .unwrap();
         let say = async |thread: &str, message: NewMessage| {
-            let mut transaction = state.pool.begin().await.unwrap();
+            let mut transaction = state.begin().await.unwrap();
             insert_message(&mut transaction, thread, &message, None, 1)
                 .await
                 .unwrap();
@@ -545,7 +545,7 @@ mod tests {
             .await
             .unwrap();
         let say = async |thread: &str, message: NewMessage| {
-            let mut transaction = state.pool.begin().await.unwrap();
+            let mut transaction = state.begin().await.unwrap();
             insert_message(&mut transaction, thread, &message, None, 1)
                 .await
                 .unwrap();
@@ -620,7 +620,7 @@ mod tests {
         state.create_thread("chat", "test").await.unwrap();
         state.set_thread_project("chat", "/p").await.unwrap();
         let say = async |text: String| {
-            let mut transaction = state.pool.begin().await.unwrap();
+            let mut transaction = state.begin().await.unwrap();
             let message = NewMessage::user(&text);
             insert_message(&mut transaction, "chat", &message, None, 1)
                 .await

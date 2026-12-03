@@ -113,34 +113,8 @@ impl Server {
                     }
                     return Ok(Response::Opened { thread_id });
                 }
-                // Whoever kept the ended thread open keeps it after it starts again.
-                let members = self
-                    .threads
-                    .get(&thread_id)
-                    .map(|open| open.clients.clone())
-                    .unwrap_or_default();
                 let cwd = self.resume_folder(&thread_id, cwd).await?;
-                self.close(&thread_id).await;
-                let handle = runtime.resume_thread(&thread_id, &cwd).await?;
-                let opened = self.open(handle);
-                if let Some(open) = self.threads.get_mut(&thread_id) {
-                    open.clients.extend(members);
-                }
-                // The agents the user put away stay away. Agents below the chat, such as
-                // a team's members, may still wait on a request asked while it was closed.
-                let cleared = runtime.cleared_agents_event(&thread_id).await?;
-                let approvals = runtime.waiting_approvals(&thread_id).await;
-                for event in cleared.into_iter().chain(approvals) {
-                    send_to(
-                        &self.subscribers,
-                        self.caller,
-                        Event::Thread {
-                            thread_id: thread_id.clone(),
-                            event: Box::new(event),
-                        },
-                    );
-                }
-                opened
+                self.reopen(&thread_id, &cwd).await?
             }
             ThreadRequest::Fork { summary, cwd } => {
                 let handle = runtime.fork_thread(self.source(), &summary, &cwd).await?;
@@ -190,6 +164,12 @@ impl Server {
                     let folder = std::env::current_dir().context("no current folder")?;
                     runtime.message_agent(&thread_id, &text, &folder).await?;
                     return Ok(Response::Done);
+                }
+                // A thread whose runner ended, as on a database error, is still on the
+                // user's screen: what they send there starts it again, never "ended".
+                if self.open_thread(&thread_id)?.input.has_ended() {
+                    let cwd = self.stored_folder(&thread_id).await?;
+                    self.reopen(&thread_id, &cwd).await?;
                 }
                 let open = self.open_thread(&thread_id)?;
                 let text = runtime
@@ -523,6 +503,49 @@ impl Server {
         Response::Opened { thread_id }
     }
 
+    /// Starts an ended thread again in `cwd` and tells the caller what waits in it.
+    /// Whoever kept it open keeps it.
+    async fn reopen(&mut self, thread_id: &str, cwd: &std::path::Path) -> Result<Response> {
+        let runtime = Arc::clone(&self.runtime);
+        let members = self
+            .threads
+            .get(thread_id)
+            .map(|open| open.clients.clone())
+            .unwrap_or_default();
+        self.close(thread_id).await;
+        let handle = runtime.resume_thread(thread_id, cwd).await?;
+        let opened = self.open(handle);
+        if let Some(open) = self.threads.get_mut(thread_id) {
+            open.clients.extend(members);
+        }
+        // The agents the user put away stay away. Agents below the chat, such as
+        // a team's members, may still wait on a request asked while it was closed.
+        let cleared = runtime.cleared_agents_event(thread_id).await?;
+        let approvals = runtime.waiting_approvals(thread_id).await;
+        for event in cleared.into_iter().chain(approvals) {
+            send_to(
+                &self.subscribers,
+                self.caller,
+                Event::Thread {
+                    thread_id: thread_id.to_owned(),
+                    event: Box::new(event),
+                },
+            );
+        }
+        Ok(opened)
+    }
+
+    /// The folder an ended thread goes on in when a message, which names none, starts it
+    /// again: the one stored for the chat, or this process's own.
+    async fn stored_folder(&self, thread_id: &str) -> Result<PathBuf> {
+        let state = self.runtime.state_of(thread_id).await;
+        let stored = state.load_thread(thread_id).await?;
+        match stored.and_then(|thread| thread.project) {
+            Some(project) => Ok(PathBuf::from(project)),
+            None => std::env::current_dir().context("no current folder"),
+        }
+    }
+
     /// Where the tools of a thread that is picked up again work. A client bound to chats
     /// does not choose: the agent goes on in the folder stored for the chat, and a chat
     /// without one is not opened in a folder such a client names.
@@ -566,11 +589,14 @@ impl Server {
         if forward.is_finished() {
             return;
         }
-        // Stopping a thread that already ended has nothing to stop.
-        let _ = match app_closes {
-            true => input.close(),
-            false => input.cancel().await,
-        };
+        // Stopping a thread that already ended has nothing to stop: only its last events
+        // are still on their way.
+        if !input.has_ended() {
+            let _ = match app_closes {
+                true => input.close(),
+                false => input.cancel().await,
+            };
+        }
         drop(input);
         // A task that does not finish is cut, so it cannot go on beside a new one.
         if tokio::time::timeout(CLOSE_TIMEOUT, &mut forward)

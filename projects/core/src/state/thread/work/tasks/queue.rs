@@ -72,7 +72,7 @@ impl State {
         gate_due: bool,
     ) -> Result<PlanTask, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let written = sqlx::query(
@@ -98,7 +98,7 @@ impl State {
     /// changed.
     pub async fn idle_in_queue(&self, thread: &str, task: &str) -> Result<PlanTask, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let written = sqlx::query(
@@ -130,7 +130,7 @@ impl State {
         now: i64,
     ) -> Result<PlanTask, PlanError> {
         capped("the note", note, MAX_NOTE)?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let conflict = why == SentBack::Conflict;
@@ -164,7 +164,7 @@ impl State {
     /// the back. Answers `Illegal` for any other task in review.
     pub async fn requeue(&self, thread: &str, task: &str) -> Result<PlanTask, PlanError> {
         let now = timestamp_ms()?;
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(

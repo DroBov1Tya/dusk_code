@@ -115,6 +115,7 @@ impl ThreadRunner {
             skill_watch: setup.skill_watch,
             skill_state: setup.skill_state,
             skill_nudge: Mutex::default(),
+            unsaved: Mutex::default(),
         };
         let runner = Self {
             agent,
@@ -240,6 +241,9 @@ impl ThreadRunner {
                 }
                 continue;
             }
+            // The end of a turn a busy database refused is written before anything is
+            // taken in, so its answer stands before the next message in the history.
+            self.agent.save_kept_turn().await?;
             self.take_in().await?;
             self.run_queued(None).await?;
             if self.has_pending().await? {
@@ -350,6 +354,14 @@ impl ThreadRunner {
                         true => self.agent.resume_turn(&turn, &mut self.inbox).await?,
                         false => self.agent.run_turn(&turn, &mut self.inbox).await?,
                     };
+                    // Its end waits to be written (see `Agent::save_turn_end`): nothing
+                    // is taken in or started before that.
+                    if self.agent.keeps_turn() {
+                        return match stop {
+                            Some(Stop::Cancelled) => self.cancel_work().await,
+                            _ => Ok(()),
+                        };
+                    }
                     failed = status == TurnStatus::Failed;
                     if !failed {
                         self.goal_retries = 0;

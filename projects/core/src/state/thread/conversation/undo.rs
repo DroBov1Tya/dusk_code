@@ -33,7 +33,7 @@ impl State {
     /// The thread must not be in a turn.
     pub async fn undo_from(&self, thread_id: &str, sequence: u64) -> Result<String> {
         let sequence = i64::try_from(sequence).context("sequence is too large")?;
-        let mut transaction = self.pool.begin().await.context("begin undo")?;
+        let mut transaction = self.begin().await.context("begin undo")?;
         let row = sqlx::query(
             "SELECT content FROM messages WHERE thread_id = ? AND sequence = ?
                 AND role = 'user' AND from_thread_id IS NULL",

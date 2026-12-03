@@ -48,7 +48,7 @@ impl State {
         message_id: &str,
         pinned: bool,
     ) -> Result<Vec<Pin>> {
-        let mut transaction = self.pool.begin().await.context("begin the pin")?;
+        let mut transaction = self.begin().await.context("begin the pin")?;
         if pinned {
             let role: Option<String> = sqlx::query_scalar(
                 "SELECT role FROM messages WHERE message_id = ? AND thread_id = ?

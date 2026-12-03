@@ -75,7 +75,7 @@ impl State {
         files: u32,
         tasks: &[String],
     ) -> Result<(), TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         sqlx::query(
             "UPDATE teams SET delivery = 'pending_approval', delivery_commits = ?,
@@ -101,7 +101,7 @@ impl State {
         note: &str,
     ) -> Result<bool, TeamError> {
         let note: String = note.chars().take(600).collect();
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let answered = sqlx::query(
             "UPDATE teams SET delivery = ?, delivery_note = ?
@@ -124,7 +124,7 @@ impl State {
         update: &'static str,
         values: &[&str],
     ) -> Result<(), TeamError> {
-        let mut transaction = self.pool.begin().await?;
+        let mut transaction = self.begin().await?;
         let root = root_of(&mut transaction, thread).await?;
         let mut query = sqlx::query(update);
         for value in values {
