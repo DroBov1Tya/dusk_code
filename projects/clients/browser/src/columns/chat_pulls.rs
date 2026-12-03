@@ -41,7 +41,7 @@ pub fn ChatPulls(id: String) -> impl IntoView {
                 <Icon name=IconName::GitPullRequest />
                 <span>{move || pulls.with(Vec::len)}</span>
                 {move || open.get().map(|(left, top)| view! {
-                    <div class="chat-pulls-card" style=format!("left:{left}px;top:{top}px")>
+                    <div class="chat-pulls-card" style:left=format!("{left}px") style:top=format!("{top}px")>
                         <span class="muted">{count(pulls.with(Vec::len))}</span>
                         <ul>
                             {pulls.get().into_iter().map(|kept| view! { <PullRow kept /> }).collect_view()}

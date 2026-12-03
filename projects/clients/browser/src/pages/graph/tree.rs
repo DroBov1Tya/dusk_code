@@ -70,11 +70,11 @@ fn Branches(
                         (None, Some(node)) => format!("{node} (not in the graph)"),
                         (None, None) => "(unnamed)".into(),
                     };
-                    let indent = format!("padding-left: {}px", 8 + 16 * u32::from(row.depth.saturating_sub(1)));
+                    let indent = format!("{}px", 8 + 16 * u32::from(row.depth.saturating_sub(1)));
                     let target = row.path.clone().map(|path| (path, row.node.clone()));
                     let seen = row.seen;
                     view! {
-                        <li style=indent>
+                        <li style:padding-left=indent>
                             <span class="edge-kind">{row.kind.clone()}</span>
                             {match target {
                                 Some((path, node)) => view! {
