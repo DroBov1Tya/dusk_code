@@ -2,7 +2,7 @@
 
 use crate::{
     api,
-    ui::{Icon, IconName, confirm, run, size, when},
+    ui::{Empty, Icon, IconName, confirm, run, size, when},
 };
 use dusk_protocol::project::{OutputFile, OutputKind};
 use leptos::prelude::*;
@@ -17,6 +17,10 @@ pub fn Artifacts() -> impl IntoView {
         <div class="page">
             <h2>"Artifacts"</h2>
             <p class="muted">"Files the agents made in your workspace."</p>
+            <Show when=move || files.with(Vec::is_empty)>
+                <Empty icon=IconName::LayoutDashboard
+                    line="No artifacts yet. Files the agents make in your workspace show here." />
+            </Show>
             <div class="gallery">
                 {move || files.get().into_iter().map(|file| {
                     let path = file.path.display().to_string();

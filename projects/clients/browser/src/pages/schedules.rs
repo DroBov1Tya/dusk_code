@@ -4,7 +4,7 @@
 use crate::{
     api,
     state::{View, state},
-    ui::{run, when},
+    ui::{Empty, IconName, run, when},
 };
 use dusk_protocol::project::{
     Clock, DAY_NAMES, Repeat, RepeatKind, Schedule, ScheduleDraft, WEEKDAYS, interval_name,
@@ -155,7 +155,13 @@ pub fn Schedules() -> impl IntoView {
             {move || match tasks.get() {
                 None => view! { <p class="muted">"Reading the timetable..."</p> }.into_any(),
                 Some(list) if list.is_empty() => view! {
-                    <p class="muted">"No scheduled tasks. A task sends its prompt to a new chat on its own: once, every few hours, every day or on the days you choose."</p>
+                    <Empty icon=IconName::Calendar
+                        line="No scheduled tasks yet. A task sends its prompt to a new chat on its own: once, every few hours, every day or on the days you choose.">
+                        <button class="ghost" on:click=move |_| {
+                            let first = app.projects.with(|p| p.first().map(|p| p.id.clone())).unwrap_or_default();
+                            form.set(Some(Form::new(first)));
+                        }>"New task"</button>
+                    </Empty>
                 }.into_any(),
                 Some(list) => view! {
                     <div class="section">
