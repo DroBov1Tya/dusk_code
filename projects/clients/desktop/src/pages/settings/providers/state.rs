@@ -59,4 +59,9 @@ impl State {
             models_filter: field("Find a model", false, window, cx),
         }
     }
+    /// Unfolds a provider's models, as a click on its row does; for screenshots.
+    #[cfg(feature = "screenshot")]
+    pub fn open_models(&mut self, name: &str) {
+        self.models_open = Some(name.to_owned());
+    }
 }

@@ -109,6 +109,7 @@ pub fn section(
                     div().flex_1().min_w_0().child(
                         Input::new(&ws.providers_page.models_filter)
                             .small()
+                            .h_8()
                             .aria_label("Find a model"),
                     ),
                 )
@@ -118,6 +119,9 @@ pub fn section(
                 Button::new(SharedString::from(format!("provider-models-show-{name}")))
                     .ghost()
                     .small()
+                    // Small words, but a button large enough to aim at.
+                    .h_8()
+                    .px_3()
                     .label(format!("Show {what}"))
                     .disabled(listed.is_empty())
                     .on_click(cx.listener(move |ws, _, _, cx| {
@@ -128,6 +132,8 @@ pub fn section(
                 Button::new(SharedString::from(format!("provider-models-hide-{name}")))
                     .ghost()
                     .small()
+                    .h_8()
+                    .px_3()
                     .label(format!("Hide {what}"))
                     .disabled(listed.is_empty())
                     .on_click(cx.listener(move |ws, _, _, cx| {
