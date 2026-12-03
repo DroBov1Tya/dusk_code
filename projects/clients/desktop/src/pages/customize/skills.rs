@@ -10,7 +10,7 @@ use dusk_protocol::{
     plugin::Tier,
 };
 use gpui_kit::{
-    component::{ActiveTheme, Sizable, switch::Switch, tooltip::Tooltip},
+    component::{ActiveTheme, switch::Switch, tooltip::Tooltip},
     prelude::FluentBuilder,
     *,
 };
@@ -150,7 +150,6 @@ fn section(pack: Option<&SkillPack>, skills: &[&SkillInfo], cx: &mut Context<Wor
         head = head.child(
             Switch::new(SharedString::from(format!("skill-pack-{}", pack.name)))
                 .checked(pack.enabled)
-                .small()
                 .tooltip("Off hides all its skills")
                 .on_click(cx.listener(move |ws, on: &bool, _, cx| {
                     ws.pack_switch(CoreSwitch::SkillPack(name.clone()), *on, cx)
@@ -204,7 +203,6 @@ fn row(
         },
         Switch::new(SharedString::from(format!("skill-{}", skill.name)))
             .checked(enabled)
-            .small()
             .on_click(cx.listener(move |ws, on: &bool, _, cx| {
                 ws.pack_switch(CoreSwitch::Skill(switched.clone()), *on, cx)
             })),

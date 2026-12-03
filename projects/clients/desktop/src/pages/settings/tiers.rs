@@ -5,7 +5,7 @@
 use dusk_protocol::config::{ModelTier, SettingRow, TierState};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::Button,
         menu::{DropdownMenu, PopupMenu, PopupMenuItem},
     },
@@ -14,6 +14,7 @@ use gpui_kit::{
 };
 
 use super::{list, setting};
+use crate::ui::controls::{Fit, Height};
 use crate::{ui::Type, workspace::Workspace};
 
 /// What an unset tier shows: the subagent answers on the model of the chat that asks.
@@ -90,8 +91,8 @@ fn picker(
     let loading = ws.models_loading;
     let workspace = cx.weak_entity();
     let button = Button::new(SharedString::from(format!("tier-{}", tier.name())))
+        .fit(Height::Form)
         .outline()
-        .small()
         .label(label.clone())
         .dropdown_caret(true)
         .tooltip(format!("The {} subagent model", tier.name()))

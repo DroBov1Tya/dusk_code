@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, IconName, Sizable,
+        ActiveTheme, Disableable, IconName,
         button::{Button, ButtonVariants},
         input::{Editor, EditorState, InputEvent, Position},
     },
@@ -19,7 +19,11 @@ use gpui_kit::{
 };
 
 use crate::{
-    ui::{clipboard, widgets},
+    ui::{
+        clipboard,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::{Center, Workspace},
 };
 
@@ -115,8 +119,8 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .border_color(border)
         .child(
             Button::new("file-back")
+                .fit(Height::Compact)
                 .ghost()
-                .small()
                 .icon(IconName::ArrowLeft)
                 .label("Back")
                 .on_click(cx.listener(|ws, _, _, cx| ws.close_file(cx))),
@@ -135,8 +139,8 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .child(div().meta().text_color(theme.warning).child("Unsaved"))
                 .child(
                     Button::new("file-discard")
+                        .fit(Height::Compact)
                         .ghost()
-                        .small()
                         .label("Discard")
                         .tooltip("Go back to the file as it is on disk")
                         .on_click(cx.listener(|ws, _, _, cx| ws.discard_file(cx))),
@@ -144,8 +148,8 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         })
         .child(
             Button::new("file-save")
+                .fit(Height::Compact)
                 .primary()
-                .small()
                 .label(if ws.file.saving { "Saving..." } else { "Save" })
                 .disabled(!ws.file.dirty || ws.file.saving)
                 .tooltip("Save the file")
@@ -157,16 +161,16 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         }))
         .child(
             Button::new("file-copy")
+                .fit_square(Height::Compact)
                 .ghost()
-                .small()
                 .icon(clipboard::icon(&copy_id, cx))
                 .tooltip("Copy the path")
                 .on_click(move |_, _, cx| clipboard::copy(&copy_id, copied.clone(), cx)),
         )
         .child(
             Button::new("file-system")
+                .fit_square(Height::Compact)
                 .ghost()
-                .small()
                 .icon(IconName::ExternalLink)
                 .tooltip("Open in the system")
                 .on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&path))),

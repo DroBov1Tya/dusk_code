@@ -11,7 +11,7 @@ use dusk_protocol::{
 use gpui_kit::{
     base::SelectableText,
     component::{
-        ActiveTheme, Sizable,
+        ActiveTheme,
         button::{Button, ButtonVariants},
         input::InputState,
         switch::Switch,
@@ -22,7 +22,11 @@ use gpui_kit::{
 use super::Modal;
 use crate::{
     pages::{chat::links, customize::plugins::Confirm},
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -171,15 +175,14 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
                                 .flex()
                                 .flex_row()
                                 .gap_2()
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .child(gpui_kit::component::input::Input::new(input)),
-                                )
+                                .child(div().flex_1().child(
+                                    gpui_kit::component::input::Input::new(input).fit(Height::Form),
+                                ))
                                 .child(
                                     gpui_kit::component::button::Button::new(SharedString::from(
                                         format!("secret-{key}"),
                                     ))
+                                    .fit(Height::Form)
                                     .label("Use for this run")
                                     .on_click(cx.listener(
                                         move |ws, _, window, cx| {
@@ -196,6 +199,7 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
                     gpui_kit::component::button::Button::new(SharedString::from(format!(
                         "use-for-{host}"
                     )))
+                    .fit(Height::Form)
                     .label(format!("Use for {host}"))
                     .on_click(cx.listener(move |ws, _, _, cx| {
                         ws.use_for_host(&name, &chosen, cx);
@@ -389,6 +393,7 @@ fn remove(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> Optio
             .children(failed)
             .child(
                 Button::new("detail-remove")
+                    .fit(Height::Form)
                     .danger()
                     .outline()
                     .label("Remove")
@@ -445,7 +450,6 @@ fn row(name: &str, description: &str, control: impl IntoElement, cx: &App) -> Di
 fn toggle(id: &str, on: bool, switch: CoreSwitch, cx: &mut Context<Workspace>) -> Switch {
     Switch::new(SharedString::from(format!("detail-{id}")))
         .checked(on)
-        .small()
         .on_click(cx.listener(move |ws, on: &bool, _, cx| ws.switch(switch.clone(), *on, cx)))
 }
 

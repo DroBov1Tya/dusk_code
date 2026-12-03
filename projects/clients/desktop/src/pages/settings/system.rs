@@ -15,7 +15,11 @@ use gpui_kit::{
 
 use super::{SettingsPage, line, list};
 use crate::{
-    ui::{Type, controls, widgets},
+    ui::{
+        Type, controls,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -94,6 +98,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .gap_2()
                     .child(
                         Button::new("usage-refresh")
+                            .fit(Height::Form)
                             .outline()
                             .icon(IconName::RefreshCw)
                             .label("Measure again")
@@ -103,6 +108,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     )
                     .child(
                         Button::new("usage-reveal")
+                            .fit(Height::Form)
                             .outline()
                             .icon(IconName::Folder)
                             .label("Show in Finder")
@@ -111,6 +117,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     )
                     .child(
                         Button::new("usage-clear-logs")
+                            .fit(Height::Form)
                             .ghost()
                             .icon(IconName::Delete)
                             .label("Clear logs")
@@ -151,6 +158,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
             line("Latest", &ahead, cx).child(figure(update.latest.clone())),
             line("Last check", &checked, cx).child(
                 Button::new("update-check")
+                    .fit(Height::Form)
                     .outline()
                     .icon(IconName::RefreshCw)
                     .label("Check again")
@@ -163,6 +171,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
             ),
             line("Changelog", "What the latest release brings", cx).child(
                 Button::new("changelog")
+                    .fit(Height::Form)
                     .outline()
                     .icon(IconName::ExternalLink)
                     .label("Open")
@@ -186,6 +195,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
         body = body.child(
             div().flex().items_center().gap_3().child(
                 Button::new("update-restart")
+                    .fit(Height::Form)
                     .primary()
                     .icon(IconName::RefreshCw)
                     .label(format!("Restart into {tag}"))
@@ -216,6 +226,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
         body = body.child(
             div().flex().child(
                 Button::new("update-install")
+                    .fit(Height::Form)
                     .primary()
                     .icon(IconName::ArrowDown)
                     .label(format!("Install {tag}"))
@@ -236,6 +247,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
         body = body.child(
             div().flex().child(
                 Button::new("update-download")
+                    .fit(Height::Form)
                     .primary()
                     .icon(IconName::ExternalLink)
                     .label(format!("Get {tag}"))

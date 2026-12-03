@@ -17,7 +17,11 @@ use gpui_kit::{
 
 use super::{SettingsPage, list, loading, marks, setting, setting_hinted};
 use crate::{
-    ui::{Type, controls, widgets},
+    ui::{
+        Type, controls,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -35,6 +39,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                         .relative()
                         .child(
                             Button::new("settings-mode")
+                                .fit(Height::Form)
                                 .outline()
                                 .label(ws.status.mode.to_lowercase())
                                 .dropdown_caret(true)
@@ -101,9 +106,14 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                 };
                 body.child(list(
                     [setting_hinted(ws, SettingRow::BranchPrefix, &current, cx)
-                        .child(div().w(px(200.)).child(Input::new(&ws.branch_input)))
+                        .child(
+                            div()
+                                .w(px(200.))
+                                .child(Input::new(&ws.branch_input).fit(Height::Form)),
+                        )
                         .child(
                             Button::new("branch-prefix-save")
+                                .fit(Height::Form)
                                 .outline()
                                 .label("Save")
                                 .on_click(cx.listener(|ws, _, _, cx| ws.save_branch_prefix(cx))),
@@ -242,11 +252,20 @@ pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                                 .flex()
                                 .items_center()
                                 .gap_2()
-                                .child(div().flex_1().min_w_0().child(Input::new(&ws.model_input)))
                                 .child(
-                                    Button::new("model-use").outline().label("Use").on_click(
-                                        cx.listener(|ws, _, _, cx| ws.use_typed_model(cx)),
-                                    ),
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(Input::new(&ws.model_input).fit(Height::Form)),
+                                )
+                                .child(
+                                    Button::new("model-use")
+                                        .fit(Height::Form)
+                                        .outline()
+                                        .label("Use")
+                                        .on_click(
+                                            cx.listener(|ws, _, _, cx| ws.use_typed_model(cx)),
+                                        ),
                                 ),
                             cx,
                         ),
@@ -388,7 +407,11 @@ pub(super) fn stepper(
                     cx.notify();
                 }
             }))
-            .child(Input::new(&ws.limit_edit.input).appearance(false))
+            .child(
+                Input::new(&ws.limit_edit.input)
+                    .fit(Height::Form)
+                    .appearance(false),
+            )
             .into_any_element()
     } else {
         div()
@@ -455,7 +478,11 @@ fn web_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .text_color(cx.theme().muted_foreground)
                         .child("Port"),
                 )
-                .child(div().w(px(84.)).child(Input::new(&ws.web_port))),
+                .child(
+                    div()
+                        .w(px(84.))
+                        .child(Input::new(&ws.web_port).fit(Height::Form)),
+                ),
         )
         .child(
             Switch::new("web-access")
@@ -524,6 +551,7 @@ fn web_address(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     )))
                     .child(
                         Button::new("web-open")
+                            .fit(Height::Form)
                             .outline()
                             .icon(IconName::ExternalLink)
                             .label("Open")

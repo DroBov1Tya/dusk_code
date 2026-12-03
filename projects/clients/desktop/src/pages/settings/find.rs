@@ -4,7 +4,7 @@
 use dusk_protocol::config::{SearchHit, SettingRow, search};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         input::{Input, InputEvent, InputState},
     },
     *,
@@ -12,7 +12,11 @@ use gpui_kit::{
 
 use super::SettingsPage;
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -74,7 +78,7 @@ pub fn hits(ws: &Workspace, cx: &App) -> Vec<SearchHit> {
 pub fn field(ws: &Workspace, cx: &mut Context<Workspace>) -> (Div, Option<Div>) {
     let field = div().px_1().pb_2().child(
         Input::new(&ws.settings_find.query)
-            .small()
+            .fit(Height::Form)
             .cleanable(true)
             .prefix(widgets::icon(IconName::Search, cx.theme().muted_foreground)),
     );

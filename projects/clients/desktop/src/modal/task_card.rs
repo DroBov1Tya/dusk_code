@@ -14,7 +14,11 @@ use gpui_kit::{
 use super::Modal;
 use crate::{
     pages::team::waves::RETRY_TIP,
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -58,6 +62,7 @@ pub fn render(ws: &Workspace, task_id: &str, cx: &mut Context<Workspace>) -> Div
     let owner = card.owner.map(|owner| {
         let label = format!("Open {}'s chat", owner.name);
         Button::new("task-card-owner")
+            .fit(Height::Form)
             .ghost()
             .label(label)
             .on_click(cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&owner.thread_id, cx)))
@@ -66,6 +71,7 @@ pub fn render(ws: &Workspace, task_id: &str, cx: &mut Context<Workspace>) -> Div
     let retry = card.retryable.then(|| {
         let id = card.task_id.clone();
         Button::new("task-card-retry")
+            .fit(Height::Form)
             .primary()
             .label("Retry")
             .tooltip(RETRY_TIP)

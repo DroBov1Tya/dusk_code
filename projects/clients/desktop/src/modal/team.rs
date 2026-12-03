@@ -13,7 +13,10 @@ use gpui_kit::{
 
 use super::Modal;
 use crate::{
-    ui::{Type, controls},
+    ui::{
+        Type, controls,
+        controls::{Fit, Height},
+    },
     workspace::Workspace,
 };
 
@@ -45,12 +48,14 @@ pub fn stop(cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("team-stop-cancel")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Keep it running")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("team-stop-confirm")
+                        .fit(Height::Form)
                         .danger()
                         .label("Stop team")
                         .on_click(cx.listener(|ws, _, _, cx| ws.stop_team(cx))),
@@ -94,12 +99,14 @@ pub fn at_once(form: &AtOnceForm, cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("team-at-once-cancel")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("team-at-once-save")
+                        .fit(Height::Form)
                         .primary()
                         .label("Save")
                         .on_click(cx.listener(|ws, _, _, cx| ws.save_team_at_once(cx))),

@@ -15,7 +15,11 @@ use gpui_kit::{
 
 use super::workshop::{Reviewed, connectors};
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -92,7 +96,10 @@ pub fn render(
     // An Unverified install waits for the files it names to be shown.
     let waiting = matches!(confirm, Confirm::Install(listing) if super::workshop::reviewed_first(listing))
         && !matches!(review, Some(Reviewed::Read(review)) if review.refused.is_none());
-    let button = Button::new("store-confirm").label(yes).disabled(waiting);
+    let button = Button::new("store-confirm")
+        .fit(Height::Form)
+        .label(yes)
+        .disabled(waiting);
     let button = match confirm {
         Confirm::Install(_) => button.primary(),
         // Solid when the theme sets `button.danger.*`, the kit's pale tint otherwise.
@@ -106,6 +113,7 @@ pub fn render(
             .gap_2()
             .child(
                 Button::new("store-cancel")
+                    .fit(Height::Form)
                     .ghost()
                     .track_focus(focus)
                     .label("Cancel")

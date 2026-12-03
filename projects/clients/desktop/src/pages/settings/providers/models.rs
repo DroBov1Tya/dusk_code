@@ -4,7 +4,7 @@
 use dusk_protocol::model::{Model, ProviderStatus};
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, IconName, Sizable,
+        ActiveTheme, Disableable, IconName,
         button::{Button, ButtonVariants},
         input::Input,
         switch::Switch,
@@ -14,7 +14,11 @@ use gpui_kit::{
 };
 
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -108,8 +112,7 @@ pub fn section(
                 row.child(
                     div().flex_1().min_w_0().child(
                         Input::new(&ws.providers_page.models_filter)
-                            .small()
-                            .h_8()
+                            .fit(Height::Inline)
                             .aria_label("Find a model"),
                     ),
                 )
@@ -117,11 +120,8 @@ pub fn section(
             .when(models.len() <= SEARCH_FROM, |row| row.child(div().flex_1()))
             .child(
                 Button::new(SharedString::from(format!("provider-models-show-{name}")))
+                    .fit(Height::Inline)
                     .ghost()
-                    .small()
-                    // Small words, but a button large enough to aim at.
-                    .h_8()
-                    .px_3()
                     .label(format!("Show {what}"))
                     .disabled(listed.is_empty())
                     .on_click(cx.listener(move |ws, _, _, cx| {
@@ -130,10 +130,8 @@ pub fn section(
             )
             .child(
                 Button::new(SharedString::from(format!("provider-models-hide-{name}")))
+                    .fit(Height::Inline)
                     .ghost()
-                    .small()
-                    .h_8()
-                    .px_3()
                     .label(format!("Hide {what}"))
                     .disabled(listed.is_empty())
                     .on_click(cx.listener(move |ws, _, _, cx| {
@@ -179,7 +177,6 @@ pub fn section(
                         model.id
                     )))
                     .checked(on)
-                    .small()
                     .tooltip(if on {
                         "Offered in More models"
                     } else {

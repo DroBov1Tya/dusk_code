@@ -4,7 +4,7 @@
 use dusk_protocol::thread::AgentState;
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -21,7 +21,11 @@ use crate::{
         },
         transcript::{Item, Log},
     },
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -368,15 +372,15 @@ fn head(ws: &Workspace, agent: &str, cx: &mut Context<Workspace>) -> Option<Div>
     let action = (!asked || seen.working()).then(|| {
         if seen.working() {
             Button::new("agent-chat-stop")
+                .fit(Height::Compact)
                 .danger()
-                .small()
                 .label("Stop")
                 .tooltip("Stop this agent; the others go on")
                 .on_click(cx.listener(move |ws, _, _, cx| ws.stop_agent(&id, cx)))
         } else {
             Button::new("agent-chat-clear")
+                .fit(Height::Compact)
                 .ghost()
-                .small()
                 .label("Clear")
                 .tooltip("Take it off the list of subagents")
                 .on_click(cx.listener(move |ws, _, _, cx| ws.clear_agents(Some(&id), cx)))

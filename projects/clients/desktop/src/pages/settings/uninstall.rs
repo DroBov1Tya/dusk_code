@@ -17,6 +17,7 @@ use gpui_kit::{
 };
 
 use super::line;
+use crate::ui::controls::{Fit, Height};
 use crate::{modal::Modal, workspace::Workspace};
 
 /// What must be typed on the last step.
@@ -70,6 +71,7 @@ pub fn danger_zone(cx: &mut Context<Workspace>) -> Div {
             )
             .child(
                 Button::new("provider-remove-all")
+                    .fit(Height::Form)
                     .danger()
                     .label("Remove all...")
                     .on_click(cx.listener(|ws, _, _, cx| {
@@ -84,6 +86,7 @@ pub fn danger_zone(cx: &mut Context<Workspace>) -> Div {
             )
             .child(
                 Button::new("uninstall-open")
+                    .fit(Height::Form)
                     .danger()
                     .icon(IconName::Delete)
                     .label("Remove...")
@@ -173,7 +176,7 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
         };
         column = column
             .child(div().small().text_color(muted).child(kept))
-            .child(Input::new(&state.typed));
+            .child(Input::new(&state.typed).fit(Height::Form));
     }
     let ready = !last || state.typed.read(cx).value().trim() == WORD;
     column.child(
@@ -184,12 +187,14 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
             .gap_2()
             .child(
                 Button::new("uninstall-cancel")
+                    .fit(Height::Form)
                     .ghost()
                     .label("Cancel")
                     .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
             )
             .child(
                 Button::new("uninstall-next")
+                    .fit(Height::Form)
                     .danger()
                     .disabled(!ready)
                     .label(if last { "Remove and quit" } else { "Continue" })
@@ -247,6 +252,7 @@ fn failed(error: &str, cx: &mut Context<Workspace>) -> Div {
         .child(
             div().flex().flex_row().justify_end().child(
                 Button::new("uninstall-quit")
+                    .fit(Height::Form)
                     .label("Close duskcode")
                     .on_click(|_, _, cx| cx.quit()),
             ),

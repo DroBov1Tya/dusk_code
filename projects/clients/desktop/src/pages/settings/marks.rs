@@ -5,7 +5,7 @@
 use dusk_protocol::config::SettingRow;
 use gpui_kit::{
     component::{
-        ActiveTheme, Sizable,
+        ActiveTheme,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -13,6 +13,7 @@ use gpui_kit::{
 };
 
 use super::SettingsPage;
+use crate::ui::controls::{Fit, Height};
 use crate::{ui::Type, workspace::Workspace};
 
 /// Whether the row's value differs from the default, as the core last said.
@@ -72,8 +73,8 @@ pub fn reset(ws: &Workspace, row: SettingRow, cx: &mut Context<Workspace>) -> Op
             .group_hover(group, |button| button.opacity(1.))
             .child(
                 Button::new(SharedString::from(format!("reset-{row:?}")))
+                    .fit(Height::Compact)
                     .ghost()
-                    .xsmall()
                     .label("Reset")
                     .tooltip("Back to the default")
                     .on_click(
@@ -164,8 +165,8 @@ pub fn page_reset(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace
         )
         .child(
             Button::new("page-reset-cancel")
+                .fit(Height::Form)
                 .ghost()
-                .small()
                 .label("Cancel")
                 .on_click(cx.listener(|ws, _, _, cx| {
                     ws.settings_find.confirm = None;
@@ -174,8 +175,8 @@ pub fn page_reset(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace
         )
         .child(
             Button::new("page-reset-confirm")
+                .fit(Height::Form)
                 .danger()
-                .small()
                 .label("Reset")
                 .on_click(cx.listener(move |ws, _, _, cx| {
                     ws.settings_find.confirm = None;
@@ -185,8 +186,8 @@ pub fn page_reset(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace
     } else {
         body.child(
             Button::new("page-reset")
+                .fit(Height::Form)
                 .ghost()
-                .small()
                 .label("Reset page")
                 .tooltip("Every changed setting on this page back to its default")
                 .on_click(cx.listener(move |ws, _, _, cx| {

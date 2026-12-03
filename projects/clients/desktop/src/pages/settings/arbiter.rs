@@ -11,6 +11,7 @@ use gpui_kit::{
 };
 
 use super::{list, marks, setting};
+use crate::ui::controls::{Fit, Height};
 use crate::{ui::Type, workspace::Workspace};
 
 pub struct ArbiterForm {
@@ -56,8 +57,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .gap_3()
         .child(div().font_weight(FontWeight::MEDIUM).child("Auto mode"))
         .child(list(
-            [setting(ws, SettingRow::ArbiterModel, cx)
-                .child(div().w(px(240.)).child(Input::new(&ws.arbiter.model)))],
+            [setting(ws, SettingRow::ArbiterModel, cx).child(
+                div()
+                    .w(px(240.))
+                    .child(Input::new(&ws.arbiter.model).fit(Height::Form)),
+            )],
             cx,
         ))
         .child(marks::mark(
@@ -90,12 +94,14 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                         .gap_2()
                         .child(
                             Button::new("arbiter-save")
+                                .fit(Height::Form)
                                 .primary()
                                 .label("Save")
                                 .on_click(cx.listener(|ws, _, _, cx| ws.save_arbiter(false, cx))),
                         )
                         .child(
                             Button::new("arbiter-reset")
+                                .fit(Height::Form)
                                 .outline()
                                 .label("Reset to default")
                                 .on_click(cx.listener(|ws, _, _, cx| ws.save_arbiter(true, cx))),

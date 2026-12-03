@@ -8,13 +8,14 @@ use std::path::{Path, PathBuf};
 use dusk_protocol::project::OutputKind;
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     *,
 };
 
 use super::Modal;
+use crate::ui::controls::{Fit, Height};
 use crate::{pages::chat::links, ui::widgets, workspace::Workspace};
 
 pub enum ViewerContent {
@@ -53,8 +54,8 @@ pub fn render(
         )
         .child(
             Button::new("viewer-open")
+                .fit(Height::Compact)
                 .ghost()
-                .small()
                 .icon(IconName::ExternalLink)
                 .label("Open in the system")
                 .on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&shown))),

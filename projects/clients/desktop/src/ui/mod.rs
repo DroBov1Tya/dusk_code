@@ -34,15 +34,24 @@ use gpui_kit::{
     *,
 };
 
-use self::looping::Loop;
+use self::{controls::Fit, looping::Loop};
 
 pub use motion::{OPEN, UNFOLD};
 
 /// The scale every size is taken from: multiples of the 4 px grid, so edges line up
 /// across columns.
 pub mod size {
-    /// A button, an input, a menu row: what a pointer aims at.
+    // Control heights: one per role, so a field and the button beside it line up and
+    // nothing a person must aim at is under 28 px. The text stays at the kit's size;
+    // only the box grows, and its side padding grows with it (`ui::controls::Fit`).
+    /// Inputs, selects and the buttons of a form, a dialog's foot, a page's toolbar and
+    /// a settings row: what a page is used through.
+    pub const CONTROL_FORM: f32 = 36.;
+    /// A button, an input, a menu row: what a pointer aims at. Also the secondary
+    /// buttons inside a row of a list (Restore, Edit, Show all).
     pub const CONTROL: f32 = 32.;
+    /// Only in dense places: a toolbar over a list, a chip, a floating note.
+    pub const CONTROL_COMPACT: f32 = 28.;
     /// A row of a list in a column.
     pub const ROW: f32 = 36.;
     /// The header's height and the width of the rail and of the composer's sides.
@@ -196,5 +205,8 @@ pub fn empty(icon: impl Into<Icon>, line: &str, action: Option<Button>, cx: &App
 
 /// The button of an empty place; the caller adds what a click does.
 pub fn action(id: impl Into<ElementId>, label: &'static str) -> Button {
-    Button::new(id).outline().label(label)
+    Button::new(id)
+        .outline()
+        .fit(controls::Height::Form)
+        .label(label)
 }

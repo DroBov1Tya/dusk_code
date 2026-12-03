@@ -8,7 +8,7 @@ use std::{path::PathBuf, sync::Arc};
 use dusk_protocol::thread::{Source, SourceChunk, SourceKind};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     *,
@@ -17,7 +17,11 @@ use gpui_kit::{
 use super::Modal;
 use crate::{
     pages::chat::{keys, links},
-    ui::{Type, clipboard, widgets},
+    ui::{
+        Type, clipboard,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -85,8 +89,8 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
         .children(text.then(|| {
             let more = matches!(view.reading, Reading::Text { next: Some(_), .. });
             Button::new("source-copy")
+                .fit(Height::Compact)
                 .ghost()
-                .small()
                 .icon(clipboard::icon(&copy_id, cx))
                 .label("Copy")
                 .tooltip(if more {
@@ -105,8 +109,8 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
         }))
         .children(local.map(|path| {
             Button::new("source-open")
+                .fit(Height::Compact)
                 .ghost()
-                .small()
                 .icon(IconName::ExternalLink)
                 .label("Open externally")
                 .on_click(move |_, _, cx| cx.open_with_system(&path))
@@ -169,8 +173,8 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
                     .into_any_element()
                 } else {
                     Button::new("source-more")
+                        .fit(Height::Compact)
                         .ghost()
-                        .small()
                         .loading(*more)
                         .label(format!("Show more \u{00B7} {} left", widgets::short(left)))
                         .on_click(cx.listener(|ws, _, _, cx| ws.read_more_source(cx)))

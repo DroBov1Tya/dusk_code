@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use dusk_protocol::project::{Archive, ArchivedChat, ArchivedProject};
 use gpui_kit::{
     component::{
-        ActiveTheme, Icon, IconName, Sizable,
+        ActiveTheme, Icon, IconName,
         button::{Button, ButtonVariants},
         checkbox::Checkbox,
         input::{Input, InputEvent, InputState},
@@ -21,7 +21,11 @@ use gpui_kit::{
 
 use crate::{
     pages::{schedules::moment, settings::list},
-    ui::{self, Type, icons, widgets},
+    ui::{
+        self, Type,
+        controls::{Fit, Height},
+        icons, widgets,
+    },
     workspace::Workspace,
 };
 
@@ -155,7 +159,11 @@ fn toolbar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex_row()
         .items_center()
         .gap_2()
-        .child(div().flex_1().child(Input::new(&ws.archive.search).small()))
+        .child(
+            div()
+                .flex_1()
+                .child(Input::new(&ws.archive.search).fit(Height::Form)),
+        )
         .when(picked > 0, |bar| {
             bar.child(
                 div()
@@ -165,7 +173,7 @@ fn toolbar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             )
             .child(
                 Button::new("archive-restore-picked")
-                    .small()
+                    .fit(Height::Form)
                     .label("Restore selected")
                     .on_click(cx.listener(|ws, _, _, cx| {
                         let picked = std::mem::take(&mut ws.archive.picked);
@@ -174,7 +182,7 @@ fn toolbar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             )
             .child(
                 Button::new("archive-delete-picked")
-                    .small()
+                    .fit(Height::Form)
                     .danger()
                     .label("Delete selected")
                     .on_click(cx.listener(|ws, _, _, cx| {
@@ -313,7 +321,7 @@ fn row(
         .child(
             Button::new(id("restore"))
                 .ghost()
-                .small()
+                .fit(Height::Inline)
                 .icon(Icon::default().path(icons::RESTORE))
                 .label("Restore")
                 .on_click(cx.listener(move |ws, _, _, cx| ws.restore(vec![restore.clone()], cx))),
@@ -321,7 +329,7 @@ fn row(
         .child(
             Button::new(id("delete"))
                 .ghost()
-                .small()
+                .fit_square(Height::Inline)
                 .icon(IconName::Delete)
                 .tooltip("Delete permanently")
                 .on_click(cx.listener(move |ws, _, _, cx| {
@@ -361,12 +369,14 @@ pub fn delete_dialog(
                 .child(
                     Button::new("archive-delete-keep")
                         .ghost()
+                        .fit(Height::Form)
                         .label("Keep them")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("archive-delete-confirm")
                         .danger()
+                        .fit(Height::Form)
                         .label("Delete for good")
                         .on_click(cx.listener(|ws, _, _, cx| ws.delete_archived(cx))),
                 ),
@@ -405,12 +415,14 @@ pub fn archive_dialog(
                 .child(
                     Button::new("archive-keep")
                         .ghost()
+                        .fit(Height::Form)
                         .label("Keep it running")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("archive-confirm")
                         .primary()
+                        .fit(Height::Form)
                         .label("Stop and archive")
                         .on_click(cx.listener(|ws, _, _, cx| ws.archive_confirmed(cx))),
                 ),
@@ -473,7 +485,7 @@ pub fn restore_bar(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 .child(
                     Button::new("archive-restore-shown")
                         .primary()
-                        .small()
+                        .fit(Height::Inline)
                         .label(match entry {
                             Entry::Project(_) => "Restore project",
                             Entry::Chat(_) => "Restore",
@@ -516,7 +528,7 @@ pub fn undo(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     .child(
                         Button::new("archive-undo-button")
                             .ghost()
-                            .small()
+                            .fit(Height::Compact)
                             .label("Undo")
                             .on_click(cx.listener(move |ws, _, _, cx| {
                                 ws.archive.undo = None;

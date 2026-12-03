@@ -8,7 +8,7 @@ pub use confirm::{Confirm, render as confirm};
 pub use workshop::{Scope, Workshop};
 
 use gpui_kit::{
-    component::{ActiveTheme, Sizable, switch::Switch},
+    component::{ActiveTheme, switch::Switch},
     *,
 };
 
@@ -58,7 +58,6 @@ pub fn installed(ws: &Workspace, query: &str, cx: &mut Context<Workspace>) -> Di
                 },
                 Switch::new(SharedString::from(format!("plugin-{name}")))
                     .checked(plugin.enabled)
-                    .small()
                     .on_click(
                         cx.listener(move |ws, on: &bool, _, cx| ws.plugin_enabled(&name, *on, cx)),
                     ),

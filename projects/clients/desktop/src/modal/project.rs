@@ -5,7 +5,7 @@ use crate::ui::Type;
 use dusk_protocol::project::{Project, ProjectRemoval};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
         input::{Input, InputState, Textarea, TextareaState},
     },
@@ -13,6 +13,7 @@ use gpui_kit::{
 };
 
 use super::{Modal, ProjectForm};
+use crate::ui::controls::{Fit, Height};
 use crate::workspace::Workspace;
 
 pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
@@ -23,6 +24,7 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
         let archived = id.clone();
         actions = actions.child(
             Button::new("project-remove")
+                .fit(Height::Form)
                 .ghost()
                 .label("Delete project")
                 .tooltip("Deletes its chats; the folder stays")
@@ -30,6 +32,7 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
         );
         actions = actions.child(
             Button::new("project-archive")
+                .fit(Height::Form)
                 .ghost()
                 .label("Archive project")
                 .tooltip("Hides it with its chats; Restore brings them back")
@@ -40,12 +43,14 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
     actions = actions
         .child(
             Button::new("project-cancel")
+                .fit(Height::Form)
                 .ghost()
                 .label("Cancel")
                 .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
         )
         .child(
             Button::new("project-save")
+                .fit(Height::Form)
                 .primary()
                 .label("Save")
                 .on_click(cx.listener(|ws, _, _, cx| ws.save_form(cx))),
@@ -56,7 +61,7 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
         .gap_2()
         .p_5()
         .child(label("Name"))
-        .child(Input::new(&form.name))
+        .child(Input::new(&form.name).fit(Height::Form))
         .child(div().h_2())
         .child(label("Folder"))
         .child(
@@ -64,9 +69,14 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_row()
                 .gap_2()
-                .child(div().flex_1().child(Input::new(&form.dir)))
+                .child(
+                    div()
+                        .flex_1()
+                        .child(Input::new(&form.dir).fit(Height::Form)),
+                )
                 .child(
                     Button::new("project-browse")
+                        .fit(Height::Form)
                         .icon(IconName::FolderOpen)
                         .label("Browse")
                         .on_click(cx.listener(|ws, _, window, cx| ws.browse_folder(window, cx))),
@@ -110,12 +120,14 @@ pub fn remove(removal: &ProjectRemoval, cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("project-keep")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Keep it")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("project-delete")
+                        .fit(Height::Form)
                         .danger()
                         .label("Delete for good")
                         .on_click(cx.listener(|ws, _, _, cx| ws.remove_project(cx))),
@@ -146,8 +158,8 @@ fn variables(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                 .child(div().text_color(muted).child("••••••"))
                 .child(
                     Button::new(("env-remove", index))
+                        .fit_square(Height::Inline)
                         .ghost()
-                        .small()
                         .icon(IconName::Close)
                         .tooltip("Remove the variable")
                         .on_click(cx.listener(move |ws, _, _, cx| ws.remove_env(&target, cx))),
@@ -159,10 +171,19 @@ fn variables(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
             .flex()
             .flex_row()
             .gap_2()
-            .child(div().w(px(180.)).child(Input::new(&form.env_name)))
-            .child(div().flex_1().child(Input::new(&form.env_value)))
+            .child(
+                div()
+                    .w(px(180.))
+                    .child(Input::new(&form.env_name).fit(Height::Form)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .child(Input::new(&form.env_value).fit(Height::Form)),
+            )
             .child(
                 Button::new("env-add")
+                    .fit(Height::Form)
                     .label("Set")
                     .on_click(cx.listener(|ws, _, window, cx| ws.set_env(window, cx))),
             ),

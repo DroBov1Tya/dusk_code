@@ -12,13 +12,17 @@ mod tools;
 use crate::ui::elevation::{Elevation, Level};
 use dusk_protocol::client::{Answer, Command, Switch as CoreSwitch};
 use gpui_kit::{
-    component::{ActiveTheme, Sizable, button::Button, input::Input, switch::Switch},
+    component::{ActiveTheme, button::Button, input::Input, switch::Switch},
     prelude::FluentBuilder,
     *,
 };
 
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 use plugins::Scope;
@@ -174,7 +178,13 @@ pub fn render(
                         // The agents' graph has nothing to search; their Workshop has.
                         .when(
                             ws.shelf != Shelf::Agents || ws.discovering().is_some(),
-                            |row| row.child(div().w(px(280.)).child(Input::new(&ws.shelf_search))),
+                            |row| {
+                                row.child(
+                                    div()
+                                        .w(px(280.))
+                                        .child(Input::new(&ws.shelf_search).fit(Height::Form)),
+                                )
+                            },
                         )
                         // The Workshop's filters sit beside the search they narrow with.
                         .when(ws.discovering().is_some(), |row| {
@@ -212,7 +222,6 @@ fn matches(query: &str, texts: &[&str]) -> bool {
 fn toggle(id: String, on: bool, switch: CoreSwitch, cx: &mut Context<Workspace>) -> Switch {
     Switch::new(SharedString::from(id))
         .checked(on)
-        .small()
         .on_click(cx.listener(move |ws, on: &bool, _, cx| ws.switch(switch.clone(), *on, cx)))
 }
 

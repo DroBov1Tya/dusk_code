@@ -10,14 +10,18 @@ pub use menu::menu;
 use dusk_protocol::project::{OutputFile, OutputKind};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     *,
 };
 
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -64,8 +68,8 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
     }
     tabs = tabs.child(div().flex_1()).child(
         Button::new("artifacts-refresh")
+            .fit_square(Height::Compact)
             .ghost()
-            .small()
             .icon(IconName::RefreshCw)
             .tooltip("Read the files again")
             .on_click(cx.listener(|ws, _, _, cx| ws.load_outputs(cx))),
@@ -81,8 +85,8 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         let paths: Vec<_> = files.iter().map(|file| file.path.clone()).collect();
         tabs = tabs.child(
             Button::new("artifacts-delete-all")
+                .fit_square(Height::Compact)
                 .ghost()
-                .small()
                 .icon(IconName::Delete)
                 .tooltip("Delete every file shown")
                 .on_click(cx.listener(move |ws, _, _, cx| {

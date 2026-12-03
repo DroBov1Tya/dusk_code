@@ -20,6 +20,7 @@ use super::check::Check;
 use crate::{
     ui::{
         Type,
+        controls::{Fit, Height},
         widgets::{card, labeled},
     },
     workspace::Workspace,
@@ -93,6 +94,7 @@ fn chatgpt(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             |row, url| {
                 row.child(
                     Button::new("provider-chatgpt-copy")
+                        .fit(Height::Form)
                         .ghost()
                         .icon(IconName::Copy)
                         .label("Copy URL")
@@ -105,6 +107,7 @@ fn chatgpt(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         )
         .child(
             Button::new("provider-chatgpt")
+                .fit(Height::Form)
                 .outline()
                 .label(label)
                 .disabled(*state == ChatGpt::Waiting)
@@ -215,12 +218,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         })
         .child(
             labeled("Provider name", "optional; it shows in the model menu", cx)
-                .child(Input::new(&page.name).large()),
+                .child(Input::new(&page.name).fit(Height::Form).large()),
         )
         // The known providers have one address; only a custom server needs one typed.
         .when(page.kind == ProviderKind::OpenAiCompatible, |form| {
             form.child(
-                labeled("Address", "where the server is", cx).child(Input::new(&page.url).large()),
+                labeled("Address", "where the server is", cx)
+                    .child(Input::new(&page.url).fit(Height::Form).large()),
             )
         })
         .child(
@@ -233,7 +237,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 },
                 cx,
             )
-            .child(Input::new(&page.key).large()),
+            .child(Input::new(&page.key).fit(Height::Form).large()),
         )
         .child(
             div()
@@ -243,6 +247,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("provider-check")
+                        .fit(Height::Form)
                         .outline()
                         .label("Check connection")
                         .disabled(checking)
@@ -251,6 +256,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 )
                 .child(
                     Button::new("provider-connect")
+                        .fit(Height::Form)
                         .primary()
                         .label("Connect")
                         .on_click(cx.listener(|ws, _, window, cx| ws.connect_provider(window, cx))),
