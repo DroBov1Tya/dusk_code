@@ -235,6 +235,82 @@ impl Projects<'_> {
     }
 }
 
+/// The project graph, as a client shows it.
+impl Projects<'_> {
+    /// The graph as a whole: the commit it was built from and every file's mark.
+    pub async fn graph(&self, id: &str) -> Result<dusk_protocol::project::GraphOverview> {
+        let request = ProjectRequest::Graph { id: id.to_owned() };
+        match self.0.call(Request::Project(request)).await? {
+            Response::Graph(overview) => Ok(*overview),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// One file with its nodes and their edges; none when the graph does not list it.
+    pub async fn graph_file(
+        &self,
+        id: &str,
+        path: &str,
+    ) -> Result<Option<dusk_protocol::project::GraphFile>> {
+        let (id, path) = (id.to_owned(), path.to_owned());
+        let request = ProjectRequest::GraphFile { id, path };
+        match self.0.call(Request::Project(request)).await? {
+            Response::GraphFile(file) => Ok(file.map(|file| *file)),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Who uses a node (`callers`), or what it uses, as a tree to `depth` levels.
+    pub async fn graph_tree(
+        &self,
+        id: &str,
+        path: &str,
+        node: Option<&str>,
+        callers: bool,
+        depth: u8,
+    ) -> Result<dusk_protocol::project::GraphTree> {
+        let request = ProjectRequest::GraphTree {
+            id: id.to_owned(),
+            path: path.to_owned(),
+            node: node.map(str::to_owned),
+            callers,
+            depth,
+        };
+        match self.0.call(Request::Project(request)).await? {
+            Response::GraphTree(tree) => Ok(tree),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    pub async fn graph_find(
+        &self,
+        id: &str,
+        text: &str,
+    ) -> Result<Vec<dusk_protocol::project::GraphHit>> {
+        let (id, text) = (id.to_owned(), text.to_owned());
+        let request = ProjectRequest::GraphFind { id, text };
+        match self.0.call(Request::Project(request)).await? {
+            Response::GraphFound(hits) => Ok(hits),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Writes the user's correction; answers with the file as it is now.
+    pub async fn graph_fix(
+        &self,
+        id: &str,
+        path: &str,
+        fix: dusk_protocol::project::GraphFix,
+    ) -> Result<dusk_protocol::project::GraphFile> {
+        let (id, path) = (id.to_owned(), path.to_owned());
+        let request = ProjectRequest::GraphFix { id, path, fix };
+        match self.0.call(Request::Project(request)).await? {
+            Response::GraphFile(Some(file)) => Ok(*file),
+            other => Err(unexpected(other)),
+        }
+    }
+}
+
 impl Projects<'_> {
     pub async fn outputs(&self) -> Result<Vec<OutputFile>> {
         match self

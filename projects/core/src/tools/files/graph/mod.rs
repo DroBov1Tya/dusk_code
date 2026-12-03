@@ -5,7 +5,10 @@
 //! is kept from the code graph this grew out of, so saved configs that switch it apply.
 //!
 //! `map` works in any folder, by names alone when the folder is not a saved project;
-//! every other action needs a saved project, where the graph is stored. A thread in a
+//! every other action needs a saved project, where the graph is stored, and the first
+//! `record` in a folder that is none saves it as one. `answer` describes a file or a
+//! node, `walk` follows edges (who uses a node, how one reaches another) and says what
+//! is left to describe. A thread in a
 //! worktree of its own works on its branch's copy of the project's graph
 //! (`project::graph::owner`): measured against the worktree's files, written there, and
 //! folded into the project's when the branch merges.
@@ -16,6 +19,7 @@ mod record;
 #[cfg(test)]
 mod tests;
 mod text;
+mod walk;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -45,57 +49,45 @@ const READ_BUDGET: Duration = Duration::from_secs(3);
 enum Action {
     #[default]
     Map,
+    Status,
     About,
     Find,
+    #[serde(alias = "callers", alias = "who_uses")]
+    Uses,
+    Route,
     Impact,
     Record,
     Fix,
 }
 
-#[derive(Deserialize, JsonSchema, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-enum NodeKindArgument {
-    Module,
-    Type,
-    Function,
-    Service,
-    Test,
-    Config,
-    Doc,
-    Other,
-}
-
-#[derive(Deserialize, JsonSchema, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-enum EdgeKindArgument {
-    Uses,
-    Imports,
-    Calls,
-    Covers,
-    Configures,
-    Implements,
-}
-
+/// A node as a model gives it. Nothing but the name is needed, and a field it does not
+/// know is left alone: a weak model's record is worth more than a strict schema.
 #[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
 struct NodeArgument {
     name: String,
-    kind: NodeKindArgument,
+    /// function, method, type (a class or struct), trait (an interface), impl, enum,
+    /// constant, module, test, other. `function` when left out.
+    kind: Option<String>,
     /// First line, from 1.
     line: Option<u32>,
     end_line: Option<u32>,
-    /// What it does, at most 200 characters.
+    /// What it does in one line, at most 200 characters.
+    #[serde(alias = "description", alias = "desc")]
     summary: Option<String>,
+    /// Any of: entry, serialize, deserialize, io, network, storage, ui, test, config.
+    tags: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
 struct EdgeArgument {
     /// A node of this file by name; the file itself when left out.
     from: Option<String>,
-    /// A node name, `path#name` or a file path.
+    /// A node of this file by name, `path#name` for a node of another file, or a
+    /// file's path.
     to: String,
-    kind: EdgeKindArgument,
+    /// calls, implements, extends, uses (a type or value), reads, writes (data),
+    /// imports, covers, configures. `calls` when left out.
+    kind: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -103,23 +95,28 @@ struct EdgeArgument {
 struct Arguments {
     /// `map` when left out.
     action: Option<Action>,
-    /// map: a folder; about, record, fix: a file.
+    /// map, status: a folder; about, record, fix: a file; uses, route: the file of
+    /// `node`.
     path: Option<String>,
     /// map: part of a path or a glob such as `*.rs`; find: text of names, kinds, paths
     /// and summaries.
     find: Option<String>,
-    /// about: a node name (`path` picks its file); fix: the node to change.
+    /// about, uses, route: a node name or `path#name`; fix: the node to change.
     node: Option<String>,
+    /// route: where to, a node name, `path#name` or a file's path.
+    to: Option<String>,
+    /// uses: levels of callers, 1 to 6; 3 when left out.
+    depth: Option<u8>,
     /// fix: the kind of `node`, when the file has that name twice.
-    kind: Option<NodeKindArgument>,
+    kind: Option<String>,
     /// impact: the files a change touches.
     files: Option<Vec<String>>,
-    /// record: the file's responsibility in one or two sentences, at most 400
-    /// characters; fix: the right text of the file's or `node`'s summary.
+    /// record: what the file is for in one or two sentences, at most 400 characters;
+    /// fix: the right text of the file's or `node`'s summary.
     summary: Option<String>,
-    /// record: the main functions, types and so on the file holds.
+    /// record: the functions, types and so on the file holds.
     nodes: Option<Vec<NodeArgument>>,
-    /// record: what the file or its nodes use, import or call.
+    /// record: what the file's nodes call, implement, use, read, write or import.
     edges: Option<Vec<EdgeArgument>>,
     /// fix: the edge to delete.
     edge: Option<EdgeArgument>,
@@ -139,19 +136,23 @@ impl Tool for ProjectGraph {
     }
 
     fn description(&self, _context: &ToolContext) -> String {
-        "The project graph: this project's files with line counts, and what agents recorded \
-         about them (a file's summary, its nodes such as functions and types, edges such \
-         as calls and imports). On a project you do not know, start here before reading \
-         code. Actions: `map` (default) a tree with lines per file and folder and summaries, \
-         deep folders folded; `path` opens a folder, `find` filters paths by text or glob. \
-         `about` a file (`path`) or a node (`node`): summary, nodes, edges out and in. \
-         `find` names, kinds, paths and summaries holding the text. `impact` files within \
-         two edges of `files`. `record`: when you read a file whose summary is missing or \
-         marked (stale), write `summary` (its responsibility in one or two sentences), \
-         `nodes` (its main functions and types) and `edges` (what it calls, imports, uses). \
-         `fix`: when the user says an entry is wrong, give the right `summary` of the file \
-         or a `node`, or `delete` it or an `edge`. Facts are notes, not the code: (stale) \
-         means the file changed since."
+        "The project graph: this project's files, and what agents recorded about them: a \
+         file's summary, its nodes (functions, types, traits, impls, constants) with a line \
+         each, and edges (calls, implements, uses, reads, writes, imports) inside a file and \
+         across files. Nothing parses code: the graph holds what was recorded. On a project \
+         you do not know, start here. Actions: `map` (default) a tree with lines and \
+         summaries; `path` opens a folder, `find` filters paths. `status`: how much is \
+         described, and the files with no record or a stale one. `about` a file (`path`): \
+         its nodes as `leaf` (call nothing) and `calls out` with where each leads; with \
+         `node`, that node's edges out and in. `uses`: who uses `node`, callers of callers \
+         to `depth`; ask before you change a function, then check each caller. `route`: how \
+         `node` reaches `to`. `find` names, kinds, paths and summaries holding the text. \
+         `impact` files within two edges of `files`. `record` one file a call, after \
+         reading it: `summary`, `nodes`, `edges` (an edge's `to` is a node of this file by \
+         name, or `path#name` in another file); it replaces the file's stale record, so \
+         record a file again after you change it. `fix`: when the user says an entry is \
+         wrong, give the right `summary` of the file or a `node`, or `delete` it or an \
+         `edge`. Facts are notes, not the code: (stale) means the file changed since."
             .into()
     }
 
@@ -175,13 +176,22 @@ impl Tool for ProjectGraph {
         Box::pin(async move {
             let arguments: Arguments = parse_arguments(arguments)?;
             let action = arguments.action.unwrap_or_default();
-            let graph = Graph::of(&context).await?;
+            let mut graph = Graph::of(&context).await?;
+            // The first record in a folder that is no project yet makes it one.
+            let mut saved = None;
+            if graph.is_none() && action == Action::Record {
+                saved = Some(record::save_folder(&context).await?);
+                graph = Graph::of(&context).await?;
+            }
             match action {
                 Action::Map => map::answer(&context, graph.as_ref(), &arguments).await,
+                Action::Status => walk::status(&context, &needed(graph)?, &arguments).await,
                 Action::About => answer::about(&context, &needed(graph)?, &arguments).await,
                 Action::Find => answer::find(&needed(graph)?, &arguments).await,
+                Action::Uses => walk::uses(&context, &needed(graph)?, &arguments).await,
+                Action::Route => walk::route(&context, &needed(graph)?, &arguments).await,
                 Action::Impact => answer::impact(&context, &needed(graph)?, &arguments).await,
-                Action::Record => record::record(&context, &needed(graph)?, arguments).await,
+                Action::Record => record::record(&context, &needed(graph)?, arguments, saved).await,
                 Action::Fix => record::fix(&context, &needed(graph)?, arguments).await,
             }
         })
@@ -238,8 +248,8 @@ fn needed(graph: Option<Graph<'_>>) -> Result<Graph<'_>> {
     match graph {
         Some(graph) => Ok(graph),
         None => bail!(
-            "this folder is not a saved project, so it has no graph; `map` still lists its \
-             files"
+            "this folder is not a saved project, so it has no graph yet; `map` still lists \
+             its files, and the first `record` saves the folder as a project"
         ),
     }
 }

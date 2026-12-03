@@ -90,8 +90,11 @@ pub enum Action {
     RemoveOldPlans,
     /// Read the Overview and open its panel.
     Overview,
-    /// Stop the chat's running team, after the second `s`.
-    StopTeam,
+    /// Stop the chat's running team, after `s` and `y`; with `turn`, after Esc and `y`,
+    /// the chat's own turn stops too.
+    StopTeam {
+        turn: bool,
+    },
     /// Retry these failed tasks of the chat's plan in place, after `r` and `y`.
     RetryTasks(Vec<String>),
     /// Let this many members of the chat's running team work at once.
@@ -102,6 +105,8 @@ pub enum Action {
     Git(super::GitAction),
     /// `/files`: the project's files, this chat's changes and the outputs.
     Files(super::FilesAction),
+    /// The project graph's panel: a file, who uses a node, a search.
+    Graph(super::GraphAction),
     /// A store listing's files, or one of them by path, for the contents panel.
     Contents(Option<String>),
     /// `/me`: what `@me` says about the user, in the editor.

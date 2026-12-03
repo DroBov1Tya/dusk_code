@@ -225,6 +225,10 @@ impl Workspace {
             self.close_team(cx);
             return true;
         }
+        if self.center == Center::Graph {
+            self.close_graph(cx);
+            return true;
+        }
         false
     }
 }

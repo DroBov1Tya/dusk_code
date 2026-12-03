@@ -244,8 +244,9 @@ pub async fn run(
         seen.mark(client, app.thread_id.as_deref()).await;
         let working = app.is_busy() || app.agents_at_work() || app.tabs_working();
         terminal_status.update(working);
-        // Work is activity too: the idle screen waits for both to stop.
-        if working || update.is_some() {
+        // Work is activity too, and so is what waits for the user: the idle screen waits
+        // for all of it to stop.
+        if working || app.holds_the_screen() || update.is_some() {
             idle_since = Instant::now();
         }
         app.refresh_paths();

@@ -187,11 +187,27 @@ async fn frame(stream: &mut Stream) -> Option<ServerFrame> {
 }
 
 async fn call(stream: &mut Stream, id: u64, request: Request) -> Response {
+    call_watching(stream, id, request, "").await.0
+}
+
+/// A request's answer, and whether an event of `thread_id` came while it was awaited:
+/// the core may run a whole turn before the answer to the request that started it is
+/// on the wire, and those events are as much the stream's as the ones after it.
+async fn call_watching(
+    stream: &mut Stream,
+    id: u64,
+    request: Request,
+    thread_id: &str,
+) -> (Response, bool) {
     let text = serde_json::to_string(&RequestFrame { id, request }).unwrap();
     stream.send(Message::Text(text.into())).await.unwrap();
+    let mut seen = false;
     loop {
         match frame(stream).await.expect("the stream stays open") {
-            ServerFrame::Response { id: got, response } if got == id => return response,
+            ServerFrame::Response { id: got, response } if got == id => return (response, seen),
+            ServerFrame::Event(Event::Thread { thread_id: got, .. }) => {
+                seen |= !thread_id.is_empty() && got == thread_id;
+            }
             _ => {}
         }
     }
@@ -277,7 +293,7 @@ async fn two_browsers_on_one_core_see_the_same_thread_events() {
     )
     .await;
     assert!(matches!(joined, Response::Opened { .. }), "{joined:?}");
-    let sent = call(
+    let (sent, sender_saw) = call_watching(
         &mut first,
         2,
         Request::Thread(ThreadRequest::Send {
@@ -285,13 +301,13 @@ async fn two_browsers_on_one_core_see_the_same_thread_events() {
             text: "hello".into(),
             now: false,
         }),
+        &thread_id,
     )
     .await;
     assert!(matches!(sent, Response::Done), "{sent:?}");
 
-    for stream in [&mut first, &mut second] {
-        let mut seen = false;
-        while let Some(next) = frame(stream).await {
+    for (stream, mut seen) in [(&mut first, sender_saw), (&mut second, false)] {
+        while !seen && let Some(next) = frame(stream).await {
             if let ServerFrame::Event(Event::Thread { thread_id: id, .. }) = next
                 && id == thread_id
             {

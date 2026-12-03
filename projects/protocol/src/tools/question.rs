@@ -20,9 +20,11 @@ pub const MAX_OPTIONS: usize = 8;
 /// What stands for the answer when the user would not give one.
 pub const DECLINED: &str = "(declined)";
 
-/// What stands for the answer when the user skipped this one question and left it to the
-/// agent; the questions after it are still answered.
-pub const SKIPPED: &str = "(skipped \u{2014} use your own judgement)";
+/// What stands for the answer when the user skipped this one question; the questions
+/// after it are still answered. A skip is no choice: what needed the answer waits.
+pub const SKIPPED: &str = "(skipped \u{2014} the user declined to choose: do nothing that \
+                           needed this answer; say what you would need and stop. Reading \
+                           and harmless work that does not depend on it may go on.)";
 
 /// A question as the client shows it. The client always adds a field for the user's
 /// own answer below the options.
@@ -74,7 +76,7 @@ impl Question {
         }
     }
 
-    /// The message saying the user skipped this question: the agent decides itself.
+    /// The message saying the user skipped this question: no choice was made.
     pub fn skipped(&self) -> String {
         self.reply(SKIPPED)
     }
@@ -167,7 +169,7 @@ impl QuestionQueue {
         self.reply(reply)
     }
 
-    /// Skips the shown question and only that one: the agent decides it itself.
+    /// Skips the shown question and only that one: the user makes no choice on it.
     pub fn skip(&mut self) -> Option<String> {
         let reply = self.shown.as_ref()?.skipped();
         self.reply(reply)
@@ -218,12 +220,19 @@ mod tests {
     }
 
     #[test]
-    fn a_skipped_question_leaves_the_decision_to_the_agent() {
+    fn a_skipped_question_is_no_choice() {
         let asked = question(&["Yes", "No"], false);
-        assert_eq!(
-            asked.skipped(),
-            "QUESTION: Which?\nANSWER: (skipped \u{2014} use your own judgement)"
+        let skipped = asked.skipped();
+        assert!(
+            skipped.starts_with("QUESTION: Which?\nANSWER: (skipped"),
+            "{skipped}"
         );
+        assert!(skipped.contains("declined to choose"), "{skipped}");
+        assert!(
+            skipped.contains("do nothing that needed this answer"),
+            "{skipped}"
+        );
+        assert!(!skipped.contains("judgement"), "{skipped}");
         assert_ne!(asked.skipped(), asked.declined(""));
     }
 

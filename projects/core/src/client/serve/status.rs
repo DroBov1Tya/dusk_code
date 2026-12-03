@@ -29,6 +29,7 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         theme: dusk_protocol::theme::find(&config.appearance().theme)
             .id
             .to_owned(),
+        edit_diffs: config.appearance().edit_diffs,
         auto_compact_at: config
             .limits()
             .auto_compact
@@ -69,6 +70,7 @@ pub fn blank_status() -> Status {
         approvals: dusk_protocol::config::ApprovalPolicy::Ask,
         idle_screen_minutes: 0,
         theme: String::new(),
+        edit_diffs: false,
         auto_compact_at: None,
         notifications: false,
         sound_notifications: false,

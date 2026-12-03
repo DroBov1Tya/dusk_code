@@ -14,7 +14,14 @@ pub const KEYS: &[(&str, &str)] = &[
         "send; while the agent works it waits above the box",
     ),
     ("Alt+Enter", "send now, interrupting the agent"),
-    ("Esc", "stop the agent; queued messages return to the box"),
+    (
+        "Esc",
+        "stop a command you run, else the agent; queued messages return to the box",
+    ),
+    (
+        "!command",
+        "run one line in the chat's folder, past the agent, which does not see it; Esc or Ctrl+C stops it; \\! sends a message that starts with !",
+    ),
     ("Shift+Enter", "new line; Ctrl+J or \\ then Enter too"),
     ("Ctrl+E, click", "edit a pasted text in its own window"),
     (

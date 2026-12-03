@@ -48,6 +48,10 @@ pub struct Status {
     /// The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.
     #[serde(default)]
     pub theme: String,
+    /// Whether the graphical clients draw what each edit changed under its step
+    /// (`appearance.edit_diffs`); the terminal client always does.
+    #[serde(default)]
+    pub edit_diffs: bool,
     /// The share of the input limit, in percent, at which the core compacts a chat's
     /// context on its own; none while auto-compaction is off.
     #[serde(default = "auto_compact_at")]

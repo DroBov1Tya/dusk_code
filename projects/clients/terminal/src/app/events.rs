@@ -51,7 +51,12 @@ impl App {
                 if self.thread_id.as_deref() == Some(message.thread_id.as_str())
                     && self.sent_ids.insert(message.message_id.clone()) =>
             {
-                self.sent.push(message.content);
+                // Recalled, a message that starts with `!` must not come back as a command.
+                let content = match message.content.starts_with('!') {
+                    true => format!("\\{}", message.content),
+                    false => message.content,
+                };
+                self.sent.push(content);
             }
             ThreadEvent::UserMessage(_) => {}
             ThreadEvent::ModelSelected {
@@ -272,5 +277,47 @@ mod tests {
             app.apply(ThreadEvent::Idle);
             assert_eq!(app.shown_turn_spend().map(|spend| spend.steps), Some(steps));
         }
+    }
+
+    /// A member's card froze at its first turn's time: a new turn on its thread, such
+    /// as a rework, makes it work again with a timer that runs for that turn.
+    #[test]
+    fn a_new_turn_on_an_agent_thread_works_again() {
+        let mut app = app();
+        app.start_subagent(
+            "m".into(),
+            "general".into(),
+            "work".into(),
+            (None, None),
+            None,
+            None,
+        );
+        app.apply_subagent(
+            "m",
+            ThreadEvent::TurnFinished(turn("a", TurnStatus::Completed, 1)),
+        );
+        app.apply_subagent("m", ThreadEvent::Idle);
+        assert!(!app.agents_at_work());
+        let card = &mut app.subagents[0];
+        // The first turn ended a minute ago.
+        card.started_at -= 60_000;
+        card.finished_at = card.finished_at.map(|at| at - 30_000);
+        app.apply_subagent(
+            "m",
+            ThreadEvent::TurnStarted(turn("b", TurnStatus::Running, 0)),
+        );
+        assert!(app.agents_at_work());
+        let card = &app.subagents[0];
+        assert!(card.is_working() && card.finished_at.is_none());
+        assert!(
+            card.elapsed_ms() < 30_000,
+            "times the new turn: {}",
+            card.elapsed_ms()
+        );
+        app.apply_subagent(
+            "m",
+            ThreadEvent::TurnFinished(turn("b", TurnStatus::Completed, 1)),
+        );
+        assert!(!app.subagents[0].is_working());
     }
 }

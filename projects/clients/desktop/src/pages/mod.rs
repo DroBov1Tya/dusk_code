@@ -7,6 +7,7 @@ pub mod artifacts;
 pub mod chat;
 pub mod customize;
 pub mod file;
+pub mod graph;
 pub mod review;
 pub mod schedules;
 pub mod settings;

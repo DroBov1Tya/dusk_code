@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use dusk_protocol::thread::{TaskDuty, TeamStatus};
+use dusk_protocol::thread::{TaskDuty, TeamStatus, plural};
 use tracing::warn;
 
 use super::clean;
@@ -134,10 +134,15 @@ pub(super) fn confirm_line(folded: &str, task: &PlanTask, who: &str, result: &st
 
 pub(super) fn failed_line(folded: &str, task: &PlanTask, who: &str) -> String {
     let head = format!("{folded}{} failed: ", named(task, who));
-    // A task that could not be given out at all failed before any attempt.
+    // A task that could not be given out at all failed before any attempt. Each time
+    // its work came back to be redone (a failed gate, a rejection) was one more: a task
+    // failed by its gate ran it that many times, not once per member.
     let tail = match task.attempts {
         0 => ". Reopen it, edit it, skip it, or stop.".to_owned(),
-        attempts => format!(" after {attempts} attempts. Reopen it, edit it, skip it, or stop."),
+        attempts => format!(
+            " after {}. Reopen it, edit it, skip it, or stop.",
+            plural(attempts.saturating_add(task.reworks), "attempt")
+        ),
     };
     line(&head, &quoted(&task.note, MAX_QUOTED), &tail)
 }

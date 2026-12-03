@@ -14,7 +14,7 @@
 //!    hex digits name a commit or a build (`committed as 3f2a…`, `main=3f2a…`), and a key
 //!    in hex is told only by the word before it (`token=3f2a…`), which the step before
 //!    this one has read;
-//! 4. cut to the field's cap, never inside a character or a mark.
+//! 4. cut to the field's cap, never inside a character, a mark or a word.
 //!
 //! Cleaning twice gives what cleaning once gave, and no text makes it panic. The work
 //! grows with the length of the text, which is bounded: a look ahead is itself bounded,
@@ -50,6 +50,9 @@ const MIN_PREFIX_BODY: usize = 8;
 const MAX_NAME_TAIL: usize = 32;
 /// How many separators may stand between such a word and its value.
 const MAX_SEPARATORS: usize = 32;
+/// The longest file extension that tells a path: shorter than any prefix with its body
+/// (`xox` and eight more), so no key is ever read as one.
+const MAX_EXTENSION_CHARS: usize = 10;
 
 const PEM_BEGIN: &str = "-----BEGIN";
 const PEM_END: &str = "-----END";
@@ -161,7 +164,10 @@ pub fn bounded(text: &str) -> &str {
     }
 }
 
-/// The marks written out, up to `cap` characters, without space at the ends.
+/// The marks written out, up to `cap` characters, without space at the ends. A word the
+/// cap goes through is dropped whole, as `bounded` drops one: what is left of it reads
+/// otherwise (a path without its last `/` is a long run), and a second cleaning, which
+/// finds no cut, must read the text as the first did.
 fn shown(marked: &str, cap: usize) -> String {
     let mut out = String::with_capacity(marked.len());
     let mut used = 0usize;
@@ -173,6 +179,9 @@ fn shown(marked: &str, cap: usize) -> String {
             c => (c.encode_utf8(&mut buffer), 1),
         };
         if width > cap.saturating_sub(used) {
+            if !c.is_whitespace() && !out.ends_with(char::is_whitespace) {
+                out.truncate(out.rfind(char::is_whitespace).unwrap_or(0));
+            }
             break;
         }
         out.push_str(piece);
@@ -327,14 +336,23 @@ fn is_path(text: &str, at: usize, run: &str) -> bool {
     let bytes = text.as_bytes();
     let before = at.checked_sub(1).and_then(|before| bytes.get(before));
     let end = at + run.len();
-    let extension =
-        bytes.get(end) == Some(&b'.') && bytes.get(end + 1).is_some_and(u8::is_ascii_alphanumeric);
+    let extension = bytes.get(end) == Some(&b'.') && is_extension(from(text, end + 1));
     let names = run.split('/').all(|segment| {
         segment.bytes().all(|byte| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         })
     });
     run.starts_with('/') || matches!(before, Some(b'.' | b'~')) || extension || names
+}
+
+/// Whether `rest` starts with a file's extension: a few letters and digits that end the
+/// run (`rs`, `tar.gz`). Not a key or the start of one (`.sk-…`): that one is redacted,
+/// and a second cleaning, which finds a mark there, must decide the run before it alike.
+fn is_extension(rest: &str) -> bool {
+    let len = rest
+        .find(|c: char| !c.is_ascii_alphanumeric())
+        .unwrap_or(rest.len());
+    (1..=MAX_EXTENSION_CHARS).contains(&len) && !from(rest, len).starts_with(in_run)
 }
 
 /// A UUID, a hash in hex, or lower-case letters and digits alone, as a system names a

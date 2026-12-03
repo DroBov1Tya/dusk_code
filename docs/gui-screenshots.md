@@ -17,7 +17,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 |---|---|
 | `wait=MS` | lets the core answer and the window draw |
 | `project=N`, `thread=N` | chooses the Nth project or chat of the lists |
-| `center=chat\|review\|settings\|customize\|artifacts\|overview\|team\|archive` | switches the middle column (`connectors` still names Customize) (it does not load that page's data; use the click paths for that) |
+| `center=chat\|review\|settings\|customize\|artifacts\|overview\|team\|archive\|graph` | switches the middle column (`connectors` still names Customize) (it does not load that page's data; use the click paths for that) |
 | `review` | opens the review page |
 | `settings=models\|voice\|chat\|approvals\|web\|secrets\|limits\|memory\|me\|vcs\|sources\|appearance\|notifications\|keyboard\|updates\|usage\|advanced\|plugins` | opens that settings page and loads what it shows (`llm` still names Models) |
 | `find=TEXT`, `hit=N` | types TEXT into the settings search, opens its Nth hit (a row is lit and scrolled to) |
@@ -31,6 +31,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `fake=chat-pulls` | the first chat of the chosen project made three pull requests, merged, open and closed, and a fourth whose state no forge told yet: the row's icon and count (`hover=` on it shows their card) |
 | `fake=branch` | the shown chat works on `agent/fix-login` in a worktree: the Changes module says so under the project's branch |
 | `fake=unread` | three loose chats at the top of the sidebar: one unread, one read, one unread whose agent works again |
+| `fake=graph`, `fake=graph-empty`, `graph=focus:PATH[#NODE]`, `graph=tree\|comb` | the Project graph page with a made-up graph of a small server (twelve files, one stale, three not described), or with nothing described yet; `graph=focus:src/server/mod.rs#handle` walks to a file and selects a node (take a `shot` twice after the first focus: the honeycomb fits the room the first frame measured), `graph=tree` shows the trees of callers and callees, `graph=comb` the honeycomb again |
 | `fake=archive` | an archive of two projects (one with paused schedules) and five chats under three projects and none, one selected, and the Undo note of one just archived; `center=archive` shows it |
 | `fake=jobs`, `fake=jobs-open` | four background jobs of the shown chat in the Jobs module, one in each state, by name; `-open` unfolds the failed one with its command and output (after `right=all`, since reading the column again replaces the fake) |
 | `fake=forge-signin`, `fake=forge-unserved` | the quiet line in Changes when the forge asks to sign in (its hint as a command to copy), or when no plugin serves the host |
@@ -42,7 +43,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `workshop`, `workshop=connectors\|skills\|agents`, `workshop=installed:SHELF`, `workshop=install:NAME\|remove:NAME\|busy:NAME\|failed:NAME\|coming:NAME\|pack:NAME\|open:NAME`, `workshop=offline:`, `workshop=gallery:N\|hero:N\|next:N\|scroll:PX`, `workshop=tier:TIER\|all:TIER`, `workshop=filters:`, `workshop=report` | shows the Workshop of Plugins, or of another shelf of Customize, or a shelf's Installed list; opens its confirmation for a listing, shows a capsule at work or failed, its cover still coming, the store not read again (covers not here drawn offline), a pack's page, a listing's window and its Nth picture, the Nth featured pick, the Official shelf from its Nth capsule, the page scrolled down, a tier filtered or its shelf whole, the filter menu, or what "Update all" did |
 | `fake=diagrams`, `fake=diagram-KIND` | a chat with a diagram of each kind the `draw_diagram` tool draws (flow, architecture, sequence, state, timeline, tree), or of one kind; works without a provider |
 | `fake=approval-diff` | after `fake=chat`: a request to write a file outside the project, with the proposed diff in its card |
-| `fake=chat`, `fake=chat-open` | a long chat with folded turns, two edits with their diffs under them, steps of each state, markdown with code and a table, a picture, a notice, an error, tasks and pins; `-open` unfolds the first turn and a step |
+| `fake=chat`, `fake=chat-open` | a long chat with folded turns, two edits (their diffs drawn under them only with `appearance.edit_diffs: true` in the throwaway HOME's `config.yml`; off by default), steps of each state, markdown with code and a table, a picture, a notice, an error, tasks and pins; `-open` unfolds the first turn and a step |
 | `fake=todo-short` | after `fake=chat`: its board cut to three open tasks, so the Todo unfolds in place instead of opening as a screen |
 | `fake=activity-thinking\|stalled\|writing\|editing\|planning\|steps\|agents\|waiting\|compacting` | after `fake=chat`: a running turn in each kind of work the working row tells apart (`fake=retry` and `fake=unreachable` show the held one) |
 | `fake=goal-active\|goal-paused\|goal-stalled\|goal-achieved\|goal-failed` | a chat working toward a standing goal, built from the core's goal events: its indicator over the composer (`open=goal` opens its card) and the evaluator's verdict rows (a click unfolds a reason); running, paused on a spent limit, stalled after three turns without a tool, met or found impossible |
@@ -88,5 +89,5 @@ A debug build of the web client (`trunk build` in `projects/clients/browser`, se
 `dist` by any static server) draws a made-up chat without a core when its address asks for one:
 `?fake=team|team-ended|subagents|subagents-ended` is a chat that set a team of seven to work on a
 plan of eight tasks, one in each status, or asked three subagents in one step, running or ended
-(`src/dev`, not built into release). Nothing is sent; the page's calls fail quietly. Take the
+(`src/dev`, not built into release); `?fake=graph` is the Project graph page with the same made-up graph as the desktop's, `?fake=graph-empty` with nothing described. Nothing is sent; the page's calls fail quietly. Take the
 pictures with any browser.

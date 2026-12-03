@@ -27,6 +27,7 @@ fn node(name: &str, kind: NodeKind) -> NewNode {
         line: Some(1),
         end_line: Some(2),
         summary: format!("{name} does it"),
+        tags: Vec::new(),
     }
 }
 
@@ -55,6 +56,7 @@ async fn a_walk_is_stored_and_facts_go_stale_when_the_file_changes() {
         .await
         .unwrap();
     let record = Record {
+        commit: None,
         summary: Some("Parses input.".into()),
         nodes: vec![node("parse", NodeKind::Function)],
         edges: vec![edge(Some("parse"), "src/b.rs", EdgeKind::Imports)],
@@ -105,6 +107,7 @@ async fn a_new_record_replaces_stale_agent_facts_and_keeps_the_users() {
         .await
         .unwrap();
     let first = Record {
+        commit: None,
         summary: None,
         nodes: vec![
             node("old", NodeKind::Function),
@@ -134,6 +137,7 @@ async fn a_new_record_replaces_stale_agent_facts_and_keeps_the_users() {
     assert!(fixed);
     // An agent recording again at H1 does not overwrite the user's words.
     let again = Record {
+        commit: None,
         nodes: vec![node("kept", NodeKind::Type)],
         ..Record::default()
     };
@@ -153,6 +157,7 @@ async fn a_new_record_replaces_stale_agent_facts_and_keeps_the_users() {
         .await
         .unwrap();
     let after = Record {
+        commit: None,
         nodes: vec![node("new", NodeKind::Function)],
         ..Record::default()
     };
@@ -235,6 +240,7 @@ async fn untrusted_records_are_refused_whole() {
     }
     // Nothing of a refused record was written, a good one in the same call or not.
     let mixed = Record {
+        commit: None,
         summary: Some("fine".into()),
         nodes: vec![node("ok", NodeKind::Function)],
         edges: vec![edge(Some("missing"), "b", EdgeKind::Calls)],
@@ -258,6 +264,7 @@ async fn untrusted_records_are_refused_whole() {
     );
     // A hash that is not the stored one, a file not walked, a file not hashed.
     let record = Record {
+        commit: None,
         summary: Some("s".into()),
         ..Record::default()
     };
@@ -296,6 +303,7 @@ async fn a_file_holds_a_bounded_number_of_facts() {
         .await
         .unwrap();
     let too_many = Record {
+        commit: None,
         nodes: (0..=facts::MAX_FILE_NODES)
             .map(|n| node(&format!("n{n}"), NodeKind::Function))
             .collect(),
@@ -322,6 +330,7 @@ async fn edges_resolve_by_name_path_and_path_name_and_impact_goes_two_hops() {
     let files = ["core.rs", "api.rs", "web.rs", "tests.rs", "far.rs"].map(|p| file(p, 1, H1));
     state.graph_update(P, &files, &[]).await.unwrap();
     let core = Record {
+        commit: None,
         nodes: vec![node("Engine", NodeKind::Type)],
         ..Record::default()
     };
@@ -330,6 +339,7 @@ async fn edges_resolve_by_name_path_and_path_name_and_impact_goes_two_hops() {
         .await
         .unwrap();
     let api = Record {
+        commit: None,
         nodes: vec![node("serve", NodeKind::Function)],
         edges: vec![edge(Some("serve"), "Engine", EdgeKind::Uses)],
         ..Record::default()
@@ -339,6 +349,7 @@ async fn edges_resolve_by_name_path_and_path_name_and_impact_goes_two_hops() {
         .await
         .unwrap();
     let tests = Record {
+        commit: None,
         edges: vec![edge(None, "core.rs#Engine", EdgeKind::Covers)],
         ..Record::default()
     };
@@ -347,6 +358,7 @@ async fn edges_resolve_by_name_path_and_path_name_and_impact_goes_two_hops() {
         .await
         .unwrap();
     let web = Record {
+        commit: None,
         edges: vec![edge(None, "api.rs", EdgeKind::Imports)],
         ..Record::default()
     };
@@ -355,6 +367,7 @@ async fn edges_resolve_by_name_path_and_path_name_and_impact_goes_two_hops() {
         .await
         .unwrap();
     let far = Record {
+        commit: None,
         edges: vec![edge(None, "web.rs", EdgeKind::Imports)],
         ..Record::default()
     };
@@ -399,6 +412,7 @@ async fn fix_edits_or_deletes_one_fact() {
         .await
         .unwrap();
     let record = Record {
+        commit: None,
         summary: Some("wrong".into()),
         nodes: vec![node("f", NodeKind::Function), node("f", NodeKind::Test)],
         edges: vec![edge(None, "b.rs", EdgeKind::Imports)],
@@ -502,4 +516,336 @@ async fn a_project_moved_to_another_folder_forgets_its_graph() {
         .await
         .unwrap();
     assert_eq!(left, 0);
+}
+
+/// Three files: `a.rs` (parse is a leaf, load calls parse and b's open, main calls
+/// load), `b.rs` (open calls a's load back: a cycle) and `c.rs` (run calls b's open).
+async fn linked() -> State {
+    let state = state().await;
+    state
+        .graph_update(
+            P,
+            &[
+                file("src/a.rs", 10, H1),
+                file("src/b.rs", 5, H1),
+                file("src/c.rs", 5, H1),
+            ],
+            &[],
+        )
+        .await
+        .unwrap();
+    let a = Record {
+        summary: Some("Loads input.".into()),
+        nodes: vec![
+            node("parse", NodeKind::Function),
+            node("load", NodeKind::Function),
+            node("main", NodeKind::Function),
+        ],
+        edges: vec![
+            edge(Some("load"), "parse", EdgeKind::Calls),
+            edge(Some("load"), "src/b.rs#open", EdgeKind::Calls),
+            edge(Some("load"), "Config", EdgeKind::Reads),
+            edge(Some("main"), "load", EdgeKind::Calls),
+            edge(Some("parse"), "parse", EdgeKind::Calls),
+        ],
+        commit: None,
+    };
+    state
+        .graph_record(P, "src/a.rs", H1, &a, AGENT)
+        .await
+        .unwrap();
+    let b = Record {
+        summary: Some("Opens files.".into()),
+        nodes: vec![node("open", NodeKind::Function)],
+        // By its bare name: `load` is in one other file only.
+        edges: vec![edge(Some("open"), "load", EdgeKind::Calls)],
+        commit: None,
+    };
+    state
+        .graph_record(P, "src/b.rs", H1, &b, AGENT)
+        .await
+        .unwrap();
+    let c = Record {
+        summary: None,
+        nodes: vec![node("run", NodeKind::Function)],
+        edges: vec![edge(Some("run"), "src/b.rs#open", EdgeKind::Calls)],
+        commit: None,
+    };
+    state
+        .graph_record(P, "src/c.rs", H1, &c, AGENT)
+        .await
+        .unwrap();
+    state
+}
+
+#[tokio::test]
+async fn a_file_splits_into_leaves_and_nodes_that_call_out() {
+    use dusk_protocol::project::Reach;
+    let state = linked().await;
+    let focus = state.graph_focus(P, "src/a.rs").await.unwrap().unwrap();
+    let reach = |name: &str| {
+        focus
+            .nodes
+            .iter()
+            .find(|node| node.name == name)
+            .unwrap()
+            .reach("src/a.rs")
+    };
+    // A node that only calls itself is still a leaf.
+    assert_eq!(reach("parse"), Reach::Leaf);
+    assert_eq!(reach("main"), Reach::Local);
+    assert_eq!(reach("load"), Reach::Out);
+    let load = focus.nodes.iter().find(|node| node.name == "load").unwrap();
+    let targets: Vec<(Option<&str>, Option<&str>)> = load
+        .out
+        .iter()
+        .map(|link| (link.path.as_deref(), link.node.as_deref()))
+        .collect();
+    assert!(targets.contains(&(Some("src/a.rs"), Some("parse"))));
+    assert!(targets.contains(&(Some("src/b.rs"), Some("open"))));
+    // A name no file holds stays unresolved, and still leads out.
+    assert!(targets.contains(&(None, Some("Config"))));
+    // Who uses `load`: its own file's `main`, and `open` of the other file.
+    let users: Vec<(Option<&str>, Option<&str>)> = load
+        .used_by
+        .iter()
+        .map(|link| (link.path.as_deref(), link.node.as_deref()))
+        .collect();
+    assert!(
+        users.contains(&(Some("src/a.rs"), Some("main"))),
+        "{users:?}"
+    );
+    assert!(
+        users.contains(&(Some("src/b.rs"), Some("open"))),
+        "{users:?}"
+    );
+    assert!(state.graph_focus(P, "src/none.rs").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn who_uses_a_node_is_followed_through_a_cycle_once() {
+    let state = linked().await;
+    let open = Target::of("src/b.rs", Some("open"));
+    let tree = state.graph_tree(P, &open, true, 6).await.unwrap();
+    let rows: Vec<String> = tree
+        .rows
+        .iter()
+        .map(|row| {
+            format!(
+                "{} {}#{}{}",
+                row.depth,
+                row.path.as_deref().unwrap_or("?"),
+                row.node.as_deref().unwrap_or(""),
+                if row.seen { " seen" } else { "" }
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            "0 src/b.rs#open",
+            "1 src/a.rs#load",
+            "2 src/a.rs#main",
+            // `open` calls `load` back: shown, and not opened again.
+            "2 src/b.rs#open seen",
+            "1 src/c.rs#run",
+        ]
+    );
+    assert!(!tree.more);
+    // One level only: the tree says deeper callers exist.
+    let shallow = state.graph_tree(P, &open, true, 1).await.unwrap();
+    assert_eq!(shallow.rows.len(), 3);
+    assert!(shallow.more);
+    // What a node uses, downward, and how one reaches another.
+    let down = state
+        .graph_tree(P, &Target::of("src/c.rs", Some("run")), false, 2)
+        .await
+        .unwrap();
+    let names: Vec<&str> = down
+        .rows
+        .iter()
+        .map(|row| row.node.as_deref().unwrap_or(""))
+        .collect();
+    assert_eq!(names, ["run", "open", "load"]);
+    let route = state
+        .graph_route(
+            P,
+            &Target::of("src/c.rs", Some("run")),
+            &Target::of("src/a.rs", Some("parse")),
+            6,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    let steps: Vec<String> = route.iter().map(|(step, _)| step.label()).collect();
+    assert_eq!(
+        steps,
+        [
+            "src/c.rs#run",
+            "src/b.rs#open",
+            "src/a.rs#load",
+            "src/a.rs#parse"
+        ]
+    );
+    assert!(
+        state
+            .graph_route(
+                P,
+                &Target::of("src/a.rs", Some("parse")),
+                &Target::of("src/c.rs", Some("run")),
+                6
+            )
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn a_record_keeps_its_commit_and_the_whole_counts_what_went_stale() {
+    use dusk_protocol::project::GraphMark;
+    let state = linked().await;
+    let stamped = Record {
+        summary: Some("Runs it.".into()),
+        commit: Some(Stamp {
+            sha: "0123456789abcdef0123456789abcdef01234567".into(),
+            time_ms: 1_700_000_000_000,
+            dirty: true,
+        }),
+        ..Record::default()
+    };
+    state
+        .graph_record(P, "src/c.rs", H1, &stamped, AGENT)
+        .await
+        .unwrap();
+    state
+        .graph_update(P, &[file("docs.md", 3, H1)], &[])
+        .await
+        .unwrap();
+    let overview = state.graph_overview(P).await.unwrap();
+    assert_eq!(
+        (overview.files.len(), overview.described, overview.stale),
+        (4, 3, 0)
+    );
+    let commit = overview.commit.unwrap();
+    assert_eq!((commit.short(), commit.dirty), ("01234567", true));
+    let file_commit = state.graph_focus(P, "src/c.rs").await.unwrap().unwrap();
+    assert_eq!(file_commit.commit.unwrap().time_ms, 1_700_000_000_000);
+    assert!(file_commit.recorded_at.is_some());
+
+    // The file changes: its record is stale, and the whole says so.
+    state
+        .graph_update(P, &[file("src/a.rs", 12, H2)], &[])
+        .await
+        .unwrap();
+    let overview = state.graph_overview(P).await.unwrap();
+    assert_eq!((overview.described, overview.stale), (3, 1));
+    let marks: Vec<(&str, GraphMark)> = overview
+        .files
+        .iter()
+        .map(|file| (file.path.as_str(), file.mark))
+        .collect();
+    assert_eq!(
+        marks,
+        [
+            ("docs.md", GraphMark::Missing),
+            ("src/a.rs", GraphMark::Stale),
+            ("src/b.rs", GraphMark::Described),
+            ("src/c.rs", GraphMark::Described),
+        ]
+    );
+    // A record without a commit (outside a repository) is then the newest: no commit.
+    state
+        .graph_record(
+            P,
+            "docs.md",
+            H1,
+            &Record {
+                summary: Some("Notes.".into()),
+                ..Record::default()
+            },
+            AGENT,
+        )
+        .await
+        .unwrap();
+    assert!(state.graph_overview(P).await.unwrap().commit.is_none());
+}
+
+#[tokio::test]
+async fn an_edge_the_user_removed_is_not_recorded_back_while_the_file_is_unchanged() {
+    let state = linked().await;
+    let edge_to_open = FixTarget::Edge {
+        from: Some("load".into()),
+        to: "src/b.rs#open".into(),
+        kind: EdgeKind::Calls,
+    };
+    assert!(
+        state
+            .graph_fix(P, "src/a.rs", H1, &edge_to_open, None, USER)
+            .await
+            .unwrap()
+    );
+    let targets = |focus: &dusk_protocol::project::GraphFile| -> Vec<String> {
+        let load = focus.nodes.iter().find(|node| node.name == "load").unwrap();
+        load.out.iter().map(|link| link.to.clone()).collect()
+    };
+    let focus = state.graph_focus(P, "src/a.rs").await.unwrap().unwrap();
+    assert!(!targets(&focus).contains(&"src/b.rs#open".to_owned()));
+    // Nobody uses `open` through it any more.
+    let open = state.graph_focus(P, "src/b.rs").await.unwrap().unwrap();
+    assert!(
+        open.nodes[0]
+            .used_by
+            .iter()
+            .all(|link| link.path.as_deref() != Some("src/a.rs"))
+    );
+
+    let again = Record {
+        edges: vec![edge(Some("load"), "src/b.rs#open", EdgeKind::Calls)],
+        ..Record::default()
+    };
+    let done = state
+        .graph_record(P, "src/a.rs", H1, &again, AGENT)
+        .await
+        .unwrap();
+    assert_eq!((done.edges, done.kept), (0, 1));
+    let focus = state.graph_focus(P, "src/a.rs").await.unwrap().unwrap();
+    assert!(!targets(&focus).contains(&"src/b.rs#open".to_owned()));
+
+    // The file changed: what the user said was about the old version.
+    state
+        .graph_update(P, &[file("src/a.rs", 11, H2)], &[])
+        .await
+        .unwrap();
+    let again = Record {
+        nodes: vec![node("load", NodeKind::Function)],
+        edges: vec![edge(Some("load"), "src/b.rs#open", EdgeKind::Calls)],
+        ..Record::default()
+    };
+    let done = state
+        .graph_record(P, "src/a.rs", H2, &again, AGENT)
+        .await
+        .unwrap();
+    assert_eq!((done.edges, done.kept), (1, 0));
+    let focus = state.graph_focus(P, "src/a.rs").await.unwrap().unwrap();
+    assert!(targets(&focus).contains(&"src/b.rs#open".to_owned()));
+}
+
+#[test]
+fn the_kinds_and_tags_are_the_protocols() {
+    use dusk_protocol::project::graph::{EDGE_KINDS, NODE_KINDS, TAGS};
+    let nodes: Vec<&str> = NodeKind::ALL.into_iter().map(NodeKind::as_str).collect();
+    assert_eq!(nodes, NODE_KINDS);
+    let edges: Vec<&str> = EdgeKind::ALL.into_iter().map(EdgeKind::as_str).collect();
+    assert_eq!(edges, EDGE_KINDS);
+    // Words models write for a kind.
+    assert_eq!(NodeKind::parse("Struct"), Some(NodeKind::Type));
+    assert_eq!(NodeKind::parse("interface"), Some(NodeKind::Trait));
+    assert_eq!(NodeKind::parse("virus"), None);
+    assert_eq!(EdgeKind::parse("import"), Some(EdgeKind::Imports));
+    assert_eq!(
+        facts::stored_tags(&["ui".into(), "entry".into(), "ui".into(), "nope".into()]),
+        "entry,ui"
+    );
+    assert!(TAGS.contains(&"deserialize"));
 }

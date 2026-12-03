@@ -128,6 +128,7 @@ pub fn Workspace(children: Children) -> impl IntoView {
         View::Artifacts => "Artifacts".into(),
         View::Schedules => "Scheduled tasks".into(),
         View::Archive => "Archive".into(),
+        View::Graph(_) => "Project graph".into(),
         View::Project(id) => app
             .projects
             .with(|projects| projects.iter().find(|p| p.id == id).map(|p| p.name.clone()))

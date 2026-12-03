@@ -12,7 +12,7 @@ use crate::{init::create_private_dir, release::update::VERSION};
 
 /// Folders of resources, each shipped into the rules folder; `internal` goes to `prompts`.
 pub const CATEGORIES: [&str; 5] = ["agents", "skills", "internal", "modes", "plugins"];
-pub const REQUIRED: [&str; 16] = [
+pub const REQUIRED: [&str; 17] = [
     "internal/AGENT.md",
     "internal/ARBITER.md",
     "internal/AGENT_LEAF.md",
@@ -21,6 +21,7 @@ pub const REQUIRED: [&str; 16] = [
     "internal/FORK.md",
     "internal/GOAL.md",
     "internal/GOAL_EVALUATOR.md",
+    "internal/GRAPH.md",
     "internal/LOOP_JUDGE.md",
     "internal/MEMORY.md",
     "internal/ROOT.md",

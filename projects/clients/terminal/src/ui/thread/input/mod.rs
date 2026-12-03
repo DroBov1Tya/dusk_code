@@ -20,9 +20,11 @@ pub use layout::{layout, text_width};
 use poll::{poll_rows, reply_rows};
 use queue::queue_rows;
 
-use super::theme::{ACCENT, HAIRLINE, NEGATIVE, SELECTED, SURFACE, TEXT_SOFT, bold, fg, thought};
+use super::theme::{
+    ACCENT, CODE, HAIRLINE, NEGATIVE, SELECTED, SURFACE, TEXT_SOFT, bold, fg, thought,
+};
 use super::wrap;
-use crate::app::{App, ChipHit, InputRow};
+use crate::app::{App, ChipHit, InputRow, shell};
 use crate::ui::layout::{Class, Shape};
 use dusk_protocol::config::ApprovalPolicy;
 
@@ -44,6 +46,8 @@ use unicode_width::UnicodeWidthStr;
 const MAX_ROWS: usize = 10;
 
 pub const PROMPT: &str = " \u{203A} ";
+/// The prompt of a `!` line, as wide as `PROMPT`.
+const SHELL_PROMPT: &str = " $ ";
 
 /// Columns between the card's edge and its text on each side: the edge and one blank.
 const SIDE: u16 = 2;
@@ -212,7 +216,7 @@ impl InputView<'_> {
             return;
         }
         let width = text_width(area.width, card);
-        let prompt = Span::styled(PROMPT, bold(ACCENT));
+        let mut prompt = Span::styled(PROMPT, bold(ACCENT));
         if self.app.input.text.is_empty() {
             let room = (text_area.width as usize).saturating_sub(PROMPT.width());
             let hint = if !self.app.provider_available {
@@ -223,6 +227,8 @@ impl InputView<'_> {
                 "write to queue it; Alt+Enter sends now, Esc stops"
             } else if self.app.is_busy() {
                 "write to queue; Esc stops"
+            } else if room >= 38 {
+                "write, / for commands, ! for the shell"
             } else {
                 "write, or / for commands"
             };
@@ -244,6 +250,9 @@ impl InputView<'_> {
             frame.render_widget(Paragraph::new(line), text_area);
             show_cursor(frame, self.app, text_area, (0, 0));
             return;
+        }
+        if shell::is_shell(&self.app.input.text) {
+            prompt = Span::styled(SHELL_PROMPT, bold(CODE));
         }
         let (rows, cursor) = layout(&self.app.input, width);
         let skip = (cursor.1 + 1).saturating_sub(text_area.height as usize);
@@ -286,6 +295,14 @@ impl InputView<'_> {
         show_cursor(frame, self.app, text_area, (cursor.0, cursor.1 - skip));
     }
 
+    /// Over a `!` line: where it runs, and that the agent does not see it.
+    fn shell_hint(&self) -> Option<String> {
+        shell::is_shell(&self.app.input.text).then(|| {
+            let folder = self.app.shown_folder();
+            format!("shell \u{2014} runs in {folder}; the agent does not see it")
+        })
+    }
+
     /// The message as a card: what the agent does on its top edge, what is below on the
     /// right of it, and the text inside with a column of air on each side.
     fn card(&self, frame: &mut Frame, area: Rect) -> Rect {
@@ -303,6 +320,11 @@ impl InputView<'_> {
         if !below.is_empty() {
             card = card
                 .title(Line::from(Span::styled(format!(" {below} "), fg(ACCENT))).right_aligned());
+        }
+        if let Some(hint) = self.shell_hint() {
+            let room = (area.width as usize).saturating_sub(4);
+            let hint = format!(" {} ", wrap::clip(&hint, room.saturating_sub(2)));
+            card = card.title_bottom(Line::from(Span::styled(hint, fg(CODE))));
         }
         // Put in place by the desktop app's update while this one runs.
         if let Some(tag) = &self.app.status.installed_update {
@@ -336,9 +358,16 @@ impl InputView<'_> {
             doing.push(Span::styled(label, bold(color)));
         }
         let width = area.width as usize;
-        let note = match below.is_empty() {
-            true => String::new(),
-            false => format!(" {} ", wrap::clip(&below, width / 2)),
+        // No bottom edge here: the shell hint takes the place of what is below.
+        let shell = self.shell_hint();
+        let note = match (&shell, below.is_empty()) {
+            (Some(hint), _) => format!(" {} ", wrap::clip(hint, width * 2 / 3)),
+            (None, true) => String::new(),
+            (None, false) => format!(" {} ", wrap::clip(&below, width / 2)),
+        };
+        let note_color = match shell {
+            Some(_) => CODE,
+            None => ACCENT,
         };
         let mut room = width.saturating_sub(note.width());
         let mut spans = Vec::new();
@@ -356,7 +385,7 @@ impl InputView<'_> {
             HAIRLINE
         };
         spans.push(Span::styled("\u{2500}".repeat(room), fg(edge)));
-        spans.push(Span::styled(note, fg(ACCENT)));
+        spans.push(Span::styled(note, fg(note_color)));
         let top = Rect { height: 1, ..area };
         frame.render_widget(Paragraph::new(Line::from(spans)), top);
         Rect {

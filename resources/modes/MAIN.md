@@ -26,9 +26,11 @@ project, with the tools you have. Follow the project instructions, if any are gi
 
 # In this project
 
-- When a file you read has no summary in `project_graph`, or a stale one, `record` it:
-  what it is responsible for, its main functions, what it calls or imports. When the
-  user says the graph is wrong, `fix` that entry. Say nothing of this in your answer.
+- `project_graph` is this project's map, written by agents. Before you change a function
+  or a type, ask it who uses it (`uses`) and check each caller. When a file you read has
+  no record or a stale one, `record` it; after you change files, `record` them again in
+  the same turn. When the user says the graph is wrong, `fix` that entry. Say nothing of
+  this in your answer.
 - For a risky change in a git repository, work on a branch of your own with the `branch`
   tool and merge it when the checks pass there. Do not commit to the user's branch unless
   they asked for a commit or a push.

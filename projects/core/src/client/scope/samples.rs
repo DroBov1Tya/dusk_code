@@ -368,6 +368,29 @@ fn projects() -> Vec<P> {
             id: word(),
             path: word(),
         },
+        P::Graph { id: word() },
+        P::GraphFile {
+            id: word(),
+            path: String::new(),
+        },
+        P::GraphTree {
+            id: word(),
+            path: String::new(),
+            node: None,
+            callers: true,
+            depth: 1,
+        },
+        P::GraphFind {
+            id: word(),
+            text: String::new(),
+        },
+        P::GraphFix {
+            id: word(),
+            path: String::new(),
+            fix: dusk_protocol::project::GraphFix::Summary {
+                text: String::new(),
+            },
+        },
         P::RepositoryStatus { id: word() },
         P::PullStatus {
             id: word(),
@@ -469,6 +492,7 @@ fn commands() -> Vec<Cmd> {
             thread_id: None,
         },
         Cmd::Goal { argument: None },
+        Cmd::Graph { argument: None },
         undo(Some(id()), None),
         undo(Some(id()), Some(1)),
         undo(None, None),

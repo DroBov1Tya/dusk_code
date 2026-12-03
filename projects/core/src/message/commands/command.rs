@@ -1,6 +1,7 @@
 //! What a command is: its parsing from a message, and its answer for a client.
 
 use anyhow::{Context, Result, bail};
+use dusk_protocol::project::GraphAsk;
 
 use crate::{config::Effort, release::update::Channel};
 
@@ -11,7 +12,7 @@ use crate::runtime::{
 
 pub use dusk_protocol::client::{Answer, Command, parse};
 
-use super::{compact, goal, model, resume, settings, undo};
+use super::{compact, goal, graph, model, resume, settings, undo};
 
 /// Runs a thread command in its thread, in order with the thread's messages.
 pub async fn run_in_thread(command: Command, agent: &Agent, inbox: &mut Inbox) {
@@ -24,6 +25,7 @@ pub async fn run_in_thread(command: Command, agent: &Agent, inbox: &mut Inbox) {
             let _ = agent.fork(instructions.as_deref(), inbox).await;
         }
         Command::Goal { argument } => goal::run(agent, argument.as_deref()).await,
+        Command::Graph { argument } => graph::run(agent, argument.as_deref()).await,
         Command::Undo {
             sequence: Some(sequence),
             ..
@@ -114,6 +116,10 @@ pub async fn answer(command: Command, runtime: &Runtime) -> Result<Answer> {
         Command::Compact { .. } => bail!("/compact runs in a thread"),
         Command::Fork { .. } => bail!("/fork runs in a thread"),
         Command::Goal { .. } => bail!("/goal runs in a thread"),
+        Command::Graph { argument } => match GraphAsk::parse(argument.as_deref()) {
+            Ok(GraphAsk::Show) => Ok(Answer::GraphView),
+            _ => bail!("/graph runs in a thread"),
+        },
         Command::Undo {
             thread_id,
             sequence: None,

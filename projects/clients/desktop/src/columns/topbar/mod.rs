@@ -241,6 +241,7 @@ fn title(ws: &Workspace, muted: Hsla, cx: &App) -> Stateful<Div> {
         Center::Overview => Some("Overview"),
         Center::Team => Some("Team"),
         Center::Archive => Some("Archive"),
+        Center::Graph => Some("Project graph"),
     };
     let base = div()
         .id("top-title")

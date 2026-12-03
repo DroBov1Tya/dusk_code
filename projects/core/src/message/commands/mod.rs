@@ -9,6 +9,7 @@ mod command;
 mod compact;
 mod context;
 mod goal;
+mod graph;
 mod model;
 mod resume;
 mod settings;
