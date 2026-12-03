@@ -871,6 +871,9 @@ fn act(
                 "goal" => ws.dock.goal_open = true,
                 "panel" => ws.toggle_panel(cx),
                 "done" => ws.todo_done_open = true,
+                other if other.starts_with("models:") => {
+                    ws.providers_page.open_models(&other["models:".len()..]);
+                }
                 other => eprintln!("no such fold: {other}"),
             }
             cx.notify();
