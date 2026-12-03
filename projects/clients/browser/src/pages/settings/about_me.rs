@@ -48,54 +48,64 @@ pub fn AboutMe() -> impl IntoView {
     let (new_name, new_text) = (RwSignal::new(String::new()), RwSignal::new(String::new()));
     view! {
         <Section title="About me (@me)">
-            <textarea rows="6" disabled=move || !loaded.get() prop:value=move || about.get() on:input=move |ev| { about.set(event_target_value(&ev)); save.set(Save::Quiet); }></textarea>
-            <Show when=move || !loaded.get() && !loading.get()>
-                <button class="ghost" on:click=move |_| load_profile()>"Retry loading"</button>
-            </Show>
-            <button class="primary" disabled=move || !loaded.get() || saving.get() on:click=move |_| {
-                if saving.get_untracked() || !loaded.get_untracked() { return; }
-                saving.set(true);
-                save.set(Save::Quiet);
-                let mut next = profile.get_untracked();
-                let submitted = about.get_untracked();
-                next.about = submitted.clone();
-                leptos::task::spawn_local(async move {
-                    let result = match api::save_profile(next).await {
-                        Ok(()) => api::profile().await.map_err(|error| format!("Could not confirm save: {error}")),
-                        Err(error) => Err(format!("Not saved: {error}")),
-                    };
-                    match result {
-                        Ok(p) => {
-                            if about.get_untracked() == submitted {
-                                about.set(p.about.clone());
+            <div class="form-card">
+                <textarea rows="6" aria-label="About me" disabled=move || !loaded.get() prop:value=move || about.get() on:input=move |ev| { about.set(event_target_value(&ev)); save.set(Save::Quiet); }></textarea>
+                <div class="form-actions">
+                    <Show when=move || !loaded.get() && !loading.get()>
+                        <button class="ghost" on:click=move |_| load_profile()>"Retry loading"</button>
+                    </Show>
+                    <button class="primary" disabled=move || !loaded.get() || saving.get() on:click=move |_| {
+                        if saving.get_untracked() || !loaded.get_untracked() { return; }
+                        saving.set(true);
+                        save.set(Save::Quiet);
+                        let mut next = profile.get_untracked();
+                        let submitted = about.get_untracked();
+                        next.about = submitted.clone();
+                        leptos::task::spawn_local(async move {
+                            let result = match api::save_profile(next).await {
+                                Ok(()) => api::profile().await.map_err(|error| format!("Could not confirm save: {error}")),
+                                Err(error) => Err(format!("Not saved: {error}")),
+                            };
+                            match result {
+                                Ok(p) => {
+                                    if about.get_untracked() == submitted {
+                                        about.set(p.about.clone());
+                                    }
+                                    profile.set(p);
+                                    save.set(Save::Saved);
+                                }
+                                Err(error) => save.set(Save::Failed(error)),
                             }
-                            profile.set(p);
-                            save.set(Save::Saved);
-                        }
-                        Err(error) => save.set(Save::Failed(error)),
-                    }
-                    saving.set(false);
-                });
-            }>"Save"</button>
-            {move || match save.get() {
-                _ if loading.get() => view! { <span class="muted">" Loading…"</span> }.into_any(),
-                _ if saving.get() => view! { <span class="muted">" Saving…"</span> }.into_any(),
-                Save::Failed(error) => view! { <span class="error">{format!(" {error}")}</span> }.into_any(),
-                _ if loaded.get() && about.get() != profile.get().about => view! { <span class="muted">" Unsaved changes"</span> }.into_any(),
-                Save::Saved => view! { <span class="muted">" \u{2713} Saved"</span> }.into_any(),
-                Save::Quiet => ().into_any(),
-            }}
+                            saving.set(false);
+                        });
+                    }>"Save"</button>
+                    {move || match save.get() {
+                        _ if loading.get() => view! { <span class="muted">"Loading…"</span> }.into_any(),
+                        _ if saving.get() => view! { <span class="muted">"Saving…"</span> }.into_any(),
+                        Save::Failed(error) => view! { <span class="error">{error}</span> }.into_any(),
+                        _ if loaded.get() && about.get() != profile.get().about => view! { <span class="muted">"Unsaved changes"</span> }.into_any(),
+                        Save::Saved => view! { <span class="muted">"\u{2713} Saved"</span> }.into_any(),
+                        Save::Quiet => ().into_any(),
+                    }}
+                </div>
+            </div>
         </Section>
         <Section title="Snippets">
             {move || snippets.get().into_iter().map(|s| view! {
                 <div class="snippet"><b>{format!("@{}", s.name)}</b><pre>{s.text.clone()}</pre></div>
             }).collect_view()}
-            <input placeholder="name" prop:value=move || new_name.get() on:input=move |ev| new_name.set(event_target_value(&ev)) />
-            <textarea rows="3" placeholder="text" prop:value=move || new_text.get() on:input=move |ev| new_text.set(event_target_value(&ev))></textarea>
-            <button class="ghost" on:click=move |_| {
-                let (n, t) = (new_name.get_untracked(), new_text.get_untracked());
-                run(api::save_snippet(n, t), move |()| { new_name.set(String::new()); new_text.set(String::new()); load(); });
-            }>"Save snippet"</button>
+            <div class="form-card">
+                <label class="field">"Name"
+                    <input placeholder="such as signature" prop:value=move || new_name.get() on:input=move |ev| new_name.set(event_target_value(&ev)) /></label>
+                <label class="field">"Text"
+                    <textarea rows="3" placeholder="What @name stands for in a message" prop:value=move || new_text.get() on:input=move |ev| new_text.set(event_target_value(&ev))></textarea></label>
+                <div class="form-actions">
+                    <button class="ghost" on:click=move |_| {
+                        let (n, t) = (new_name.get_untracked(), new_text.get_untracked());
+                        run(api::save_snippet(n, t), move |()| { new_name.set(String::new()); new_text.set(String::new()); load(); });
+                    }>"Save snippet"</button>
+                </div>
+            </div>
         </Section>
     }
 }

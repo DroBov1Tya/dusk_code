@@ -10,6 +10,7 @@ use leptos::{html, prelude::*};
 use pulldown_cmark::{
     CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd, TextMergeStream,
 };
+use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, Node};
 
 #[component]
@@ -35,10 +36,93 @@ pub fn Markdown(
         };
         if let Some(root) = root.get() {
             draw(&root, &source, marks, keys);
+            // A block still being written is not folded under the reader's eyes.
+            if !keys.growing {
+                fold_code(&root);
+            }
             super::pull_link::claim(&root);
         }
     });
-    view! { <div class="md" node_ref=root on:click=move |event| keys.click(&event)></div> }
+    view! { <div class="md" node_ref=root on:click=move |event| {
+        if !toggle_code(&event) {
+            keys.click(&event);
+        }
+    }></div> }
+}
+
+/// Rows of a code block shown before it is unfolded, as the desktop shows a long diff.
+const CODE_ROWS: usize = 14;
+
+/// Folds each code block longer than `CODE_ROWS` lines to its first ones, with a button
+/// under it that says how many more there are.
+fn fold_code(root: &Element) {
+    let (Ok(blocks), Some(document)) = (root.query_selector_all("pre"), root.owner_document())
+    else {
+        return;
+    };
+    for at in 0..blocks.length() {
+        let Some(pre) = blocks
+            .item(at)
+            .and_then(|node| node.dyn_into::<Element>().ok())
+        else {
+            continue;
+        };
+        let lines = pre
+            .text_content()
+            .unwrap_or_default()
+            .trim_end()
+            .lines()
+            .count();
+        if lines <= CODE_ROWS {
+            continue;
+        }
+        let more = lines - CODE_ROWS;
+        let button = make(&document, "button");
+        let _ = button.set_attribute("type", "button");
+        let _ = button.set_attribute("class", "fold-toggle");
+        let _ = button.set_attribute("aria-expanded", "false");
+        let _ = button.set_attribute("data-more", &more.to_string());
+        button.set_text_content(Some(&more_lines(more)));
+        let _ = pre.class_list().add_1("folded");
+        if let Some(parent) = pre.parent_node() {
+            let _ = parent.insert_before(&button, pre.next_sibling().as_ref());
+        }
+    }
+}
+
+fn more_lines(count: usize) -> String {
+    match count {
+        1 => "Show 1 more line".to_owned(),
+        n => format!("Show {n} more lines"),
+    }
+}
+
+/// Opens or folds the code block before a clicked fold button; false for any other click.
+fn toggle_code(event: &web_sys::Event) -> bool {
+    let Some(target) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else {
+        return false;
+    };
+    let Ok(Some(button)) = target.closest("button.fold-toggle") else {
+        return false;
+    };
+    let Some(pre) = button.previous_element_sibling() else {
+        return false;
+    };
+    let open = pre
+        .class_list()
+        .toggle("folded")
+        .is_ok_and(|folded| !folded);
+    let more = button
+        .get_attribute("data-more")
+        .and_then(|more| more.parse().ok())
+        .unwrap_or(0);
+    let _ = button.set_attribute("aria-expanded", if open { "true" } else { "false" });
+    button.set_text_content(Some(&if open {
+        "Show less".to_owned()
+    } else {
+        more_lines(more)
+    }));
+    true
 }
 
 /// How the keys of one drawing are drawn.
