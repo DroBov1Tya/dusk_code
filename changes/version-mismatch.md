@@ -1,0 +1,2 @@
+Fixed
+A start that fails because another Dusk Code app on this machine is newer (a settings file it saved with settings this version does not know, a database it changed, or a newer core on the socket) now says so with both versions and the way out, `duskcode --update` in the terminal and an Update now button in the desktop app's new start-up error window, instead of the raw error. The settings file names the version that wrote it on a comment line, and nothing is deleted or downgraded to let the older app start.

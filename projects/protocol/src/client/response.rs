@@ -29,6 +29,8 @@ pub enum Response {
     Name(Option<String>),
     Number(u64),
     Path(PathBuf),
+    /// What an update installed, app by app.
+    Installed(crate::release::Installed),
     Threads(Vec<Thread>),
     Messages(Vec<Message>),
     /// Messages of any chat that contain the searched text.

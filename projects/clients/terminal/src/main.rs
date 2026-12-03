@@ -48,11 +48,13 @@ async fn main() -> Result<()> {
             dusk_core::app::install_snapshot(&directory, dusk_core::app::VERSION)?;
             return Ok(());
         }
-        Args::Update => {
-            let paths = Paths::from_home()?;
-            println!("{}", dusk_core::app::update_now(&paths).await?);
-            return Ok(());
-        }
+        Args::Update { check } => match cli::update::run(check).await {
+            Ok(code) => std::process::exit(code),
+            Err(error) => {
+                eprintln!("duskcode: not updated: {error:#}");
+                std::process::exit(1);
+            }
+        },
     };
     let state_db = state_db
         .map(|path| dusk_core::app::resolve_state_db(&path))
@@ -81,7 +83,13 @@ async fn main() -> Result<()> {
         .clone()
         .unwrap_or_else(|| paths.state_db())
         .with_extension("tui-tabs");
-    let hub = dusk_core::app::start_hub(paths, state_db).await?;
+    let hub = match dusk_core::app::start_hub(paths, state_db).await {
+        Ok(hub) => hub,
+        Err(error) => {
+            cli::update::exit_if_mismatch(&error);
+            return Err(error);
+        }
+    };
     let mut client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
     // The settings start and stop the web server over this hub, as the desktop does.
     session::web::own(Arc::clone(&hub));

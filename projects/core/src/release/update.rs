@@ -19,9 +19,12 @@ use reqwest::Client;
 use serde::Deserialize;
 use tokio::sync::watch;
 
+use super::apps;
 use crate::{config::Config, init::paths::Paths};
 
-pub use dusk_protocol::release::{Channel, InstallProgress, InstallStage, UpdateInfo};
+pub use dusk_protocol::release::{
+    App, Channel, InstallProgress, InstallStage, Installed, UpdateInfo,
+};
 
 pub(super) const REPOSITORY: &str = "DroBov1Tya/dusk_code";
 const API: &str = "https://api.github.com/repos";
@@ -38,13 +41,43 @@ const MAX_ANSWER_BYTES: usize = 16 * 1024 * 1024;
 const MAX_ERROR_BYTES: usize = 64 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(120);
 
-/// The newest version on `channel`, and how far the running one is behind it.
+/// The newest version on `channel`, how far the running one is behind it, and where
+/// each installed app stands against it.
 pub async fn check_update(channel: Channel) -> Result<UpdateInfo> {
     let client = client()?;
+    let release = newest(&client, channel).await?;
+    let found = tokio::task::spawn_blocking(|| apps::installed(&apps::Places::of_this_machine()))
+        .await
+        .context("cannot look for the installed apps")?;
+    let mut info = info_of(release.as_ref(), channel, &found);
+    // A build of an untagged commit has nothing to compare from.
+    if info.newer {
+        let compare = format!("compare/{}...{}", info.current, info.latest);
+        info.commits_behind = get_json::<Comparison>(&client, &compare)
+            .await
+            .ok()
+            .map(|comparison| comparison.ahead_by);
+    }
+    Ok(info)
+}
+
+/// What a release index answered for `channel`, read as `check_update` reads GitHub's.
+#[cfg(test)]
+fn info_from_index(index: &[u8], channel: Channel, found: &[apps::Found]) -> Result<UpdateInfo> {
+    let release = match channel {
+        Channel::Stable => Some(serde_json::from_slice::<Release>(index)?),
+        Channel::Dev => newest_with_build(serde_json::from_slice(index)?, build_name),
+    };
+    Ok(info_of(release.as_ref(), channel, found))
+}
+
+/// The running version and the installed apps against `release`, without commits.
+fn info_of(release: Option<&Release>, channel: Channel, found: &[apps::Found]) -> UpdateInfo {
     let current = format!("v{VERSION}");
+    let apps = found.iter().map(apps::Found::to_version).collect();
     // No release carries a build for this program: nothing to offer, and not an error.
-    let Some(release) = newest(&client, channel).await? else {
-        return Ok(UpdateInfo {
+    let Some(release) = release else {
+        return UpdateInfo {
             newer: false,
             ready: false,
             latest: current.clone(),
@@ -52,27 +85,19 @@ pub async fn check_update(channel: Channel) -> Result<UpdateInfo> {
             channel,
             prerelease: false,
             commits_behind: None,
-        });
+            apps,
+        };
     };
-    let newer = version(&release.tag_name) > version(&current);
-    let compare = format!("compare/{current}...{}", release.tag_name);
-    // A build of an untagged commit has nothing to compare from.
-    let commits_behind = match newer {
-        true => get_json::<Comparison>(&client, &compare)
-            .await
-            .ok()
-            .map(|comparison| comparison.ahead_by),
-        false => None,
-    };
-    Ok(UpdateInfo {
-        newer,
+    UpdateInfo {
+        newer: version(&release.tag_name) > version(&current),
         ready: release.ready(),
         current,
         channel,
-        latest: release.tag_name,
+        latest: release.tag_name.clone(),
         prerelease: release.prerelease,
-        commits_behind,
-    })
+        commits_behind: None,
+        apps,
+    }
 }
 
 #[derive(Deserialize)]
@@ -99,7 +124,7 @@ impl Release {
 
     /// The SHA-256 of this target's archive, in lowercase hex.
     fn digest(&self) -> Option<String> {
-        self.digest_of(&format!("duskcode-{TARGET}.tar.gz"))
+        self.digest_of(&format!("duskcode-{}.tar.gz", terminal_target()))
     }
 
     fn has_asset(&self, name: &str) -> bool {
@@ -170,43 +195,34 @@ fn newest_with_build(releases: Vec<Release>, asset_of: impl Fn(&str) -> String) 
 fn build_name(tag: &str) -> String {
     match super::app_update::running_bundle() {
         Some(_) => super::app_update::image_name(tag),
-        None => format!("duskcode-{TARGET}.tar.gz"),
+        None => format!("duskcode-{}.tar.gz", terminal_target()),
     }
 }
 
-/// `duskcode --update`: installs the newest version on the channel in config.yml, if it
-/// is newer. Returns what happened, for the terminal.
-pub async fn update_now(paths: &Paths) -> Result<String> {
-    let channel = match fs::read(paths.config_file()) {
-        Ok(bytes) => Config::parse(&bytes)?.update_channel(),
-        Err(_) => Channel::default(),
+/// The update channel the settings file names, read without the rest of it: `--update`
+/// must work when the file is of a newer format this version cannot parse.
+pub fn configured_channel(paths: &Paths) -> Channel {
+    let Ok(bytes) = fs::read(paths.config_file()) else {
+        return Channel::default();
     };
-    let info = check_update(channel).await?;
-    if !info.newer {
-        return Ok(format!(
-            "{} is up to date on the {} channel (newest {})",
-            info.current,
-            channel.name(),
-            info.latest
-        ));
+    if let Ok(config) = Config::parse(&bytes) {
+        return config.update_channel();
     }
-    ensure!(
-        info.ready,
-        "{} is tagged, but its build for {TARGET} is not on GitHub yet; try again in a few minutes",
-        info.latest
-    );
-    let binary = install(&info.latest).await?;
-    Ok(format!(
-        "updated {} to {} in {}",
-        info.current,
-        info.latest,
-        binary.display()
-    ))
+    String::from_utf8_lossy(&bytes)
+        .lines()
+        .find_map(|line| line.strip_prefix("update_channel:"))
+        .map_or(Channel::default(), |value| {
+            match value.trim().trim_matches(['"', '\'']) {
+                "dev" => Channel::Dev,
+                _ => Channel::Stable,
+            }
+        })
 }
 
-/// Downloads `tag` for this target and puts it in place of the running binary. Returns
-/// where the binary is.
-pub async fn install(tag: &str) -> Result<PathBuf> {
+/// Downloads `tag` and puts it in place of each app of this machine that is older: the
+/// running one first, then the other one if it is installed. Returns a line per app and
+/// what stayed old; fails, changing nothing, only when the running app is not updated.
+pub async fn install(tag: &str) -> Result<Installed> {
     let (progress, _) = watch::channel(InstallProgress::default());
     install_with_progress(tag, progress).await
 }
@@ -216,75 +232,115 @@ pub async fn install(tag: &str) -> Result<PathBuf> {
 pub async fn install_with_progress(
     tag: &str,
     progress: watch::Sender<InstallProgress>,
-) -> Result<PathBuf> {
+) -> Result<Installed> {
     ensure!(
         tag.starts_with('v') && version(tag).is_some(),
         "invalid version {tag}"
     );
-    // The desktop app updates as a whole bundle; the terminal client as one binary.
-    if let Some(bundle) = super::app_update::running_bundle() {
-        return super::app_update::install(tag, bundle, progress).await;
+    // Telling the other app's version runs it.
+    let found = tokio::task::spawn_blocking(|| apps::installed(&apps::Places::of_this_machine()))
+        .await
+        .context("cannot look for the installed apps")?;
+    let tag_owned = tag.to_owned();
+    super::both::install_all(tag, found, progress, move |found, progress| {
+        let tag = tag_owned.clone();
+        async move { install_app(&tag, found, progress).await }
+    })
+    .await
+}
+
+/// Puts release `tag` of one app in place, with the same download and checks whichever
+/// app asks.
+pub async fn install_app(
+    tag: &str,
+    found: apps::Found,
+    progress: watch::Sender<InstallProgress>,
+) -> Result<PathBuf> {
+    match found.app {
+        App::Desktop => super::app_update::install(tag, found.path, progress).await,
+        App::Terminal => install_terminal(tag, found.path, progress).await,
     }
+}
+
+/// The terminal client's archive name. On Linux its release build is static (musl), even
+/// when the desktop app asks, whose own build is not.
+pub(super) fn terminal_target() -> String {
+    TARGET.replace("-linux-gnu", "-linux-musl")
+}
+
+/// Downloads `tag` of the terminal client and puts it in place of `binary`.
+async fn install_terminal(
+    tag: &str,
+    binary: PathBuf,
+    progress: watch::Sender<InstallProgress>,
+) -> Result<PathBuf> {
     ensure!(!TARGET.is_empty(), "this build does not know its target");
+    let target = terminal_target();
     let client = client()?;
     let release = get_json::<Release>(&client, &format!("releases/tags/{tag}"))
         .await
         .with_context(|| format!("cannot read release {tag}"))?;
-    let expected = release.digest().with_context(|| {
-        format!(
-            "{tag} has no build for {TARGET} yet; right after a release is tagged its \
-             builds take a few minutes on GitHub, so try again later"
-        )
-    })?;
-    let name = format!("duskcode-{TARGET}");
+    let name = format!("duskcode-{target}");
+    let expected = release
+        .digest_of(&format!("{name}.tar.gz"))
+        .with_context(|| {
+            format!(
+                "{tag} has no build for {target} yet; right after a release is tagged its \
+                 builds take a few minutes on GitHub, so try again later"
+            )
+        })?;
     let base = format!("{DOWNLOADS}/{REPOSITORY}/releases/download/{tag}/{name}.tar.gz");
     let archive = fetch(&client, &base, &progress).await.with_context(|| {
         format!(
-            "cannot download the {tag} build for {TARGET}; right after a release is \
+            "cannot download the {tag} build for {target}; right after a release is \
              tagged its builds take a few minutes on GitHub, so try again later"
         )
     })?;
-    progress.send_modify(|value| value.stage = InstallStage::Verifying);
-    let version = tag.trim_start_matches('v').to_owned();
+    let tag = tag.to_owned();
     // Hashing, tar, and filesystem work must not stop the caller's event loop.
     // Once started, this block finishes replacement and cleanup even if the caller exits.
     tokio::task::spawn_blocking(move || {
-        ensure!(
-            sha256_hex(&archive) == expected,
-            "the download does not match its checksum; nothing was changed"
-        );
-        progress.send_modify(|value| value.stage = InstallStage::Installing);
-        let binary = std::env::current_exe()
-            .and_then(fs::canonicalize)
-            .context("cannot find the running binary")?;
-        // The archive holds the terminal client; another binary, such as the desktop
-        // app in its bundle, would be replaced by it.
-        ensure!(
-            binary.file_name().is_some_and(|name| name == "duskcode"),
-            "this build is updated from its release download, not in place"
-        );
-        let directory = binary.parent().context("the binary has no folder")?;
-        let work = directory.join(format!(".duskcode-update-{}", uuid::Uuid::now_v7()));
-        let installed = unpack_into(&archive, &work, &name, &binary, &version);
-        // The work folder holds only what this update wrote.
-        let _ = fs::remove_dir_all(&work);
-        installed?;
-        progress.send_modify(|value| value.stage = InstallStage::Complete);
+        put_terminal(&archive, &expected, &name, &binary, &tag, &progress)?;
         Ok(binary)
     })
     .await
     .context("the update installer stopped")?
 }
 
-/// Unpacks the archive in `work` and moves its binary over `binary`, in the same folder
-/// so the move is one rename.
-fn unpack_into(
+/// Checks `archive` against `expected` and moves its binary over `binary`.
+pub(super) fn put_terminal(
     archive: &[u8],
-    work: &Path,
+    expected: &str,
     name: &str,
     binary: &Path,
-    version: &str,
+    tag: &str,
+    progress: &watch::Sender<InstallProgress>,
 ) -> Result<()> {
+    progress.send_modify(|value| value.stage = InstallStage::Verifying);
+    ensure!(
+        sha256_hex(archive) == expected,
+        "the download does not match its checksum; nothing was changed"
+    );
+    progress.send_modify(|value| value.stage = InstallStage::Installing);
+    // The archive holds the terminal client; another binary, such as the desktop
+    // app in its bundle, would be replaced by it.
+    ensure!(
+        binary.file_name().is_some_and(|name| name == "duskcode"),
+        "this build is updated from its release download, not in place"
+    );
+    let directory = binary.parent().context("the binary has no folder")?;
+    let work = directory.join(format!(".duskcode-update-{}", uuid::Uuid::now_v7()));
+    let installed = unpack_into(archive, &work, name, binary, tag);
+    // The work folder holds only what this update wrote.
+    let _ = fs::remove_dir_all(&work);
+    installed?;
+    progress.send_modify(|value| value.stage = InstallStage::Complete);
+    Ok(())
+}
+
+/// Unpacks the archive in `work` and moves its binary over `binary`, in the same folder
+/// so the move is one rename.
+fn unpack_into(archive: &[u8], work: &Path, name: &str, binary: &Path, tag: &str) -> Result<()> {
     fs::create_dir(work).context("cannot write next to the binary")?;
     let file = work.join("archive.tar.gz");
     fs::write(&file, archive).context("cannot write the download")?;
@@ -309,18 +365,28 @@ fn unpack_into(
         fs::set_permissions(&new, fs::Permissions::from_mode(0o755))
             .context("cannot make the new binary runnable")?;
     }
-    // Missing or changed files are fetched from the tag; offline the archive stands.
+    // As install-tui.sh does: the new binary runs here and is the release it says.
+    let says = apps::terminal_version(&new);
+    ensure!(
+        says.as_deref() == Some(tag),
+        "the downloaded binary does not say it is {tag}; nothing was changed"
+    );
+    // The new binary stages its own resources, so a newer resource format never meets
+    // an older updater. Missing or changed files are fetched from the tag; offline the
+    // archive stands. If staging fails, the running binary and all existing snapshots
+    // stay intact; a later rename failure leaves only a harmless unused snapshot.
     let resources = work.join(name).join("resources");
-    let checked = tokio::runtime::Handle::current()
-        .block_on(crate::release::complete::complete(&resources, version));
-    match checked {
-        Ok(0) => {}
-        Ok(fetched) => tracing::info!("fetched {fetched} resource files from GitHub"),
-        Err(error) => tracing::warn!("resources not checked against GitHub: {error:#}"),
-    }
-    // If staging fails, the running binary and all existing snapshots stay intact.
-    // A later binary-rename failure leaves only a harmless unused snapshot.
-    crate::release::resources::install_snapshot(&resources, version)?;
+    let staged = Command::new(&new)
+        .arg("--install-resources")
+        .arg(&resources)
+        .stdin(Stdio::null())
+        .output()
+        .context("cannot run the new binary")?;
+    ensure!(
+        staged.status.success(),
+        "the new binary cannot stage its resources: {}",
+        String::from_utf8_lossy(&staged.stderr).trim()
+    );
     fs::rename(&new, binary).context("cannot replace the binary")
 }
 
@@ -457,7 +523,7 @@ pub(super) fn version(tag: &str) -> Option<(u64, u64, u64)> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -513,5 +579,95 @@ mod tests {
         let picked = newest_with_build(listed(), asset_of).unwrap();
         assert_eq!(picked.tag_name, "v0.76.0");
         assert!(newest_with_build(vec![release("v0.77.0", &[])], asset_of).is_none());
+    }
+
+    #[test]
+    fn a_release_index_says_what_an_update_would_change() {
+        let archive = format!("duskcode-{}.tar.gz", terminal_target());
+        let index = serde_json::json!({
+            "tag_name": "v999.0.0", "prerelease": false, "draft": false,
+            "assets": [{"name": archive, "digest": "sha256:AB12"}]
+        });
+        let found = |app, version: &str| apps::Found {
+            app,
+            path: PathBuf::from("/apps"),
+            version: Some(version.to_owned()),
+            blocked: None,
+        };
+        let both = [
+            found(App::Terminal, "v0.78.1"),
+            found(App::Desktop, "v0.78.1"),
+        ];
+        let bytes = serde_json::to_vec(&index).unwrap();
+        let info = info_from_index(&bytes, Channel::Stable, &both).unwrap();
+        assert!(info.newer && info.ready && info.to_install());
+        assert_eq!(
+            info.app_lines(),
+            [
+                "Terminal 0.78.1 \u{2192} 999.0.0",
+                "Desktop 0.78.1 \u{2192} 999.0.0"
+            ]
+        );
+        // Nothing newer: the same index read by the release itself offers nothing.
+        let current = [found(App::Terminal, "v999.0.0")];
+        let info = info_from_index(&bytes, Channel::Stable, &current).unwrap();
+        assert_eq!(info.app_lines(), ["Terminal 999.0.0, up to date"]);
+    }
+
+    /// A release archive as the release workflow makes it, around a binary that answers
+    /// as `version` and stages resources by writing a mark beside them.
+    #[cfg(unix)]
+    pub(in crate::release) fn fake_archive(work: &Path, name: &str, version: &str) -> Vec<u8> {
+        use std::os::unix::fs::PermissionsExt;
+        let package = work.join(name);
+        fs::create_dir_all(package.join("resources")).unwrap();
+        let script = format!(
+            "#!/bin/sh\ncase \"$1\" in\n--version) echo 'duskcode {version}' ;;\n\
+             --install-resources) touch \"$2/staged\" ;;\nesac\n"
+        );
+        fs::write(package.join("duskcode"), script).unwrap();
+        fs::set_permissions(package.join("duskcode"), fs::Permissions::from_mode(0o755)).unwrap();
+        let file = work.join("archive.tar.gz");
+        let made = Command::new("tar")
+            .arg("-czf")
+            .arg(&file)
+            .arg("-C")
+            .arg(work)
+            .arg(name)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        fs::read(file).unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_terminal_binary_is_replaced_only_by_a_checked_archive() {
+        let dir = crate::testing::temp_dir("put_terminal");
+        let name = format!("duskcode-{}", terminal_target());
+        fs::create_dir_all(dir.join("work")).unwrap();
+        let archive = fake_archive(&dir.join("work"), &name, "999.0.0");
+        let binary = dir.join("bin/duskcode");
+        apps::tests::fake_terminal(&binary, "0.78.1");
+        let (progress, _) = watch::channel(InstallProgress::default());
+        let wrong = put_terminal(&archive, "00", &name, &binary, "v999.0.0", &progress);
+        assert!(wrong.unwrap_err().to_string().contains("checksum"));
+        assert_eq!(apps::terminal_version(&binary).as_deref(), Some("v0.78.1"));
+        // An archive whose binary says another version is refused too.
+        let digest = sha256_hex(&archive);
+        let other = put_terminal(&archive, &digest, &name, &binary, "v998.0.0", &progress);
+        assert!(
+            other
+                .unwrap_err()
+                .to_string()
+                .contains("does not say it is v998.0.0")
+        );
+        assert_eq!(apps::terminal_version(&binary).as_deref(), Some("v0.78.1"));
+        put_terminal(&archive, &digest, &name, &binary, "v999.0.0", &progress).unwrap();
+        assert_eq!(apps::terminal_version(&binary).as_deref(), Some("v999.0.0"));
+        assert_eq!(progress.borrow().stage, InstallStage::Complete);
+        // Nothing of the work folder is left beside the binary.
+        let left: Vec<_> = fs::read_dir(dir.join("bin")).unwrap().collect();
+        assert_eq!(left.len(), 1);
     }
 }

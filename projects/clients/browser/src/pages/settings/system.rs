@@ -58,10 +58,10 @@ pub fn Updates(
             view! {
                 <Row name="Running" hint=u.current.clone()><span></span></Row>
                 <Row name="Newest" hint=format!("{}{}{}", u.latest, if u.prerelease { " (pre-release)" } else { "" }, if u.newer { "" } else { ": nothing newer on this channel" })>
-                    {(u.newer && u.ready).then(|| view! {
+                    {u.to_install().then(|| view! {
                         <button class="primary" on:click=move |_| {
                             let tag = tag.clone();
-                            run(api::install_update(tag), move |path| app.tell(format!("Installed: {path}")));
+                            run(api::install_update(tag), move |said| app.tell(format!("Installed: {said}")));
                         }>"Install"</button>
                     })}
                 </Row>

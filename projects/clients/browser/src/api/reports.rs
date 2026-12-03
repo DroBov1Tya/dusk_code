@@ -34,5 +34,7 @@ pub async fn system_report() -> Res<SystemReport> {
 }
 
 pub async fn install_update(tag: String) -> Res<String> {
-    ask!(Request::InstallUpdate { tag }, Response::Path(p) => p.display().to_string())
+    ask!(Request::InstallUpdate { tag }, Response::Installed(i) => {
+        i.lines.into_iter().chain(i.left).collect::<Vec<_>>().join("; ")
+    })
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 41,
+  "x-protocol": 42,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -571,6 +571,40 @@
           "type": "object"
         }
       ]
+    },
+    "App": {
+      "description": "The terminal client, `duskcode`, or the desktop app, `duskcode-gui`.",
+      "enum": [
+        "terminal",
+        "desktop"
+      ],
+      "type": "string"
+    },
+    "AppVersion": {
+      "description": "An app installed on this machine, as an update sees it.",
+      "properties": {
+        "app": {
+          "$ref": "#/$defs/App"
+        },
+        "blocked": {
+          "description": "Why an update from here cannot replace it, with how to update it instead.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "current": {
+          "description": "Its version as a tag, such as `v0.78.1`; `None` when it cannot be told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "app"
+      ],
+      "type": "object"
     },
     "ApprovalPolicy": {
       "description": "Ask is the default. Sandbox runs commands without asking, confined by the system to\nthe working folders; paths outside them and the screen are still asked. Full access\nanswers every request with yes. Arbiter hands each request to an agent that decides\nin the user's place. The config folder stays closed either way.",
@@ -4283,6 +4317,30 @@
         "Complete"
       ],
       "type": "string"
+    },
+    "Installed": {
+      "description": "What an update did, one line per app, and what it left on an older version.",
+      "properties": {
+        "left": {
+          "description": "Each app still on an older version: which one, why, and how to update it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "lines": {
+          "description": "Such as `Terminal 0.78.1 → 0.79.0`, the running app first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "lines",
+        "left"
+      ],
+      "type": "object"
     },
     "JobInfo": {
       "description": "A job as a client lists it.",
@@ -8217,6 +8275,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "What an update installed, app by app.",
+          "properties": {
+            "Installed": {
+              "$ref": "#/$defs/Installed"
+            }
+          },
+          "required": [
+            "Installed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "Threads": {
               "items": {
@@ -10946,6 +11017,14 @@
             }
           ],
           "description": "How far an update install got, while one runs or once it is done."
+        },
+        "installed_update": {
+          "default": null,
+          "description": "A newer version of this app was put in place while it runs, such as by the other\napp's update: a restart starts it.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "limits": {
           "anyOf": [
@@ -15297,6 +15376,14 @@
     },
     "UpdateInfo": {
       "properties": {
+        "apps": {
+          "default": [],
+          "description": "The apps on this machine an install of `latest` covers, the running one first.",
+          "items": {
+            "$ref": "#/$defs/AppVersion"
+          },
+          "type": "array"
+        },
         "channel": {
           "$ref": "#/$defs/Channel"
         },

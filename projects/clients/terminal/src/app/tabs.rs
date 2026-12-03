@@ -449,6 +449,7 @@ pub(crate) mod tests {
             mcp_starting: false,
             plugins: Vec::new(),
             available_update: None,
+            installed_update: None,
             install: None,
             updated_builtin: Vec::new(),
             chatgpt: ChatGpt::default(),

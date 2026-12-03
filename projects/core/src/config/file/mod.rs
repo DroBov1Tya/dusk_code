@@ -276,7 +276,16 @@ impl Config {
     pub fn load_from(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let bytes = read_private_file(path)?;
-        Self::parse(&bytes).map_err(|error| anyhow!("{error:#} in {}", path.display()))
+        Self::parse(&bytes).map_err(|error| {
+            let error = anyhow!("{error:#} in {}", path.display());
+            crate::release::mismatch::config(
+                path,
+                &bytes,
+                error,
+                crate::release::update::VERSION,
+                crate::release::mismatch::other_version,
+            )
+        })
     }
 
     pub fn parse(bytes: &[u8]) -> Result<Self> {
@@ -295,7 +304,11 @@ impl Config {
 
     pub fn to_yaml(&self) -> Result<String> {
         let body = serde_saphyr::to_string(self).context("cannot encode configuration")?;
-        Ok(format!("{HEADER}{body}"))
+        // A comment, so every version reads past it; an older one that cannot parse the
+        // rest learns from it that a newer one wrote the file.
+        let stamp = crate::release::mismatch::STAMP;
+        let version = crate::release::update::VERSION;
+        Ok(format!("{HEADER}{stamp}{version}\n{body}"))
     }
 
     pub(super) fn validate(&self) -> Result<()> {

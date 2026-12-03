@@ -44,7 +44,15 @@ fn an_older_app_never_stops_the_core() {
                     Next::Fail(m) if !interactive => {
                         assert_eq!(
                             m,
-                            "duskcode 0.80.0 is running; this is 0.77.0; update duskcode"
+                            "Dusk Code 0.77.0 cannot use the Dusk Code core that is running: \
+                             it is 0.80.0, a newer version.\n\
+                             Another Dusk Code app on this machine is newer (0.80.0): it runs \
+                             a newer core, and this older terminal client cannot talk to it.\n\
+                             Run `duskcode --update` to update the terminal client to the \
+                             newest version.\n\
+                             Nothing was changed or deleted: the settings and the database \
+                             stay as they are.\n\
+                             Details: the core speaks protocol 4, this app 3"
                         );
                     }
                     other => panic!("{owner:?} {clients}/{running} {interactive}: {other:?}"),
