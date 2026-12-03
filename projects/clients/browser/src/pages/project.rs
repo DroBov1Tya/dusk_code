@@ -140,7 +140,7 @@ pub fn ProjectPage(id: String) -> impl IntoView {
                     <Icon name=IconName::Map />"Project graph"
                 </button>
             </div>
-            <GitSection id=id.clone() />
+            <GitSection id=id.clone() dir=project.dir.clone() />
             <FilesSection id=id.clone() />
             <EnvSection id />
         </div>
@@ -149,9 +149,11 @@ pub fn ProjectPage(id: String) -> impl IntoView {
 }
 
 #[component]
-fn GitSection(id: String) -> impl IntoView {
+fn GitSection(id: String, dir: std::path::PathBuf) -> impl IntoView {
     let info = RwSignal::new(None::<GitInfo>);
     let diff = RwSignal::new(Vec::<FileDiff>::new());
+    // What the last review said instead of a diff, shown in place of it.
+    let failed = RwSignal::new(None::<String>);
     let load = {
         let id = id.clone();
         move || {
@@ -192,36 +194,68 @@ fn GitSection(id: String) -> impl IntoView {
         let id = id.clone();
         move |path: Option<String>| {
             let id = id.clone();
-            run(
-                async move { api::project_diff(&id, path).await },
-                move |files| diff.set(files),
-            );
+            failed.set(None);
+            leptos::task::spawn_local(async move {
+                match api::project_diff(&id, path).await {
+                    Ok(files) => diff.set(files),
+                    Err(error) => {
+                        diff.set(Vec::new());
+                        failed.set(Some(error));
+                    }
+                }
+            });
         }
     };
     let show_all = show.clone();
+    let reread = load.clone();
+    let in_repository = move || info.with(|git| git.as_ref().is_some_and(is_repository));
     view! {
         <Section title="Git">
             {move || info.get().map(|git| {
-                let current = git.branch.clone().unwrap_or_default();
+                if !is_repository(&git) {
+                    return inside(&dir, git.repositories.clone(), load.clone()).into_any();
+                }
+                let current = git.branch.clone();
                 let (show, load) = (show.clone(), load.clone());
+                // A new repository names its branch before it has one to list.
+                let mut branches = git.branches.clone();
+                if let Some(current) = &current
+                    && !branches.contains(current)
+                {
+                    branches.insert(0, current.clone());
+                }
                 view! {
-                    <div class="row-actions">
-                        <select prop:value=current.clone() on:change={let switch = switch.clone(); move |ev| switch(ev)}>
-                            {git.branches.clone().into_iter().map(|b| view! {
-                                <option value=b.clone() selected=b == current>{b.clone()}</option>
+                    <div class="git-bar">
+                        <select aria-label="Branch" on:change={let switch = switch.clone(); move |ev| switch(ev)}>
+                            {current.is_none().then(|| view! { <option value="" selected disabled>"Detached head"</option> })}
+                            {branches.into_iter().map(|b| {
+                                let selected = current.as_deref() == Some(b.as_str());
+                                view! { <option value=b.clone() selected=selected>{b.clone()}</option> }
                             }).collect_view()}
                         </select>
-                        {git.ahead_behind.map(|(a, b)| view! { <span class="muted">{format!("↑{a} ↓{b}")}</span> })}
+                        {git.ahead_behind.map(|(a, b)| view! { <span class="muted num">{format!("↑{a} ↓{b}")}</span> })}
+                        <span class="grow"></span>
                         <button class="ghost" on:click=move |_| load()>"Refresh"</button>
                         <button class="ghost" on:click={let show_all = show_all.clone(); move |_| show_all(None)}>"Review all"</button>
                     </div>
+                    {git.changes.is_empty().then(|| view! { <p class="muted">"No changes since the last commit."</p> })}
                     <ul class="files">{git.changes.clone().into_iter().map(|change| {
                         let (path, show) = (change.path.clone(), show.clone());
                         view! { <li><button class="file" on:click=move |_| show(Some(path.clone()))>{change.path.clone()}</button></li> }
                     }).collect_view()}</ul>
-                }
+                }.into_any()
             })}
-            {move || pulls().map(|status| view! {
+            {move || failed.get().map(|error| view! {
+                <div class="error-row" role="alert">
+                    <Icon name=IconName::TriangleAlert />
+                    <span class="error-text">{error}</span>
+                    <button class="ghost" title="Read the repository again" on:click={
+                        let reread = reread.clone();
+                        move |_| { failed.set(None); reread(); }
+                    }>"Refresh"</button>
+                </div>
+            })}
+            {move || pulls().filter(|_| in_repository()).map(|status| view! {
                 <ul class="pulls">
                     {served_pulls(&status).iter().map(|pull| pull_row(&status.repository, pull)).collect_view()}
                 </ul>
@@ -229,6 +263,78 @@ fn GitSection(id: String) -> impl IntoView {
             })}
             <DiffView files=diff />
         </Section>
+    }
+}
+
+/// A repository has a branch, or branches with a detached head; a folder with neither is
+/// not one, and a branch choice there would be empty.
+fn is_repository(git: &GitInfo) -> bool {
+    git.branch.is_some() || !git.branches.is_empty()
+}
+
+/// A folder that is not a repository: it says so, and names the repositories right
+/// inside it, each to open as a project of its own (added first when it is not one yet).
+fn inside<L: Fn() + Clone + 'static>(
+    dir: &std::path::Path,
+    repositories: Vec<String>,
+    load: L,
+) -> impl IntoView + use<L> {
+    let app = state();
+    let rows = repositories
+        .into_iter()
+        .map(|name| {
+            let path = dir.join(&name);
+            let shown = path.display().to_string();
+            let known = app.projects.with_untracked(|projects| {
+                projects
+                    .iter()
+                    .find(|p| p.dir == path)
+                    .map(|p| p.id.clone())
+            });
+            let label = if known.is_some() {
+                "Open"
+            } else {
+                "Open as project"
+            };
+            let title = name.clone();
+            let open_it = move |_| match known.clone() {
+                Some(id) => {
+                    app.project.set(Some(id.clone()));
+                    open(id);
+                }
+                None => {
+                    let (name, dir) = (name.clone(), path.display().to_string());
+                    run(
+                        api::save_project(None, name, String::new(), dir),
+                        move |project| {
+                            let id = project.id.clone();
+                            app.projects.update(|projects| projects.push(project));
+                            app.refresh();
+                            app.project.set(Some(id.clone()));
+                            open(id);
+                        },
+                    );
+                }
+            };
+            view! {
+                <li class="repo-row">
+                    <Icon name=IconName::GitBranch />
+                    <span class="repo-name" title=shown>{title}</span>
+                    <button class="ghost" on:click=open_it>{label}</button>
+                </li>
+            }
+        })
+        .collect::<Vec<_>>();
+    let none = rows.is_empty();
+    view! {
+        <div class="git-bar">
+            <p class="muted grow">"This folder is not a git repository."</p>
+            <button class="ghost" on:click=move |_| load()>"Refresh"</button>
+        </div>
+        {(!none).then(|| view! {
+            <h4 class="subhead">"Repositories inside"</h4>
+            <ul class="repo-rows">{rows}</ul>
+        })}
     }
 }
 

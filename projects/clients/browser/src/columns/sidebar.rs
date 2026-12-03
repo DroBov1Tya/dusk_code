@@ -8,6 +8,35 @@ use crate::{
 };
 use dusk_protocol::{project::Project, thread::Thread};
 use leptos::prelude::*;
+use std::collections::BTreeSet;
+
+/// Where this browser keeps the projects folded in the list.
+const FOLDED_KEY: &str = "duskcode-folded-projects";
+
+fn storage() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok().flatten()
+}
+
+/// The projects folded here before, by ID; none when the browser keeps nothing.
+fn folded_projects() -> BTreeSet<String> {
+    storage()
+        .and_then(|storage| storage.get_item(FOLDED_KEY).ok().flatten())
+        .map(|kept| {
+            kept.split(',')
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The fold survives a reload, as the desktop keeps it across restarts.
+fn keep_folded(folded: &BTreeSet<String>) {
+    if let Some(storage) = storage() {
+        let kept: Vec<&str> = folded.iter().map(String::as_str).collect();
+        let _ = storage.set_item(FOLDED_KEY, &kept.join(","));
+    }
+}
 
 /// The name a chat has in the list, with any key in it hidden.
 pub fn chat_title(thread: &Thread) -> String {
@@ -23,6 +52,13 @@ pub fn Sidebar() -> impl IntoView {
     let app = state();
     let search = RwSignal::new(String::new());
     let editing = RwSignal::new(None::<Option<Project>>);
+    let folded = RwSignal::new(folded_projects());
+    Effect::new(move |_| folded.with(keep_folded));
+    // One click folds every project, or opens them all when all are folded.
+    let fold_all = move || {
+        app.projects
+            .with(|projects| projects.iter().any(|p| !folded.with(|f| f.contains(&p.id))))
+    };
     // Subagent threads belong to their parent chat, not to this list.
     let listed = Memo::new(move |_| {
         let query = search.get().to_lowercase();
@@ -71,13 +107,27 @@ pub fn Sidebar() -> impl IntoView {
             <div class="scroll">
                 <div class="group-head">
                     <span>"Projects"</span>
+                    <span class="grow"></span>
+                    <Show when=move || app.projects.with(|p| !p.is_empty())>
+                        <button class="icon" title=move || if fold_all() { "Collapse all projects" } else { "Expand all projects" }
+                            aria-label=move || if fold_all() { "Collapse all projects" } else { "Expand all projects" }
+                            on:click=move |_| {
+                                let fold = fold_all();
+                                folded.set(match fold {
+                                    true => app.projects.with(|p| p.iter().map(|p| p.id.clone()).collect()),
+                                    false => BTreeSet::new(),
+                                });
+                            }>
+                            <Icon name=IconName::ChevronsUpDown />
+                        </button>
+                    </Show>
                     <button class="icon" title="Add a project" aria-label="Add a project" on:click=move |_| editing.set(Some(None))>
                         <Icon name=IconName::Plus />
                     </button>
                 </div>
                 <Show when=move || app.projects.with(|p| p.is_empty())><p class="sidebar-empty">"Add a project to keep its chats together."</p></Show>
                 <For each=move || app.projects.get() key=|p| p.id.clone() let:project>
-                    {project_group(app, project, listed, editing)}
+                    {project_group(app, project, listed, editing, folded)}
                 </For>
                 <div class="group-head"><span>"Chats"</span></div>
                 <Show when=move || listed.with(|t| t.is_empty())><p class="sidebar-empty">{move || if search.get().is_empty() { "Your chats will appear here." } else { "No matching chats." }}</p></Show>
@@ -115,9 +165,24 @@ fn project_group(
     project: Project,
     listed: Memo<Vec<Thread>>,
     editing: RwSignal<Option<Option<Project>>>,
+    folded: RwSignal<BTreeSet<String>>,
 ) -> impl IntoView {
     let dir = project.dir.display().to_string();
     let id = project.id.clone();
+    let open = {
+        let id = id.clone();
+        move || !folded.with(|folded| folded.contains(&id))
+    };
+    let fold_id = id.clone();
+    let toggle = move |_| {
+        folded.update(|folded| {
+            if !folded.remove(&fold_id) {
+                folded.insert(fold_id.clone());
+            }
+        })
+    };
+    let (shown, expanded) = (open.clone(), open.clone());
+    let label = format!("Chats of {}", project.name);
     let selected = {
         let id = id.clone();
         move || app.project.get().as_deref() == Some(id.as_str())
@@ -133,6 +198,10 @@ fn project_group(
     view! {
         <div class="project" class:selected=selected>
             <div class="project-head">
+                <button class="icon fold" aria-label=label aria-expanded=move || expanded().to_string()
+                    title=move || if open() { "Collapse" } else { "Expand" } on:click=toggle>
+                    <Icon name=IconName::ChevronDown />
+                </button>
                 <button class="project-name" title=project.description.clone()
                     on:click=move |_| { app.project.set(Some(id.clone())); crate::pages::project::open(id.clone()); }>
                     {project.name.clone()}
@@ -150,9 +219,11 @@ fn project_group(
                     <Icon name=IconName::Ellipsis />
                 </button>
             </div>
-            <For each=chats key=|t| (t.id.clone(), chat_title(t), t.unread) let:thread>
-                <ChatRow thread />
-            </For>
+            <Show when=shown>
+                <For each=chats.clone() key=|t| (t.id.clone(), chat_title(t), t.unread) let:thread>
+                    <ChatRow thread />
+                </For>
+            </Show>
         </div>
     }
 }

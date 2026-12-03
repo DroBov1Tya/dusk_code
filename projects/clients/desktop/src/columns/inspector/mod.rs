@@ -374,6 +374,12 @@ fn summary(ws: &Workspace, module: Right) -> Option<String> {
             dusk_protocol::thread::plural(chat.screenshots().count() as u32, "picture")
         }),
         Right::Git => ws.git.as_ref().map(|git| {
+            if git.branch.is_none() && git.branches.is_empty() {
+                return match git.repositories.len() {
+                    1 => "1 repository inside".to_owned(),
+                    count => format!("{count} repositories inside"),
+                };
+            }
             let branch = git.branch.as_deref().unwrap_or("detached");
             match git.changes.len() {
                 0 => branch.to_owned(),
@@ -475,10 +481,10 @@ impl Workspace {
             Right::Overview => chat.is_some(),
             Right::Team => crate::pages::team::module::has_content(self),
             Right::Screenshots => chat.is_some_and(|chat| chat.screenshots().next().is_some()),
-            Right::Git => self
-                .git
-                .as_ref()
-                .is_some_and(|git| git.branch.is_some() || !git.branches.is_empty()),
+            Right::Git => self.git.as_ref().is_some_and(|git| {
+                // Outside a repository it shows the repositories inside the folder.
+                git.branch.is_some() || !git.branches.is_empty() || !git.repositories.is_empty()
+            }),
             Right::Files => self.project.is_some(),
             Right::Touched => !self.touched.is_empty(),
             Right::Plan => plan::has_content(self),

@@ -30,7 +30,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .clone()
         .or_else(|| (!git.branches.is_empty()).then(|| "detached".to_owned()))
     else {
-        return div().child(widgets::muted("Not a git repository.", cx));
+        return not_a_repository(ws, &git.repositories, cx);
     };
     let sync = git
         .ahead_behind
@@ -216,7 +216,79 @@ pub fn change_color(kind: ChangeKind, cx: &App) -> Hsla {
     }
 }
 
+/// A folder that is not a repository: it says so and names the repositories right inside
+/// it, each to open as a project of its own (added first when it is not one yet).
+fn not_a_repository(ws: &Workspace, inside: &[String], cx: &mut Context<Workspace>) -> Div {
+    let mut column = div()
+        .flex()
+        .flex_col()
+        .child(widgets::muted("This folder is not a git repository.", cx));
+    let Some(dir) = ws.selected_project().map(|project| project.dir.clone()) else {
+        return column;
+    };
+    if inside.is_empty() {
+        return column;
+    }
+    column = column.child(widgets::muted("Repositories inside", cx));
+    for name in inside {
+        let path = dir.join(name);
+        let known = ws
+            .projects
+            .iter()
+            .find(|project| project.dir == path)
+            .map(|project| project.id.clone());
+        let label = if known.is_some() {
+            "Open"
+        } else {
+            "Open as project"
+        };
+        let name = name.clone();
+        column = column.child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .px_3()
+                .h(px(crate::ui::size::ROW))
+                .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                .child(
+                    Button::new(SharedString::from(format!("open-inside-{name}")))
+                        .ghost()
+                        .small()
+                        .label(label)
+                        .on_click(cx.listener(move |ws, _, _, cx| match &known {
+                            Some(id) => ws.select_project(Some(id), cx),
+                            None => ws.add_project_inside(name.clone(), path.clone(), cx),
+                        })),
+                ),
+        );
+    }
+    column
+}
+
 impl Workspace {
+    /// Adds a repository inside the project's folder as a project of its own and shows it.
+    fn add_project_inside(
+        &mut self,
+        name: String,
+        dir: std::path::PathBuf,
+        cx: &mut Context<Self>,
+    ) {
+        self.core.call(
+            cx,
+            move |client| async move { client.projects().save(None, name, String::new(), dir).await },
+            |ws, result, cx| match result {
+                Ok(project) => {
+                    ws.reveal = Some(crate::columns::sidebar::Reveal::new(&project.id));
+                    ws.select_project(Some(&project.id), cx);
+                    ws.reload_projects(cx);
+                }
+                Err(error) => ws.fail(error, cx),
+            },
+        );
+    }
+
     pub fn load_git(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.project.clone() else {
             return;
