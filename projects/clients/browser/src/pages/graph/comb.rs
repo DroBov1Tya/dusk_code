@@ -168,7 +168,7 @@ fn draw(graph: Graph, picture: &Picture) -> impl IntoView + use<> {
         <svg class="comb" viewBox=view_box
             // Grows with the room it has, to half again its own size, so a small file
             // reads and a large one shrinks to fit.
-            style=format!("width: min(100%, {:.0}px)", width * 1.5)
+            style:width=format!("min(100%, {:.0}px)", width * 1.5)
             role="img" aria-label=format!("{} as a honeycomb", file.path)>
             <g class="edges">{edges}</g>
             {satellites}

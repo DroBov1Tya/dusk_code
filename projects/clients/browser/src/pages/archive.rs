@@ -4,7 +4,7 @@
 use crate::{
     api,
     state::{AppState, View, state},
-    ui::{confirm, run, when},
+    ui::{Empty, IconName, confirm, run, when},
 };
 use dusk_protocol::project::{ArchiveEffect, ArchivedChat, ArchivedProject};
 use leptos::prelude::*;
@@ -214,7 +214,8 @@ pub fn ArchivePage() -> impl IntoView {
             <input class="search" aria-label="Search the archive" placeholder="Search the archive"
                 prop:value=move || search.get() on:input=move |ev| search.set(event_target_value(&ev)) />
             <Show when=move || app.archive.with(|archive| archive.is_empty())>
-                <p class="muted">"Nothing is archived. Archive a chat from its row to put it away without deleting it."</p>
+                <Empty icon=IconName::Archive
+                    line="Nothing is archived. Archive a chat from its row to put it away without deleting it." />
             </Show>
             <Show when=move || !projects().is_empty()>
                 <h3 class="archive-head">"Projects"</h3>
