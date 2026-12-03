@@ -13,7 +13,11 @@ use gpui_kit::{
 use dusk_protocol::model::CheckFailure;
 
 use crate::{
-    ui::{Type, widgets::labeled},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets::labeled,
+    },
     workspace::Workspace,
 };
 
@@ -92,20 +96,21 @@ fn form(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .gap_4()
         .child(
             labeled("Name", "how the model menu will call it", cx)
-                .child(Input::new(&welcome.name).large()),
+                .child(Input::new(&welcome.name).fit(Height::Form).large()),
         )
         .child(
             labeled("Address", "a server with the OpenAI API", cx)
-                .child(Input::new(&welcome.address).large()),
+                .child(Input::new(&welcome.address).fit(Height::Form).large()),
         )
         .child(
             labeled("Token", "kept in the system keychain", cx)
-                .child(Input::new(&welcome.token).large()),
+                .child(Input::new(&welcome.token).fit(Height::Form).large()),
         )
         .children(welcome.error.as_ref().map(|failed| failure(failed, cx)))
         .child(
             div().flex().flex_row().justify_end().child(
                 Button::new("welcome-submit")
+                    .fit(Height::Form)
                     .primary()
                     .large()
                     .label(if welcome.busy {

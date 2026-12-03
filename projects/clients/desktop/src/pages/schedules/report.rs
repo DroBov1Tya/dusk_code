@@ -5,14 +5,18 @@
 use chrono::Utc;
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     *,
 };
 
 use crate::{
-    ui::{Type, theme, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        theme, widgets,
+    },
     workspace::{Center, Workspace},
 };
 
@@ -59,8 +63,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 )
                 .child(
                     Button::new("report-seen")
+                        .fit(Height::Inline)
                         .ghost()
-                        .small()
                         .label("Got it")
                         .on_click(cx.listener(|_, _, _, cx| {
                             let now = Utc::now().timestamp_millis();
@@ -102,8 +106,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 )
                 .children(thread.map(|thread_id| {
                     Button::new(("report-open", index))
+                        .fit(Height::Inline)
                         .outline()
-                        .small()
                         .label("Open")
                         .on_click(cx.listener(move |ws, _, _, cx| {
                             ws.center = Center::Chat;

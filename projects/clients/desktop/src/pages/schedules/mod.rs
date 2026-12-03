@@ -8,7 +8,7 @@ use chrono::{Local, TimeZone};
 use dusk_protocol::project::{Repeat, Schedule};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
         switch::Switch,
     },
@@ -18,7 +18,11 @@ use gpui_kit::{
 
 use crate::{
     pages::settings::list,
-    ui::{self, Type, widgets},
+    ui::{
+        self, Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::{Center, Workspace},
 };
 
@@ -49,13 +53,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         .size_full()
         .overflow_y_scroll()
         .child(
-            div()
-                .max_w(px(760.))
-                .px_8()
-                .py_8()
-                .flex()
-                .flex_col()
-                .gap_4()
+            ui::page_column()
                 .child(
                     div()
                         .flex()
@@ -70,6 +68,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         )))
                         .child(
                             Button::new("schedule-new")
+                                .fit(Height::Form)
                                 .primary()
                                 .icon(IconName::Plus)
                                 .label("New task")
@@ -144,8 +143,8 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
         .when_some(last, |row, thread_id| {
             row.child(
                 Button::new(("schedule-last", index))
+                    .fit_square(Height::Inline)
                     .ghost()
-                    .small()
                     .icon(IconName::Inbox)
                     .tooltip("Open the chat of the last run")
                     .on_click(cx.listener(move |ws, _, _, cx| {
@@ -156,16 +155,16 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
         })
         .child(
             Button::new(("schedule-run", index))
+                .fit_square(Height::Inline)
                 .ghost()
-                .small()
                 .icon(IconName::Play)
                 .tooltip("Run it now, in a new chat")
                 .on_click(cx.listener(move |ws, _, _, cx| ws.run_schedule(run.clone(), cx))),
         )
         .child(
             Button::new(("schedule-delete", index))
+                .fit_square(Height::Inline)
                 .ghost()
-                .small()
                 .icon(IconName::Delete)
                 .tooltip("Remove the task")
                 .on_click(cx.listener(move |ws, _, _, cx| ws.delete_schedule(delete.clone(), cx))),

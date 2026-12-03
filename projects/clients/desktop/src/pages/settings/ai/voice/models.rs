@@ -6,7 +6,7 @@ use std::time::Duration;
 use dusk_protocol::config::{LocalState, SpeechKind, VoiceModel, VoiceModels};
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, Sizable,
+        ActiveTheme, Disableable,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -15,7 +15,11 @@ use gpui_kit::{
 
 use crate::{
     pages::settings::providers::Check,
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -71,6 +75,7 @@ fn need_uv(cx: &mut Context<Workspace>) -> Div {
             )
             .child(
                 Button::new("voice-uv-page")
+                    .fit(Height::Form)
                     .outline()
                     .label("How to install uv")
                     .on_click(cx.listener(|_, _, _, cx| cx.open_url(UV_PAGE))),
@@ -89,7 +94,7 @@ fn model_card(model: &VoiceModel, uv_found: bool, cx: &mut Context<Workspace>) -
     let present = matches!(model.state, LocalState::Installed | LocalState::Running);
     let button = |label: &'static str, suffix: &str| {
         Button::new(SharedString::from(format!("voice-{suffix}-{}", model.id)))
-            .small()
+            .fit(Height::Form)
             .label(label)
     };
     let mut actions = div().flex().flex_row().items_center().gap_2();

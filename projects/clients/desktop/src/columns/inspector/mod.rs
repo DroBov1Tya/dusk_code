@@ -58,6 +58,9 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     };
     div()
         .w(px(WIDTH))
+        // Never narrower than its width: while the column slides its frame is narrower
+        // and clips it; a shrinking column would wrap its titles a letter a line.
+        .flex_none()
         .h_full()
         .flex()
         .flex_col()
@@ -117,7 +120,13 @@ fn list(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(div().body().font_weight(FontWeight::MEDIUM).child(title))
+                    .child(
+                        div()
+                            .body()
+                            .font_weight(FontWeight::MEDIUM)
+                            .truncate()
+                            .child(title),
+                    )
                     .children(
                         line.map(|line| div().meta().text_color(muted).truncate().child(line)),
                     ),

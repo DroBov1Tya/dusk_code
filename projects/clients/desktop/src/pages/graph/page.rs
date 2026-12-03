@@ -8,7 +8,7 @@ use dusk_protocol::project::{
 };
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, IconName, Sizable,
+        ActiveTheme, Disableable, IconName,
         button::{Button, ButtonVariants},
         input::Input,
     },
@@ -17,7 +17,11 @@ use gpui_kit::{
 
 use super::{calls, comb, details};
 use crate::{
-    ui::{self, Type, controls, widgets},
+    ui::{
+        self, Type, controls,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -57,7 +61,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     .flex_col()
                     .border_r_1()
                     .border_color(border)
-                    .child(div().p_2().child(Input::new(&ws.graph.search).small()))
+                    .child(
+                        div()
+                            .p_2()
+                            .child(Input::new(&ws.graph.search).fit(Height::Compact)),
+                    )
                     .child(files(ws, cx)),
             )
             .child(middle(ws, window, cx))
@@ -132,8 +140,8 @@ fn header(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .border_color(border)
         .child(
             Button::new("graph-back")
+                .fit_square(Height::Compact)
                 .ghost()
-                .small()
                 .icon(IconName::ArrowLeft)
                 .on_click(cx.listener(|ws, _, _, cx| ws.close_graph(cx))),
         )
@@ -151,22 +159,22 @@ fn header(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .children(overview.is_none().then(|| div().flex_1()))
         .child(
             Button::new("graph-reload")
+                .fit_square(Height::Compact)
                 .ghost()
-                .small()
                 .icon(IconName::RefreshCw)
                 .on_click(cx.listener(|ws, _, _, cx| ws.graph_reload(cx))),
         )
         .children((stale > 0).then(|| {
             Button::new("graph-update")
+                .fit(Height::Compact)
                 .outline()
-                .small()
                 .label("Update stale")
                 .on_click(cx.listener(|ws, _, window, cx| ws.graph_describe("update", window, cx)))
         }))
         .children(described.then(|| {
             Button::new("graph-describe")
+                .fit(Height::Compact)
                 .outline()
-                .small()
                 .label("Describe project")
                 .on_click(cx.listener(|ws, _, window, cx| ws.graph_describe("", window, cx)))
         }))
@@ -345,8 +353,8 @@ fn middle(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     let step =
         |id: &'static str, icon: IconName, back: bool, on: bool, cx: &mut Context<Workspace>| {
             Button::new(id)
+                .fit_square(Height::Compact)
                 .ghost()
-                .small()
                 .icon(icon)
                 .disabled(!on)
                 .on_click(cx.listener(move |ws, _, _, cx| ws.graph_step(back, cx)))

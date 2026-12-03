@@ -20,7 +20,11 @@ use gpui_kit::{
 
 use crate::{
     modal::Modal,
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -231,12 +235,14 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .child(div().flex_1())
                 .child(
                     Button::new("schedule-cancel")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("schedule-save")
+                        .fit(Height::Form)
                         .primary()
                         .label("Save")
                         .on_click(cx.listener(|ws, _, _, cx| ws.submit_schedule(cx))),
@@ -300,6 +306,7 @@ fn picker(
         .relative()
         .child(
             Button::new(id)
+                .fit(Height::Form)
                 .outline()
                 .label(label)
                 .dropdown_caret(true)
@@ -362,9 +369,14 @@ fn time_field(editor: &Editor, cx: &mut Context<Workspace>) -> Div {
                 .text_color(cx.theme().muted_foreground)
                 .child("at"),
         )
-        .child(div().w(px(84.)).child(Input::new(&editor.time)))
+        .child(
+            div()
+                .w(px(84.))
+                .child(Input::new(&editor.time).fit(Height::Form)),
+        )
         .child(
             Button::new("schedule-time-list")
+                .fit_square(Height::Form)
                 .ghost()
                 .icon(IconName::ChevronDown)
                 .tooltip("Pick a time")
@@ -385,6 +397,7 @@ fn day_chips(days: u8, cx: &mut Context<Workspace>) -> Div {
         let on = days & bit != 0;
         row = row.child(
             Button::new(("schedule-chip", index))
+                .fit(Height::Inline)
                 .label(*name)
                 .map(|chip| if on { chip.primary() } else { chip.outline() })
                 .on_click(cx.listener(move |ws, _, _, cx| {

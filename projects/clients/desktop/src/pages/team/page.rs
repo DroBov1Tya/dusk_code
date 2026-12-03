@@ -7,13 +7,14 @@ use dusk_protocol::thread::{
 };
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     *,
 };
 
 use super::{Layer, people, plan, queue};
+use crate::ui::controls::{Fit, Height};
 use crate::{ui, ui::Type, workspace::Workspace};
 
 pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
@@ -43,8 +44,8 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
             .child(
                 div().pb_2().flex().flex_row().child(
                     Button::new("team-back")
+                        .fit(Height::Compact)
                         .ghost()
-                        .small()
                         .icon(IconName::ArrowLeft)
                         .label("Back")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_team(cx))),
@@ -108,15 +109,15 @@ fn steer(team: Team, cx: &mut Context<Workspace>) -> Div {
     }
     row.child(
         Button::new("team-page-at-once")
+            .fit(Height::Compact)
             .outline()
-            .small()
             .label("Members at once")
             .on_click(cx.listener(move |ws, _, _, cx| ws.ask_team_at_once(&team, cx))),
     )
     .child(
         Button::new("team-page-stop")
+            .fit(Height::Compact)
             .danger()
-            .small()
             .label("Stop team")
             .on_click(cx.listener(|ws, _, _, cx| ws.ask_stop_team(cx))),
     )

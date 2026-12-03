@@ -8,7 +8,7 @@ use dusk_protocol::{
 };
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -18,6 +18,7 @@ use gpui_kit::{
 use crate::{
     ui::{
         Type,
+        controls::{Fit, Height},
         widgets::{self, Focusable},
     },
     workspace::Workspace,
@@ -130,8 +131,8 @@ pub fn card(index: usize, file: &OutputFile, cx: &mut Context<Workspace>) -> Sta
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(
                     Button::new(("artifact-delete", index))
+                        .fit_square(Height::Compact)
                         .ghost()
-                        .small()
                         .icon(IconName::Delete)
                         .tooltip("Delete")
                         .on_click(cx.listener(move |ws, _, _, cx| {

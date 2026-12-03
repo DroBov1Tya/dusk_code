@@ -12,7 +12,7 @@ use std::{cell::RefCell, collections::HashMap};
 
 use gpui_kit::{
     component::{
-        ActiveTheme, Colorize, IconName, Sizable,
+        ActiveTheme, Colorize, IconName,
         button::{Button, ButtonVariants},
     },
     *,
@@ -25,6 +25,7 @@ use crate::{
     pages::chat::transcript::Agent,
     ui::{
         Type,
+        controls::{Fit, Height},
         widgets::{self, Focusable},
     },
     workspace::Workspace,
@@ -133,8 +134,8 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
                 .child(div().flex_1())
                 .children((working < chat.agents.len()).then(|| {
                     Button::new("agents-clear-finished")
+                        .fit(Height::Compact)
                         .ghost()
-                        .small()
                         .label("Clear finished")
                         .tooltip("Take the agents that are done off the list")
                         .on_click(cx.listener(|ws, _, _, cx| ws.clear_agents(None, cx)))
@@ -333,8 +334,8 @@ fn figure(
             if agent.working() {
                 let id = id.to_owned();
                 Button::new(SharedString::from(format!("agent-stop-{id}")))
+                    .fit_square(Height::Compact)
                     .ghost()
-                    .small()
                     .icon(IconName::Square)
                     .tooltip("Stop this agent")
                     .on_click(cx.listener(move |ws, _, _, cx| {
@@ -344,8 +345,8 @@ fn figure(
             } else {
                 let id = id.to_owned();
                 Button::new(SharedString::from(format!("agent-clear-{id}")))
+                    .fit_square(Height::Compact)
                     .ghost()
-                    .small()
                     .icon(IconName::Close)
                     .tooltip("Take it off the list")
                     .on_click(cx.listener(move |ws, _, _, cx| {

@@ -23,7 +23,7 @@ use std::path::PathBuf;
 
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
         input::{InputState, TextareaState},
     },
@@ -38,6 +38,7 @@ pub use agents::StepCounts;
 pub use chat_menu::{FADE, render as chat_menu};
 
 use crate::pages::customize::plugins::workshop::detail as listing;
+use crate::ui::controls::{Fit, Height};
 pub use viewer::ViewerContent;
 
 pub enum Modal {
@@ -397,8 +398,8 @@ fn layer(
         .flatten()
         .map(|thread_id| {
             Button::new("modal-back")
+                .fit_square(Height::Inline)
                 .ghost()
-                .small()
                 .icon(IconName::ArrowLeft)
                 .tooltip("Back to the subagents")
                 .on_click(cx.listener(move |ws, _, _, cx| {
@@ -477,8 +478,8 @@ fn layer(
                 .child(
                     div().flex_none().child(
                         Button::new("modal-close")
+                            .fit_square(Height::Inline)
                             .ghost()
-                            .small()
                             .icon(IconName::Close)
                             .tooltip("Close")
                             .on_click(cx.listener(|ws, _, window, cx| {
@@ -580,12 +581,14 @@ fn rollback(cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("rollback-cancel")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("rollback-go")
+                        .fit(Height::Form)
                         .danger()
                         .label("Go back")
                         .on_click(cx.listener(|ws, _, _, cx| ws.rollback(cx))),

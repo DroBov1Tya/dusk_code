@@ -5,7 +5,6 @@
 use dusk_protocol::model::Effort;
 use gpui_kit::{
     component::{
-        Sizable,
         button::Button,
         menu::{DropdownMenu, PopupMenuItem},
     },
@@ -14,7 +13,10 @@ use gpui_kit::{
 
 use crate::{
     pages::chat::model_menu::{EFFORTS, all_models},
-    ui::widgets,
+    ui::{
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::{Picker, Workspace},
 };
 
@@ -48,8 +50,8 @@ pub fn picker(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .justify_end()
         .child(
             Button::new("settings-model")
+                .fit(Height::Form)
                 .outline()
-                .small()
                 .label(label)
                 .dropdown_caret(true)
                 .tooltip("Pick the model new chats start with")
@@ -63,8 +65,8 @@ pub fn effort(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let current = ws.status.effort.map_or("default", Effort::name);
     let workspace = cx.weak_entity();
     let button = Button::new("settings-effort")
+        .fit(Height::Form)
         .outline()
-        .small()
         .label(widgets::capitalize(current))
         .dropdown_caret(true)
         .tooltip("The effort new chats start with")

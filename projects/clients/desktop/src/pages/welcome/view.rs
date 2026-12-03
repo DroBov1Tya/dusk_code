@@ -14,7 +14,11 @@ use gpui_kit::{
 
 use super::{Page, access, form, tools};
 use crate::{
-    ui::{Type, motion},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        motion,
+    },
     workspace::Workspace,
 };
 
@@ -128,12 +132,14 @@ fn nav(ws: &Workspace, page: Page, cx: &mut Context<Workspace>) -> Div {
         _ => "Next",
     };
     let next = Button::new("welcome-next")
+        .fit(Height::Form)
         .large()
         .label(next)
         .when(page != Page::Model || connected, |button| button.primary())
         .when(page == Page::Model && !connected, |button| button.ghost())
         .on_click(cx.listener(|ws, _, window, cx| ws.welcome_turn(1, window, cx)));
     let back = Button::new("welcome-back")
+        .fit(Height::Form)
         .large()
         .ghost()
         .label("Back")

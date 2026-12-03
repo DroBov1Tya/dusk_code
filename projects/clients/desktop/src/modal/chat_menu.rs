@@ -19,7 +19,10 @@ use super::Modal;
 /// How long a deleted chat takes to fade from the list.
 pub const FADE: std::time::Duration = crate::ui::motion::REMOVE;
 use crate::{
-    ui::{theme, widgets},
+    ui::{
+        controls::{Fit, Height},
+        theme, widgets,
+    },
     workspace::Workspace,
 };
 
@@ -144,7 +147,7 @@ pub fn rename(title: &Entity<InputState>, cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .gap_3()
         .p_5()
-        .child(Input::new(title))
+        .child(Input::new(title).fit(Height::Form))
         .child(
             div()
                 .flex()
@@ -153,12 +156,14 @@ pub fn rename(title: &Entity<InputState>, cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("rename-cancel")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("rename-save")
+                        .fit(Height::Form)
                         .primary()
                         .label("Rename")
                         .on_click(cx.listener(|ws, _, _, cx| ws.rename_chat(cx))),
@@ -187,13 +192,13 @@ pub fn delete(title: &str, cx: &mut Context<Workspace>) -> Div {
                 .justify_end()
                 .gap_2()
                 .child(
-                    Button::new("delete-cancel")
+                    Button::new("delete-cancel").fit(Height::Form)
                         .ghost()
                         .label("Keep it")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
-                    Button::new("delete-confirm")
+                    Button::new("delete-confirm").fit(Height::Form)
                         .danger()
                         .label("Delete for good")
                         .on_click(cx.listener(|ws, _, _, cx| ws.delete_chat(cx))),
@@ -228,12 +233,14 @@ pub fn delete_file(path: &std::path::Path, cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("file-keep")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Keep it")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("file-delete")
+                        .fit(Height::Form)
                         .danger()
                         .label("Delete")
                         .on_click(cx.listener(|ws, _, _, cx| ws.delete_file(cx))),
@@ -266,12 +273,14 @@ pub fn delete_files(count: usize, cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("files-keep")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Keep them")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("files-delete")
+                        .fit(Height::Form)
                         .danger()
                         .label(format!("Delete {count}"))
                         .on_click(cx.listener(|ws, _, _, cx| ws.delete_files(cx))),

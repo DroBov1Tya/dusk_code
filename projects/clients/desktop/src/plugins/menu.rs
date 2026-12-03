@@ -8,13 +8,17 @@ use std::time::{Duration, Instant};
 
 use dusk_protocol::plugin::{Part, Place};
 use gpui_kit::{
-    component::{ActiveTheme, Icon, IconName, Sizable, input::Input, tooltip::Tooltip},
+    component::{ActiveTheme, Icon, IconName, input::Input, tooltip::Tooltip},
     *,
 };
 
 use super::{Key, place};
 use crate::{
-    ui::{Type, icons, size, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        icons, size, widgets,
+    },
     workspace::Workspace,
 };
 
@@ -89,7 +93,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Deferred> {
                 .p_2()
                 .border_b_1()
                 .border_color(border)
-                .child(Input::new(&ws.plugins.search).small()),
+                .child(Input::new(&ws.plugins.search).fit(Height::Inline)),
         )
         .child(list);
     Some(widgets::on_top(widgets::appear("plugins-menu-open", panel)))

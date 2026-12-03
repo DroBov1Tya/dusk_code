@@ -9,6 +9,7 @@ use gpui_kit::{
     *,
 };
 
+use crate::ui::controls::{Fit, Height};
 use crate::workspace::Workspace;
 
 pub fn confirm_remove_all(cx: &mut Context<Workspace>) -> Div {
@@ -31,12 +32,14 @@ pub fn confirm_remove_all(cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("providers-cancel")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("providers-remove-all")
+                        .fit(Height::Form)
                         .danger()
                         .label("Remove all")
                         .on_click(cx.listener(|ws, _, _, cx| ws.remove_all_providers(cx))),

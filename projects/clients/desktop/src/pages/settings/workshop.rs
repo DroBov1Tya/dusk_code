@@ -14,7 +14,11 @@ use gpui_kit::{
 
 use super::{list, section, section_hint_color};
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -75,14 +79,15 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .flex()
             .flex_col()
             .gap_2()
-            .child(Input::new(&form.url).large().aria_label("Repository address"))
-            .child(Input::new(&form.key).large().aria_label("Repository key")),
+            .child(Input::new(&form.url).fit(Height::Form).large().aria_label("Repository address"))
+            .child(Input::new(&form.key).fit(Height::Form).large().aria_label("Repository key")),
     );
     if let Some(problem) = &form.problem {
         add = add.child(div().small().text_color(danger).child(problem.clone()));
     }
     let mut buttons = div().flex().flex_row().justify_end().gap_2().child(
         Button::new("repository-check")
+            .fit(Height::Form)
             .large()
             .label("Check")
             .on_click(cx.listener(|ws, _, _, cx| ws.probe_repository(cx))),
@@ -107,6 +112,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         add = add.child(div().small().text_color(warning).child(said));
         buttons = buttons.child(
             Button::new("repository-add")
+                .fit(Height::Form)
                 .large()
                 .primary()
                 .label("Add")
@@ -161,6 +167,7 @@ fn source_row(row: &SourceRow, cx: &mut Context<Workspace>) -> Div {
         )
         .child(
             Button::new(SharedString::from(format!("repository-remove-{name}")))
+                .fit(Height::Inline)
                 .ghost()
                 .label("Remove")
                 .on_click(cx.listener(move |ws, _, _, cx| ws.remove_repository(&name, cx))),

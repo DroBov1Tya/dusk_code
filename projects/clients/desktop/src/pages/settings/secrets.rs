@@ -16,7 +16,11 @@ use gpui_kit::{
 use super::behavior::switch_line;
 use super::{list, section, section_hint_color};
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -115,13 +119,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .gap_3()
                     .child(
                         div().flex_1().flex_basis(px(160.)).min_w_0().child(
-                            Input::new(&ws.token_box.input)
+                            Input::new(&ws.token_box.input).fit(Height::Form)
                                 .large()
                                 .aria_label("Hugging Face token"),
                         ),
                     )
                     .child(
-                        Button::new("secret-save")
+                        Button::new("secret-save").fit(Height::Form)
                             .large()
                             .h_11()
                             .primary()
@@ -166,6 +170,7 @@ fn entry_row(entry: &SecretInfo, can_clear: bool, cx: &mut Context<Workspace>) -
         if entry.editable && entry.set {
             clear = clear.child(
                 Button::new(SharedString::from(format!("secret-clear-{name}")))
+                    .fit(Height::Inline)
                     .ghost()
                     .label("Clear")
                     .on_click(cx.listener(move |ws, _, _, cx| ws.clear_secret(&name, cx))),

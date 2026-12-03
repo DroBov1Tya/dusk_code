@@ -125,7 +125,6 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 fn toggle(id: &'static str, on: bool, names: Vec<String>, cx: &mut Context<Workspace>) -> Switch {
     Switch::new(id)
         .checked(on)
-        .small()
         .on_click(cx.listener(move |ws, on: &bool, _, cx| {
             let (names, on) = (names.clone(), *on);
             ws.core.call(

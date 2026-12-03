@@ -5,6 +5,7 @@ use crate::{
     pages::settings::providers::Check,
     ui::{
         Type,
+        controls::{Fit, Height},
         widgets::{Focusable, card, labeled},
     },
     workspace::Workspace,
@@ -68,18 +69,24 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         current.and_then(|settings| settings.stt.as_ref()),
         cx,
     )
-    .child(labeled("Address", "", cx).child(Input::new(&form.stt_url)))
-    .child(labeled("Model", "", cx).child(Input::new(&form.stt_model)))
-    .child(labeled("API key", "Empty keeps the saved key", cx).child(Input::new(&form.stt_key)));
+    .child(labeled("Address", "", cx).child(Input::new(&form.stt_url).fit(Height::Form)))
+    .child(labeled("Model", "", cx).child(Input::new(&form.stt_model).fit(Height::Form)))
+    .child(
+        labeled("API key", "Empty keeps the saved key", cx)
+            .child(Input::new(&form.stt_key).fit(Height::Form)),
+    );
     let synthesis = panel(
         "Speech synthesis",
         current.and_then(|settings| settings.tts.as_ref()),
         cx,
     )
-    .child(labeled("Address", "", cx).child(Input::new(&form.tts_url)))
-    .child(labeled("Model", "", cx).child(Input::new(&form.tts_model)))
-    .child(labeled("API key", "Empty keeps the saved key", cx).child(Input::new(&form.tts_key)))
-    .child(labeled("Voice", "Optional", cx).child(Input::new(&form.tts_voice)));
+    .child(labeled("Address", "", cx).child(Input::new(&form.tts_url).fit(Height::Form)))
+    .child(labeled("Model", "", cx).child(Input::new(&form.tts_model).fit(Height::Form)))
+    .child(
+        labeled("API key", "Empty keeps the saved key", cx)
+            .child(Input::new(&form.tts_key).fit(Height::Form)),
+    )
+    .child(labeled("Voice", "Optional", cx).child(Input::new(&form.tts_voice).fit(Height::Form)));
     let endpoints = div()
         .flex()
         .flex_col()
@@ -113,6 +120,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 )
                 .child(
                     Button::new("voice-save")
+                        .fit(Height::Form)
                         .primary()
                         .label("Save voice settings")
                         .on_click(cx.listener(|ws, _, _, cx| ws.save_voice(cx))),

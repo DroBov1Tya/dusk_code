@@ -14,7 +14,54 @@ use gpui_kit::{
 use crate::ui::{Type, clipboard};
 
 /// The height of a control on a settings row.
-pub const CONTROL: f32 = crate::ui::size::CONTROL;
+pub const CONTROL: f32 = crate::ui::size::CONTROL_FORM;
+
+/// The role a control plays, which sets its height (see `ui::size`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Height {
+    /// 36 px: inputs, selects, a form's or a settings row's buttons.
+    Form,
+    /// 32 px: a secondary button inside a row of a list.
+    Inline,
+    /// 28 px: a toolbar over a list, a chip, a floating note.
+    Compact,
+}
+
+impl Height {
+    pub fn px(self) -> f32 {
+        match self {
+            Height::Form => crate::ui::size::CONTROL_FORM,
+            Height::Inline => crate::ui::size::CONTROL,
+            Height::Compact => crate::ui::size::CONTROL_COMPACT,
+        }
+    }
+
+    /// The side padding: a third of the height, so a taller box is not a cramped one.
+    fn pad(self) -> f32 {
+        match self {
+            Height::Form => 12.,
+            Height::Inline => 10.,
+            Height::Compact => 8.,
+        }
+    }
+}
+
+/// Sizes a kit button or input by its role instead of `.small()` and hand-set heights.
+/// The kit's own size still picks the text; this sets only the box.
+pub trait Fit: Styled + Sized {
+    /// A button with words, or a one-line input.
+    fn fit(self, height: Height) -> Self {
+        self.h(px(height.px())).px(px(height.pad())).py_0()
+    }
+
+    /// A button with only an icon: a square as tall as the role.
+    fn fit_square(self, height: Height) -> Self {
+        self.size(px(height.px()))
+    }
+}
+
+impl Fit for Button {}
+impl Fit for gpui_kit::component::input::Input {}
 
 type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 

@@ -6,7 +6,7 @@
 use dusk_protocol::project::{GraphFix, GraphLink, GraphMark};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
         input::Input,
     },
@@ -14,7 +14,11 @@ use gpui_kit::{
 };
 
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -85,7 +89,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(Input::new(&ws.graph.edit).small())
+                .child(Input::new(&ws.graph.edit).fit(Height::Compact))
                 .child(
                     div()
                         .flex()
@@ -93,15 +97,15 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .gap_2()
                         .child(
                             Button::new("graph-edit-save")
+                                .fit(Height::Compact)
                                 .outline()
-                                .small()
                                 .label("Save")
                                 .on_click(cx.listener(|ws, _, _, cx| ws.graph_save_edit(cx))),
                         )
                         .child(
                             Button::new("graph-edit-cancel")
+                                .fit(Height::Compact)
                                 .ghost()
-                                .small()
                                 .label("Cancel")
                                 .on_click(cx.listener(|ws, _, _, cx| {
                                     ws.graph.editing = false;

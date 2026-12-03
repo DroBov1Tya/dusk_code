@@ -1,6 +1,7 @@
 //! Saving the speech servers, and asking to connect one when a button needs it.
 
 use crate::ui::Type;
+use crate::ui::controls::{Fit, Height};
 use crate::workspace::Workspace;
 use dusk_protocol::config::{STT_KEY, TTS_KEY, VoiceEndpoint, VoiceSettings};
 use gpui_kit::{
@@ -52,12 +53,14 @@ pub fn missing(speech: Speech, cx: &mut Context<Workspace>) -> Div {
                 .gap_2()
                 .child(
                     Button::new("voice-missing-cancel")
+                        .fit(Height::Form)
                         .ghost()
                         .label("Not now")
                         .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("voice-missing-connect")
+                        .fit(Height::Form)
                         .primary()
                         .label("Connect")
                         .on_click(cx.listener(|ws, _, _, cx| ws.open_voice_setup(cx))),

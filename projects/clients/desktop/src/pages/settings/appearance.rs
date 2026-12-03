@@ -8,7 +8,11 @@ use gpui_kit::{
 
 use super::{section, section_hint_color};
 use crate::{
-    ui::{Type, theme, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        theme, widgets,
+    },
     workspace::Workspace,
 };
 use dusk_protocol::config::{SettingRow, bounds::MAX_IDLE_SCREEN_MINUTES};
@@ -90,6 +94,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         )
         .child(
             Input::new(&ws.font_search)
+                .fit(Height::Form)
                 .large()
                 .aria_label("Find a font"),
         )

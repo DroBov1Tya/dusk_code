@@ -185,15 +185,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .overflow_y_scroll()
             .track_scroll(&ws.settings_find.scroll)
             .child(
-                // A reading width in the middle of the page, not a strip along its left.
-                div()
-                    .max_w(px(880.))
-                    .mx_auto()
-                    .px_8()
-                    .py_8()
-                    .flex()
-                    .flex_col()
-                    .gap_4()
+                crate::ui::page_column()
                     .child(
                         div()
                             .flex()

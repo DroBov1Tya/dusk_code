@@ -6,7 +6,7 @@ use dusk_protocol::{
 };
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -15,7 +15,11 @@ use gpui_kit::{
 
 use super::Row;
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -71,8 +75,8 @@ pub fn diff(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Div {
         .child(div().flex_1())
         .child(
             Button::new("review-stage")
+                .fit(Height::Compact)
                 .ghost()
-                .small()
                 .icon(if staged {
                     IconName::Minus
                 } else {
@@ -90,8 +94,8 @@ pub fn diff(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Div {
         )
         .child(
             Button::new("review-discard")
+                .fit(Height::Compact)
                 .ghost()
-                .small()
                 .icon(IconName::Undo2)
                 .label("Discard")
                 .on_click(cx.listener(move |ws, _, _, cx| {
@@ -104,8 +108,8 @@ pub fn diff(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Div {
         .when(can_open, |row| {
             row.child(
                 Button::new("review-open-file")
+                    .fit(Height::Compact)
                     .ghost()
-                    .small()
                     .icon(IconName::File)
                     .label("Open file")
                     .on_click(cx.listener(move |ws, _, _, cx| {

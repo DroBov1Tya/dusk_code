@@ -16,7 +16,11 @@ use gpui_kit::{
 
 use super::{section, section_hint_color};
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -196,6 +200,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     ))
                     .child(
                         Button::new(("me-remove", index))
+                            .fit_square(Height::Inline)
                             .ghost()
                             .icon(IconName::Close)
                             .tooltip("Remove from the profile")
@@ -220,6 +225,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .gap_2()
             .child(
                 Button::new("me-add")
+                    .fit(Height::Form)
                     .icon(IconName::Plus)
                     .label("Add files")
                     .on_click(cx.listener(|ws, _, _, cx| ws.add_profile_files(cx))),
@@ -232,6 +238,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     .children(profile_note)
                     .child(
                         Button::new("me-save")
+                            .fit(Height::Form)
                             .primary()
                             .label(if ws.me.profile_saving {
                                 "Saving..."
@@ -295,6 +302,7 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         let open = ws.me.open.as_deref() == Some(name.as_str());
         names = names.child(
             Button::new(("snippet", index))
+                .fit(Height::Inline)
                 .when(open, |button| button.primary())
                 .when(!open, |button| button.ghost())
                 .label(format!("@{name}"))
@@ -303,6 +311,7 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     }
     names = names.child(
         Button::new("snippet-new")
+            .fit(Height::Form)
             .icon(IconName::Plus)
             .label("New snippet")
             .on_click(cx.listener(|ws, _, _, cx| {
@@ -315,6 +324,7 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     );
     let delete = ws.me.open.is_some().then(|| {
         Button::new("snippet-delete")
+            .fit(Height::Form)
             .ghost()
             .label("Delete")
             .disabled(ws.me.snippet_saving)
@@ -339,6 +349,7 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .child(div().group_name().child("Snippet name"))
             .child(
                 Input::new(&ws.me.snippet_name)
+                    .fit(Height::Form)
                     .large()
                     .aria_label("Snippet name"),
             ),
@@ -359,6 +370,7 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .children(delete)
             .child(
                 Button::new("snippet-save")
+                    .fit(Height::Form)
                     .primary()
                     .label(if ws.me.snippet_saving {
                         "Saving..."

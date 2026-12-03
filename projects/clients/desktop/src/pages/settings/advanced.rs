@@ -11,6 +11,7 @@ use gpui_kit::{
 
 use super::behavior::switch_line;
 use super::{group, setting_hinted};
+use crate::ui::controls::{Fit, Height};
 use crate::workspace::Workspace;
 
 pub(super) fn groups(ws: &Workspace, settings: &Settings, cx: &mut Context<Workspace>) -> [Div; 3] {
@@ -32,9 +33,14 @@ pub(super) fn groups(ws: &Workspace, settings: &Settings, cx: &mut Context<Works
     let telemetry = group(
         "Telemetry",
         [setting_hinted(ws, SettingRow::Traces, &sent, cx)
-            .child(div().w(px(240.)).child(Input::new(&ws.traces_input)))
+            .child(
+                div()
+                    .w(px(240.))
+                    .child(Input::new(&ws.traces_input).fit(Height::Form)),
+            )
             .child(
                 Button::new("traces-save")
+                    .fit(Height::Form)
                     .outline()
                     .label("Save")
                     .tooltip("Empty stops sending traces")

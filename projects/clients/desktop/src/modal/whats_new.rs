@@ -8,7 +8,11 @@ use gpui_kit::{
 };
 
 use crate::{
-    ui::{Type, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        widgets,
+    },
     workspace::Workspace,
 };
 
@@ -136,6 +140,7 @@ pub fn render(from: Option<&str>, cx: &mut Context<Workspace>) -> Div {
     body.child(
         div().flex().flex_row().justify_end().child(
             Button::new("whats-new-done")
+                .fit(Height::Form)
                 .primary()
                 .label("Done")
                 .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),

@@ -11,7 +11,7 @@ use dusk_protocol::thread::{
 };
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, IconName,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -22,6 +22,7 @@ use crate::{
     pages::chat::activity,
     ui::{
         Type, avatar,
+        controls::{Fit, Height},
         looping::Loop,
         widgets::{self, Focusable},
     },
@@ -633,7 +634,7 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
                 "{key}-confirm-{}",
                 task.task_id
             )))
-            .small()
+            .fit(Height::Compact)
             .primary()
             .label("Confirm")
             .on_click(cx.listener(move |ws, _, _, cx| ws.confirm_task(&id, cx))),
@@ -643,7 +644,7 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
         let id = task.task_id.clone();
         actions = actions.child(
             Button::new(SharedString::from(format!("{key}-retry-{}", task.task_id)))
-                .small()
+                .fit(Height::Compact)
                 .primary()
                 .label("Retry")
                 .tooltip(RETRY_TIP)
@@ -654,7 +655,7 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
         let thread = owner.thread_id.clone();
         actions = actions.child(
             Button::new(SharedString::from(format!("{key}-chat-{}", task.task_id)))
-                .small()
+                .fit(Height::Compact)
                 .ghost()
                 .label("Open transcript")
                 .on_click(cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread, cx))),
@@ -663,7 +664,7 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
     let id = task.task_id.clone();
     actions = actions.child(
         Button::new(SharedString::from(format!("{key}-card-{}", task.task_id)))
-            .small()
+            .fit(Height::Compact)
             .ghost()
             .label("Details")
             .on_click(cx.listener(move |ws, _, _, cx| ws.open_task_card(&id, cx))),

@@ -8,7 +8,7 @@ use dusk_protocol::{
 };
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, IconName, Sizable,
+        ActiveTheme, Disableable, IconName,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -20,6 +20,7 @@ use super::{
     plugins::{Scope, workshop},
     toggle,
 };
+use crate::ui::controls::{Fit, Height};
 use crate::{modal::detail::Detail, ui::widgets, workspace::Workspace};
 
 const SHOWN: Duration = Duration::from_millis(800);
@@ -93,16 +94,16 @@ pub fn render(
             .when(server.remote, |row| {
                 row.child(
                     Button::new(SharedString::from(format!("sign-in-{name}")))
+                        .fit(Height::Inline)
                         .ghost()
-                        .small()
                         .label("Sign in")
                         .on_click(cx.listener(move |ws, _, _, cx| ws.sign_in_mcp(&sign_in, cx))),
                 )
             })
             .child(
                 Button::new(SharedString::from(format!("restart-{name}")))
+                    .fit_square(Height::Inline)
                     .ghost()
-                    .small()
                     .icon(if busy {
                         IconName::LoaderCircle
                     } else {

@@ -9,7 +9,7 @@ use dusk_protocol::{
     client::Switch as CoreSwitch,
 };
 use gpui_kit::{
-    component::{ActiveTheme, IconName, Sizable, switch::Switch},
+    component::{ActiveTheme, IconName, switch::Switch},
     prelude::FluentBuilder,
     *,
 };
@@ -276,7 +276,6 @@ fn card(
                         .child(
                             Switch::new(SharedString::from(format!("agent-switch-{name}")))
                                 .checked(node.enabled)
-                                .small()
                                 .on_click(cx.listener(move |ws, on: &bool, _, cx| {
                                     ws.switch(CoreSwitch::Agent(switch_name.clone()), *on, cx);
                                 })),

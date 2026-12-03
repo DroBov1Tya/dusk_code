@@ -18,6 +18,7 @@ use super::check::Check;
 use crate::{
     ui::{
         Type,
+        controls::{Fit, Height},
         widgets::{self, card},
     },
     workspace::Workspace,
@@ -42,6 +43,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .when_some((!ws.providers.is_empty()).then_some(()), |row, _| {
                 row.child(
                     Button::new("provider-check-all")
+                        .fit(Height::Form)
                         .outline()
                         .label("Check all")
                         .tooltip("Ask every provider whether it answers")
@@ -107,6 +109,7 @@ fn provider_card(
         )
         .child(
             Button::new(SharedString::from(format!("provider-check-{name}")))
+                .fit(Height::Inline)
                 .outline()
                 .label("Check")
                 .disabled(running || !enabled)
@@ -115,6 +118,7 @@ fn provider_card(
         )
         .child(
             Button::new(SharedString::from(format!("provider-again-{name}")))
+                .fit(Height::Inline)
                 .ghost()
                 .label("Reconnect")
                 .tooltip("Connect again, with a new key if the old one stopped working")
@@ -122,6 +126,7 @@ fn provider_card(
         )
         .child(
             Button::new(SharedString::from(format!("provider-remove-{name}")))
+                .fit(Height::Inline)
                 .ghost()
                 .label("Remove")
                 .disabled(in_use)
@@ -180,7 +185,11 @@ fn provider_card(
     }
     if reconnecting {
         card = card
-            .child(Input::new(&ws.providers_page.reconnect_key).large())
+            .child(
+                Input::new(&ws.providers_page.reconnect_key)
+                    .fit(Height::Form)
+                    .large(),
+            )
             .child(
                 div()
                     .flex()
@@ -188,12 +197,14 @@ fn provider_card(
                     .gap_2()
                     .child(
                         Button::new("provider-again-go")
+                            .fit(Height::Form)
                             .primary()
                             .label("Reconnect")
                             .on_click(cx.listener(|ws, _, window, cx| ws.reconnect(window, cx))),
                     )
                     .child(
                         Button::new("provider-again-cancel")
+                            .fit(Height::Form)
                             .ghost()
                             .label("Cancel")
                             .on_click(cx.listener(|ws, _, _, cx| {
