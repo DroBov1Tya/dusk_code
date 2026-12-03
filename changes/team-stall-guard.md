@@ -1,2 +1,0 @@
-Fixed
-A team that stalled no longer loops. A line of a task's second try could be lost under the id of its first, so the team ended as stalled at once and its lead ran it again; the third stall in a row with no task finished now ends the team without waking the lead and says so, the same plan is not run again until a task in it changes, and "Nothing can start" is no longer written while the lead is still changing the plan.

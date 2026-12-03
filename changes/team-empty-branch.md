@@ -1,2 +1,0 @@
-Fixed
-An isolated task whose branch had no commit was shown as merged. The merge queue now hands such a task back to its member ("nothing was committed on your branch"), holds it for the lead after two tries, and never counts it as a merge. Only a task that owns no files, such as research or a check, completes without one: it shows "no changes" in every client, and its empty branch and worktree are removed.

@@ -1,2 +1,0 @@
-Changed
-Installing an update from either app now updates the other one too when it is installed on this machine: the terminal client from the desktop app, the desktop app from the terminal client, with the same download and checks each uses for itself. The update windows show a line per app (`Terminal 0.78.1 → 0.79.0`); when the other app cannot be updated, the running one still is, and the answer says which app stays old and how to update it. An app replaced while it runs offers its restart.

@@ -1,2 +1,0 @@
-Changed
-Desktop: motion is smooth at the display's rate. Turning rings, the mascot, meteors, fireflies and the arbiter's sphere draw every display frame (60 or 120 Hz) instead of 30 times a second while the window is in front; fades stay on a 30 fps grid, and a window off screen draws nothing. The context and plan rings run to a new value instead of jumping, a note and a window's shade fade in, fades that ran at an even pace now ease, and Appearance has a "Reduce motion" switch beside the system's own setting.

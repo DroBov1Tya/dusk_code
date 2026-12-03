@@ -6,6 +6,172 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.78.2 - 2026-12-03
+
+### Added
+
+- Chats and projects can be archived: they leave the sidebar, nothing in them runs, and the Archive page (desktop, web and the terminal) restores them or deletes them for good. Archiving one at work asks first and says what it stops; a message queued behind a stopped turn is kept unsent. In the terminal's chats list `x` twice archives a chat and `A` shows the archive.
+
+- Desktop and browser: a step that changed a file shows its diff in the chat (the file, `+N −M`, the hunks with `+` and `−` marks and the rewritten part of a line in bold; a long diff unfolds), and an approval for writing a file shows the proposed diff in its card.
+
+- An approval request can carry the proposed change of a file as a diff (`ApprovalRequest.diff`), and every client's working line names the file while an edit's call is still streaming ("Writing src/main.rs").
+
+- Terminal: an approval for writing a file shows the proposed diff above the choices, drawn like the diff under a step and paged with PgUp/PgDn when it is long.
+
+- The agent edits files with tools of its own instead of shell commands: `edit_file` replaces one exact piece of a file (it must be there once, or `replace_all` changes every occurrence) and `write_file` writes a whole file. Both need the file read first and refuse one that changed since, keep its line endings, byte-order mark and permissions, stay inside the project like `read_file`, and record their change in the ledger, so `/diff` and the diffs under a step show it. Outside the project the approval shows the proposed diff. Team members have both tools in their own worktree. Commands still change files and are recorded as before.
+
+- API keys and tokens in a chat (`sk-…`, `ghp_…`, AWS ids, JSON web tokens, private key blocks, `Bearer` tokens, values of names such as `API_KEY`) are drawn hidden as their first characters and a fixed run of dots, in the desktop app, the web page and the terminal. An eye beside a key shows it (in the terminal, `v` on a selected message or a click on the key); copying a message still copies it whole, and the message box shows what you type. "Hide keys in chat" on the Secrets page turns it off.
+
+- A NanoGPT provider shows its account balance in dollars, read from NanoGPT's balance endpoint like the balance of DeepSeek, Kimi and OpenRouter.
+
+- A Project graph page in the desktop app and the web page: pick a file and see its functions and types as a honeycomb, leaves apart from the ones that call out, with the files it reaches around it; click one to walk on, with Back, Forward and a breadcrumb. A tree view shows what a node calls and, upward, everything that uses it, level by level. The side panel shows a node's description, tags, line and edges, opens the file at that line, and lets you correct a description or remove a wrong edge; the agent keeps your correction while the file is unchanged. In the terminal the same graph is a `/graph` panel of text.
+
+- The project graph is a description the agent writes on request and you can now read. `/graph` in any client asks the agent to describe the project file by file (`/graph <path>` one file or folder, `/graph update` only the files that changed since); it reports progress and waits for "continue". Each record says what a file is for, its functions, types, traits and constants with a line each and tags such as entry, serialize or storage, and what calls, implements, reads or writes what, inside a file and across files. A record keeps the commit it was written at, and the graph says what it was built from, how many files are described and how many went stale. The agent asks the graph who uses a function before changing it and records the files it changed. Nothing parses code: the graph holds only what was recorded, and recording in a folder that is not a project yet saves it as one.
+
+- A stopped team records who stopped it: the chat's log says "Team ended (stopped by you)" or "(stopped by the lead)", and the team's end line in the chat says the same.
+
+- For a terminal inside an editor: `duskcode --compact` (or `DUSKCODE_COMPACT=1`) keeps the small-screen layout at any size, Ctrl+G and Ctrl+[ stand for Esc, and `/help`, `/sidebar`, `/agent`, `/background` and `/reply N` do what F1, F2, F3, Ctrl+B and Alt+N do. A dragged window is redrawn once it rests, and `DUSKCODE_COLORS=256` brings the default look to the 256-colour palette.
+
+- The terminal shows what a step changed in a file right under the step, as a diff: the file with its `+` and `−` counts, then the changed lines with their marks, a line of context and line numbers where the width allows, and the part of a rewritten line that differs in bold. A long diff shows its first lines and counts the rest until the step is unfolded; a turn that changed files ends with one line that sums them up. The same shows in a subagent's view.
+
+- In the terminal, a line typed as `!command` runs in the chat's folder instead of going to the agent: the box shows a `$` prompt and where it runs, the output shows in the chat with its exit code, and Esc or Ctrl+C stops it. The agent does not see it. `\!` at the start sends a message that begins with `!`.
+
+- In the terminal you can write to a subagent directly: its view has a box, and what you send goes to the agent's own thread, where it answers (an agent at work reads it at its next step, a finished one starts on it; Up takes an unread message back). Its chat is told what was said without being started by it. On a small screen the agents are a strip over the message box, each with a mark of what it does, and an agent's view takes the chat's place under a line that starts with `main`; Tab hops between the views. In an agent's view, stop is now Ctrl+S and clear Ctrl+X.
+
+- Usage windows for more coding plans, read when the provider is checked: Z.ai and BigModel's GLM Coding Plan (5 hours, week, MCP calls), Chutes (requests per day), Synthetic (weekly credits, hourly searches), Kimi For Coding (week, 5 hours) and MiniMax's coding plan (5 hours, week). These providers do not document the endpoints; the readers follow what other open-source clients use, show nothing if an endpoint changes or fails, and never affect the provider's health, balance or chat.
+
+- Providers that report usage windows (a NanoGPT subscription's daily and weekly tokens and daily images, an OpenRouter key's daily, weekly or monthly spending limit, the ChatGPT plan's 5 hours and week) show them beside the balance in every client: small bars such as "day 62%, resets in 5h 40m" in the provider settings and the terminal's /model, the shares in the desktop model menu, and what was used of how much in the limits card; a window turns amber at 80% and red once used up.
+
+### Changed
+
+- The terminal chats list leaves out the UID line on short screens; `y` still copies it.
+
+- Desktop and browser: the diffs of file edits under the steps of a chat are off by default; Settings, Appearance, "Show edits as diffs in chat" (`appearance.edit_diffs`) draws them. The proposed diff in an approval card always shows, and the terminal client always shows the diffs.
+
+- Only the standard install, `~/.config/duskcode` in the account's own home, keeps its keys in the system keychain. A run under another HOME, such as a throwaway one for screenshots, keeps its provider keys in its config file and no longer reads, changes or, on removal, deletes the keys of the standard install; `DUSK_SECRETS=keychain` gives a deliberate second install a keychain entry of its own. Tests and evals never touch the keychain.
+
+- When a provider refuses a request because a usage window it reported is used up, the error names the window and when it resets, such as "the weekly limit is used up; it resets in 3d 4h", and carries the provider's own words; a turn waiting on it waits until that reset rather than retrying every minute.
+
+- The prompts of the built-in modes (MAIN, PLAN, ORCHESTRATOR, TEAM) are rewritten: when to act and when to ask, verified against guessed, safety, and one answer shape for every mode: the outcome first, then what changed, what was checked and what is open, with an optional one-line "Insight" note for a non-obvious finding. These shared rules live once in `prompts/ROOT.md`; a mode's prompt takes them in where it has the line `{shared_rules}`, and a mode of your own can use that line too. Agents' rules are clearer and their reports name what was not checked; the built-in general agent now gets those rules in place of the chat's.
+
+- Desktop: motion has one language. A row's highlight and the chosen row's fill fade under the pointer instead of switching; windows, context menus, the composer's menus, the rail's panel and notes now leave with a short fade the way they came, and take no clicks while they go; the three context menus fade in like every other menu; the button to the newest message glides there; a new chat's row fades into the list and a deleted one fades at once.
+
+- The built-in modes' prompts are tuned and shorter: a vague request ("clean up", "improve") now gets one question with concrete options before anything changes; deleting, overwriting and pushing happen only as far as your message names them; statements about files, command results and the app come only from what was read or run; answers stop after the answer, with no closing offers or appended notes; and the "Insight" note is a rare exception.
+
+- In the terminal, quitting with chats at work says how many work and that they stop; Ctrl+Q then asks for a second press as Ctrl+C does.
+
+- Desktop: motion is smooth at the display's rate. Turning rings, the mascot, meteors, fireflies and the arbiter's sphere draw every display frame (60 or 120 Hz) instead of 30 times a second while the window is in front; fades stay on a 30 fps grid, and a window off screen draws nothing. The context and plan rings run to a new value instead of jumping, a note and a window's shade fade in, fades that ran at an even pace now ease, and Appearance has a "Reduce motion" switch beside the system's own setting.
+
+- With the agents strip over the empty message box (no sidebar), Tab opens an agent as F3 does; Esc, then Tab switches the mode, and Tab over typed text still switches it.
+
+- Commits a team makes have a short subject, the task's first sentence without backticks or absolute paths in at most 72 characters, with the whole task in the body. A task without a gate whose branch merges cleanly lands with one merge commit, without the extra sync commit before it.
+
+- A team member sent back to resolve a merge conflict is told that the result must keep both tasks' changes, to leave the conflict and report it as blocked where both cannot stand so the lead decides, and to name any line of the other task that is not in the result. The critic is told which tasks had a conflict resolved by their member after review, and to check that both changes are there.
+
+- In the terminal, the team's merge question in the chat is answered by typing `y` or `n` and pressing Enter; a single letter no longer merges, so a message that starts with `y` is never taken for the answer.
+
+- In a git repository every team task that names files works on its own branch without the lead asking for it, so parallel tasks no longer write straight into your checkout. A lead that wants a task in your folder sets `isolated: false` with a reason (`in_place`), and such tasks run one at a time.
+
+- In the terminal, Esc in a chat whose team is running asks "Stop the team? y/n" with the members at work, and only `y` stops the chat and its team, as the Team window and the other clients already ask before a team stops.
+
+- The terminal client fits any size, down to a small split inside an editor: below 84 columns or 18 rows panels open as full-screen sheets, below 38 columns or 10 rows the message box loses its card and the tabs show as `2/5` with the title, and under 16 columns or 4 rows one line says whether the chat works, asks or is idle. An approval or a question is always read whole and answerable; a keys line that does not fit ends in `F1 more`, which lists every key; the help scrolls and wraps.
+
+- Installing an update from either app now updates the other one too when it is installed on this machine: the terminal client from the desktop app, the desktop app from the terminal client, with the same download and checks each uses for itself. The update windows show a line per app (`Terminal 0.78.1 → 0.79.0`); when the other app cannot be updated, the running one still is, and the answer says which app stays old and how to update it. An app replaced while it runs offers its restart.
+
+- `duskcode --update` now also updates the desktop app when it is installed, never starts the core, and reads only the update channel from the settings file, so it works when duskcode does not start because another app wrote a newer config or database. `duskcode update` does the same, and `--check` only says what would be updated. It prints each step in plain lines; exit code 0 when everything is current afterwards, 1 otherwise.
+
+### Fixed
+
+- A team member that works again after its first turn, as on a rework, shows as working with a timer that runs for that turn in every client.
+
+- The terminal archive names a chat by its project or folder and counts its messages as the chats list does.
+
+- In the terminal chats list, `x` twice archives a chat that another tab holds: that tab starts a new chat and says why. Messages of the list, such as a refusal, now show in the list instead of under it.
+
+- A turn whose end cannot be saved because the session database stays busy no longer ends the chat: the save is tried again, and if it still fails the chat says "Could not save the turn: the session database was busy. Your message is kept — press Send again.", stays open, and writes the kept answer before the next turn.
+
+- After a restart, a turn that closing the app cut off reads "Interrupted — the app was closed while this ran" in every client instead of only a failed step.
+
+- A model call cut for thinking too long, or ended without the provider's count, adds what it streamed to the thinking and output counts.
+
+- The terminal and the desktop app open at the same time no longer fail with "database is locked": the session database is in WAL mode, every write takes its turn and waits up to ten seconds for the other app instead of failing at once, and two apps started together no longer race to set the database up.
+
+- Below the smallest terminal size the one-line state stays on one line.
+
+- On macOS an update no longer asks for keychain access again. The keychain knows a program without an Apple team id by the hash of one build, so every new version was a stranger to it, whatever certificate signed it; the keys are now kept through the system's `security` tool, which every version of the desktop and terminal clients reads without a question. The first start after this update asks one last time ("Duskcode wants to use your confidential information"), moves the keys over and removes the old item; versions older than this one no longer find the keys.
+
+- The terminal sidebar line "last turn · N calls" counts the calls of the turn its time is of; it counted every call of the chat and grew turn after turn.
+
+- A subagent or team member, such as a reviewer or the completeness critic, shows its tokens and model calls as each call ends rather than only when its turn ends, and leaves "planning" once its first calls ran unless it reports its own phase.
+
+- A model call whose stream goes silent fails after the model timeout as "the provider sent nothing for N s", and is tried again when none of its answer was shown yet; a model timeout above 120 seconds is no longer cut at 120 by the connection.
+
+- When a provider refuses a request, its own message follows the error line for every kind of refusal, with anything shaped like a key taken out; a refusal that names the model, such as an unavailable or misspelled model, now says the model is not available instead of blaming the key. `/model provider/name` with a name the provider does not list still switches, and says the name is not in the provider list.
+
+- Quitting the app while a chat works no longer records the turn as stopped by the user: the next start goes on with it, or asks Continue, Check first or Stop when a cut-off call may have taken effect, as after the process was ended.
+
+- A model call that keeps thinking without answering no longer hangs a turn: reasoning that repeats itself, or that runs past three model timeouts (at least three minutes) or about 120k characters with no text or tool call, is cut and tried again once at a lower effort, and a subagent card's think count grows while it thinks.
+
+- Lines forwarded from team members no longer turn a commit hash into `<redacted>` ("committed as `<redacted>`", "main=`<redacted>`") or a short relative folder path such as `r1-worktrees/team-241c2994`. A run of 7 to 64 lower-case hex digits is a hash unless a word such as `token` stands before it, and a path of lower-case names is read segment by segment; keys of any other shape are removed as before.
+
+- Lines forwarded from team members lost file paths ("Created `<redacted>.txt`") when a folder in the path looked like a key. A path is now read one segment at a time: its separators and file name stay, a UUID, hash or lower-case id that names a folder is kept, and only a segment that is itself a key is replaced; a key next to a path is still removed.
+
+- Cleaning a stored text a second time no longer changes it: a key after a dot (`a/b.sk-…`) is no longer taken for a file's extension that keeps the run before it, and a word cut by a field's limit is dropped whole instead of leaving a part that reads as a key.
+
+- A turn that goes on by itself after a restart says "Resumed after the app was closed", and the terminal's quit warning says the next start goes on with the work or asks if it comes late.
+
+- The secrets page of an install outside the standard folder says it keeps its keys in its config file, not that no keychain was found.
+
+- The terminal Settings > Secrets page no longer says values are kept out of the config file when this install keeps its keys there.
+
+- A message sent to a chat whose run stopped on an error starts the chat again, in every client, instead of failing with "thread has ended"; the desktop's "Send again" now sends instead of only putting the text back in the box.
+
+- In the terminal settings, `d` resets the effort and the subagent models right after they were picked, and every footer names switching the same way.
+
+- Settings search finds a row by the words the pages show and common synonyms, such as "bell" for the notification sound, ranks a page whose name is or starts with the words first, so `/settings access` opens the approvals, and says "Nothing found" when nothing matches.
+
+- A skipped question no longer reads as leave to decide: the agent is told the user declined to choose, does nothing that needed the answer, and says what it would need.
+
+- The terminal status bar shows the folder and git state of the chat on screen, also after a restart in another folder, and reads git again right after a team delivery.
+
+- A final answer with a suggested next message ends the turn, so the answer is no longer written twice.
+
+- Text the model writes after suggesting the next message shows as its own paragraph instead of being glued to the end of the answer.
+
+- In the terminal, the status line's folder and git line, and the team, switch with the tab at once, and the idle screen no longer starts while any chat has a turn, team, job or question going.
+
+- When a team ends, the question to merge its branch is asked in the chat itself, above the message box: in the terminal `y` merges and `n` keeps the branch while the box is empty, and the desktop and browser apps show it with Merge and Keep branch. It was shown only in the team's tasks, so the lead's "the app has shown you the merge card" pointed at nothing; the answer is now also said in the chat.
+
+- A lead can no longer route around the user's one approval for a team's work. A task that asks to merge or push into your branch, and a gate that runs a git command which moves a branch, are refused with the reason; the gate of an isolated task runs under the same guard as its member and cannot write into your checkout. When you write "merge it", the lead's new `deliver` action shows the merge question again and merges nothing, and a suggested reply to merge is not offered while the question is asked.
+
+- An isolated task whose branch had no commit was shown as merged. The merge queue now hands such a task back to its member ("nothing was committed on your branch"), holds it for the lead after two tries, and never counts it as a merge. Only a task that owns no files, such as research or a check, completes without one: it shows "no changes" in every client, and its empty branch and worktree are removed.
+
+- The lead reviewed an isolated task by looking at the project folder, where that task's work is not. The line that asks for its review and `tasks` show now say that the work is in the task's worktree and name it, with the commands to read its diff there.
+
+- When a team ends, branches and clean worktrees it left that hold nothing of their own are deleted (never forced), and after the user keeps the team branch, task branches already merged into it go too.
+
+- A team member whose branch held nothing was told to "make the changes" for its files and made one up, which was merged while the lead reported that nothing changed. It is now told to make the change only if its brief asks for one, else to answer "no change needed", which goes to the lead as a question and lands nothing. A task without files that changed nothing is shown as "no changes", and at the end the lead is given the list of files that landed, read from git.
+
+- A task skipped or failed after it entered the merge queue no longer shows "in merge queue", and a failed task line counts every attempt with the right plural.
+
+- A team that stalled no longer loops. A line of a task's second try could be lost under the id of its first, so the team ended as stalled at once and its lead ran it again; the third stall in a row with no task finished now ends the team without waking the lead and says so, the same plan is not run again until a task in it changes, and "Nothing can start" is no longer written while the lead is still changing the plan.
+
+- In the terminal, Esc while a team works with the lead idle asks "Stop the team?" again, and `s` then `y` in /team stops the team.
+
+- A team member on an isolated task could leave its worktree with `cd` and write into your own checkout, and the task was then accepted. A member is now told only of its worktree (its card and its "where you work" lines name that folder, not the project's), a command that changes directory into your checkout or another task's worktree is refused before it runs, and on macOS every command of such a member runs under a guard that denies writes there in any approval mode, while reading stays allowed. A file that reaches your checkout anyway holds the task for the lead with the path named and is named again when the team ends; the core never moves or deletes it.
+
+- Inside an editor's terminal (Neovim, Vim, VS Code, Zed, JetBrains, Emacs) duskcode no longer waits 4 seconds at start for answers to its graphics and keyboard queries that never come, and the tab title is written only when the chat's state changes instead of on every turn of the spinner. `DUSKCODE_GRAPHICS=kitty`, `iterm2` or `sixel` still asks for pictures there.
+
+- In the terminal the buttons of the entry under the mouse (hide, fork, copy) and its time no longer lie over the entry's text: where a line runs under them they stand on the blank row above it.
+
+- The divider between the chat and the side columns, and the other hairlines, show again in themes whose page sits close to their columns, such as GitHub Dark, Solarized Dark and Catppuccin Frappe, in the desktop app and the web page; Dusk's own themes keep their lines as they were.
+
+- A start that fails because another Dusk Code app on this machine is newer (a settings file it saved with settings this version does not know, a database it changed, or a newer core on the socket) now says so with both versions and the way out, `duskcode --update` in the terminal and an Update now button in the desktop app's new start-up error window, instead of the raw error. The settings file names the version that wrote it on a comment line, and nothing is deleted or downgraded to let the older app start.
+
+### Security
+
+- Log files and traces no longer carry API keys or tokens a message or a tool's output held: every line written and every span sent has them hidden for good.
+
 ## 0.78.1 - 2026-12-01
 
 ### Added

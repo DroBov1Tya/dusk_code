@@ -1,2 +1,0 @@
-Fixed
-A lead can no longer route around the user's one approval for a team's work. A task that asks to merge or push into your branch, and a gate that runs a git command which moves a branch, are refused with the reason; the gate of an isolated task runs under the same guard as its member and cannot write into your checkout. When you write "merge it", the lead's new `deliver` action shows the merge question again and merges nothing, and a suggested reply to merge is not offered while the question is asked.
