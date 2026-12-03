@@ -9,7 +9,6 @@ use crate::{
 };
 use dusk_protocol::config::{SearchHit, SettingRow, Settings, SettingsPage as Page, search};
 use leptos::prelude::*;
-use std::cell::OnceCell;
 
 /// The settings as last read and how to read them again, for the rows of every page.
 #[derive(Clone, Copy)]
@@ -18,19 +17,15 @@ pub struct Marks {
     pub reload: Callback<()>,
 }
 
-thread_local! {
-    static FOCUS: OnceCell<RwSignal<Option<SettingRow>>> = const { OnceCell::new() };
-    static QUERY: OnceCell<RwSignal<String>> = const { OnceCell::new() };
-}
-
-/// What is typed in the search; kept while a hit opens another page.
+/// What is typed in the search; kept while a hit opens another page. It lives in the
+/// app's state: a signal made under the first page drawn would go with that page.
 pub fn query() -> RwSignal<String> {
-    QUERY.with(|cell| *cell.get_or_init(|| RwSignal::new(String::new())))
+    state().settings_query
 }
 
 /// The row a search hit opened. It outlives the page, which is drawn anew when it changes.
 pub fn focus() -> RwSignal<Option<SettingRow>> {
-    FOCUS.with(|cell| *cell.get_or_init(|| RwSignal::new(None)))
+    state().settings_focus
 }
 
 fn changed(marks: Option<Marks>, row: SettingRow) -> bool {

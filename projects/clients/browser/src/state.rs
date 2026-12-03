@@ -82,6 +82,10 @@ pub struct AppState {
     /// The chat whose model button opened the model page: the page chooses for it and
     /// for new chats. None for the draft chat or the settings opened on their own.
     pub model_chat: RwSignal<Option<String>>,
+    /// What is typed in the settings search; kept while a hit opens another page.
+    pub settings_query: RwSignal<String>,
+    /// The settings row a search hit opened; it outlives the page, which is drawn anew.
+    pub settings_focus: RwSignal<Option<dusk_protocol::config::SettingRow>>,
 }
 
 thread_local! {
@@ -127,6 +131,8 @@ impl AppState {
             inspector_tab: RwSignal::new(crate::chat::inspector::Tab::Tasks),
             inspector_asked: RwSignal::new(0),
             model_chat: RwSignal::new(None),
+            settings_query: RwSignal::new(String::new()),
+            settings_focus: RwSignal::new(None),
         }
     }
 
