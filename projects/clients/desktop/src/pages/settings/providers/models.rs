@@ -140,7 +140,9 @@ pub fn section(
         .flex()
         .flex_col()
         .max_h(px(320.))
-        .overflow_y_scroll();
+        .overflow_y_scroll()
+        // The wheel over the list moves the list, not the page under it.
+        .occlude();
     if listed.is_empty() {
         list = list.child(widgets::muted("No models match", cx));
     }
