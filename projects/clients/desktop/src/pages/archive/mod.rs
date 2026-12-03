@@ -135,13 +135,7 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
         .size_full()
         .overflow_y_scroll()
         .child(
-            div()
-                .max_w(px(760.))
-                .px_8()
-                .py_8()
-                .flex()
-                .flex_col()
-                .gap_4()
+            ui::page_column()
                 .child(ui::page_title(
                     "Archive",
                     "Projects and chats you put away. Nothing here runs; Restore puts one \

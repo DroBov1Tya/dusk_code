@@ -49,13 +49,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         .size_full()
         .overflow_y_scroll()
         .child(
-            div()
-                .max_w(px(760.))
-                .px_8()
-                .py_8()
-                .flex()
-                .flex_col()
-                .gap_4()
+            ui::page_column()
                 .child(
                     div()
                         .flex()

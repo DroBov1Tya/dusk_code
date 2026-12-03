@@ -47,6 +47,9 @@ pub mod size {
     pub const ROW: f32 = 36.;
     /// The header's height and the width of the rail and of the composer's sides.
     pub const BAR: f32 = 52.;
+    /// The widest a full page's column of text and rows grows (Settings, Archive,
+    /// Scheduled tasks): a reading width, not the window's.
+    pub const PAGE: f32 = 880.;
     pub const ICON: f32 = 16.;
     pub const ICON_LARGE: f32 = 20.;
     /// The space scale above by name, for places that compute with it: 4, 8, 12, 16, 24, 32.
@@ -104,6 +107,20 @@ pub fn group(text: impl Into<SharedString>, cx: &App) -> Div {
         .group_name()
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
+}
+
+/// A full page's content: a column of reading width in the middle of the room the page
+/// has, not a strip along its left that leaves the right side empty.
+pub fn page_column() -> Div {
+    div()
+        .w_full()
+        .max_w(px(size::PAGE))
+        .mx_auto()
+        .px_8()
+        .py_8()
+        .flex()
+        .flex_col()
+        .gap_4()
 }
 
 /// A page's title with one line saying what the page is for.
