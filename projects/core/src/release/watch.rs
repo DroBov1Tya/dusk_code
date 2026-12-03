@@ -2,6 +2,8 @@
 //! config names. It asks with the ETag of the last answer, so an unchanged list costs
 //! GitHub little, and it pauses until the rate limit lifts when few requests are left:
 //! without a token GitHub allows 60 an hour for every program on this address.
+//! It also notices when this app was replaced on disk while it runs, as the other app's
+//! update does, so the app can offer the restart.
 
 use std::{sync::Arc, time::Duration};
 
@@ -11,10 +13,15 @@ use anyhow::{Context, Result};
 use reqwest::{Client, StatusCode, header};
 use tracing::{debug, warn};
 
-use super::update::{self, Channel, Release};
+use super::{
+    apps,
+    update::{self, App, Channel, Release},
+};
 use crate::config::live::LiveConfig;
 
 const PERIOD: Duration = Duration::from_secs(30 * 60);
+/// How often the app on disk is looked at; a look is one `stat` unless it changed.
+const INSTALLED_PERIOD: Duration = Duration::from_secs(60);
 /// Requests kept for /update and other programs before the watch pauses.
 const SPARE_REQUESTS: u64 = 10;
 
@@ -22,6 +29,7 @@ const SPARE_REQUESTS: u64 = 10;
 #[derive(Default)]
 pub struct UpdateWatch {
     found: RwLock<Option<String>>,
+    installed: RwLock<Option<String>>,
 }
 
 impl UpdateWatch {
@@ -30,7 +38,20 @@ impl UpdateWatch {
         self.found.read().clone()
     }
 
+    /// A newer version of this app now on disk, such as `v0.79.0`.
+    pub fn installed(&self) -> Option<String> {
+        self.installed.read().clone()
+    }
+
+    /// Both watches, in one task so stopping it stops both.
     pub async fn run(self: Arc<Self>, config: Arc<LiveConfig>) {
+        tokio::join!(
+            Arc::clone(&self).watch_installed(),
+            self.watch_releases(config)
+        );
+    }
+
+    async fn watch_releases(self: Arc<Self>, config: Arc<LiveConfig>) {
         let Ok(client) = update::client() else {
             return;
         };
@@ -57,6 +78,41 @@ impl UpdateWatch {
                 }
             };
             tokio::time::sleep(wait).await;
+        }
+    }
+}
+
+impl UpdateWatch {
+    /// Looks at this app on disk whenever its file changes, and keeps the newer version
+    /// found there.
+    async fn watch_installed(self: Arc<Self>) {
+        let this = apps::this_app();
+        let file = match this.app {
+            App::Desktop => this.path.join("Contents/Info.plist"),
+            App::Terminal => this.path.clone(),
+        };
+        let changed = |file: &std::path::Path| {
+            std::fs::metadata(file)
+                .and_then(|metadata| metadata.modified())
+                .ok()
+        };
+        let mut seen = changed(&file);
+        loop {
+            tokio::time::sleep(INSTALLED_PERIOD).await;
+            let now = changed(&file);
+            if now == seen {
+                continue;
+            }
+            seen = now;
+            let this = this.clone();
+            let over = tokio::task::spawn_blocking(move || apps::installed_over(&this))
+                .await
+                .ok()
+                .flatten();
+            if let Some(tag) = &over {
+                debug!("{tag} was installed over this app");
+            }
+            *self.installed.write() = over;
         }
     }
 }

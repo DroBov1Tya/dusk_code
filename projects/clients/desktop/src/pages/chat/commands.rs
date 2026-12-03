@@ -19,6 +19,7 @@ const OFFERED: &[&str] = &[
     "/compact",
     "/fork",
     "/goal",
+    "/graph",
     "/resume",
     "/model",
     "/effort",
@@ -112,7 +113,8 @@ impl Workspace {
         };
         if command.runs_in_thread() {
             // The thread runs it; without a chat there is nothing to run it on.
-            if self.shown.is_some() {
+            // `/graph` in a new chat is its first message: the chat is made for it.
+            if self.shown.is_some() || matches!(command, Command::Graph { .. }) {
                 return false;
             }
             self.fail(anyhow::anyhow!("open a chat to use this command"), cx);
@@ -132,6 +134,8 @@ impl Workspace {
             } => self.choose_effort(&level, cx),
             Command::Effort { level: None, .. } => self.open_picker(Picker::Effort, cx),
             Command::Settings => self.open_settings(cx),
+            // `/graph show`: the page, not a turn.
+            Command::Graph { .. } => self.open_graph(cx),
             Command::Update { .. } => {
                 self.center = Center::Settings;
                 self.settings_page = SettingsPage::Updates;

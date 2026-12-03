@@ -48,6 +48,10 @@ pub struct Status {
     /// The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.
     #[serde(default)]
     pub theme: String,
+    /// Whether the graphical clients draw what each edit changed under its step
+    /// (`appearance.edit_diffs`); the terminal client always does.
+    #[serde(default)]
+    pub edit_diffs: bool,
     /// The share of the input limit, in percent, at which the core compacts a chat's
     /// context on its own; none while auto-compaction is off.
     #[serde(default = "auto_compact_at")]
@@ -64,6 +68,10 @@ pub struct Status {
     pub plugins: Vec<PluginInfo>,
     /// The newer release found on the update channel.
     pub available_update: Option<String>,
+    /// A newer version of this app was put in place while it runs, such as by the other
+    /// app's update: a restart starts it.
+    #[serde(default)]
+    pub installed_update: Option<String>,
     /// How far an update install got, while one runs or once it is done.
     pub install: Option<InstallProgress>,
     /// Shipped files this start brought to the build's version.

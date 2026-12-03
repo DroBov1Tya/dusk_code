@@ -3,14 +3,16 @@
 //! or the user wrote about a file: a summary, the nodes it holds, the edges from them.
 //! A fact is stale when the file's hash is no longer the one it was written against;
 //! stale facts are kept and marked, and only a file that is gone takes its facts along.
-//! `facts` writes facts, `ask` answers questions, `branch` keeps a worktree's copy; the
-//! wording is the tool's.
+//! `facts` writes facts, `ask` answers questions, `view` answers them resolved, for a
+//! client's view and the questions about who uses what, `branch` keeps a worktree's copy;
+//! the wording is the tool's.
 
 mod ask;
 mod branch;
 mod facts;
 #[cfg(test)]
 mod tests;
+mod view;
 
 use std::collections::HashMap;
 
@@ -21,7 +23,8 @@ use crate::state::{State, timestamp_ms};
 
 pub use ask::{EdgeView, FileView, Found, NodeView};
 pub use branch::branch_key;
-pub use facts::{Author, EdgeKind, FixTarget, NewEdge, NewNode, NodeKind, Record};
+pub use facts::{Author, EdgeKind, FixTarget, NewEdge, NewNode, NodeKind, Record, Stamp};
+pub use view::Target;
 
 /// Rows written in one transaction while a walk is stored.
 const CHUNK: usize = 500;

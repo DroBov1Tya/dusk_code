@@ -96,6 +96,8 @@ pub enum Panel {
     Away(Box<super::AwayView>),
     /// A store listing's files, opened from the Workshop.
     Contents(Box<super::ContentsView>),
+    /// `/graph show`: the project graph, walked a level at a time.
+    Graph(Box<super::GraphView>),
 }
 
 /// What the plans panel asks `y` for.

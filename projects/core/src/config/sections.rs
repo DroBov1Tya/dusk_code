@@ -619,6 +619,10 @@ pub struct Appearance {
     /// survives an older one.
     #[serde(default = "default_theme")]
     pub theme: String,
+    /// Whether the graphical clients draw what each edit changed under its step; the
+    /// terminal client always does.
+    #[serde(default)]
+    pub edit_diffs: bool,
 }
 
 impl Default for Appearance {
@@ -626,6 +630,7 @@ impl Default for Appearance {
         Self {
             idle_screen_minutes: default_idle_screen_minutes(),
             theme: default_theme(),
+            edit_diffs: false,
         }
     }
 }

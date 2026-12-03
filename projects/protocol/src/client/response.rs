@@ -29,6 +29,8 @@ pub enum Response {
     Name(Option<String>),
     Number(u64),
     Path(PathBuf),
+    /// What an update installed, app by app.
+    Installed(crate::release::Installed),
     Threads(Vec<Thread>),
     Messages(Vec<Message>),
     /// Messages of any chat that contain the searched text.
@@ -91,6 +93,12 @@ pub enum Response {
     PullSummaries(Vec<PullSummary>),
     Diff(Vec<FileDiff>),
     Files(Vec<FileEntry>),
+    /// The project graph as a whole.
+    Graph(Box<crate::project::GraphOverview>),
+    /// One file of the graph; none when the graph does not list it.
+    GraphFile(Option<Box<crate::project::GraphFile>>),
+    GraphTree(crate::project::GraphTree),
+    GraphFound(Vec<crate::project::GraphHit>),
     Changes(Vec<Change>),
     /// A thread's change ledger, newest first.
     FileChanges(Vec<FileChange>),

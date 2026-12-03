@@ -49,11 +49,15 @@ pub async fn overview(client: &Client, app: &mut App) {
     }
 }
 
-/// Stops the chat's running team; its events move the plan, the clock reads the team.
-pub async fn stop_team(client: &Client, app: &mut App) {
+/// Stops the chat's running team, and with `turn` the chat's own turn; its events move
+/// the plan, the clock reads the team.
+pub async fn stop_team(client: &Client, app: &mut App, open: &Option<OpenThread>, turn: bool) {
     let Some(thread_id) = app.thread_id.clone() else {
         return;
     };
+    if turn {
+        super::thread::cancel(client, app, open).await;
+    }
     match client.work().stop_team(&thread_id).await {
         Ok(()) => {
             app.flash = Some("Team stopped; its tasks at work went back to open".into());

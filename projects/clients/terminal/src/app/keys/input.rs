@@ -9,6 +9,14 @@ impl App {
     /// Ctrl+C clears the box; a second one within the window quits, so one press
     /// never loses the session.
     pub(super) fn interrupt_key(&mut self) -> Action {
+        // Over the empty box it stops a command the user runs first, as in a shell.
+        if self.panel.is_none()
+            && self.input.text.is_empty()
+            && let Some(run) = self.transcript.newest_running()
+        {
+            self.quit_armed = None;
+            return Action::Chats(crate::app::ChatAction::StopRun(run));
+        }
         if self
             .quit_armed
             .is_some_and(|armed| armed.elapsed() <= QUIT_WINDOW)
@@ -23,17 +31,20 @@ impl App {
         Action::None
     }
 
-    /// A first quit key asks for a second one; it says what quitting stops.
+    /// A first quit key asks for a second one; it says what quitting stops and what the
+    /// next start does: a turn found soon after goes on by itself, one found late, or cut
+    /// off in a command that must not run twice, is asked about.
     pub(super) fn arm_quit(&mut self, key: &str) {
         self.quit_armed = Some(Instant::now());
         self.flash = Some(match self.chats_working() {
             0 => format!("{key} again to quit"),
             1 => format!(
-                "A chat is working; {key} again quits and stops it. The next start offers to go on"
+                "A chat is working; {key} again quits. The next start goes on with it, or asks \
+                 if it comes late"
             ),
             working => format!(
-                "{working} chats are working; {key} again quits and stops them. The next start \
-                 offers to go on"
+                "{working} chats are working; {key} again quits. The next start goes on with \
+                 them, or asks if it comes late"
             ),
         });
     }
@@ -159,8 +170,14 @@ impl App {
                     self.focus = Focus::Browse(last);
                 }
             }
+            // A command the user runs stops before the agent: it is what they just started.
+            KeyCode::Esc if self.transcript.newest_running().is_some() => {
+                if let Some(run) = self.transcript.newest_running() {
+                    return Action::Chats(crate::app::ChatAction::StopRun(run));
+                }
+            }
             // Agents can work on after the turn that asked them; Esc stops them too.
-            KeyCode::Esc if self.is_busy() || self.agents_at_work() => {
+            KeyCode::Esc if self.is_busy() || self.agents_at_work() || self.team_at_work() => {
                 // Stopping the chat ends its running team too: asked first, as the
                 // Team window and the other clients ask.
                 if let Some(question) = self.team_stop_question() {

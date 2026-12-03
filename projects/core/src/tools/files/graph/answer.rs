@@ -1,10 +1,13 @@
 //! `about`, `find` and `impact`: answers from the stored graph, a row a line, each part
-//! capped and the whole under `text::MAX_BYTES`. Texts are agents' notes and are shown as
+//! capped and the whole under `text::MAX_BYTES`. A file is told as its nodes in two
+//! groups, `leaf` (call nothing outside themselves) and `calls out` with where each
+//! leads: the wording is stable, so a model learns it once. Texts are agents' notes and are shown as
 //! data: `(stale)` marks one written against an older version of its file.
 
 use std::fmt::Write;
 
 use anyhow::{Context, Result, ensure};
+use dusk_protocol::project::{GraphLink, GraphNode, Reach};
 
 use super::{
     Arguments, Graph,
@@ -55,21 +58,113 @@ async fn about_file(graph: &Graph<'_>, path: &str, out: &mut Lines) -> Result<()
         );
         return Ok(());
     };
-    out.push(0, &file_head(&file));
+    let mut head = file_head(&file);
+    if let Some(commit) = &file.commit {
+        let _ = write!(
+            head,
+            "; recorded at {}{}",
+            commit.sha.get(..8).unwrap_or(&commit.sha),
+            if commit.dirty { "+" } else { "" }
+        );
+    }
+    out.push(0, &head);
     out.push(1, &summary_line(&file));
-    let nodes = state
-        .graph_file_nodes(&graph.project, path, ROWS + 1)
-        .await?;
-    section(out, "nodes", &nodes, |node| node_line(node, false));
-    let edges = state
-        .graph_edges_from(&graph.project, path, None, ROWS + 1)
-        .await?;
-    section(out, "edges out", &edges, edge_out);
-    let into = state
-        .graph_edges_into_file(&graph.project, path, ROWS + 1)
-        .await?;
-    section(out, "used by", &into, edge_in);
+    let Some(focus) = state.graph_focus(&graph.project, path).await? else {
+        return Ok(());
+    };
+    let (leaves, callers): (Vec<&GraphNode>, Vec<&GraphNode>) = focus
+        .nodes
+        .iter()
+        .partition(|node| node.reach(path) == Reach::Leaf);
+    if !leaves.is_empty() {
+        out.push(1, &format!("leaf ({}):", leaves.len()));
+        for node in leaves {
+            out.push(2, &focus_line(node));
+        }
+    }
+    if !callers.is_empty() {
+        out.push(1, &format!("calls out ({}):", callers.len()));
+        for node in callers {
+            out.push(2, &focus_line(node));
+            for link in &node.out {
+                out.push(3, &link_out(link, path));
+            }
+        }
+    }
+    if !focus.out.is_empty() {
+        out.push(1, &format!("file edges ({}):", focus.out.len()));
+        for link in &focus.out {
+            out.push(2, &link_out(link, path));
+        }
+    }
+    let mut used: Vec<String> = Vec::new();
+    for link in &focus.used_by {
+        used.push(link_in(link, None));
+    }
+    for node in &focus.nodes {
+        for link in &node.used_by {
+            // Inside the file the lines above say it already.
+            if link.path.as_deref() != Some(path) {
+                used.push(link_in(link, Some(&node.name)));
+            }
+        }
+    }
+    if !used.is_empty() {
+        out.push(1, &format!("used by ({}):", used.len()));
+        for line in used {
+            out.push(2, &line);
+        }
+    }
     Ok(())
+}
+
+/// A node of the focused file: kind, name, lines, tags, what it does.
+fn focus_line(node: &GraphNode) -> String {
+    let mut line = format!("{} {}", node.kind, node.name);
+    match (node.line, node.end_line) {
+        (Some(start), Some(end)) => {
+            let _ = write!(line, " {start}-{end}");
+        }
+        (Some(start), None) => {
+            let _ = write!(line, " {start}");
+        }
+        _ => {}
+    }
+    if !node.tags.is_empty() {
+        let _ = write!(line, " [{}]", node.tags.join(", "));
+    }
+    if !node.summary.is_empty() {
+        let _ = write!(line, ": {}", node.summary);
+    }
+    if node.by_user {
+        line.push_str(" (by the user)");
+    }
+    line.push_str(stale(node.stale));
+    line
+}
+
+/// Where an edge leads: a node of the same file by name, another file's as
+/// `path#name`, a name the graph does not hold as it was written.
+pub(super) fn link_out(link: &GraphLink, own: &str) -> String {
+    let target = match (&link.path, &link.node) {
+        (Some(path), Some(node)) if path == own => node.clone(),
+        (Some(path), Some(node)) => format!("{path}#{node}"),
+        (Some(path), None) => path.clone(),
+        (None, _) => format!("{} (not in the graph)", link.to),
+    };
+    format!("{} {target}{}", link.kind, stale(link.stale))
+}
+
+fn link_in(link: &GraphLink, node: Option<&str>) -> String {
+    let from = match (&link.path, &link.node) {
+        (Some(path), Some(from)) => format!("{path}#{from}"),
+        (Some(path), None) => path.clone(),
+        (None, _) => link.to.clone(),
+    };
+    match node {
+        Some(node) => format!("{from} {} {node}{}", link.kind, stale(link.stale)),
+        None => format!("{from} {}{}", link.kind, stale(link.stale)),
+    }
 }
 
 async fn about_node(
@@ -235,6 +330,9 @@ fn node_line(node: &NodeView, with_path: bool) -> String {
             let _ = write!(line, " {start}");
         }
         (false, None, _) => {}
+    }
+    if !node.tags.is_empty() {
+        let _ = write!(line, " [{}]", node.tags.join(", "));
     }
     if !node.summary.is_empty() {
         let _ = write!(line, ": {}", node.summary);

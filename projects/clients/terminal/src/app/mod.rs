@@ -18,7 +18,7 @@ mod thread;
 
 pub use action::{Action, PinAsk, commands};
 pub use composer::PathPopup;
-pub use composer::{EditorButton, EditorHit, EditorTarget, Input, PasteEditor, paste};
+pub use composer::{EditorButton, EditorHit, EditorTarget, Input, PasteEditor, paste, shell};
 pub use hits::{
     Activity, Button, ButtonHit, ChipHit, Focus, InputRow, PRESS, Pressed, Selection, TEXT_COLUMN,
     TranscriptHit,
@@ -41,6 +41,9 @@ pub use panels::{
     Choice, Confirm, PackPage, Reviewed, Row, Step, Workshop, choices, order_word, reviewed_first,
 };
 pub use panels::{EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel, work};
+pub use panels::{
+    FileFocus, FileRow, GraphAction, GraphLevel, GraphRow, GraphView, UsersFocus, graph,
+};
 pub use panels::{ViewHit, ViewTarget};
 pub use panels::{archive, sheet, threads as thread_list, threads::ListRow};
 pub use state::{App, OwnModel, compact_number};

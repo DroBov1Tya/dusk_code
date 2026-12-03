@@ -87,15 +87,18 @@ impl State {
         let setup = SetupLock::take(path).await?;
         check(&pool, path).await?;
         write_ahead(&pool).await?;
-        legacy::convert(&pool, &MIGRATOR).await?;
-        legacy::convert_tasks(&pool, &MIGRATOR).await?;
-        legacy::convert_messages(&pool, &MIGRATOR).await?;
-        legacy::convert_jobs(&pool, &MIGRATOR).await?;
-        legacy::convert_unreleased(&pool).await?;
-        MIGRATOR
-            .run(&pool)
-            .await
-            .context("migrate state database")?;
+        if let Err(error) = migrate(&pool).await {
+            // A newer build may have changed what this one cannot follow: say so.
+            let newest_known = MIGRATOR.iter().map(|m| m.version).max().unwrap_or(0);
+            let recorded = newest_recorded(&pool).await;
+            pool.close().await;
+            return Err(crate::release::mismatch::database(
+                path,
+                recorded,
+                newest_known,
+                error,
+            ));
+        }
         drop(setup);
         let state = Self {
             pool,
@@ -220,6 +223,26 @@ impl SetupLock {
     }
 }
 
+/// Brings a database made by an older build up to this one's migrations.
+async fn migrate(pool: &SqlitePool) -> Result<()> {
+    legacy::convert(pool, &MIGRATOR).await?;
+    legacy::convert_tasks(pool, &MIGRATOR).await?;
+    legacy::convert_messages(pool, &MIGRATOR).await?;
+    legacy::convert_jobs(pool, &MIGRATOR).await?;
+    legacy::convert_unreleased(pool).await?;
+    MIGRATOR.run(pool).await.context("migrate state database")?;
+    Ok(())
+}
+
+/// The newest migration the database records, whichever build ran it.
+async fn newest_recorded(pool: &SqlitePool) -> Option<i64> {
+    sqlx::query_scalar::<_, Option<i64>>("SELECT MAX(version) FROM _sqlx_migrations")
+        .fetch_one(pool)
+        .await
+        .ok()
+        .flatten()
+}
+
 /// Says plainly what is wrong with a file that cannot serve as the database, before any
 /// step deeper down fails on it with a less helpful message.
 async fn check(pool: &SqlitePool, path: &Path) -> Result<()> {
@@ -257,5 +280,60 @@ async fn create_parent_dir(path: &Path) -> Result<()> {
             .await
             .context("create state database directory"),
         None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn record(path: &Path, sql: String) {
+        let state = State::open(path).await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&state.pool)
+            .await
+            .unwrap();
+        state.close().await;
+    }
+
+    /// Migrations a newer build added only add, so this one still opens the database;
+    /// one this build has that a newer build changed is told as a newer version's doing.
+    #[tokio::test]
+    async fn a_database_a_newer_build_changed_is_told_as_such() {
+        let directory = crate::testing::temp_dir("state_newer");
+        let path = directory.join("state.db");
+        record(
+            &path,
+            "INSERT INTO _sqlx_migrations \
+             (version, description, installed_on, success, checksum, execution_time) \
+             VALUES (99999, 'later', CURRENT_TIMESTAMP, 1, X'00', 0)"
+                .to_owned(),
+        )
+        .await;
+        State::open(&path).await.unwrap().close().await;
+        let newest = MIGRATOR.iter().map(|m| m.version).max().unwrap();
+        record(
+            &path,
+            format!("UPDATE _sqlx_migrations SET checksum = X'00' WHERE version = {newest}"),
+        )
+        .await;
+        let error = State::open(&path).await.err().unwrap();
+        let mismatch = crate::release::mismatch::find(&error).unwrap();
+        assert_eq!(mismatch.part, crate::release::mismatch::Part::Database);
+        assert_eq!(
+            mismatch.detail,
+            format!(
+                "migrate state database: migration {newest} was previously applied but has been \
+                 modified"
+            )
+        );
+        assert_eq!(
+            mismatch.to_string(),
+            format!(
+                "Dusk Code {} cannot open its database {}: a newer version has changed it.",
+                crate::release::update::VERSION,
+                path.display()
+            )
+        );
     }
 }

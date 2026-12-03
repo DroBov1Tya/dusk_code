@@ -8,15 +8,13 @@
 use std::{path::Path, time::Duration};
 
 use anyhow::{Context, Result, bail, ensure};
+use dusk_protocol::project::graph::TAGS;
 
-use super::{
-    Arguments, EdgeArgument, EdgeKindArgument, Graph, NodeKindArgument, READ_BUDGET,
-    map::inside_worktree,
-};
+use super::{Arguments, EdgeArgument, Graph, READ_BUDGET, map::inside_worktree};
 use crate::{
     project::{
         episodes::forwarded,
-        graph::{MAX_READ_BYTES, measure, refresh_within},
+        graph::{MAX_READ_BYTES, measure, refresh_within, stamp},
         ledger::may_keep_text,
     },
     runtime::team::is_member,
@@ -32,11 +30,47 @@ const MAX_NODES: usize = 64;
 const MAX_EDGES: usize = 128;
 /// Longest summary taken: a file's; the store checks a node's own cap.
 const MAX_SUMMARY: usize = 400;
+/// A node's line is cut to this, as the store takes no more.
+const MAX_NODE_SUMMARY: usize = 200;
+
+/// Edge targets that lead nowhere, named in a record's answer.
+const LOOSE_ENDS: usize = 6;
+
+/// Saves the thread's folder as a project, so its graph has a place: what the first
+/// `record` does in a folder that is none. Says the project's name. A scratch folder
+/// (the thread's workspace, the home folder, a root) is refused: it is no project.
+pub(super) async fn save_folder(context: &ToolContext) -> Result<String> {
+    let state = context
+        .state
+        .as_deref()
+        .context("no store runs the tools, so nothing can be recorded")?;
+    let dir = context.scope.cwd();
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    ensure!(
+        dir.parent().is_some()
+            && home.as_deref() != Some(dir)
+            && !dir.starts_with(context.scope.workspace())
+            && context.scope.project_dir() == dir,
+        "this folder is not a saved project and is not one to save (a scratch or home \
+         folder); open the project's folder as a project first"
+    );
+    let name = dir
+        .file_name()
+        .and_then(|name| name.to_str())
+        .context("the folder has no name to save it under")?;
+    let name: String = name
+        .chars()
+        .take(dusk_protocol::project::MAX_NAME_CHARS)
+        .collect();
+    let project = crate::project::save(state, None, &name, "", dir).await?;
+    Ok(project.name)
+}
 
 pub(super) async fn record(
     context: &ToolContext,
     graph: &Graph<'_>,
     arguments: Arguments,
+    saved: Option<String>,
 ) -> Result<String> {
     let path = file_of(context, arguments.path.as_deref()).await?;
     may_write(context, graph, &path).await?;
@@ -57,20 +91,48 @@ pub(super) async fn record(
         },
         ..Record::default()
     };
+    // What was taken with a change, said once so the model can do better next time.
+    let mut notes: Vec<String> = Vec::new();
     for node in nodes {
+        let mut tags = Vec::new();
+        for tag in node.tags.unwrap_or_default() {
+            match known_tag(&tag) {
+                Some(tag) => tags.push(tag.to_owned()),
+                None => note(&mut notes, format!("no tag `{}`, left out", plain(&tag))),
+            }
+        }
         record.nodes.push(NewNode {
             name: node.name.trim().to_owned(),
-            kind: node_kind(node.kind),
-            line: node.line,
-            end_line: node.end_line,
+            kind: node_kind(node.kind.as_deref(), &mut notes),
+            tags,
+            // A line that cannot be is left out, not a reason to lose the node.
+            line: node.line.filter(|line| *line > 0),
+            end_line: match (node.line, node.end_line) {
+                (Some(line), Some(end)) if line > 0 && end >= line => Some(end),
+                _ => None,
+            },
             summary: match node.summary.as_deref() {
-                Some(summary) => cleaned(graph, dir, summary).await?,
+                Some(summary) => cleaned(graph, dir, &clipped(summary, MAX_NODE_SUMMARY))
+                    .await?
+                    .chars()
+                    .take(MAX_NODE_SUMMARY)
+                    .collect(),
                 None => String::new(),
             },
         });
     }
-    record.edges = edges.into_iter().map(new_edge).collect();
+    record.edges = edges
+        .into_iter()
+        .map(|edge| new_edge(edge, &mut notes))
+        .collect();
     let hash = measured(context, graph, &path).await?;
+    for edge in &mut record.edges {
+        edge.to = graph
+            .state
+            .graph_stored_target(&graph.project, &edge.to)
+            .await?;
+    }
+    record.commit = stamp(context.scope.cwd(), &path).await;
     let done = graph
         .state
         .graph_record(
@@ -92,7 +154,15 @@ pub(super) async fn record(
     if done.edges > 0 {
         parts.push(format!("{} edges", done.edges));
     }
-    let mut answer = format!("recorded `{path}`: {}", parts.join(", "));
+    let at = match &record.commit {
+        Some(commit) => format!(
+            " at {}{}",
+            commit.sha.get(..8).unwrap_or(&commit.sha),
+            if commit.dirty { "+" } else { "" }
+        ),
+        None => String::new(),
+    };
+    let mut answer = format!("recorded `{path}`{at}: {}", parts.join(", "));
     if done.replaced > 0 {
         answer.push_str(&format!("; replaced {} stale", done.replaced));
     }
@@ -100,6 +170,38 @@ pub(super) async fn record(
         answer.push_str(&format!(
             "; kept {} the user corrected (use `fix` if the user asks)",
             done.kept
+        ));
+    }
+    if !record.edges.is_empty() {
+        let loose = graph
+            .state
+            .graph_loose_ends(&graph.project, &path, LOOSE_ENDS + 1)
+            .await?;
+        if !loose.is_empty() {
+            let more = if loose.len() > LOOSE_ENDS {
+                ", ..."
+            } else {
+                ""
+            };
+            let names: Vec<String> = loose
+                .iter()
+                .take(LOOSE_ENDS)
+                .map(|name| format!("`{name}`"))
+                .collect();
+            answer.push_str(&format!(
+                "; edges to names not in the graph yet: {}{more} (they join once their \
+                 file is recorded; name another file's node `path#name`)",
+                names.join(", ")
+            ));
+        }
+    }
+    for note in notes {
+        answer.push_str("; ");
+        answer.push_str(&note);
+    }
+    if let Some(name) = saved {
+        answer.push_str(&format!(
+            "; this folder was not a saved project, so it was saved as project `{name}`"
         ));
     }
     Ok(answer)
@@ -117,10 +219,10 @@ pub(super) async fn fix(
         (Some(_), Some(_)) => bail!("give `node` or `edge`, not both"),
         (Some(name), None) => FixTarget::Node {
             name: name.trim().to_owned(),
-            kind: arguments.kind.map(node_kind),
+            kind: arguments.kind.as_deref().and_then(NodeKind::parse),
         },
         (None, Some(edge)) => {
-            let edge = new_edge(edge);
+            let edge = new_edge(edge, &mut Vec::new());
             FixTarget::Edge {
                 from: edge.from,
                 to: edge.to,
@@ -270,33 +372,74 @@ fn author(context: &ToolContext, by_user: bool) -> Author<'_> {
     }
 }
 
-fn new_edge(edge: EdgeArgument) -> NewEdge {
+fn new_edge(edge: EdgeArgument, notes: &mut Vec<String>) -> NewEdge {
+    let kind = match edge.kind.as_deref() {
+        None => EdgeKind::Calls,
+        Some(text) => EdgeKind::parse(text).unwrap_or_else(|| {
+            note(
+                notes,
+                format!("no edge kind `{}`, kept as uses", plain(text)),
+            );
+            EdgeKind::Uses
+        }),
+    };
     NewEdge {
         from: edge
             .from
             .map(|from| from.trim().to_owned())
             .filter(|from| !from.is_empty()),
         to: edge.to.trim().to_owned(),
-        kind: match edge.kind {
-            EdgeKindArgument::Uses => EdgeKind::Uses,
-            EdgeKindArgument::Imports => EdgeKind::Imports,
-            EdgeKindArgument::Calls => EdgeKind::Calls,
-            EdgeKindArgument::Covers => EdgeKind::Covers,
-            EdgeKindArgument::Configures => EdgeKind::Configures,
-            EdgeKindArgument::Implements => EdgeKind::Implements,
-        },
+        kind,
     }
 }
 
-fn node_kind(kind: NodeKindArgument) -> NodeKind {
+fn node_kind(kind: Option<&str>, notes: &mut Vec<String>) -> NodeKind {
     match kind {
-        NodeKindArgument::Module => NodeKind::Module,
-        NodeKindArgument::Type => NodeKind::Type,
-        NodeKindArgument::Function => NodeKind::Function,
-        NodeKindArgument::Service => NodeKind::Service,
-        NodeKindArgument::Test => NodeKind::Test,
-        NodeKindArgument::Config => NodeKind::Config,
-        NodeKindArgument::Doc => NodeKind::Doc,
-        NodeKindArgument::Other => NodeKind::Other,
+        None => NodeKind::Function,
+        Some(text) => NodeKind::parse(text).unwrap_or_else(|| {
+            note(
+                notes,
+                format!("no node kind `{}`, kept as other", plain(text)),
+            );
+            NodeKind::Other
+        }),
     }
+}
+
+/// The tag of the closed set `text` means.
+fn known_tag(text: &str) -> Option<&'static str> {
+    let text = text.trim().to_lowercase();
+    let text = match text.as_str() {
+        "entrypoint" | "entry point" | "entry_point" | "main" => "entry",
+        "serialization" | "serialise" | "serialisation" | "encode" => "serialize",
+        "deserialization" | "deserialise" | "deserialisation" | "decode" | "parse" => "deserialize",
+        "i/o" | "file" | "files" | "fs" => "io",
+        "net" | "http" => "network",
+        "db" | "database" | "persistence" => "storage",
+        "gui" | "view" => "ui",
+        "tests" => "test",
+        "configuration" | "settings" => "config",
+        other => other,
+    };
+    TAGS.into_iter().find(|tag| *tag == text)
+}
+
+/// At most `cap` characters of `text`.
+fn clipped(text: &str, cap: usize) -> String {
+    text.trim().chars().take(cap).collect()
+}
+
+/// A few notes at most, each once.
+fn note(notes: &mut Vec<String>, text: String) {
+    if notes.len() < 4 && !notes.contains(&text) {
+        notes.push(text);
+    }
+}
+
+/// A word of the model's quoted back: short, one line.
+fn plain(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control() && *c != '`')
+        .take(24)
+        .collect()
 }

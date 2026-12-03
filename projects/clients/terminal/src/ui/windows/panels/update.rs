@@ -64,6 +64,11 @@ pub fn draw_update(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App)
             Span::raw(" "),
             channel("dev"),
         ]));
+        // Both apps share the config and the database: an update brings both along.
+        for (index, line) in info.app_lines().into_iter().enumerate() {
+            let label = if index == 0 { "apps" } else { "" };
+            lines.push(row(label, Span::raw(line)));
+        }
         lines.push(Line::default());
         if info.newer && !info.ready {
             let waiting = format!(
@@ -76,14 +81,14 @@ pub fn draw_update(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App)
                     .into_iter()
                     .map(|spans| Line::from([vec![Span::raw(" ")], spans].concat())),
             );
-        } else if info.newer && progress.is_none() {
+        } else if info.to_install() && progress.is_none() {
             button_line = Some(lines.len());
             lines.push(Line::from(vec![
                 Span::raw(" "),
                 Span::styled(UPDATE_BUTTON, bold(HAIRLINE).bg(ACCENT)),
                 Span::styled(format!("  to {}", info.latest), dim()),
             ]));
-        } else if !info.newer {
+        } else if !info.to_install() {
             lines.push(Line::from(Span::styled(
                 " up to date on this channel",
                 dim(),

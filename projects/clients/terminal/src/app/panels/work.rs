@@ -49,6 +49,13 @@ pub enum TaskAsk {
     Retry(String),
     /// Merge the team branch into the user's branch: `y` merges, `n` keeps it.
     Deliver,
+    /// Stop the chat's running team.
+    StopTeam,
+}
+
+/// Whether the chat's team runs, so it can be stopped.
+pub fn team_runs(team: Option<&dusk_protocol::thread::Team>) -> bool {
+    team.is_some_and(|team| team.status == dusk_protocol::thread::TeamStatus::Running)
 }
 
 /// The ended team's question about its branch, while it is asked.

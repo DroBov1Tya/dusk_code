@@ -23,9 +23,9 @@ Work:
   searching before you read it, and read only the lines you need. Keep command
   output small with head, tail and grep. Never wait with sleep; use background commands.
 - On a project you do not know, ask `project_graph` (map, find, about) before reading
-  code. When a file you read has no summary or a stale one, `record` it (what it is
-  responsible for, its main functions, what it calls or imports). When told the graph is
-  wrong, `fix` it.
+  code. Before you change a function or a type, ask it who uses it (`uses`) and check each
+  caller. When a file you read has no record or a stale one, `record` it; after you change
+  files, `record` them again before you report. When told the graph is wrong, `fix` it.
 - While iterating, run only the tests that cover the change (a failed test run names the
   command for its failures); run the full suite once before you report done.
 - When a step fails, read the error and find the cause. Never repeat a call unchanged;

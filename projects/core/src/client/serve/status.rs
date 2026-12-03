@@ -29,6 +29,7 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         theme: dusk_protocol::theme::find(&config.appearance().theme)
             .id
             .to_owned(),
+        edit_diffs: config.appearance().edit_diffs,
         auto_compact_at: config
             .limits()
             .auto_compact
@@ -41,6 +42,7 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         mcp: runtime.mcp_statuses(),
         plugins: runtime.plugins(),
         available_update: runtime.available_update(),
+        installed_update: runtime.installed_update(),
         install,
         updated_builtin: runtime.updated_builtin().to_vec(),
         chatgpt: runtime.chatgpt(),
@@ -68,6 +70,7 @@ pub fn blank_status() -> Status {
         approvals: dusk_protocol::config::ApprovalPolicy::Ask,
         idle_screen_minutes: 0,
         theme: String::new(),
+        edit_diffs: false,
         auto_compact_at: None,
         notifications: false,
         sound_notifications: false,
@@ -76,6 +79,7 @@ pub fn blank_status() -> Status {
         mcp_starting: false,
         plugins: Vec::new(),
         available_update: None,
+        installed_update: None,
         install: None,
         updated_builtin: Vec::new(),
         chatgpt: dusk_protocol::client::ChatGpt::SignedOut,
@@ -104,7 +108,7 @@ impl Server {
             let (sender, mut progress) = watch::channel(InstallProgress::default());
             let install = runtime.install_update_with_progress(&tag, sender);
             tokio::pin!(install);
-            let result: Result<PathBuf> = loop {
+            let result: Result<dusk_protocol::release::Installed> = loop {
                 tokio::select! {
                     result = &mut install => break result,
                     changed = progress.changed() => {
@@ -118,7 +122,7 @@ impl Server {
             let now = *progress.borrow();
             status.send_modify(|status| status.install = result.is_ok().then_some(now));
             let response = match result {
-                Ok(path) => Response::Path(path),
+                Ok(installed) => Response::Installed(installed),
                 Err(error) => Response::Error(view.text(&error)),
             };
             let _ = reply.send(response);

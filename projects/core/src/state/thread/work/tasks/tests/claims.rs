@@ -434,3 +434,49 @@ async fn a_returned_task_does_not_count_the_attempt_and_only_its_owner_returns_i
         (PlanStatus::Claimed, 1, Some("m1"))
     );
 }
+
+/// A task out of the merge queue for good, skipped after its member reported it blocked
+/// while it resolved what the queue sent back, or failed, no longer shows as waiting in
+/// the queue.
+#[tokio::test]
+async fn a_task_that_leaves_the_queue_leaves_its_queue_state() {
+    use crate::state::{BlockedOn, SentBack};
+    use dusk_protocol::thread::TaskMerge;
+    let state = team().await;
+    let ids = add(&state, &[task("skipped"), task("failed")]).await;
+    for (id, member) in ids.iter().zip(["m0", "m1"]) {
+        let isolated = crate::state::Claim {
+            isolated: true,
+            ..claim(member)
+        };
+        state.claim_task(LEAD, id, isolated).await.unwrap();
+        let turn_id = turn(&state, member).await;
+        state.start_task(member, id, &turn_id).await.unwrap();
+        state
+            .set_task_branch(LEAD, id, &format!("agent/{member}"), None)
+            .await
+            .unwrap();
+        state.hand_in(member, id).await.unwrap();
+        let queued = state.pass_task(LEAD, id, PassedBy::Lead).await.unwrap();
+        assert_eq!(queued.merge, Some(TaskMerge::Waiting), "in the queue");
+        state
+            .queue_back(LEAD, id, SentBack::Gate, "gate failed", NOW)
+            .await
+            .unwrap();
+        assert_eq!(get(&state, id).await.merge, Some(TaskMerge::Waiting));
+    }
+    let blocked = BlockedOn::Message(7);
+    state
+        .block_task("m0", &ids[0], Some(&blocked), "no change needed")
+        .await
+        .unwrap();
+    state
+        .skip_task(LEAD, &ids[0], "nothing to do")
+        .await
+        .unwrap();
+    state.fail_task(LEAD, &ids[1], "gave up").await.unwrap();
+    for id in &ids {
+        let task = get(&state, id).await;
+        assert_eq!(task.merge, None, "{}", task.description);
+    }
+}

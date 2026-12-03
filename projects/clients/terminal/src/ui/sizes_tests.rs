@@ -405,6 +405,14 @@ fn screens() -> Vec<(&'static str, Make)> {
     vec![
         ("new thread", Box::new(test_app)),
         ("chat", Box::new(chat)),
+        (
+            "shell line",
+            Box::new(|| {
+                let mut app = chat();
+                app.input.set("!cargo test --workspace".into());
+                app
+            }),
+        ),
         ("five tabs", Box::new(tabbed)),
         ("approval", Box::new(asked)),
         ("question", Box::new(questioned)),
@@ -564,6 +572,34 @@ fn screens() -> Vec<(&'static str, Make)> {
                     scroll: 0,
                     git: GitBar::default(),
                 })
+            }),
+        ),
+        (
+            "project graph",
+            panel(|| {
+                use dusk_protocol::project::{GraphEntry, GraphMark, GraphOverview};
+                let entry = |path: &str, mark| GraphEntry {
+                    path: path.into(),
+                    lines: 100,
+                    mark,
+                    nodes: 2,
+                };
+                Panel::Graph(Box::new(crate::app::GraphView {
+                    project: Some(("a".into(), "a project with a long name".into())),
+                    overview: Some(GraphOverview {
+                        commit: None,
+                        files: vec![
+                            entry(
+                                "src/a/rather/deep/folder/of/the/project/main.rs",
+                                GraphMark::Described,
+                            ),
+                            entry("README.md", GraphMark::Missing),
+                        ],
+                        described: 1,
+                        stale: 0,
+                    }),
+                    ..Default::default()
+                }))
             }),
         ),
         (
@@ -1021,6 +1057,31 @@ fn a_question_is_read_and_answered_in_the_smallest_split() {
         let hits = app.poll.as_ref().map_or(0, |poll| poll.hits.len());
         assert!(hits > 0, "{width}x{height}: nothing to click");
     }
+}
+
+/// A `!` line shows it runs in the shell from its first character: the `$` prompt and
+/// where it runs, on the card's edge at a full window and on the rule in a small split.
+#[test]
+fn a_shell_line_shows_its_prompt_and_folder() {
+    for (width, height) in [(80, 24), (30, 10)] {
+        let mut app = chat();
+        app.input.set("!ls".into());
+        let screen = text(&mut app, width, height);
+        assert!(screen.contains(" $ !ls"), "{width}x{height}:\n{screen}");
+        assert!(
+            screen.contains("shell \u{2014} runs in"),
+            "{width}x{height}:\n{screen}"
+        );
+        app.input.set("ls".into());
+        let screen = text(&mut app, width, height);
+        assert!(
+            !screen.contains("shell \u{2014}"),
+            "{width}x{height}:\n{screen}"
+        );
+    }
+    let mut app = chat();
+    app.input.set("!ls".into());
+    assert!(text(&mut app, 80, 24).contains("runs in shop; the agent does not see it"));
 }
 
 /// Under the floor one line says how the chat stands, and nothing answers the mouse.

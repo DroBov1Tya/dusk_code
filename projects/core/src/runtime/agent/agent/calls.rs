@@ -182,6 +182,9 @@ impl Agent {
         let started = tokio::time::Instant::now();
         let mut attempt = 1;
         let mut rethought = false;
+        // What attempts that ended without the provider's count streamed, as estimated
+        // reasoning and written tokens: a call cut while it thought still thought.
+        let mut unreported = (0u64, 0u64);
         loop {
             let mut output = ModelOutput::default();
             let events = self.events.clone();
@@ -236,6 +239,15 @@ impl Agent {
                 self.report_streamed(0, 0);
             }
             self.note_health(&choice.provider_name, &output, &generated);
+            if output.usage.is_none() {
+                let tokens = |bytes: usize| bytes.div_ceil(4) as u64;
+                let reasoning = tokens(output.reasoning.len());
+                unreported.0 = unreported.0.saturating_add(reasoning);
+                unreported.1 = unreported
+                    .1
+                    .saturating_add(reasoning)
+                    .saturating_add(tokens(output.text.len()));
+            }
             let cut = match &generated {
                 Ok(Err(error)) if !output.answered() => thinking::overthought(error).copied(),
                 _ => None,
@@ -328,6 +340,11 @@ impl Agent {
                 _ => None,
             };
             let Some((error, failure, pause, bound)) = retry else {
+                // Recorded with the call that has a count; one with none records nothing.
+                if let Some(usage) = output.usage.as_mut() {
+                    usage.reasoning_tokens = usage.reasoning_tokens.saturating_add(unreported.0);
+                    usage.completion_tokens = usage.completion_tokens.saturating_add(unreported.1);
+                }
                 return Ok(Called {
                     output,
                     generated,

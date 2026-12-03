@@ -6,6 +6,8 @@
 use anyhow::{Context, Result, bail, ensure};
 use sqlx::{Row, SqliteConnection};
 
+use dusk_protocol::project::graph::TAGS;
+
 use crate::state::{State, timestamp_ms};
 
 /// Longest file summary, in characters.
@@ -25,23 +27,36 @@ pub const MAX_PROJECT_NODES: i64 = 200_000;
 /// What a node is. A closed set, so a kind is never free text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeKind {
-    Module,
-    Type,
     Function,
-    Service,
+    Method,
+    /// A class or a struct.
+    Type,
+    /// A trait or an interface.
+    Trait,
+    Impl,
+    Enum,
+    Constant,
+    Module,
     Test,
+    Service,
     Config,
     Doc,
     Other,
 }
 
 impl NodeKind {
-    pub const ALL: [Self; 8] = [
-        Self::Module,
-        Self::Type,
+    /// In the order of the protocol's `NODE_KINDS`.
+    pub const ALL: [Self; 13] = [
         Self::Function,
-        Self::Service,
+        Self::Method,
+        Self::Type,
+        Self::Trait,
+        Self::Impl,
+        Self::Enum,
+        Self::Constant,
+        Self::Module,
         Self::Test,
+        Self::Service,
         Self::Config,
         Self::Doc,
         Self::Other,
@@ -49,58 +64,118 @@ impl NodeKind {
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Module => "module",
-            Self::Type => "type",
             Self::Function => "function",
-            Self::Service => "service",
+            Self::Method => "method",
+            Self::Type => "type",
+            Self::Trait => "trait",
+            Self::Impl => "impl",
+            Self::Enum => "enum",
+            Self::Constant => "constant",
+            Self::Module => "module",
             Self::Test => "test",
+            Self::Service => "service",
             Self::Config => "config",
             Self::Doc => "doc",
             Self::Other => "other",
         }
     }
 
+    /// A kind by its name or a word models write for it; none for anything else.
     pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.as_str() == text)
+        let text = text.trim().to_lowercase();
+        Some(match text.as_str() {
+            "fn" | "func" | "procedure" => Self::Function,
+            "class" | "struct" | "record" | "union" | "typedef" => Self::Type,
+            "interface" | "protocol" => Self::Trait,
+            "implementation" => Self::Impl,
+            "const" | "static" | "variable" | "var" => Self::Constant,
+            "mod" | "namespace" | "package" => Self::Module,
+            _ => return Self::ALL.into_iter().find(|kind| kind.as_str() == text),
+        })
     }
 }
 
 /// How the source of an edge relates to its target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EdgeKind {
-    Uses,
-    Imports,
     Calls,
+    Implements,
+    Extends,
+    /// Uses a type or a value.
+    Uses,
+    /// Reads data: a file, a table, a setting.
+    Reads,
+    Writes,
+    Imports,
     /// A test covers its target.
     Covers,
     Configures,
-    Implements,
 }
 
 impl EdgeKind {
-    pub const ALL: [Self; 6] = [
-        Self::Uses,
-        Self::Imports,
+    /// In the order of the protocol's `EDGE_KINDS`.
+    pub const ALL: [Self; 9] = [
         Self::Calls,
+        Self::Implements,
+        Self::Extends,
+        Self::Uses,
+        Self::Reads,
+        Self::Writes,
+        Self::Imports,
         Self::Covers,
         Self::Configures,
-        Self::Implements,
     ];
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Uses => "uses",
-            Self::Imports => "imports",
             Self::Calls => "calls",
+            Self::Implements => "implements",
+            Self::Extends => "extends",
+            Self::Uses => "uses",
+            Self::Reads => "reads",
+            Self::Writes => "writes",
+            Self::Imports => "imports",
             Self::Covers => "covers",
             Self::Configures => "configures",
-            Self::Implements => "implements",
         }
     }
 
+    /// A kind by its name or a word models write for it; none for anything else.
     pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.as_str() == text)
+        let text = text.trim().to_lowercase();
+        Some(match text.as_str() {
+            "call" | "invokes" => Self::Calls,
+            "implement" | "impl" => Self::Implements,
+            "extend" | "inherits" => Self::Extends,
+            "use" | "uses_type" | "uses type" | "references" => Self::Uses,
+            "read" => Self::Reads,
+            "write" => Self::Writes,
+            "import" | "includes" | "requires" => Self::Imports,
+            "tests" | "cover" => Self::Covers,
+            "configure" => Self::Configures,
+            _ => return Self::ALL.into_iter().find(|kind| kind.as_str() == text),
+        })
     }
+}
+
+/// The commit a record is written against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stamp {
+    pub sha: String,
+    /// When the commit was made, Unix milliseconds.
+    pub time_ms: i64,
+    /// The file had uncommitted changes.
+    pub dirty: bool,
+}
+
+/// `tags` as stored: those of the closed set, sorted, once each, `,` between them.
+pub fn stored_tags(tags: &[String]) -> String {
+    let mut known: Vec<&str> = TAGS
+        .into_iter()
+        .filter(|tag| tags.iter().any(|given| given == tag))
+        .collect();
+    known.sort_unstable();
+    known.join(",")
 }
 
 /// Who wrote a fact: the thread, and whether the user said it.
@@ -119,6 +194,8 @@ pub struct NewNode {
     pub line: Option<u32>,
     pub end_line: Option<u32>,
     pub summary: String,
+    /// Of the protocol's `TAGS`; anything else is refused.
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,6 +212,8 @@ pub struct Record {
     pub summary: Option<String>,
     pub nodes: Vec<NewNode>,
     pub edges: Vec<NewEdge>,
+    /// The commit of the work tree the file was read in; none outside a repository.
+    pub commit: Option<Stamp>,
 }
 
 /// What a `record` did.
@@ -184,6 +263,21 @@ impl State {
         let mut transaction = self.begin().await.context("begin the record")?;
         let file = file_id(&mut transaction, project, path, hash).await?;
         let mut done = Recorded::default();
+        if !author.by_user {
+            let commit = record.commit.as_ref();
+            sqlx::query(
+                "UPDATE graph_files SET commit_sha = ?, commit_ms = ?, commit_dirty = ?,
+                     recorded_at = ? WHERE id = ?",
+            )
+            .bind(commit.map(|commit| commit.sha.as_str()))
+            .bind(commit.map(|commit| commit.time_ms))
+            .bind(commit.is_some_and(|commit| commit.dirty))
+            .bind(now)
+            .bind(file)
+            .execute(&mut *transaction)
+            .await
+            .context("store the record's commit")?;
+        }
         if let Some(summary) = &record.summary {
             let user: Option<(bool, Option<String>)> =
                 sqlx::query_as("SELECT by_user, summary_hash FROM graph_files WHERE id = ?")
@@ -228,12 +322,12 @@ impl State {
                 continue;
             }
             sqlx::query(
-                "INSERT INTO graph_nodes (file_id, name, kind, line, end_line, summary,
+                "INSERT INTO graph_nodes (file_id, name, kind, line, end_line, summary, tags,
                      source_hash, written_by, by_user, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (file_id, name, kind) DO UPDATE SET line = excluded.line,
                      end_line = excluded.end_line, summary = excluded.summary,
-                     source_hash = excluded.source_hash, written_by = excluded.written_by,
+                     tags = excluded.tags, source_hash = excluded.source_hash, written_by = excluded.written_by,
                      by_user = excluded.by_user, updated_at = excluded.updated_at",
             )
             .bind(file)
@@ -242,6 +336,7 @@ impl State {
             .bind(node.line)
             .bind(node.end_line)
             .bind(&node.summary)
+            .bind(stored_tags(&node.tags))
             .bind(hash)
             .bind(author.thread)
             .bind(author.by_user)
@@ -284,7 +379,7 @@ impl State {
                 "INSERT INTO graph_edges (from_file, from_node, to_name, kind, source_hash,
                      written_by, by_user, updated_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                 ON CONFLICT (from_file, from_node, to_name, kind) DO UPDATE SET
+                 ON CONFLICT (from_file, from_node, to_name, kind) DO UPDATE SET removed = 0,
                      source_hash = excluded.source_hash, written_by = excluded.written_by,
                      by_user = excluded.by_user, updated_at = excluded.updated_at",
             )
@@ -303,7 +398,8 @@ impl State {
         }
         if !record.edges.is_empty() {
             done.replaced += sqlx::query(
-                "DELETE FROM graph_edges WHERE from_file = ? AND source_hash != ? AND by_user = 0",
+                "DELETE FROM graph_edges
+                 WHERE from_file = ? AND source_hash != ? AND (by_user = 0 OR removed = 1)",
             )
             .bind(file)
             .bind(hash)
@@ -319,7 +415,9 @@ impl State {
 
     /// Changes one fact of `path` to `text`, or deletes it for `None`; false when there
     /// is no such fact. A changed fact is written against the file's current `hash`: who
-    /// fixes it says it is right now. An edge has no text, so it can only be deleted.
+    /// fixes it says it is right now. An edge has no text, so it can only be removed:
+    /// it is kept as removed, written against `hash`, so a record does not bring it back
+    /// while the file is unchanged.
     pub async fn graph_fix(
         &self,
         project: &str,
@@ -414,17 +512,23 @@ impl State {
                     },
                     None => 0,
                 };
+                let stamp = stamp.context("the core does not keep facts about this file")?;
                 sqlx::query(
-                    "DELETE FROM graph_edges
-                     WHERE from_file = ? AND from_node = ? AND to_name = ? AND kind = ?",
+                    "UPDATE graph_edges SET removed = 1, by_user = 1, source_hash = ?,
+                         written_by = ?, updated_at = ?
+                     WHERE from_file = ? AND from_node = ? AND to_name = ? AND kind = ?
+                         AND removed = 0",
                 )
+                .bind(stamp)
+                .bind(author.thread)
+                .bind(now)
                 .bind(file)
                 .bind(from)
                 .bind(to)
                 .bind(kind.as_str())
                 .execute(&mut *transaction)
                 .await
-                .context("delete the edge")?
+                .context("remove the edge")?
                 .rows_affected()
             }
             (FixTarget::Edge { .. }, Some(_)) => {
@@ -494,7 +598,7 @@ pub(super) async fn check_counts(
 ) -> Result<()> {
     let (nodes, edges): (i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM graph_nodes WHERE file_id = ?1),
-                (SELECT COUNT(*) FROM graph_edges WHERE from_file = ?1)",
+                (SELECT COUNT(*) FROM graph_edges WHERE from_file = ?1 AND removed = 0)",
     )
     .bind(file)
     .fetch_one(&mut *connection)
@@ -531,12 +635,26 @@ fn check_record(record: &Record) -> Result<()> {
     for node in &record.nodes {
         check_name("a node name", &node.name, MAX_NAME)?;
         check_text("a node summary", &node.summary, MAX_NODE_SUMMARY)?;
+        for tag in &node.tags {
+            ensure!(
+                TAGS.contains(&tag.as_str()),
+                "`{tag}` is no tag; the tags are {}",
+                TAGS.join(", ")
+            );
+        }
         match (node.line, node.end_line) {
             (Some(0), _) | (_, Some(0)) => bail!("lines count from 1"),
             (None, Some(_)) => bail!("`end_line` needs `line`"),
             (Some(line), Some(end)) if end < line => bail!("`end_line` is before `line`"),
             _ => {}
         }
+    }
+    if let Some(commit) = &record.commit {
+        ensure!(
+            (7..=64).contains(&commit.sha.len())
+                && commit.sha.bytes().all(|b| b.is_ascii_hexdigit()),
+            "the commit is not a hash"
+        );
     }
     for edge in &record.edges {
         if let Some(from) = &edge.from {

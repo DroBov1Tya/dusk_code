@@ -60,11 +60,21 @@ fn main() -> Result<()> {
     let look_file = paths.config_root().join("gui.json");
     let home = paths.workspace_root().to_path_buf();
     let hello = Hello::new(THREAD_SOURCE);
-    let hub = runtime.block_on(app::start_hub(paths, None))?;
+    let runtime = Arc::new(runtime);
+    let hub = match runtime.block_on(app::start_hub(paths, None)) {
+        Ok(hub) => hub,
+        // Said in a window: an app started from the Dock has no terminal to print to.
+        Err(error) => {
+            pages::start_failed::show(error, runtime, look_file);
+            if let Some(telemetry) = telemetry {
+                telemetry.shutdown();
+            }
+            return Ok(());
+        }
+    };
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
     let (client, events, status) = core::split(client);
     let shutdown = Arc::clone(&client);
-    let runtime = Arc::new(runtime);
     let quit_runtime = Arc::clone(&runtime);
 
     // Pictures in answers load over HTTPS through this client; see chat::messages.

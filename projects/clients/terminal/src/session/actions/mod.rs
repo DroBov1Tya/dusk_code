@@ -11,7 +11,8 @@
 //! - `panels`: commands answered in a panel, and the update window;
 //! - `browser`: pages opened in the system's browser;
 //! - `projects`, `git`, `browse`, `contents`: projects, git on the diff, the files panel
-//!   and a store listing's files.
+//!   and a store listing's files;
+//! - `graph`: the project graph's panel.
 
 mod archive;
 mod browse;
@@ -20,6 +21,7 @@ mod chats;
 mod contents;
 mod files;
 mod git;
+mod graph;
 mod panels;
 mod projects;
 mod providers;
@@ -29,6 +31,7 @@ mod store;
 mod thread;
 mod work;
 
+pub use graph::open as open_graph;
 pub use panels::set_update_note;
 pub use projects::here;
 pub use settings_pages::load_wanted;
@@ -111,13 +114,14 @@ pub async fn apply(
         Action::OpenPlans => work::plans(client, app).await,
         Action::RemovePlan(id) => work::remove_plan(client, app, Some(id)).await,
         Action::RemoveOldPlans => work::remove_plan(client, app, None).await,
-        Action::StopTeam => work::stop_team(client, app).await,
+        Action::StopTeam { turn } => work::stop_team(client, app, open, turn).await,
         Action::RetryTasks(ids) => work::retry_tasks(client, app, ids).await,
         Action::SetTeamAtOnce(at_once) => work::set_team_at_once(client, app, at_once).await,
         Action::Overview => work::overview(client, app).await,
         Action::Project(action) => projects::apply(client, app, open, action).await,
         Action::Git(action) => git::apply(client, app, action).await,
         Action::Files(action) => browse::apply(client, app, action).await,
+        Action::Graph(action) => graph::apply(client, app, action).await,
         Action::Contents(path) => contents::apply(client, app, path).await,
         Action::SavePlan(text) => work::save_plan(client, app, text).await,
         Action::Access(name) => thread::access(client, app, name).await,

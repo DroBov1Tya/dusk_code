@@ -52,9 +52,11 @@ impl State {
         }
         sqlx::query(
             "INSERT INTO graph_files (project, path, lines, bytes, hash, modified_ms, summary,
-                 summary_hash, written_by, by_user, updated_at)
+                 summary_hash, written_by, by_user, updated_at, commit_sha, commit_ms,
+                 commit_dirty, recorded_at)
              SELECT ?1, path, lines, bytes, hash, modified_ms, summary, summary_hash,
-                 written_by, by_user, updated_at
+                 written_by, by_user, updated_at, commit_sha, commit_ms, commit_dirty,
+                 recorded_at
              FROM graph_files WHERE project = ?2",
         )
         .bind(&key)
@@ -63,9 +65,9 @@ impl State {
         .await
         .context("copy the graph's files")?;
         sqlx::query(
-            "INSERT INTO graph_nodes (file_id, name, kind, line, end_line, summary, source_hash,
-                 written_by, by_user, updated_at)
-             SELECT b.id, n.name, n.kind, n.line, n.end_line, n.summary, n.source_hash,
+            "INSERT INTO graph_nodes (file_id, name, kind, line, end_line, summary, tags,
+                 source_hash, written_by, by_user, updated_at)
+             SELECT b.id, n.name, n.kind, n.line, n.end_line, n.summary, n.tags, n.source_hash,
                  n.written_by, n.by_user, n.updated_at
              FROM graph_nodes n
              JOIN graph_files f ON f.id = n.file_id
@@ -78,7 +80,7 @@ impl State {
         .await
         .context("copy the graph's nodes")?;
         sqlx::query(
-            "INSERT INTO graph_edges (from_file, from_node, to_name, kind, source_hash,
+            "INSERT INTO graph_edges (from_file, from_node, to_name, kind, removed, source_hash,
                  written_by, by_user, updated_at)
              SELECT * FROM (
                  SELECT b.id AS from_file,
@@ -87,7 +89,8 @@ impl State {
                          JOIN graph_nodes bn ON bn.file_id = b.id AND bn.name = fn.name
                              AND bn.kind = fn.kind
                          WHERE fn.id = e.from_node) END AS from_node,
-                     e.to_name, e.kind, e.source_hash, e.written_by, e.by_user, e.updated_at
+                     e.to_name, e.kind, e.removed, e.source_hash, e.written_by, e.by_user,
+                     e.updated_at
                  FROM graph_edges e
                  JOIN graph_files f ON f.id = e.from_file
                  JOIN graph_files b ON b.project = ?1 AND b.path = f.path
@@ -161,13 +164,18 @@ impl State {
             .context("find the file to fold into")?;
             sqlx::query(
                 "UPDATE graph_files SET summary = ?, summary_hash = ?, written_by = ?,
-                     by_user = ?, updated_at = ? WHERE id = ?",
+                     by_user = ?, updated_at = ?, commit_sha = ?, commit_ms = ?,
+                     commit_dirty = ?, recorded_at = ? WHERE id = ?",
             )
             .bind(from.try_get::<String, _>("summary")?)
             .bind(from.try_get::<Option<String>, _>("summary_hash")?)
             .bind(from.try_get::<Option<String>, _>("written_by")?)
             .bind(from.try_get::<bool, _>("by_user")?)
             .bind(from.try_get::<i64, _>("updated_at")?)
+            .bind(from.try_get::<Option<String>, _>("commit_sha")?)
+            .bind(from.try_get::<Option<i64>, _>("commit_ms")?)
+            .bind(from.try_get::<bool, _>("commit_dirty")?)
+            .bind(from.try_get::<Option<i64>, _>("recorded_at")?)
             .bind(target)
             .execute(&mut *transaction)
             .await
@@ -212,10 +220,10 @@ async fn copy_facts(connection: &mut SqliteConnection, source: i64, target: i64)
         .await
         .context("clear the edges folded over")?;
     sqlx::query(
-        "INSERT INTO graph_nodes (file_id, name, kind, line, end_line, summary, source_hash,
-             written_by, by_user, updated_at)
-         SELECT ?1, name, kind, line, end_line, summary, source_hash, written_by, by_user,
-             updated_at
+        "INSERT INTO graph_nodes (file_id, name, kind, line, end_line, summary, tags,
+             source_hash, written_by, by_user, updated_at)
+         SELECT ?1, name, kind, line, end_line, summary, tags, source_hash, written_by,
+             by_user, updated_at
          FROM graph_nodes WHERE file_id = ?2",
     )
     .bind(target)
@@ -224,7 +232,7 @@ async fn copy_facts(connection: &mut SqliteConnection, source: i64, target: i64)
     .await
     .context("fold the nodes")?;
     sqlx::query(
-        "INSERT INTO graph_edges (from_file, from_node, to_name, kind, source_hash,
+        "INSERT INTO graph_edges (from_file, from_node, to_name, kind, removed, source_hash,
              written_by, by_user, updated_at)
          SELECT * FROM (
              SELECT ?1 AS from_file,
@@ -233,7 +241,8 @@ async fn copy_facts(connection: &mut SqliteConnection, source: i64, target: i64)
                      JOIN graph_nodes t ON t.file_id = ?1 AND t.name = s.name
                          AND t.kind = s.kind
                      WHERE s.id = e.from_node) END AS from_node,
-                 e.to_name, e.kind, e.source_hash, e.written_by, e.by_user, e.updated_at
+                 e.to_name, e.kind, e.removed, e.source_hash, e.written_by, e.by_user,
+                 e.updated_at
              FROM graph_edges e WHERE e.from_file = ?2)
          WHERE from_node IS NOT NULL",
     )

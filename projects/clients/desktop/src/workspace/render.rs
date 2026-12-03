@@ -57,6 +57,7 @@ impl Render for Workspace {
             Center::Schedules => schedules::render(self, window, cx).into_any_element(),
             Center::Overview => inspector::overview::page(self, cx).into_any_element(),
             Center::Team => crate::pages::team::render(self, cx).into_any_element(),
+            Center::Graph => crate::pages::graph::render(self, window, cx).into_any_element(),
             Center::Archive => crate::pages::archive::render(self, cx).into_any_element(),
         };
         let terminal = crate::columns::terminal::render(self, window, cx);

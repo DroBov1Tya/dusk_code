@@ -28,6 +28,7 @@ pub fn note(event: &ThreadEvent) -> Option<Note> {
         )),
         ThreadEvent::CompactionFailed { error } => Error(format!("Compaction failed: {error}")),
         ThreadEvent::OutputLimitReached => Notice("The answer reached the output limit.".into()),
+        ThreadEvent::Resumed => Notice("Resumed after the app was closed.".into()),
         ThreadEvent::PicturesRefused { model } => Notice(format!(
             "{model} does not take pictures; it gets their paths instead."
         )),

@@ -686,3 +686,53 @@ fn sizes_outside_their_bounds_load_at_the_nearest_bound() {
     assert_eq!(low.memory().max_chars, MIN_MEMORY_CHARS);
     assert_eq!(low.work_history().max_chars, MIN_MEMORY_CHARS);
 }
+
+#[test]
+fn a_saved_file_names_the_version_that_wrote_it() {
+    let yaml = parse("").unwrap().to_yaml().unwrap();
+    let stamp = format!(
+        "{HEADER}{}{}\n",
+        crate::release::mismatch::STAMP,
+        crate::release::update::VERSION
+    );
+    assert!(yaml.starts_with(&stamp));
+    assert_eq!(
+        crate::release::mismatch::stamp(yaml.as_bytes()),
+        Some(format!("v{}", crate::release::update::VERSION))
+    );
+    assert!(parse(&yaml).is_ok());
+}
+
+/// A newer version added a setting: this one says who wrote the file instead of only
+/// that a field is unknown, and the file stays as it was.
+#[cfg(unix)]
+#[test]
+fn a_file_saved_by_a_newer_version_is_told_as_such() {
+    use std::os::unix::fs::PermissionsExt;
+    let directory = crate::testing::temp_dir("config_newer");
+    fs::create_dir_all(&directory).unwrap();
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
+    let path = directory.join("config.yml");
+    let written = "# written by duskcode 999.0.0\nproviders: {}\nfresh_setting: 1\n";
+    crate::init::files::write_private(&path, written.as_bytes()).unwrap();
+    let error = Config::load_from(&path).err().unwrap();
+    let mismatch = crate::release::mismatch::find(&error).unwrap();
+    assert_eq!(mismatch.part, crate::release::mismatch::Part::Config);
+    assert_eq!(mismatch.writer.as_deref(), Some("v999.0.0"));
+    assert_eq!(
+        mismatch.to_string(),
+        format!(
+            "Dusk Code {} cannot read its settings file {}: it was saved by Dusk Code 999.0.0.",
+            crate::release::update::VERSION,
+            path.display()
+        )
+    );
+    assert_eq!(
+        mismatch.detail,
+        format!(
+            "invalid configuration YAML: unknown field at line 3, column 1 in {}",
+            path.display()
+        )
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), written);
+}

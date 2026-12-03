@@ -26,9 +26,10 @@ const FOLDED_ROWS: usize = 14;
 /// Rows an unfolded diff shows; the review page reads on.
 const OPEN_ROWS: usize = 400;
 
-/// The blocks of the files the step `call_id` changed.
+/// The blocks of the files the step `call_id` changed, while the switch in Appearance
+/// draws them; off, the steps look as they did before the edit tools.
 pub fn rows(ws: &Workspace, shown: &str, call_id: &str, cx: &mut Context<Workspace>) -> Vec<Div> {
-    let Some(chat) = ws.chats.get(shown) else {
+    let Some(chat) = ws.chats.get(shown).filter(|_| ws.status.edit_diffs) else {
         return Vec::new();
     };
     chat.file_changes_of(call_id)
@@ -247,8 +248,12 @@ fn line_text(text: &str, own: Option<(usize, usize)>) -> StyledText {
 
 impl Workspace {
     /// Reads what the steps of `thread` changed in files, for the diffs under them. An
-    /// extra: without it the steps stand as they are.
+    /// extra: without it the steps stand as they are. Not asked while the switch is off;
+    /// turning it on reads them for every open chat.
     pub fn load_file_changes(&mut self, thread: &str, cx: &mut Context<Self>) {
+        if !self.status.edit_diffs {
+            return;
+        }
         let Some(chat) = self.chats.get_mut(thread) else {
             return;
         };

@@ -8,7 +8,7 @@ use crate::app::{
     Action, App, Focus, Panel,
     panels::{
         EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel, step,
-        work::{delivery_asked, listed, page, retryable, waits_for_user, work_tasks},
+        work::{delivery_asked, listed, page, retryable, team_runs, waits_for_user, work_tasks},
     },
 };
 
@@ -98,6 +98,7 @@ impl App {
                         (KeyCode::Char('n'), TaskAsk::Deliver) => {
                             Action::Work(WorkAction::Deliver(false))
                         }
+                        (KeyCode::Char('y'), TaskAsk::StopTeam) => Action::StopTeam { turn: false },
                         _ => Action::None,
                     };
                 }
@@ -116,6 +117,9 @@ impl App {
                     }
                     KeyCode::Char('m') if delivery_asked(self.team.as_ref()) => {
                         list.asking = Some(TaskAsk::Deliver);
+                    }
+                    KeyCode::Char('s') if team_runs(self.team.as_ref()) => {
+                        list.asking = Some(TaskAsk::StopTeam);
                     }
                     KeyCode::Char('o') => {
                         if let Some(owner) = chosen.and_then(|task| task.owner.as_ref()) {
@@ -295,6 +299,39 @@ mod tests {
             .map(|view| view.thread_id.as_str())
             .collect();
         assert_eq!(left, ["b", "c"]);
+    }
+
+    /// In `/team`, `s` asks before the running team stops and `y` stops it; any other
+    /// key answers no. An ended team has no `s`.
+    #[test]
+    fn s_and_y_in_the_team_tasks_stop_the_team() {
+        use dusk_protocol::thread::{Team, TeamEnd, TeamStatus, TeamUsed};
+        let mut app = test_app();
+        app.tasks = vec![task("a", TaskStatus::Running)];
+        let team = |status| Team {
+            thread_id: "lead".into(),
+            status,
+            at_once: 1,
+            used: TeamUsed::default(),
+            members: Vec::new(),
+            started_at: None,
+            ended_at: None,
+            winding_since: None,
+            branch: None,
+            goal: String::new(),
+        };
+        app.team = Some(team(TeamStatus::Running));
+        app.panel = Some(Panel::Work(Box::new(WorkPanel::Tasks(TaskList::default()))));
+        assert!(matches!(press(&mut app, KeyCode::Char('s')), Action::None));
+        assert!(matches!(press(&mut app, KeyCode::Char('x')), Action::None));
+        press(&mut app, KeyCode::Char('s'));
+        assert!(matches!(
+            press(&mut app, KeyCode::Char('y')),
+            Action::StopTeam { turn: false }
+        ));
+        app.team = Some(team(TeamStatus::Ended(TeamEnd::Done)));
+        press(&mut app, KeyCode::Char('s'));
+        assert!(matches!(press(&mut app, KeyCode::Char('y')), Action::None));
     }
 
     /// The ended team's question about its branch: `m` asks it, `y` merges, `n` keeps,

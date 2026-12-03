@@ -730,6 +730,7 @@ impl State {
                  status = CASE WHEN reworks < ?1 THEN 'running' ELSE 'failed' END,
                  lease_until = CASE WHEN reworks < ?1 THEN ?2 END,
                  reworks = MIN(reworks + 1, ?1), waits_on = NULL, note = ?3, updated_at = ?4,
+                 merge = CASE WHEN reworks >= ?1 AND merge = 'waiting' THEN NULL ELSE merge END,
                  sync_attempts = CASE WHEN waits_on = 'lead'
                      THEN (sync_attempts + ?7 - 1) / ?7 * ?7 ELSE sync_attempts END,
                  gate_attempts = CASE WHEN waits_on = 'lead'
@@ -770,6 +771,7 @@ impl State {
         let task_id = locate(&mut transaction, &root, task).await?;
         let moved = sqlx::query(
             "UPDATE tasks SET status = 'failed', lease_until = NULL, waits_on = NULL, note = ?,
+                 merge = CASE merge WHEN 'waiting' THEN NULL ELSE merge END, queue_step = NULL,
                  updated_at = ?
              WHERE task_id = ? AND thread_id = ? AND status NOT IN ('done', 'failed')",
         )
