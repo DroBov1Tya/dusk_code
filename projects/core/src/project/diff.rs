@@ -29,6 +29,13 @@ pub async fn diff(dir: &Path, path: Option<&str>) -> Result<Vec<FileDiff>> {
     {
         bail!(crate::client::Shown::new("not a path inside the project"));
     }
+    // Outside a repository git would read the arguments as two paths to compare and
+    // answer with its usage text.
+    if git(dir, &["rev-parse", "--show-prefix"]).await.is_err() {
+        bail!(crate::client::Shown::new(
+            "This folder is not a git repository."
+        ));
+    }
     let listed = changes(dir).await;
     let base = base(dir).await;
     let mut args = vec![
