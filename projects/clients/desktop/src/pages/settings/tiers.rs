@@ -4,18 +4,18 @@
 
 use dusk_protocol::config::{ModelTier, SettingRow, TierState};
 use gpui_kit::{
-    component::{
-        ActiveTheme, IconName,
-        button::Button,
-        menu::{DropdownMenu, PopupMenu, PopupMenuItem},
-    },
+    component::{ActiveTheme, IconName, button::Button},
     prelude::FluentBuilder,
     *,
 };
 
 use super::{list, setting};
+use crate::pages::chat::model_menu::models_query;
 use crate::ui::controls::{Fit, Height};
-use crate::{ui::Type, workspace::Workspace};
+use crate::{
+    ui::{Type, size, widgets},
+    workspace::{Picker, Workspace},
+};
 
 /// What an unset tier shows: the subagent answers on the model of the chat that asks.
 const SAME: &str = "Same as the chat";
@@ -65,100 +65,61 @@ fn row(ws: &Workspace, tier: ModelTier, state: &TierState, cx: &mut Context<Work
     )
 }
 
-/// The tier's model on a button; its menu offers the chat's model, then every enabled
-/// provider's models in a submenu of its own.
+/// The tier's model on a button; its list, the one the model for new chats is picked
+/// from with its search, offers the chat's model first.
 fn picker(
     ws: &Workspace,
     tier: ModelTier,
     state: &TierState,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement {
-    let chosen = state.chosen.clone();
-    let label = chosen.clone().unwrap_or_else(|| SAME.to_owned());
-    let providers: Vec<(String, Result<Vec<String>, String>)> = ws
-        .providers
-        .iter()
-        .filter(|provider| provider.enabled)
-        .map(|provider| {
-            let models = provider
-                .models
-                .as_ref()
-                .map(|models| models.iter().map(|model| model.id.clone()).collect())
-                .map_err(Clone::clone);
-            (provider.name.clone(), models)
-        })
-        .collect();
-    let loading = ws.models_loading;
-    let workspace = cx.weak_entity();
+    let label = state.chosen.clone().unwrap_or_else(|| SAME.to_owned());
+    let current = state.chosen.clone().unwrap_or_default();
+    let picker = Picker::Tier(tier);
+    let query = models_query(ws, cx);
+    let top = same_matches(&query).then(|| same_row(state.chosen.is_none(), cx).into_any_element());
     let button = Button::new(SharedString::from(format!("tier-{}", tier.name())))
         .fit(Height::Form)
         .outline()
-        .label(label.clone())
+        .label(label)
         .dropdown_caret(true)
         .tooltip(format!("The {} subagent model", tier.name()))
         .when(state.missing, |button| button.icon(IconName::TriangleAlert))
-        .dropdown_menu(move |menu, window, cx| {
-            let handle = workspace.clone();
-            let choose = move |model: Option<String>| {
-                let workspace = handle.clone();
-                move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-                    let model = model.clone();
-                    let _ = workspace.update(cx, |ws, cx| ws.set_model_tier(tier, model, cx));
-                }
-            };
-            let mut menu = menu
-                .min_w(px(220.))
-                .max_h(px(360.))
-                .scrollable(true)
-                .item(
-                    PopupMenuItem::new(SAME)
-                        .checked(chosen.is_none())
-                        .on_click(choose(None)),
-                )
-                .separator();
-            if providers.is_empty() {
-                menu = menu.label(if loading {
-                    "Loading the models..."
-                } else {
-                    "Connect a provider to pick its models"
-                });
-            }
-            for (provider, models) in &providers {
-                let (provider, models) = (provider.clone(), models.clone());
-                let chosen = chosen.clone();
-                let choose = choose.clone();
-                let holds = chosen
-                    .as_deref()
-                    .and_then(|chosen| chosen.split_once('/'))
-                    .is_some_and(|(owner, _)| owner == provider);
-                let title = if holds {
-                    format!("{provider} \u{2713}")
-                } else {
-                    provider.clone()
-                };
-                menu = menu.submenu(title, window, cx, move |mut sub: PopupMenu, _, _| {
-                    sub = sub.max_h(px(360.)).scrollable(true);
-                    match &models {
-                        Ok(models) if models.is_empty() => sub.label("No listed models"),
-                        Ok(models) => {
-                            for id in models {
-                                let name = format!("{provider}/{id}");
-                                let checked = chosen.as_deref() == Some(name.as_str());
-                                sub = sub.item(
-                                    PopupMenuItem::new(id.clone())
-                                        .checked(checked)
-                                        .on_click(choose(Some(name))),
-                                );
-                            }
-                            sub
-                        }
-                        Err(error) => sub.label(error.clone()),
-                    }
-                });
-            }
-            menu
-        });
-    div().max_w_full().child(button)
+        .on_click(cx.listener(move |ws, _, window, cx| {
+            let chosen = ws.status.model_tiers.get(tier).chosen.clone();
+            ws.toggle_models_list(picker, chosen.as_deref(), window, cx);
+        }));
+    div()
+        .relative()
+        .max_w_full()
+        .child(button)
+        .children(super::default_model::models_list(
+            ws, picker, &current, top, cx,
+        ))
+}
+
+/// Whether "Same as the chat" stays in the list under the search.
+pub fn same_matches(query: &str) -> bool {
+    SAME.to_lowercase().contains(query)
+}
+
+/// The first row of a tier's list: the subagent answers on the model of the chat that asks.
+fn same_row(chosen: bool, cx: &mut Context<Workspace>) -> Stateful<Div> {
+    let accent = cx.theme().primary;
+    widgets::row("model-tier-same", chosen, cx)
+        .role(Role::Button)
+        .aria_label(SAME)
+        .when(chosen, |row| row.aria_description("Selected model"))
+        .h(px(size::ROW))
+        .flex_none()
+        .child(div().flex_1().min_w_0().truncate().child(SAME))
+        .when(chosen, |row| {
+            row.child(widgets::icon(IconName::Check, accent))
+        })
+        .on_click(cx.listener(|ws, _, window, cx| {
+            ws.leave_models_search(window, cx);
+            ws.choose_listed_model(None, cx);
+        }))
 }
 
 impl Workspace {

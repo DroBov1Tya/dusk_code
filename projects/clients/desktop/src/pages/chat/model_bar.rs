@@ -75,9 +75,12 @@ pub fn models(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         }
     });
     let effort = ws.chat_effort().map_or("default".to_owned(), effort_name);
-    let open = ws
-        .picker
-        .filter(|picker| !matches!(picker, Picker::Mode | Picker::Access | Picker::DefaultModel));
+    let open = ws.picker.filter(|picker| {
+        !matches!(
+            picker,
+            Picker::Mode | Picker::Access | Picker::DefaultModel | Picker::Tier(_)
+        )
+    });
     // The menu dresses its own panel: it is placed by the window, not by this corner.
     let menu = shown("model", open, window, cx)
         .map(|shown| widgets::on_top(super::model_menu::render(ws, &shown, &effort, window, cx)));
@@ -181,7 +184,11 @@ impl Workspace {
         if self.picker == Some(picker) || just_closed {
             self.picker = None;
         } else {
-            if matches!(picker, Picker::Model | Picker::DefaultModel) && self.providers.is_empty() {
+            if matches!(
+                picker,
+                Picker::Model | Picker::DefaultModel | Picker::Tier(_)
+            ) && self.providers.is_empty()
+            {
                 self.load_models(cx);
             }
             self.picker = Some(picker);
