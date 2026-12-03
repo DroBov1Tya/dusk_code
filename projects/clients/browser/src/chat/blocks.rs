@@ -314,8 +314,10 @@ pub fn Transcript(
     }
 }
 
+/// A scroll asked for just before the chat on screen changed finds its list gone: it
+/// does nothing then, rather than stop the page.
 fn element_to_end(scroller: &NodeRef<html::Div>) {
-    if let Some(div) = scroller.get_untracked() {
+    if let Some(div) = scroller.try_get_untracked().flatten() {
         let element: &web_sys::Element = div.unchecked_ref();
         element.set_scroll_top(element.scroll_height());
     }
