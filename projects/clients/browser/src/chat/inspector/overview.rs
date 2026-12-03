@@ -199,7 +199,7 @@ fn progress(
         .zip(counts.shares())
         .filter(|(_, count)| *count > 0)
         // One segment a status, as wide as its share: 200 tasks stay one bar.
-        .map(|(class, count)| view! { <i class=class style=format!("flex:{count}")></i> })
+        .map(|(class, count)| view! { <i class=class style:flex=count.to_string()></i> })
         .collect_view();
     let steer = team.map(|team| {
         // Only a running team can be stopped or changed.

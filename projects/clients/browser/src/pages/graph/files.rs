@@ -124,12 +124,12 @@ pub fn Files(graph: Graph) -> impl IntoView {
 }
 
 fn row_view(graph: Graph, row: &Row, folded: bool, closed: RwSignal<BTreeSet<String>>) -> AnyView {
-    let indent = format!("padding-left: {}px", 6 + 14 * row.depth);
+    let indent = format!("{}px", 6 + 14 * row.depth);
     let path = row.path.clone();
     match row.mark {
         None => view! {
             <li>
-                <button class="graph-row folder" style=indent aria-expanded=(!folded).to_string()
+                <button class="graph-row folder" style:padding-left=indent.clone() aria-expanded=(!folded).to_string()
                     on:click=move |_| closed.update(|closed| {
                         if !closed.remove(&path) {
                             closed.insert(path.clone());
@@ -147,7 +147,7 @@ fn row_view(graph: Graph, row: &Row, folded: bool, closed: RwSignal<BTreeSet<Str
             let active = path.clone();
             view! {
                 <li>
-                    <button class="graph-row" style=indent
+                    <button class="graph-row" style:padding-left=indent
                         class:active=move || graph.focus.get().as_deref() == Some(active.as_str())
                         on:click=move |_| graph.go(path.clone(), None)>
                         <i class=class title=tip></i>
