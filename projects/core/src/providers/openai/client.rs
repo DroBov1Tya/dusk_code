@@ -13,8 +13,8 @@ use serde_json::Value;
 use crate::{
     config::{Effort, ProviderConfig, ProviderKind},
     providers::{
+        account::limits::{Account, Headers},
         errors::{RefusedEffort, UnsupportedEffort, UnsupportedPictures},
-        limits::{Account, Headers},
         registry::Model,
         request::{ChatMessage, ChatRequest},
         transport::http,

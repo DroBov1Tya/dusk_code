@@ -12,8 +12,8 @@ use serde::Deserialize;
 use crate::{
     config::{Effort, ProviderConfig},
     providers::{
+        account::limits::{Account, Headers},
         errors::{RefusedEffort, UnsupportedEffort, UnsupportedPictures},
-        limits::{Account, Headers},
         registry::Model,
         request::{ChatMessage, ChatRequest},
         transport::http,

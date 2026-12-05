@@ -2,40 +2,33 @@
 //! questions to the user, the images, blocks and diagrams shown to them, the Workshop's listings
 //! found for them, the Workshop sources it proposes to the owner, and the sessions it
 //! proposes to start.
+//!
+//! `display` holds the cards shown to the user, `history` the thread's own messages and
+//! stored results, `memory` what is kept across conversations, `user` the questions and
+//! proposals put to the user, `workshop` the Workshop's listings and sources, `tasks` the
+//! board and the plan, `plan_edit` the pinned plans and `load_skill` the skill graph.
 
-mod add_source;
-mod ask_user;
-mod display_audio;
-mod display_image;
-mod draw_diagram;
+mod display;
+mod history;
 mod load_skill;
+mod memory;
 mod plan_edit;
-pub(crate) mod propose_session;
-mod read_history;
-mod recall;
-mod remember;
-mod show;
-mod stored_result;
-mod suggest_next;
 mod tasks;
+mod user;
 mod workshop;
 
-pub use add_source::AddWorkshopSource;
-pub use ask_user::{AskUser, Question};
-pub use display_audio::{DisplayAudio, is_sound, save_sound};
-pub use display_image::{DisplayImage, picture_card};
-pub use draw_diagram::DrawDiagram;
+pub use display::{
+    DisplayAudio, DisplayImage, DrawDiagram, Show, is_sound, picture_card, save_sound,
+};
+pub use history::ReadHistory;
 pub use load_skill::LoadSkill;
+pub(crate) use memory::project_folder;
+pub use memory::{RecallTool, Remember};
 pub use plan_edit::{
     PlanEdit, clear as clear_plan, current_name as current_plan_name, list as list_plans,
     read as read_plan, remove_old as remove_old_plans, save as save_plan,
 };
-pub use propose_session::ProposeSession;
-pub use read_history::ReadHistory;
-pub use recall::RecallTool;
-pub use remember::Remember;
-pub(crate) use remember::project_folder;
-pub use show::Show;
-pub use suggest_next::SuggestNext;
 pub use tasks::{GatesYes, Started, Tasks, TeamRunner};
-pub use workshop::{SearchWorkshop, SuggestFromWorkshop};
+pub(crate) use user::propose_session;
+pub use user::{AskUser, ProposeSession, Question, SuggestNext};
+pub use workshop::{AddWorkshopSource, SearchWorkshop, SuggestFromWorkshop};

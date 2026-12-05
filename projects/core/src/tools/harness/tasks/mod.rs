@@ -358,6 +358,4 @@ fn mark(done: bool) -> &'static str {
 }
 
 #[cfg(test)]
-mod lead_tests;
-#[cfg(test)]
 mod tests;

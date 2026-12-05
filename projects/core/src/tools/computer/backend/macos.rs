@@ -26,7 +26,7 @@ use core_graphics::{
 };
 
 use crate::tools::computer::{
-    Keys, Point, Rect, Window, WindowSnapshot, click::PointerMode, overlay::Cursor,
+    Keys, Point, Rect, Window, WindowSnapshot, actions::click::PointerMode, overlay::Cursor,
 };
 
 /// Between the events of one action, so apps see them as a person's.
