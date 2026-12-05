@@ -28,7 +28,7 @@ pub use pulls::slim_pull;
 pub use threads::{MEMBER_SOURCE, Thread};
 pub(crate) use threads::{chat_of, erase_chat};
 pub use work::{
-    BackgroundJob, CHECK_NOTE, CUT_OFF, CallPurpose, JobSummary, LastPrompt, ModelCall,
+    BackgroundJob, CHECK_NOTE, CUT_OFF, CallPurpose, JobCall, JobSummary, LastPrompt, ModelCall,
     ProviderFailure, Settle, Task, Turn, TurnAnswer, TurnFailure, TurnOutcome, TurnStatus,
     Unfinished,
 };
