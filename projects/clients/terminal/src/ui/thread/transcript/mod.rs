@@ -3,7 +3,6 @@
 
 mod blocks;
 mod command;
-mod diagram;
 mod lines;
 mod proposal;
 pub mod pull_links;

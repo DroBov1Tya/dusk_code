@@ -13,7 +13,7 @@ use super::{Keep, View, chip};
 use crate::app::{App, PullList, work::listed};
 use crate::ui::text::format::printable;
 use crate::ui::windows::{
-    panels::{frame::selectable, threads::PULL_MARK},
+    panels::{chats::PULL_MARK, frame::selectable},
     theme::{
         ACCENT, DONE, DOT, FAILED, NEGATIVE, ON, POSITIVE, TEXT, TEXT_MUTED, TEXT_SOFT, WARNING,
         dim, fg,
