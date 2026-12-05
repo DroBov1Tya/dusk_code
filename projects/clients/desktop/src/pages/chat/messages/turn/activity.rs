@@ -47,7 +47,8 @@ pub fn turn_activity(
             break;
         }
     }
-    // A finished turn says how long it took; one under way, what it does now.
+    // A finished turn says how long it took; one under way, what it does now: what the
+    // model said its latest step does, else the step's phrase.
     let title = match span {
         Some((began, Some(ended))) => {
             format!(
@@ -57,7 +58,9 @@ pub fn turn_activity(
         }
         _ => latest
             .map_or("Thinking", |tool| {
-                dusk_protocol::tools::phrase(&tool.name, &tool.call_id)
+                tool.description
+                    .as_deref()
+                    .unwrap_or_else(|| dusk_protocol::tools::phrase(&tool.name, &tool.call_id))
             })
             .to_owned(),
     };

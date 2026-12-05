@@ -77,7 +77,7 @@ pub(super) fn append_entry(
     let mut drawn = if folded_away {
         Vec::new()
     } else if matches!(entry, Entry::Activity { .. }) {
-        activity(transcript, index)
+        activity(transcript, index, width)
     } else if transcript.is_hidden(index) {
         let text = transcript.text(index).unwrap_or_default();
         vec![hidden_line(entry, &text)]
@@ -130,10 +130,12 @@ pub(super) fn append_entry(
 
 /// A run in one line: what goes on while it is the newest thing in the thread, then how
 /// many steps it took.
-pub(super) fn activity(transcript: &Transcript, index: usize) -> Vec<Line<'static>> {
+pub(super) fn activity(transcript: &Transcript, index: usize, width: usize) -> Vec<Line<'static>> {
     let open = matches!(transcript.entries[index], Entry::Activity { open: true });
     let mark = Span::styled(format!("   {} ", fold_mark(open)), fg(TEXT_MUTED));
     if let Some(step) = transcript.current_step(index) {
+        // One line, however long the model's description of the step is.
+        let step = wrap::clip(&step, width.saturating_sub(mark.width() + 1));
         return vec![Line::from(vec![mark, Span::styled(step, bold(ACCENT))])];
     }
     let steps = transcript.run(index).count();

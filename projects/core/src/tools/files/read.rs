@@ -38,6 +38,8 @@ const SECTION_NOTE: usize = 160;
 struct ReadArguments {
     /// The file.
     path: Option<String>,
+    #[allow(dead_code)]
+    description: Option<schema::CallDescription>,
     /// 2 to 8 files, each read from its start.
     paths: Option<Vec<String>>,
     /// The first line to read, counting from 1.
@@ -498,6 +500,7 @@ mod tests {
         struct Before {
             /// The file.
             path: String,
+            description: Option<schema::CallDescription>,
             /// The first line to read, counting from 1.
             offset: Option<usize>,
             /// How many lines to read.

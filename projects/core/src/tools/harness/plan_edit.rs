@@ -39,6 +39,8 @@ struct Arguments {
     /// Deletes the plan instead of writing it.
     #[serde(default)]
     delete: bool,
+    #[allow(dead_code)]
+    description: Option<schema::CallDescription>,
 }
 
 impl PlanEdit {

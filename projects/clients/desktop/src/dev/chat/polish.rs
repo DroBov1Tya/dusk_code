@@ -96,10 +96,18 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
         return skill(ws, cx);
     }
     let tool = |id: &str, name: &str, detail: &str, state: ToolState| {
+        // Some steps say what they do in the model's words, as a live call does.
+        let description = match id {
+            "a1" => Some("Read how the cache stores its entries"),
+            "a4" => Some("Run the cache tests after adding the deadline"),
+            "a6" => Some("Run the cache tests again"),
+            _ => None,
+        };
         Item::Tool(Tool {
             call_id: id.into(),
             name: name.into(),
             detail: detail.into(),
+            description: description.map(str::to_owned),
             arguments: format!("{{\"path\": \"{detail}\"}}"),
             output: "running 14 tests\ntest ttl::expires_after_deadline ... ok\n\
                      test ttl::keeps_live_entries ... ok\ntest result: ok. 14 passed; 0 failed"
@@ -247,6 +255,7 @@ fn skill(ws: &mut Workspace, cx: &mut Context<Workspace>) {
             call_id: id.into(),
             name: "skill_evolve".into(),
             detail: "release".into(),
+            description: None,
             arguments: "{}".into(),
             output: String::new(),
             state: ToolState::Done,
@@ -560,8 +569,9 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
     }
     let steps = chat.items.len();
     let events = match kind {
+        // The title of its latest section says what it thinks about.
         "thinking" => vec![ThreadEvent::Model(ModelEvent::Reasoning(
-            "Let me look.".into(),
+            "**Tracing why the cache misses after a restart**\n\nLet me look.".into(),
         ))],
         "stalled" => Vec::new(),
         "writing" => vec![ThreadEvent::Model(ModelEvent::Text(
@@ -578,7 +588,9 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
             }),
             ThreadEvent::Model(ModelEvent::ToolArguments {
                 index: 0,
-                fragment: "{\"path\": \"src/cache.rs\", \"old\": \"fn get".into(),
+                fragment: "{\"path\": \"src/cache.rs\", \"description\": \"Keep entries \
+                           past their deadline\", \"old\": \"fn get"
+                    .into(),
             }),
         ],
         "planning" => vec![
@@ -589,19 +601,26 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
             call(
                 "read",
                 "read_file",
-                serde_json::json!({ "path": "src/cache.rs" }),
+                serde_json::json!({
+                    "path": "src/cache.rs",
+                    "description": "Read how the cache stores its entries",
+                }),
             ),
             done("read", false),
             call(
                 "test",
                 "run_command",
-                serde_json::json!({ "command": "cargo test -p cache" }),
+                serde_json::json!({ "command": "cargo test -p cache", "description": "Run the cache tests" }),
             ),
             done("test", true),
             call(
                 "find",
                 "search_files",
-                serde_json::json!({ "query": "deadline" }),
+                serde_json::json!({
+                    "query": "deadline",
+                    "description": "Find every place that sets or reads an entry's deadline \
+                                    across the workspace, including the tests",
+                }),
             ),
         ],
         "agents" => {

@@ -23,6 +23,8 @@ use crate::{
 struct EditArguments {
     /// The file.
     path: String,
+    #[allow(dead_code)]
+    description: Option<schema::CallDescription>,
     /// The text to replace, exactly as it is in the file, indentation included.
     old: String,
     /// The text to put in its place.

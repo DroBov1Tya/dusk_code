@@ -1,0 +1,2 @@
+Added
+The live status can say what the model is doing right now in its own words: tool calls (commands, file reads, searches, edits, plans, agent requests) carry a short optional `description` such as "Find where sessions are created", and while the model thinks the title of its latest reasoning section is used. The protocol hands it to every client as one masked line, `Work::description` for the live indicator and `Tool::description` on each step; a step's detail now shows the command or path rather than the description.

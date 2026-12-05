@@ -170,6 +170,8 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .tool > summary { padding: var(--s1) 0; cursor: pointer; display: flex; gap: 10px; overflow: hidden; white-space: nowrap; }
 .tool > summary .muted { overflow: hidden; text-overflow: ellipsis; }
 .tool.failed .tool-name { color: var(--bad); }
+/* The model's words for a call can be long: they give way first, and the command beside them keeps some room. */
+.tool-name.described { min-width: 0; max-width: 65%; overflow: hidden; text-overflow: ellipsis; }
 /* A step's state stands at the end of its line: a live mark while it runs, then a check or a cross that does not move. */
 .tool-mark { margin-left: auto; flex: none; width: 16px; height: 1.5em; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .tool-mark .glyph { width: 13px; height: 13px; }

@@ -222,11 +222,12 @@ impl<T: Shown> Swaps<T> {
         let key = now.key();
         let frame = self.frame(&place, now.clone(), cx.reduce_motion());
         // The new words stand in the flow at their own width, which is measured; the
-        // room around them is what eases, and clips them at its sides meanwhile.
+        // room around them is what eases, and clips them at its sides meanwhile. Words
+        // longer than the row has room for end in an ellipsis where it ends.
         let new = div()
             .relative()
-            .flex_none()
-            .whitespace_nowrap()
+            .min_w_0()
+            .truncate()
             .top(px(frame.below))
             .opacity(frame.new)
             .child(draw(&now))

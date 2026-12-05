@@ -5,7 +5,10 @@
 
 use crate::model::ModelEvent;
 use crate::thread::{Retry, RetryRow, ThreadEvent, TurnWait, retry_row};
-use crate::tools::{is_agent_tool, is_edit_tool, phrase, streamed_path};
+use crate::tools::{
+    DESCRIPTION, call_description, is_agent_tool, is_edit_tool, phrase, reasoning_title,
+    streamed_path, streamed_string, tidy_description,
+};
 
 /// After this long without a word from the core, a thinking turn counts as stalled.
 pub const STALLED_AFTER_MS: i64 = 30_000;
@@ -16,14 +19,25 @@ const PLAN_TOOL: &str = "tasks";
 const DRAFT_BYTES: usize = 2048;
 /// The end of a path the row names; a longer one keeps its file's name.
 const PATH_CHARS: usize = 48;
+/// How much of a reasoning line is kept to find a title in; a title is short.
+const THOUGHT_LINE_BYTES: usize = 512;
 
 /// A call of an edit tool the model is still writing: its place among the step's calls,
-/// its arguments so far, and the file they name once that is known.
+/// its arguments so far, and the file they name and what it does once those are known.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Draft {
     index: u32,
     arguments: String,
     path: Option<String>,
+    description: Option<String>,
+}
+
+/// A tool call that runs: its ID, its tool, and what it does in the model's words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Running {
+    id: String,
+    name: String,
+    description: Option<String>,
 }
 
 /// The kinds of work a client tells apart. Each has a look of its own; `Writing` and
@@ -57,6 +71,11 @@ pub struct Work {
     pub label: String,
     /// Nothing came for `STALLED_AFTER_MS` while the model was to speak.
     pub stalled: bool,
+    /// What the work is concretely, in the model's words: the running call's
+    /// `description` ("Find where sessions are created"), or while it thinks the title of
+    /// its latest reasoning section. One masked line; `None` when the model said nothing,
+    /// and then `label` alone says it.
+    pub description: Option<String>,
 }
 
 /// What the model streamed last, since the last step.
@@ -78,9 +97,13 @@ pub struct LiveTurn {
     compacting: bool,
     /// The model call being tried again and when its event came.
     retry: Option<(Retry, i64)>,
-    /// The tools that run, by call and name, oldest first.
-    tools: Vec<(String, String)>,
+    /// The tools that run, oldest first.
+    tools: Vec<Running>,
     stream: Stream,
+    /// The reasoning line streaming now, to find a section title in.
+    thought_line: String,
+    /// The title of the latest reasoning section since the model last did anything else.
+    thought: Option<String>,
     /// The file edit the model is writing the call of, until the call starts.
     draft: Option<Draft>,
     approvals: Vec<u64>,
@@ -129,6 +152,7 @@ impl LiveTurn {
                 self.waiting = turn.waiting;
                 self.tools.clear();
                 self.stream = Stream::Nothing;
+                self.forget_thought();
                 self.draft = None;
                 self.questions = 0;
             }
@@ -143,12 +167,20 @@ impl LiveTurn {
                 self.retry = None;
                 self.tools.clear();
                 self.stream = Stream::Nothing;
+                self.forget_thought();
                 self.draft = None;
             }
-            ThreadEvent::Model(ModelEvent::Reasoning(_)) => self.stream = Stream::Reasoning,
-            ThreadEvent::Model(ModelEvent::Text(_)) => self.stream = Stream::Text,
+            ThreadEvent::Model(ModelEvent::Reasoning(delta)) => {
+                self.stream = Stream::Reasoning;
+                self.think(delta);
+            }
+            ThreadEvent::Model(ModelEvent::Text(_)) => {
+                self.stream = Stream::Text;
+                self.forget_thought();
+            }
             ThreadEvent::Model(ModelEvent::ToolCall { index, name, .. }) => {
                 self.stream = Stream::Call(name == PLAN_TOOL);
+                self.forget_thought();
                 self.draft = is_edit_tool(name).then(|| Draft {
                     index: *index,
                     ..Draft::default()
@@ -157,20 +189,31 @@ impl LiveTurn {
             ThreadEvent::Model(ModelEvent::ToolArguments { index, fragment }) => {
                 if let Some(draft) = &mut self.draft
                     && draft.index == *index
-                    && draft.path.is_none()
+                    && (draft.path.is_none() || draft.description.is_none())
                     && draft.arguments.len() < DRAFT_BYTES
                 {
                     draft.arguments.push_str(fragment);
-                    draft.path = streamed_path(&draft.arguments);
+                    if draft.path.is_none() {
+                        draft.path = streamed_path(&draft.arguments);
+                    }
+                    if draft.description.is_none() {
+                        draft.description = streamed_string(&draft.arguments, DESCRIPTION)
+                            .and_then(|text| tidy_description(&text));
+                    }
                 }
             }
             ThreadEvent::ToolStarted(call) => {
-                self.tools.push((call.id.clone(), call.name.clone()));
+                self.tools.push(Running {
+                    id: call.id.clone(),
+                    name: call.name.clone(),
+                    description: call_description(&call.arguments),
+                });
                 self.stream = Stream::Nothing;
+                self.forget_thought();
                 self.draft = None;
             }
             ThreadEvent::ToolFinished { call_id, .. } => {
-                self.tools.retain(|(id, _)| id != call_id);
+                self.tools.retain(|running| running.id != *call_id);
                 self.stream = Stream::Nothing;
             }
             ThreadEvent::CompactionStarted => self.compacting = true,
@@ -214,6 +257,31 @@ impl LiveTurn {
         }
     }
 
+    /// Follows the reasoning: a line that starts bold is the title of a new section.
+    fn think(&mut self, delta: &str) {
+        for c in delta.chars() {
+            if c == '\n' {
+                self.take_title();
+                self.thought_line.clear();
+            } else if self.thought_line.len() < THOUGHT_LINE_BYTES {
+                self.thought_line.push(c);
+            }
+        }
+        self.take_title();
+    }
+
+    fn take_title(&mut self) {
+        if let Some(title) = reasoning_title(&self.thought_line) {
+            self.thought = Some(title);
+        }
+    }
+
+    /// The model moved on from its reasoning: the next thought starts without a title.
+    fn forget_thought(&mut self) {
+        self.thought_line.clear();
+        self.thought = None;
+    }
+
     /// The user answered every question on the client's side; the message is on its way.
     pub fn answered(&mut self) {
         self.questions = 0;
@@ -249,13 +317,15 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
     if !live.running && !live.compacting && live.retry.is_none() && agents.is_none() {
         return None;
     }
-    let work = |kind, label: &str| {
+    let described = |kind, label: &str, description: Option<&String>| {
         Some(Work {
             kind,
             label: label.to_owned(),
             stalled: false,
+            description: description.cloned(),
         })
     };
+    let work = |kind, label: &str| described(kind, label, None);
     // An agent's request waits while the chat's own turn has ended, as a team's does.
     if !live.approvals.is_empty() {
         return work(WorkKind::WaitingForUser, "Waiting for your approval");
@@ -289,20 +359,26 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
     if !live.running {
         return agents.and_then(agents_kind);
     }
-    if let Some((id, name)) = live.tools.last() {
+    if let Some(running) = live.tools.last() {
         // The thread only waits for its agents: they are the work.
         if let Some(agents) = agents
-            && live.tools.iter().all(|(_, name)| is_agent_tool(name))
+            && live
+                .tools
+                .iter()
+                .all(|running| is_agent_tool(&running.name))
         {
             return agents_kind(agents);
         }
-        if name == PLAN_TOOL {
-            return work(WorkKind::Planning, "Updating the plan");
+        let description = running.description.as_ref();
+        if running.name == PLAN_TOOL {
+            return described(WorkKind::Planning, "Updating the plan", description);
         }
-        return work(WorkKind::Steps, phrase(name, id));
+        let label = phrase(&running.name, &running.id);
+        return described(WorkKind::Steps, label, description);
     }
     if let (Stream::Call(false), Some(draft)) = (live.stream, &live.draft) {
-        return work(WorkKind::Steps, &writing(draft.path.as_deref()));
+        let label = writing(draft.path.as_deref());
+        return described(WorkKind::Steps, &label, draft.description.as_ref());
     }
     match live.stream {
         Stream::Text => work(WorkKind::Writing, "Writing"),
@@ -311,6 +387,7 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
             kind: WorkKind::Thinking,
             label: "Thinking".to_owned(),
             stalled: now.saturating_sub(live.heard) >= STALLED_AFTER_MS,
+            description: live.thought.clone(),
         }),
     }
 }
@@ -435,6 +512,7 @@ mod tests {
                 kind: WorkKind::Thinking,
                 label: "Thinking".into(),
                 stalled: false,
+                description: None,
             })
         );
         let reasoning = live(&[ThreadEvent::Model(ModelEvent::Reasoning("hm".into()))]);
@@ -470,6 +548,7 @@ mod tests {
                 kind: WorkKind::Writing,
                 label: "Writing".into(),
                 stalled: false,
+                description: None,
             })
         );
         // Silence while writing is not flagged: the text itself shows it stopped.
@@ -502,6 +581,7 @@ mod tests {
                 kind: WorkKind::Planning,
                 label: "Updating the plan".into(),
                 stalled: false,
+                description: None,
             })
         );
         let running = live(&[started("p", "tasks")]);
@@ -565,6 +645,7 @@ mod tests {
                 },
                 label: "2 agents working".into(),
                 stalled: false,
+                description: None,
             })
         );
         live.apply(&of_agent("a", ThreadEvent::Idle), 0);
@@ -665,6 +746,7 @@ mod tests {
                 kind: WorkKind::Compacting,
                 label: "Compacting the context".into(),
                 stalled: false,
+                description: None,
             })
         );
         // The summary streams as text; it is still compacting.
@@ -763,5 +845,98 @@ mod tests {
         ]);
         live.apply(&ThreadEvent::TurnStarted(turn(None)), 0);
         assert_eq!(kind(&live), Some(WorkKind::Thinking));
+    }
+
+    fn described(id: &str, name: &str, arguments: serde_json::Value) -> ThreadEvent {
+        ThreadEvent::ToolStarted(ToolCall {
+            id: id.into(),
+            name: name.into(),
+            arguments,
+        })
+    }
+
+    fn description(live: &LiveTurn) -> Option<String> {
+        activity(live, 0).and_then(|work| work.description)
+    }
+
+    #[test]
+    fn a_running_call_shows_what_it_does_in_one_masked_line() {
+        let call = described(
+            "a",
+            "run_command",
+            serde_json::json!({
+                "command": "make",
+                "description": "  Build with\n sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789 ",
+            }),
+        );
+        let live = live(&[call]);
+        let work = activity(&live, 0).unwrap();
+        assert_eq!(work.label, phrase("run_command", "a"));
+        let shown = work.description.unwrap();
+        assert!(shown.starts_with("Build with sk-ant-"), "{shown}");
+        assert!(!shown.contains("abcdefghijklmnop"), "{shown}");
+        assert!(!shown.ends_with(' '));
+    }
+
+    #[test]
+    fn a_call_without_a_description_has_only_its_phrase() {
+        let mut live = live(&[
+            described(
+                "a",
+                "run_command",
+                serde_json::json!({"description": "List"}),
+            ),
+            described("b", "read_file", serde_json::json!({"path": "a.rs"})),
+        ]);
+        let work = activity(&live, 0).unwrap();
+        assert_eq!(work.label, phrase("read_file", "b"));
+        assert_eq!(work.description, None);
+        // The newest call ended: the one still running speaks again.
+        live.apply(&finished("b"), 0);
+        assert_eq!(description(&live).as_deref(), Some("List"));
+        live.apply(&finished("a"), 0);
+        assert_eq!(description(&live), None);
+    }
+
+    #[test]
+    fn thinking_shows_the_title_of_its_latest_section() {
+        let thought = |text: &str| ThreadEvent::Model(ModelEvent::Reasoning(text.into()));
+        let mut live = live(&[thought("**Reading the")]);
+        assert_eq!(description(&live), None);
+        live.apply(&thought(" store**\n\nThe store keeps"), 0);
+        assert_eq!(description(&live).as_deref(), Some("Reading the store"));
+        live.apply(
+            &thought(" **all** of it.\n\n**Planning the fix**\n\nThen"),
+            0,
+        );
+        assert_eq!(description(&live).as_deref(), Some("Planning the fix"));
+        // The model moved on: thinking after the step starts without a title.
+        live.apply(&started("a", "read_file"), 0);
+        live.apply(&finished("a"), 0);
+        assert_eq!(kind(&live), Some(WorkKind::Thinking));
+        assert_eq!(description(&live), None);
+    }
+
+    #[test]
+    fn a_streaming_edit_shows_its_description_once_whole() {
+        let piece = |fragment: &str| {
+            ThreadEvent::Model(ModelEvent::ToolArguments {
+                index: 0,
+                fragment: fragment.into(),
+            })
+        };
+        let call = ThreadEvent::Model(ModelEvent::ToolCall {
+            index: 0,
+            id: "w".into(),
+            name: "write_file".into(),
+        });
+        let mut live = live(&[
+            call,
+            piece("{\"path\": \"a.rs\", \"description\": \"Add the"),
+        ]);
+        assert_eq!(activity(&live, 0).unwrap().label, "Writing a.rs");
+        assert_eq!(description(&live), None);
+        live.apply(&piece(" parser\", \"content\": \"fn"), 0);
+        assert_eq!(description(&live).as_deref(), Some("Add the parser"));
     }
 }

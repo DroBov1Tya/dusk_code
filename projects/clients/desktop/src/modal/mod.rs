@@ -12,9 +12,9 @@ mod viewers;
 mod whats_new;
 
 use subagents::{agent_chat, agents, task_card, team};
+use viewers::picture;
 pub use viewers::source;
 pub use viewers::viewer;
-use viewers::picture;
 
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::{Type, motion};

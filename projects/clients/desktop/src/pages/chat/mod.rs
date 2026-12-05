@@ -17,8 +17,8 @@ mod waiting;
 mod welcome;
 pub mod working;
 
-pub use bar::{mode_menu, model_menu};
 pub use bar::access_menu;
+pub use bar::{mode_menu, model_menu};
 use bar::{model_bar, parts, ring};
 use composer::commands;
 use markdown::media;

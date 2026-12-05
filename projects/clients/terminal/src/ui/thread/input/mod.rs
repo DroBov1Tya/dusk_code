@@ -306,7 +306,7 @@ impl InputView<'_> {
     /// The message as a card: what the agent does on its top edge, what is below on the
     /// right of it, and the text inside with a column of air on each side.
     fn card(&self, frame: &mut Frame, area: Rect) -> Rect {
-        let (doing, below) = status(self.app, false);
+        let (doing, below) = status(self.app, false, area.width as usize);
         let edge = if self.app.is_busy() {
             SELECTED
         } else {
@@ -346,7 +346,7 @@ impl InputView<'_> {
     /// The message under a rule, where a card would cost the rows or columns the thread
     /// needs: the rule says what the card's edge says, and the text has the full width.
     fn rule(&self, frame: &mut Frame, area: Rect) -> Rect {
-        let (mut doing, below) = status(self.app, true);
+        let (mut doing, below) = status(self.app, true, area.width as usize);
         // The git line is not drawn here, and it is where a wide access mode is said.
         let warned = match self.app.status.approvals {
             ApprovalPolicy::Ask => None,
