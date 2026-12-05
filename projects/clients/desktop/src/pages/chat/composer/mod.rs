@@ -2,6 +2,8 @@
 //! The parts around it live apart: what goes with the message (`attach`), the marks beside
 //! the box (`marks`), the `@` names (`mention`) and the way to the core (`send`).
 
+pub(super) mod commands;
+
 mod attach;
 mod drafts;
 mod marks;

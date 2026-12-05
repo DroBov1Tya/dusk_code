@@ -8,22 +8,20 @@
 //! `texts` the parsed words of the rows, kept while the chat is shown; `run_card` a team
 //! or subagents the chat started, where it started them.
 
-mod activity;
 mod block;
 mod command;
-mod cost;
 mod error_row;
 mod feedback;
-mod file_diff;
-mod goal;
-mod picture;
+mod pictures;
 mod row;
 mod run_card;
-mod sent_picture;
-mod skill_change;
-mod step;
+mod steps;
 mod texts;
-mod working_row;
+mod turn;
+
+use pictures::{picture, sent_picture};
+use steps::{file_diff, skill_change, step};
+use turn::{activity, cost, goal, working_row};
 
 pub use activity::{activity_text, agent_report, notice, selectable};
 pub use block::{Pick, pills, render as block};

@@ -6,22 +6,20 @@
 //! it read for the shelf in view (its `Scope`), narrows by tier and kind, and asks before
 //! anything changes.
 
-mod actions;
-mod byline;
 mod capsule;
-pub mod connectors;
-pub mod contents;
 pub mod covers;
 pub mod detail;
 pub mod filters;
-mod gallery;
-mod grid;
-mod hero;
+mod listing;
 mod pack;
-mod placeholder;
 mod shelves;
 pub mod suggested;
-pub mod tier;
+
+use covers::placeholder;
+pub use detail::{connectors, contents};
+pub use listing::tier;
+use listing::{actions, byline};
+use shelves::{grid, hero};
 
 use std::{collections::HashMap, time::Instant};
 
