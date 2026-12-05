@@ -5,7 +5,10 @@ use gpui_kit::{base::spring, component::ActiveTheme, prelude::FluentBuilder, *};
 
 use super::{Center, Workspace};
 use crate::{
-    columns::{inspector, rail, sidebar, topbar},
+    columns::{
+        edge::{self, Side},
+        inspector, rail, sidebar, topbar,
+    },
     modal,
     pages::{artifacts, chat, customize, review, schedules, settings, welcome},
 };
@@ -16,19 +19,19 @@ impl Workspace {
         matches!(self.center, Center::Chat | Center::Review | Center::File)
     }
 
-    fn side_panel_shown(&self) -> bool {
+    pub fn side_panel_shown(&self) -> bool {
         self.side_panel_allowed() && !self.right_hidden && !self.quiet && !welcome::shown(self)
     }
 
     /// The middle column's width once the side columns have settled.
-    pub fn chat_width(&self, window: &Window) -> f32 {
+    pub fn chat_width(&self, window: &Window, cx: &App) -> f32 {
         let sidebar = if self.left_hidden || self.quiet {
             0.
         } else {
-            sidebar::WIDTH
+            self.column_width(Side::Left, window, cx)
         };
         let inspector = if self.side_panel_shown() {
-            inspector::WIDTH
+            self.column_width(Side::Right, window, cx)
         } else {
             0.
         };
@@ -64,21 +67,30 @@ impl Render for Workspace {
         let right_dock = crate::plugins::right_dock(self, window, cx);
         let bottom_dock = crate::plugins::bottom_dock(self, window, cx);
         let plugins_menu = crate::plugins::menu(self, cx);
-        let dragging = self.terminal.dragging() || self.plugins.bottom_drag.is_some();
+        let dragging =
+            self.terminal.dragging() || self.plugins.bottom_drag.is_some() || self.edge_dragging();
         let modal = modal::render(self, window, cx);
         let chat_menu = modal::chat_menu(self, window, cx);
         let artifact_menu = artifacts::menu(self, window, cx);
         let audio_menu = chat::audio::menu(self, window, cx);
         // The side columns slide rather than jump: their widths follow a spring, and a
         // column is drawn at its full width inside a clipped frame, so its rows do not
-        // reflow while it moves.
-        let motion = cx.theme().motion_tokens().spring_move;
+        // reflow while it moves. While an edge is held, they follow the pointer at once.
+        let motion = cx
+            .theme()
+            .motion_tokens()
+            .spring_move
+            .with_travel(!self.edge_dragging());
+        let (left_width, right_width) = (
+            self.column_width(Side::Left, window, cx),
+            self.column_width(Side::Right, window, cx),
+        );
         let left = spring(
             "sidebar-width",
             px(if self.left_hidden || self.quiet {
                 0.
             } else {
-                sidebar::WIDTH
+                left_width
             }),
             motion,
             window,
@@ -87,7 +99,7 @@ impl Render for Workspace {
         let right = spring(
             "inspector-width",
             px(if self.side_panel_shown() {
-                inspector::WIDTH
+                right_width
             } else {
                 0.
             }),
@@ -101,7 +113,9 @@ impl Render for Workspace {
                 .h_full()
                 .flex_none()
                 .overflow_hidden()
-                .child(sidebar::render(self, cx))
+                .relative()
+                .child(sidebar::render(self, left_width, cx))
+                .child(edge::handle(Side::Left, left_width, cx))
         });
         let inspector = (right > px(0.5)).then(|| {
             div()
@@ -111,7 +125,9 @@ impl Render for Workspace {
                 .overflow_hidden()
                 .flex()
                 .justify_end()
+                .relative()
                 .child(inspector::render(self, window, cx))
+                .child(edge::handle(Side::Right, right_width, cx))
         });
         // The header runs the window's width; under it the rail on the frame, the
         // sidebar as a card with one rounded corner, and the work beside it.
@@ -185,12 +201,14 @@ impl Render for Workspace {
                 root.on_mouse_move(cx.listener(|ws, event: &MouseMoveEvent, window, cx| {
                     ws.drag_terminal(event, window, cx);
                     ws.drag_plugin_dock(event, window, cx);
+                    ws.drag_edge(event, window, cx);
                 }))
                 .on_mouse_up(
                     MouseButton::Left,
                     cx.listener(|ws, _, _, cx| {
                         ws.plugins.bottom_drag = None;
                         ws.drop_terminal_edge(cx);
+                        ws.drop_edge(cx);
                     }),
                 )
             })
