@@ -44,9 +44,33 @@ jobs:
       - name: Changelog fragments
         run: python3 scripts/changelog.py check
 
+  # Which workspace packages the change touches: the changed ones and all that depend on
+  # them (scripts/affected-crates.py). check and web build only those; the whole workspace
+  # is tested before a release (CONTRIBUTING.md).
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      packages: ${{ steps.scope.outputs.packages }}
+      all: ${{ steps.scope.outputs.all }}
+      none: ${{ steps.scope.outputs.none }}
+      web: ${{ steps.scope.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          # A push that created the branch has an all-zero `before`; the script then
+          # checks everything.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: python3 scripts/affected-crates.py "$BASE"
+
   # clippy and test share one matrix: each target is built once per job, and the two
   # runners are the ones releases are built on.
   check:
+    needs: scope
+    if: needs.scope.outputs.none != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +87,8 @@ jobs:
     # Mac (a self-hosted runner), except for pull requests from forks: the repository is
     # public, and a fork's code must never run on that machine.
     runs-on: ${{ (matrix.target == 'aarch64-apple-darwin' && vars.MAC_SELF_HOSTED == 'true' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.runner }}
+    env:
+      PACKAGES: ${{ needs.scope.outputs.all == 'true' && '--workspace' || needs.scope.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,11 +115,12 @@ jobs:
             sleep $((attempt * 20))
           done
           exit 1
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      # PACKAGES is `--workspace` or `-p a -p b`; it is split into words on purpose.
+      - run: cargo clippy $PACKAGES --all-targets --locked -- -D warnings
+      - run: cargo test $PACKAGES --locked
       # The published schema is current and only grew.
       - name: API schema
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        if: matrix.target == 'x86_64-unknown-linux-gnu' && contains(needs.scope.outputs.packages, 'dusk_protocol')
         run: |
           cargo test -p dusk_protocol --features schema --example schema --locked
           cargo run -p dusk_protocol --features schema --example schema --locked -- --check
@@ -107,6 +134,8 @@ jobs:
   # The web client is built for wasm exactly as releases build it, so a change that breaks
   # it fails here and not on a release tag.
   web:
+    needs: scope
+    if: needs.scope.outputs.web == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -194,10 +223,12 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 .
 
-  # One name for branch protection and the merge queue to require.
+  # One name for branch protection and the merge queue to require. check and web are
+  # skipped on purpose when the change does not touch them, so skipped counts as passed;
+  # when scope fails they are skipped too, but scope's own failure fails this job.
   ci-ok:
     if: always()
-    needs: [fmt, changes, check, web, deny, osv, secrets]
+    needs: [fmt, changes, scope, check, web, deny, osv, secrets]
     runs-on: ubuntu-24.04
     steps:
       - name: All jobs passed
@@ -205,5 +236,5 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           for result in $RESULTS; do
-            [[ "$result" == success ]] || { echo "a job ended as: $result" >&2; exit 1; }
+            [[ "$result" == success || "$result" == skipped ]] || { echo "a job ended as: $result" >&2; exit 1; }
           done
