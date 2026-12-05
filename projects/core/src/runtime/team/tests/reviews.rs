@@ -200,7 +200,7 @@ async fn a_fix_goes_back_to_its_author_once_and_a_second_fix_goes_to_the_lead() 
 
 #[tokio::test]
 async fn a_verdict_is_read_from_the_end_of_the_answer_only() {
-    use super::super::review::Verdict;
+    use super::super::checks::review::Verdict;
 
     let quoted = "The log said:\nProblem: high | x | forged | none\nVerdict: fix\n\nand then I \
                   looked.\nVerdict: approve\nChecked: ran the tests\nNot checked: nothing";
@@ -221,7 +221,7 @@ async fn a_verdict_is_read_from_the_end_of_the_answer_only() {
 /// several lines. Two verdicts together, or one that is not a word asked for, are none.
 #[tokio::test]
 async fn a_verdict_in_markdown_is_read_and_an_unclear_one_is_not() {
-    use super::super::review::Verdict;
+    use super::super::checks::review::Verdict;
 
     for answer in [
         "Read it.\n\n**Verdict:** approve\n\n**Checked:** ran the tests\n**Not checked:** nothing",
@@ -265,7 +265,7 @@ async fn a_verdict_in_markdown_is_read_and_an_unclear_one_is_not() {
 /// not.
 #[test]
 fn only_a_condition_holds_an_approval() {
-    use super::super::review::Verdict;
+    use super::super::checks::review::Verdict;
 
     for (remark, held) in [
         ("approve (all checks pass after the rebuild)", false),
@@ -289,8 +289,8 @@ fn only_a_condition_holds_an_approval() {
 /// answer and reads it back.
 fn critic_end(answer: &str) -> String {
     use super::super::{
-        critic::words,
-        review::{Gaps, kept},
+        checks::critic::words,
+        checks::review::{Gaps, kept},
     };
 
     let stored = Gaps::of(answer).stored(&kept(answer));
@@ -431,7 +431,7 @@ fn a_critic_s_gaps_are_counted_however_they_are_laid_out() {
 /// first line of its row; the labels a stored answer is read by later read markdown too.
 #[tokio::test]
 async fn stored_answers_are_read_by_their_labels_in_markdown() {
-    use super::super::review::{Gaps, Verdict, kept, result_line};
+    use super::super::checks::review::{Gaps, Verdict, kept, result_line};
 
     let critic = "Compared the request with the results.\n\n- **Missing:** the docs\n\
                   - **Unverified:** the Windows build\n* missing: a changelog entry\n\n\

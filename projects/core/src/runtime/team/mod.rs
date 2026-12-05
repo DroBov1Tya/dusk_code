@@ -15,33 +15,23 @@
 //! a restart, `events` tells the clients. `integration` keeps the team branch isolated
 //! tasks land on, `branch` gives an isolated task a worktree of its own cut from it,
 //! `queue` lands its branch on the team branch once it passed, one task at a time, and
-//! `delivery` asks the user once at the end to take the team branch into theirs.
+//! `delivery` asks the user once at the end to take the team branch into theirs. They are
+//! grouped by what they are about: `members` (member, contain, card, lease, hand_in,
+//! outside), `checks` (gate, allow, review, critic and the footer they read), `messages`
+//! (lead_lines, events, clean) and `branches` (integration, branch, queue, delivery);
+//! `dispatch`, `end` and `settle` run the team from here.
 //!
 //! The store gives out one wave at a time (`state::current_wave`): a wave starts when
 //! the one before is all done or skipped by the lead.
 //!
 //! Everything it needs to go on is in the database. `Teams` holds a lock and a few caches.
 
-mod allow;
-mod branch;
-mod card;
-mod clean;
-mod contain;
-mod critic;
-mod delivery;
+mod branches;
+mod checks;
 mod dispatch;
 mod end;
-mod events;
-mod footer;
-mod gate;
-mod hand_in;
-mod integration;
-mod lead_lines;
-mod lease;
-mod member;
-mod outside;
-mod queue;
-mod review;
+mod members;
+mod messages;
 mod settle;
 #[cfg(test)]
 mod tests;
@@ -66,10 +56,10 @@ use crate::{
     tools::{Progress, Started, TeamRunner},
 };
 
-pub(crate) use contain::closed as closed_checkouts;
-pub(crate) use hand_in::member_event;
-pub(crate) use lease::{Beat, may_step};
-pub(crate) use member::{is_member, limit_tools, model as member_model};
+pub(crate) use members::contain::closed as closed_checkouts;
+pub(crate) use members::hand_in::member_event;
+pub(crate) use members::lease::{Beat, may_step};
+pub(crate) use members::member::{is_member, limit_tools, model as member_model};
 
 /// How often the dispatcher looks at every running team by itself.
 const TICK: Duration = Duration::from_secs(30);
@@ -82,14 +72,14 @@ pub struct Teams {
     /// and two passes at once would make two threads for one task.
     pass: tokio::sync::Mutex<()>,
     /// The line each lead was last woken with.
-    told: parking_lot::Mutex<HashMap<String, lead_lines::Told>>,
+    told: parking_lot::Mutex<HashMap<String, messages::lead_lines::Told>>,
     /// When each lead's clients last heard of its team: at most one event a second.
     heard: parking_lot::Mutex<HashMap<String, Instant>>,
     /// The gate commands the user allowed for each chat's team, exactly as written.
     allowed: parking_lot::Mutex<HashMap<String, HashSet<String>>>,
     /// The tasks whose gate runs now, so a pass starts none twice. After a restart it
     /// is empty and a gate that was cut off runs again: a gate is a check.
-    gates: parking_lot::Mutex<HashMap<String, gate::Running>>,
+    gates: parking_lot::Mutex<HashMap<String, checks::gate::Running>>,
     /// The gates each running team has run, against `limits.team_max_gate_runs`. After
     /// a restart it counts again from nothing, so a restart allows that many again.
     gate_runs: parking_lot::Mutex<HashMap<String, u32>>,
@@ -165,7 +155,7 @@ impl Runner {
                 // The last end was cut off before it gave its work back.
                 Err(TeamError::WorkLeft(_)) => {
                     for task in state.return_work(lead).await? {
-                        events::task(launcher, lead, &task).await;
+                        messages::events::task(launcher, lead, &task).await;
                     }
                     state.start_team(lead, at_once, now).await?;
                 }
@@ -197,7 +187,7 @@ impl TeamRunner for Runner {
             self.may_lead(lead).await?;
             end::may_run(&self.launcher, lead).await?;
             // Before the start, so no member works before the user answered.
-            let gates = allow::ask(&self.launcher, lead, progress).await?;
+            let gates = checks::allow::ask(&self.launcher, lead, progress).await?;
             let now = timestamp_ms()?;
             self.start(lead, now).await?;
             self.launcher.state.set_team_goal(lead, goal).await?;
@@ -209,10 +199,10 @@ impl TeamRunner for Runner {
             }
             // Isolated tasks branch from the team branch, made from where the user's
             // branch is now.
-            if let Err(error) = integration::prepare(&self.launcher, lead).await {
+            if let Err(error) = branches::integration::prepare(&self.launcher, lead).await {
                 warn!("team of thread {lead}: no team branch: {error:#}");
             }
-            events::team(&self.launcher, lead, now, true).await;
+            messages::events::team(&self.launcher, lead, now, true).await;
             let given = dispatch::pass(&self.launcher, lead, now).await?;
             Ok(Started { given, gates })
         })
@@ -252,7 +242,7 @@ impl Launcher {
         if let Err(error) = self.team_pass_at(lead, now).await {
             warn!("team of thread {lead}: {error:#}");
         }
-        events::team(self, lead, now, false).await;
+        messages::events::team(self, lead, now, false).await;
     }
 
     /// Why a retry in the chat `lead` cannot start its ended team again, such as the chat

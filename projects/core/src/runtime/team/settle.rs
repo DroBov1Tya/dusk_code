@@ -21,7 +21,7 @@ use anyhow::Result;
 use dusk_protocol::thread::{TaskStatus, TeamStatus};
 use tracing::info;
 
-use super::{clean, dispatch, events, hand_in, member};
+use super::{dispatch, members::hand_in, members::member, messages::clean, messages::events};
 use crate::{
     runtime::Launcher,
     state::{Delivery, TurnStatus, timestamp_ms},

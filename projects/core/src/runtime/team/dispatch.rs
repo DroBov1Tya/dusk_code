@@ -19,9 +19,17 @@ use dusk_protocol::{
 use tracing::{info, warn};
 
 use super::{
-    branch, clean, critic, end, events, gate, lead_lines, lease,
-    member::{self, Given},
-    queue, review,
+    branches::branch,
+    branches::queue,
+    checks::critic,
+    checks::gate,
+    checks::review,
+    end,
+    members::lease,
+    members::member::{self, Given},
+    messages::clean,
+    messages::events,
+    messages::lead_lines,
 };
 use crate::{
     runtime::{Launcher, agent::MAX_AGENT_MESSAGES},

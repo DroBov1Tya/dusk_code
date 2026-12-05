@@ -1,27 +1,22 @@
 //! The agent: runs a turn over a thread step by step. Each step streams the model's
 //! response; when it calls tools, they run and the next step sends their results back,
-//! until the model answers without calling a tool.
+//! until the model answers without calling a tool. `recovery` keeps a turn going through
+//! failures, `context` decides what of its results the model reads, and `checks` watch
+//! over it.
 
 mod calls;
-mod episodes;
-mod judge;
+mod checks;
+mod context;
 mod mode;
-mod pictures;
 mod place;
+mod recovery;
 mod report;
-mod resume;
-mod retry;
-mod save;
-mod shaped;
-mod skill_nudge;
 mod step;
-mod stubs;
 #[cfg(test)]
 mod tests;
 mod turn;
-mod wait;
 
-pub use resume::{Decision, Recovered};
+pub use recovery::resume::{Decision, Recovered};
 pub(crate) use turn::Admit;
 
 use super::Stop;

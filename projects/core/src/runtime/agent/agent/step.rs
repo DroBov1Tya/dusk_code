@@ -1,7 +1,7 @@
 //! One step of a turn: a model call and the tools it asks for.
 
 use super::calls::Called;
-use super::wait::waits_out;
+use super::recovery::wait::waits_out;
 use super::{
     Agent, StepEnd, insert_identity, insert_project, interrupted, missing_tools, recorded_reasoning,
 };

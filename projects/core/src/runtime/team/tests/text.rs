@@ -1,9 +1,11 @@
 //! What a member's answer may decide, and what of it reaches the lead.
 
 use super::super::{
-    hand_in::{Report, Status},
-    lead_lines::{MAX_LINE, blocked_line, failed_line, quoted, review_line, stall_line, who},
-    review::rounds,
+    checks::review::rounds,
+    members::hand_in::{Report, Status},
+    messages::lead_lines::{
+        MAX_LINE, blocked_line, failed_line, quoted, review_line, stall_line, who,
+    },
 };
 use dusk_protocol::thread::TaskDuty;
 
@@ -252,7 +254,7 @@ fn the_lines_read_as_the_design_writes_them() {
 
 #[test]
 fn the_card_names_the_task_its_files_how_done_is_told_and_the_rules() {
-    use super::super::card::card;
+    use super::super::members::card::card;
     use crate::state::GoalCheck;
 
     let before = PlanTask {
@@ -289,7 +291,7 @@ fn the_card_names_the_task_its_files_how_done_is_told_and_the_rules() {
 
 #[test]
 fn a_card_given_out_again_says_how_the_last_attempt_ended() {
-    use super::super::card::card;
+    use super::super::members::card::card;
 
     // A footer the last member handed over wins.
     let handed = PlanTask {
@@ -356,7 +358,7 @@ fn a_retry_counts_review_rounds_from_its_own_start() {
 /// the task whole in the body. The short id in it is what finds the task again.
 #[test]
 fn a_commit_subject_is_a_short_clean_title() {
-    use super::super::queue::{message, named_task, subject};
+    use super::super::branches::queue::{message, named_task, subject};
     let mut long = task("");
     long.description = "Create `c.txt` in /private/tmp/claude-501/c83a84e1/scratchpad/repos-2/r1 \
                         with the single line gamma and commit it with the message c. Then \
