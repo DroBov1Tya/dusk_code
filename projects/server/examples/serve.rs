@@ -1,5 +1,5 @@
 //! Serves the web client over a core of its own, for working on the client:
-//! `HOME=/tmp/dusk-home cargo run -p dusk_server --example serve [port]`.
+//! `cargo run -p dusk_server --example serve -- [port] [existing isolated data directory]`.
 
 use dusk_core::app::{Paths, start_hub};
 use dusk_server::{Config, start};
@@ -10,7 +10,14 @@ async fn main() -> anyhow::Result<()> {
         .nth(1)
         .and_then(|p| p.parse().ok())
         .unwrap_or(0);
-    let hub = start_hub(Paths::from_home()?, None).await?;
+    let paths = match std::env::args_os().nth(2) {
+        Some(root) => {
+            let root = std::path::PathBuf::from(root).canonicalize()?;
+            Paths::new(root.join("config"), root.join("work"))
+        }
+        None => Paths::from_home()?,
+    };
+    let hub = start_hub(paths, None).await?;
     let config = Config {
         bind: ([127, 0, 0, 1], port).into(),
         ..Config::default()

@@ -1,27 +1,23 @@
 # The web client
 
-A browser client with the chats, projects, review, connectors and settings of the desktop
-app, over the same protocol. Rust only: `projects/clients/browser` is a Leptos 0.8 CSR app built to
-wasm with trunk; `projects/server` is the server that embeds the bundle and bridges one
-WebSocket per browser to the core.
+The default web and desktop workbench comes from [Microsoft FreeHand](https://github.com/microsoft/FreeHand/tree/60e8ae331d6961dcdf0191c50649fc14e07e4c3b/src/freehand/web). Its HTML, CSS and JavaScript live in `projects/clients/freehand/web`. The Rust server embeds them. `dusk-transport.js` connects the page to Dusk's authenticated WebSocket. The chat and workbench adapters translate actions into the same requests used by Dusk's other clients. FreeHand's Python service and Electron runtime are unnecessary.
 
 ## Running it
 
 ```sh
-scripts/build-web.sh                 # wasm32 target, trunk 0.21.14, writes projects/clients/browser/dist
-cargo +1.99.1 run -p dusk_tui -- --web            # serves 127.0.0.1:8080
-cargo +1.99.1 run -p dusk_tui -- --web --port 9000
+cargo +1.99.1 run --locked -p dusk_terminal -- --web
+cargo +1.99.1 run --locked -p dusk_desktop
 ```
 
-`--port N` chooses the port (default 8080); a busy port is an error, never a silent switch. `--web` prints an address such as `http://127.0.0.1:8080/#<token>` before the terminal screen
-is taken. Open it once. The page reads the token from the fragment (a browser never sends it
-anywhere), clears it from the address bar and trades it for a session cookie. The desktop app
-does the same from Settings > Advanced > Web access (loopback only).
+The web command prints a sign-in address. Its fragment is exchanged for an HttpOnly cookie and removed from the address. The desktop window uses a private WebView and a loopback server on a fresh port. The window can access the project terminal, write files, reveal project files in the system file manager and open text files in a configured editor. These operations use the desktop IPC bridge. Ordinary browser clients use Dusk's existing web permissions. To open the GPUI client, pass `--native` to `duskcode-gui`.
 
-A build that did not run `scripts/build-web.sh` still compiles; the server then serves a page
-that says the client is not built. While working on the client, `projects/server/examples/serve.rs`
-serves it over a core of its own, and debug builds read `clients/browser/dist` from disk, so
-`trunk build` is enough to see a change.
+`/dusk/` serves the Leptos client for Dusk-specific tools such as schedules, plugins and the project graph. Build it with `RUSTUP_TOOLCHAIN=1.99.1 scripts/build-web.sh` before compiling a distribution. It is also available under **Settings → About → Dusk workspace tools**. The main FreeHand interface builds directly from its source files.
+
+The Git panel shows commit history and patches. It also handles staging, commits, branch and worktree management, stash, and remotes. The Usage panel reads daily totals from Dusk’s database. Older records without a provider name remain visible, and calls without a known price are counted separately.
+
+The model reads and edits conversations through Dusk's agent loop. Rewinding uses Dusk's conversation history. File diffs show recorded Dusk changes. Progress updates, generated next-question suggestions and FreeHand file snapshots depend on FreeHand's agent runtime and are unavailable here.
+
+For a local development server with isolated projects, create a directory and run `cargo +1.99.1 run -p dusk_server --example serve -- 0 /path/to/directory`.
 
 ## One core, several clients
 
@@ -78,7 +74,7 @@ dropped. Deny by default, in one place:
 - A random 256-bit token per run, compared in constant time, exchanged for an opaque session
   id (256 bits, in memory, 12 h idle, at most 32). The cookie is `HttpOnly; SameSite=Strict`,
   and `__Host-` with `Secure` where the page is on a loopback name (browsers accept it there).
-  Nothing is kept in `localStorage` except the theme name. Five failed sign-ins in a minute lock
+  The desktop WebView uses a private cookie store and an ordinary HttpOnly cookie on its loopback port. FreeHand stores drafts and preferences locally and syncs them to the authenticated UI-state endpoint. Five failed sign-ins in a minute lock
   that TCP peer out (behind a proxy that is everyone). The token works for the whole run. An
   open stream is checked every 20 s: signing out or an expired session ends it.
 - `Host` is checked on every request (DNS rebinding); `Origin` on every request that is not a
@@ -98,14 +94,13 @@ dropped. Deny by default, in one place:
 - Provider keys, plugin secrets and project variables never reach the page: the page only sends
   new values (password inputs) and shows whether one is set. Known gap: the text of an MCP
   server's config, opened for editing, includes its `env` and `headers` values.
-- Model output is markdown drawn with DOM text nodes: raw HTML is shown as text, links are
-  http(s) only and open with `noopener`, pictures in markdown are not fetched.
+- FreeHand renders chat Markdown with escaping. Static HTML file previews run in a sandboxed iframe with scripts disabled. The development preview accepts a separate loopback origin.
 - Cards are served by ID from the artifact folder (typed by their bytes); outputs by a path the
-  core's preview rule allows, and only as pictures.
+  core's preview rule allows. The document viewer also accepts bounded files with a PDF signature.
 - A browser that goes away does not stop its running turn at once: a thread nobody keeps open
   gets 60 s to be picked up again (a reload), then it is stopped.
 
-## Parity with the desktop app
+## Additional tools in the Leptos client at /dusk/
 
 Done = works in the browser and was checked against a real core. Computer use is not part of it.
 
@@ -137,7 +132,7 @@ kept); every request frame may be up to 32 MiB, because a recording is the large
 card routes check a file and then read it (an agent that can write the artifact folder could
 race a symlink in); an image request attaches a short-lived client to the core.
 
-## Checked and not checked
+## Leptos client verification
 
 Checked in the built-in browser against a real core with a mock provider: sign-in by fragment,
 a stale session returning to sign-in, streaming, two tabs seeing one chat live, approval, tool

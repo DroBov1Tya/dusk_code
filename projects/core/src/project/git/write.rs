@@ -160,7 +160,7 @@ async fn with_paths(project: &Project, args: &[&str], paths: &[String]) -> Resul
     done(project, &all).await
 }
 
-async fn done(project: &Project, args: &[&str]) -> Result<GitOutcome> {
+pub(super) async fn done(project: &Project, args: &[&str]) -> Result<GitOutcome> {
     let output = checked(&project.dir, args, LOCAL).await?;
     Ok(GitOutcome {
         message: output.message(),

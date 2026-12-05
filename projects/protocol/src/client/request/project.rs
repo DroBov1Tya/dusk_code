@@ -46,6 +46,15 @@ pub enum ProjectRequest {
     Git {
         id: String,
     },
+    /// The latest commits, stashes and configured remote names, for the Git panel.
+    GitHistory {
+        id: String,
+    },
+    /// A single commit as a patch, restricted to the saved project's folder.
+    CommitPatch {
+        id: String,
+        commit: String,
+    },
     /// The changes against the last commit, file by file with their hunks; one file
     /// when `path` is given. Untracked files show as all added.
     Diff {

@@ -9,12 +9,18 @@ use tokio::{
 };
 
 async fn server() -> (WebServer, std::path::PathBuf) {
+    test_server(false).await
+}
+
+async fn test_server(desktop: bool) -> (WebServer, std::path::PathBuf) {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let root = std::env::temp_dir().join(format!("dusk-web-{}-{n}", std::process::id()));
     let paths = Paths::new(root.join("config"), root.join("work"));
     let hub = start_hub(paths, Some(root.join("state.db"))).await.unwrap();
-    (
+    let server = if desktop {
+        dusk_server::start_desktop(hub).await.unwrap()
+    } else {
         start(
             hub,
             Config {
@@ -23,9 +29,9 @@ async fn server() -> (WebServer, std::path::PathBuf) {
             },
         )
         .await
-        .unwrap(),
-        root,
-    )
+        .unwrap()
+    };
+    (server, root)
 }
 
 /// One raw HTTP/1.1 exchange; the whole answer as text.
@@ -124,6 +130,20 @@ async fn signing_in_checks_the_token_the_origin_and_the_host() {
         "{right}"
     );
 
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn isolated_webkit_window_authenticates_on_loopback() {
+    let (server, root) = test_server(true).await;
+    assert!(server.addr().ip().is_loopback());
+    let cookie = sign_in(&server).await;
+    assert!(cookie.starts_with("dusk="));
+    let get = format!(
+        "GET /api/session HTTP/1.1\r\nHost: {{addr}}\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n"
+    );
+    assert!(http(&server, &get).await.starts_with("HTTP/1.1 204"));
     server.stop().await;
     let _ = std::fs::remove_dir_all(root);
 }
@@ -318,6 +338,46 @@ async fn two_browsers_on_one_core_see_the_same_thread_events() {
         assert!(seen, "a browser missed the thread's events");
     }
 
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn private_drafts_merge_by_conversation_and_do_not_replay_an_old_save() {
+    let (server, root) = server().await;
+    let cookie = sign_in(&server).await;
+    for path in ["/api/workbench/state", "/api/document?path=denied"] {
+        let reply = http(
+            &server,
+            &format!("GET {path} HTTP/1.1\r\nHost: {{addr}}\r\nConnection: close\r\n\r\n"),
+        )
+        .await;
+        assert!(reply.starts_with("HTTP/1.1 401"));
+    }
+    for (seq, changes) in [(2, r#"{"a":"new"}"#), (1, r#"{"a":"stale","b":"another"}"#)] {
+        let body = format!(
+            r#"{{"client":"window","seq":{seq},"changes":{{"freehand.drafts":{changes}}}}}"#
+        );
+        let post = format!(
+            "POST /api/workbench/state HTTP/1.1\r\nHost: {{addr}}\r\nOrigin: http://{{addr}}\r\nCookie: {cookie}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        assert!(http(&server, &post).await.starts_with("HTTP/1.1 204"));
+    }
+    // Read the whole body (the HTTP helper only waits for headers).
+    let mut socket = TcpStream::connect(server.addr()).await.unwrap();
+    let get = format!(
+        "GET /api/workbench/state HTTP/1.1\r\nHost: {}\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n",
+        server.addr()
+    );
+    socket.write_all(get.as_bytes()).await.unwrap();
+    let mut raw = String::new();
+    socket.read_to_string(&mut raw).await.unwrap();
+    let data: serde_json::Value =
+        serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
+    let drafts: serde_json::Value =
+        serde_json::from_str(data["freehand.drafts"].as_str().unwrap()).unwrap();
+    assert_eq!(drafts, serde_json::json!({"a":"new","b":"another"}));
     server.stop().await;
     let _ = std::fs::remove_dir_all(root);
 }

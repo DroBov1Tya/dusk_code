@@ -162,6 +162,7 @@ fn a_scope_bound_to_threads_reaches_nothing_but_threads() {
                 | Request::Plugin(_)
                 | Request::Store(_)
                 | Request::Voice(_)
+                | Request::UsageReport { .. }
                 | Request::SystemReport
                 | Request::InstallUpdate { .. }
                 | Request::Shutdown

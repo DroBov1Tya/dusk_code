@@ -83,12 +83,16 @@ pub fn is_local(ip: IpAddr) -> bool {
 
 /// The headers of every answer. `script_hashes` are the `sha256-` sources of the loader
 /// the bundle inlines; no other script may run, and the wasm may only be compiled.
-pub fn secure(headers: &mut HeaderMap, script_hashes: &str, host: &str) {
+pub fn secure(headers: &mut HeaderMap, script_hashes: &str, host: &str, preview_host: &str) {
+    let pdf = headers
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|v| v == "application/pdf");
+    let ancestors = if pdf { "'self'" } else { "'none'" };
     let csp = format!(
         "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' {script_hashes}; \
-         style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; \
+         style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; \
          connect-src 'self' ws://{host}; base-uri 'none'; form-action 'none'; \
-         frame-ancestors 'none'; object-src 'none'"
+         frame-src 'self' http://{preview_host}:* https://{preview_host}:*; frame-ancestors {ancestors}; object-src 'none'"
     );
     let mut put = |name: HeaderName, value: &str| {
         if let Ok(value) = HeaderValue::from_str(value) {
@@ -98,7 +102,10 @@ pub fn secure(headers: &mut HeaderMap, script_hashes: &str, host: &str) {
     put(header::CONTENT_SECURITY_POLICY, &csp);
     put(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
     put(header::REFERRER_POLICY, "no-referrer");
-    put(header::X_FRAME_OPTIONS, "DENY");
+    put(
+        header::X_FRAME_OPTIONS,
+        if pdf { "SAMEORIGIN" } else { "DENY" },
+    );
     put(header::CACHE_CONTROL, "no-store");
     put(
         HeaderName::from_static("permissions-policy"),

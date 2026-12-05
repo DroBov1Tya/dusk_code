@@ -26,6 +26,7 @@ pub struct Hub {
     status: watch::Receiver<Status>,
     /// What a client gets whose scope does not reach the status; kept so it stays open.
     blank: watch::Sender<Status>,
+    config_root: std::path::PathBuf,
     next_client: AtomicU64,
     busy: watch::Receiver<Busy>,
     /// The version of a newer app that asked the owner to hand the core over.
@@ -35,12 +36,14 @@ pub struct Hub {
 
 impl Hub {
     pub fn start(runtime: Runtime) -> Arc<Self> {
+        let config_root = runtime.paths().config_root().to_owned();
         let (calls, inbox) = mpsc::unbounded_channel();
         let subscribers = Subscribers::default();
         let (server, status) = Server::new(runtime, Arc::clone(&subscribers));
         let busy = server.busy();
         tokio::spawn(server.run(inbox));
         Arc::new(Self {
+            config_root,
             calls,
             subscribers,
             status,
@@ -50,6 +53,11 @@ impl Hub {
             handover: watch::channel(None).0,
             answer: Mutex::new(None),
         })
+    }
+
+    /// Private configuration directory of this core, for host-side interface preferences.
+    pub fn config_root(&self) -> &std::path::Path {
+        &self.config_root
     }
 
     /// The status as it is now.

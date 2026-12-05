@@ -85,7 +85,7 @@ jobs:
             sudo apt-get update && sudo apt-get install -y -o Acquire::Retries=5 --no-install-recommends \
               clang cmake pkg-config curl imagemagick \
               libasound2-dev libfontconfig-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
-              libx11-xcb-dev libxcb1-dev libvulkan-dev libssl-dev libzstd-dev && exit 0
+              libx11-xcb-dev libxcb1-dev libwebkit2gtk-4.1-dev libvulkan-dev libssl-dev libzstd-dev && exit 0
             sleep $((attempt * 20))
           done
           exit 1
@@ -120,6 +120,7 @@ jobs:
         with:
           key: ci-web
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: node --test projects/clients/freehand/tests/*
       - run: scripts/build-web.sh
 
   # Supply chain. The scanners are release binaries checked against a SHA-256 written here,

@@ -1,12 +1,12 @@
 #!/bin/sh
 # Installs duskcode: the terminal client, the desktop client, or both.
-#   curl -fsSL https://raw.githubusercontent.com/DroBov1Tya/dusk_code/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/fuad00/dusk_code/main/install.sh | sh
 # It asks which one; DUSKCODE_INSTALL=tui, gui or both answers ahead, as on a server.
 # Each part has its own script in scripts/, which this one runs: from the checkout when
 # it is run from one, otherwise downloaded from the same repository over HTTPS.
 set -eu
 
-repo="DroBov1Tya/dusk_code"
+repo="fuad00/dusk_code"
 ref="${DUSKCODE_REF:-main}"
 here="$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)"
 

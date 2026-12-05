@@ -101,6 +101,8 @@ fn network_address() -> Option<std::net::IpAddr> {
 }
 
 struct Shared {
+    desktop: bool,
+    ui: crate::ui_state::Store,
     hub: Arc<Hub>,
     auth: Auth,
     hosts: Hosts,
@@ -110,6 +112,21 @@ struct Shared {
 
 /// Starts serving the web client of `hub` on `config.bind`.
 pub async fn start(hub: Arc<Hub>, config: Config) -> Result<WebServer> {
+    start_with(hub, config, false).await
+}
+
+/// A private session for an in-process WebView. WebKit on macOS requires TLS
+/// for Secure cookies even on loopback. Its isolated cookie jar belongs only to
+/// this window, and this entry point always binds a kernel-selected loopback port.
+pub async fn start_desktop(hub: Arc<Hub>) -> Result<WebServer> {
+    let config = Config {
+        bind: ([127, 0, 0, 1], 0).into(),
+        ..Default::default()
+    };
+    start_with(hub, config, true).await
+}
+
+async fn start_with(hub: Arc<Hub>, config: Config, desktop: bool) -> Result<WebServer> {
     let listener = TcpListener::bind(config.bind).await.with_context(|| {
         format!(
             "port {} is busy or not allowed on {}; choose another port",
@@ -122,6 +139,8 @@ pub async fn start(hub: Arc<Hub>, config: Config) -> Result<WebServer> {
     let token = auth.token().to_owned();
     let (stop, stopped) = watch::channel(false);
     let shared = Arc::new(Shared {
+        desktop,
+        ui: crate::ui_state::Store::new(hub.config_root().join("freehand-ui.sqlite3")),
         hub,
         auth,
         hosts: Hosts::for_bind(addr, &config.allowed_hosts),
@@ -133,11 +152,18 @@ pub async fn start(hub: Arc<Hub>, config: Config) -> Result<WebServer> {
             "/api/login",
             post(login).layer(DefaultBodyLimit::max(LOGIN_BODY_LIMIT)),
         )
+        .route(
+            "/api/workbench/state",
+            get(read_ui)
+                .post(write_ui)
+                .layer(DefaultBodyLimit::max(24 * 1024 * 1024)),
+        )
         .route("/api/logout", post(logout))
         .route("/api/session", get(session))
         .route("/api/ws", get(socket))
         .route("/api/card/{id}/{part}", get(card))
         .route("/api/output", get(output))
+        .route("/api/document", get(document))
         .fallback(get(file))
         .layer(middleware::from_fn_with_state(Arc::clone(&shared), gate))
         .with_state(shared);
@@ -166,6 +192,18 @@ pub async fn start(hub: Arc<Hub>, config: Config) -> Result<WebServer> {
 /// stream must come from our own page, and every answer gets the security headers.
 async fn gate(State(shared): State<Arc<Shared>>, request: Request, next: Next) -> Response {
     let headers = request.headers();
+    let preview_host = if headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|h| {
+            h.split(':')
+                .next()
+                .is_some_and(|name| name.eq_ignore_ascii_case("localhost"))
+        }) {
+        "127.0.0.1"
+    } else {
+        "localhost"
+    };
     let quiet = matches!(*request.method(), Method::GET | Method::HEAD)
         && request.uri().path() != "/api/ws";
     let allowed = shared.hosts.host_ok(headers) && shared.hosts.origin_ok(headers, !quiet);
@@ -179,6 +217,7 @@ async fn gate(State(shared): State<Arc<Shared>>, request: Request, next: Next) -
         // Read from the page as it is served, so a rebuilt page keeps its own hash.
         &assets::inline_script_sources(),
         shared.hosts.first(),
+        preview_host,
     );
     response
 }
@@ -195,7 +234,7 @@ async fn login(
     headers: HeaderMap,
     Json(body): Json<LoginBody>,
 ) -> Response {
-    let secure = prefixed_cookie(&headers);
+    let secure = !shared.desktop && prefixed_cookie(&headers);
     match shared
         .auth
         .login(&body.token, &peer.ip().to_string(), secure)
@@ -213,7 +252,9 @@ async fn login(
 }
 
 async fn logout(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> Response {
-    let cookie = shared.auth.logout(&headers, prefixed_cookie(&headers));
+    let cookie = shared
+        .auth
+        .logout(&headers, !shared.desktop && prefixed_cookie(&headers));
     with_cookie(StatusCode::NO_CONTENT, &cookie)
 }
 
@@ -221,6 +262,34 @@ async fn session(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> Statu
     match shared.auth.signed_in(&headers) {
         true => StatusCode::NO_CONTENT,
         false => StatusCode::UNAUTHORIZED,
+    }
+}
+
+async fn read_ui(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> Response {
+    if !shared.auth.signed_in(&headers) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match shared.ui.read().await {
+        Ok(values) => Json(values).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn write_ui(
+    State(shared): State<Arc<Shared>>,
+    headers: HeaderMap,
+    Json(patch): Json<crate::ui_state::Patch>,
+) -> Response {
+    if !shared.auth.signed_in(&headers) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match shared.ui.patch(patch).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"error":error.to_string()})),
+        )
+            .into_response(),
     }
 }
 
@@ -290,6 +359,20 @@ async fn output(
         .headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
     response
+}
+
+async fn document(
+    State(shared): State<Arc<Shared>>,
+    headers: HeaderMap,
+    Query(query): Query<OutputQuery>,
+) -> Response {
+    if !shared.auth.signed_in(&headers) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match outputs::read_pdf(&shared.hub, &query.path).await {
+        Some(bytes) => ([(header::CONTENT_TYPE, "application/pdf")], bytes).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn file(uri: axum::http::Uri) -> Response {

@@ -16,6 +16,33 @@ pub use dusk_protocol::system::SystemReport;
 use std::path::{Path, PathBuf};
 
 impl Runtime {
+    /// Aggregate the persisted database and this process's temporary chats.
+    pub async fn usage_report(
+        &self,
+        since_ms: i64,
+    ) -> Result<Vec<dusk_protocol::system::UsageBucket>> {
+        use std::collections::btree_map::{BTreeMap, Entry};
+        let mut days = BTreeMap::new();
+        for state in self.states() {
+            for row in state.usage_buckets(since_ms).await? {
+                match days.entry((row.day_ms, row.provider.clone(), row.model.clone())) {
+                    Entry::Vacant(entry) => {
+                        entry.insert(row);
+                    }
+                    Entry::Occupied(mut entry) => {
+                        let total = entry.get_mut();
+                        total.calls += row.calls;
+                        total.prompt_tokens += row.prompt_tokens;
+                        total.completion_tokens += row.completion_tokens;
+                        total.cost_micro_usd += row.cost_micro_usd;
+                        total.unpriced_calls += row.unpriced_calls;
+                    }
+                }
+            }
+        }
+        Ok(days.into_values().collect())
+    }
+
     /// A SQLite snapshot plus the two standard data roots, without the backup folder.
     pub async fn migrate(&self, destination: Option<PathBuf>) -> Result<PathBuf> {
         crate::backup::archive::export(

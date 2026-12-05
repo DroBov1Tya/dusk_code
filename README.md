@@ -4,28 +4,25 @@ An open-source coding agent in Rust. Open the same chats from the desktop app, t
 or browser. Chat history is stored locally, and you choose which model provider to use.
 
 [Website](https://drobov1tya.github.io/dusk_code/) ·
-[Releases](https://github.com/DroBov1Tya/dusk_code/releases) ·
+[Fork on GitHub](https://github.com/fuad00/dusk_code) ·
 [Plugin Workshop](https://drobov1tya.github.io/duskcode-workshop/) ·
 [Plugins repository](https://github.com/DroBov1Tya/duskcode-workshop)
 
-## Install
+## Run this fork
+
+The desktop and web clients use Microsoft's MIT-licensed FreeHand interface. Both connect to the Dusk core and share its existing projects and conversations.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DroBov1Tya/dusk_code/main/install.sh | sh   # download and run the installer
+git clone https://github.com/fuad00/dusk_code.git
+cd dusk_code
+cargo +1.99.1 run --locked -p dusk_desktop     # desktop
+cargo +1.99.1 run --locked -p dusk_terminal -- --web     # browser
 ```
 
-The installer asks what to install: the terminal client, the desktop client, or both.
-`DUSKCODE_INSTALL=tui`, `gui` or `both` answers ahead, for a server or a script. It
-downloads a release build for macOS arm64 or Linux x86_64 / arm64 and checks it against
-the digest GitHub keeps for the release.
-
-Open the desktop app or run `duskcode` from a project folder. Run `duskcode --web` to
-open the browser client. [Connect a model](#connect-a-model) to start a chat.
-
-`/update` installs a newer release; `duskcode remove` uninstalls and asks first.
+Install the Rust toolchain with `rustup toolchain install 1.99.1` if needed. On Linux, building the desktop window also requires WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` on Ubuntu). See the [web client guide](docs/web.md) for the sign-in flow and additional Dusk tools.
 
 <p align="center">
-  <img src="docs/screenshots/desktop.png" alt="The duskcode desktop app showing a project chat and its task list" width="900">
+  <img src="docs/screenshots/freehand-workbench.png" alt="The FreeHand workbench showing a Dusk conversation and a Markdown file preview" width="900">
 </p>
 
 - **One core, thin clients.** The desktop window, the terminal client and the web client
@@ -40,8 +37,8 @@ open the browser client. [Connect a model](#connect-a-model) to start a chat.
 
 | Desktop | Terminal | Web |
 | --- | --- | --- |
-| <img src="docs/screenshots/desktop-subagents.png" alt="The subagents window: agents by the zone of their work" width="290"> | <img src="docs/screenshots/terminal.png" alt="The terminal client: the rail, the steps of a turn and the answer" width="290"> | <img src="docs/screenshots/web.png" alt="The web client: a chat with the task list beside it" width="290"> |
-| `duskcode-gui`: chats and projects, a file viewer and editor, your own terminal in a panel, subagents and the arbiter in windows of their own. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
+| <img src="docs/screenshots/freehand-workbench.png" alt="The FreeHand desktop workbench" width="290"> | <img src="docs/screenshots/terminal.png" alt="The terminal client: the rail, the steps of a turn and the answer" width="290"> | <img src="docs/screenshots/freehand-workbench.png" alt="The shared browser workbench" width="290"> |
+| `duskcode-gui`: chats and projects, a file viewer and editor, a terminal panel, and FreeHand navigation. Use `--native` for GPUI plugin, subagent and arbiter windows. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
 
 ## Connect a model
 
@@ -139,7 +136,7 @@ uncommitted or untracked files.
 | `projects/protocol` | Requests, responses, events and status every client shares |
 | `projects/core` | All logic and state: providers, runtime, tools, agents, config |
 | `projects/server` | The way into the core from outside its process: the web server today |
-| `projects/clients/terminal`, `desktop`, `browser` | What a person sees: they draw and call the core; the browser page is Leptos, WebAssembly |
+| `projects/clients/terminal`, `desktop`, `browser` | What a person sees: they draw and call the core; the shared FreeHand page is plain JavaScript, and the additional Dusk workspace tools at `/dusk/` use Leptos and WebAssembly |
 | `projects/evals` | Tasks that measure the engine, and their runner |
 | `resources/` | Shipped modes, agents, skills, plugins and prompts |
 
@@ -173,6 +170,7 @@ Report a vulnerability as [SECURITY.md](SECURITY.md) says.
 | `~/.config/duskcode/config.yml` | Providers, model, limits, tools, agents, skills, MCP servers, logging |
 | `~/.config/duskcode/rules/` | Agents, skills, modes, prompts, plugins and memory, as Markdown |
 | `~/.config/duskcode/session/` | The chat database and artifacts |
+| `~/.config/duskcode/freehand-ui.sqlite3` | FreeHand drafts and window preferences |
 | `~/.config/duskcode/logs/` | Logs; `logging.enabled: false` switches them off |
 | `~/Documents/duskcode/` | Chat workspaces; `projects/` holds project memory |
 | `~/.local/share/duskcode/` | The installed program and its resources |
@@ -180,9 +178,8 @@ Report a vulnerability as [SECURITY.md](SECURITY.md) says.
 ## Build from source
 
 ```sh
-cargo build --release                 # the terminal client
-cargo build --release -p dusk_gui     # the desktop client; needs a recent stable Rust
-scripts/build-web.sh                  # the web page, embedded by the next build
+RUSTUP_TOOLCHAIN=1.99.1 scripts/build-web.sh  # optional additional Dusk tools at /dusk/
+cargo +1.99.1 build --release --locked -p dusk_terminal -p dusk_desktop
 ```
 
 `Cargo.lock` is committed, so a build uses the dependency versions of a release.

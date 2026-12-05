@@ -14,17 +14,38 @@ const MAX_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The picture at `path`, if it is one inside an allowed folder.
 pub async fn read_picture(hub: &Arc<Hub>, path: &str) -> Option<(Vec<u8>, &'static str)> {
+    let bytes = read_output(hub, path).await?;
+    let kind = sniff(&bytes);
+    kind.starts_with("image/").then_some((bytes, kind))
+}
+
+/// The browser's document viewer only accepts PDFs within the same roots as pictures.
+pub async fn read_pdf(hub: &Arc<Hub>, path: &str) -> Option<Vec<u8>> {
+    let bytes = read_output(hub, path).await?;
+    bytes.starts_with(b"%PDF-").then_some(bytes)
+}
+
+async fn read_output(hub: &Arc<Hub>, path: &str) -> Option<Vec<u8>> {
+    use tokio::io::AsyncReadExt;
     let path = tokio::fs::canonicalize(path).await.ok()?;
     if !allowed(hub, &path).await {
         return None;
     }
-    let meta = tokio::fs::metadata(&path).await.ok()?;
+    let mut options = tokio::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    options.custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_NONBLOCK);
+    let file = options.open(path).await.ok()?;
+    let meta = file.metadata().await.ok()?;
     if !meta.is_file() || meta.len() > MAX_BYTES {
         return None;
     }
-    let bytes = tokio::fs::read(&path).await.ok()?;
-    let kind = sniff(&bytes);
-    kind.starts_with("image/").then_some((bytes, kind))
+    let mut bytes = Vec::new();
+    file.take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .ok()?;
+    (bytes.len() as u64 <= MAX_BYTES).then_some(bytes)
 }
 
 async fn allowed(hub: &Arc<Hub>, path: &Path) -> bool {

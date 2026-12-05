@@ -1,5 +1,4 @@
-//! The web client as trunk built it, embedded in the binary. A checkout that has not built
-//! it serves a page that says how.
+//! The FreeHand interface is embedded directly. The optional Leptos bundle lives at /dusk/.
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use rust_embed::RustEmbed;
@@ -9,8 +8,12 @@ use sha2::{Digest, Sha256};
 #[folder = "../clients/browser/dist"]
 struct Bundle;
 
+#[derive(RustEmbed)]
+#[folder = "../clients/freehand/web"]
+struct Freehand;
+
 const MISSING: &str = "<!doctype html><meta charset=utf-8><title>duskcode</title>\
-<p>The web client is not built in this binary. Run <code>scripts/build-web.sh</code> and \
+<p>The additional Dusk tools require the Leptos bundle. <a href=\"/\">Open FreeHand</a> or run <code>scripts/build-web.sh</code> and \
 build again.";
 
 /// A file of the bundle and its content type.
@@ -22,13 +25,26 @@ pub struct Asset {
 /// The file at `path` of the bundle; `/` is the page.
 pub fn get(path: &str) -> Option<Asset> {
     let path = path.trim_start_matches('/');
+    let legacy = path == "dusk" || path.starts_with("dusk/");
+    let path = if legacy {
+        path.strip_prefix("dusk")
+            .unwrap_or(path)
+            .trim_start_matches('/')
+    } else {
+        path
+    };
     let path = if path.is_empty() { "index.html" } else { path };
-    match Bundle::get(path) {
+    let asset = if legacy {
+        Bundle::get(path)
+    } else {
+        Freehand::get(path)
+    };
+    match asset {
         Some(file) => Some(Asset {
             body: file.data.into_owned(),
             content_type: content_type(path),
         }),
-        None if path == "index.html" => Some(Asset {
+        None if legacy && path == "index.html" => Some(Asset {
             body: MISSING.as_bytes().to_vec(),
             content_type: "text/html; charset=utf-8",
         }),
@@ -49,7 +65,7 @@ pub fn inline_script_sources() -> String {
 }
 
 fn compute_script_sources() -> String {
-    let Some(page) = get("index.html") else {
+    let Some(page) = get("dusk/index.html") else {
         return String::new();
     };
     let page = String::from_utf8_lossy(&page.body);
@@ -73,6 +89,7 @@ fn compute_script_sources() -> String {
 
 fn content_type(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or_default() {
+        "txt" => "text/plain; charset=utf-8",
         "html" => "text/html; charset=utf-8",
         "js" => "text/javascript; charset=utf-8",
         "wasm" => "application/wasm",

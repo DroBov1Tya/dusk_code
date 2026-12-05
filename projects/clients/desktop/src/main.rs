@@ -17,6 +17,7 @@ mod columns;
 mod core;
 #[cfg(feature = "screenshot")]
 mod dev;
+mod freehand;
 mod modal;
 mod pages;
 mod platform;
@@ -73,6 +74,16 @@ fn main() -> Result<()> {
         }
     };
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
+    // Keep the GPUI client available for plugin windows, and for its screenshot driver.
+    let native = std::env::args().any(|arg| arg == "--native")
+        || (cfg!(feature = "screenshot") && std::env::var_os("DUSK_SHOTS").is_some());
+    if !native {
+        let result = freehand::run(&runtime, hub, client);
+        if let Some(telemetry) = telemetry {
+            telemetry.shutdown();
+        }
+        return result;
+    }
     let (client, events, status) = core::split(client);
     let shutdown = Arc::clone(&client);
     let quit_runtime = Arc::clone(&runtime);

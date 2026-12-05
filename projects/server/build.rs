@@ -7,4 +7,5 @@ fn main() {
         println!("cargo:warning=cannot create {}: {error}", dist.display());
     }
     println!("cargo:rerun-if-changed=../clients/browser/dist");
+    println!("cargo:rerun-if-changed=../clients/freehand/web");
 }

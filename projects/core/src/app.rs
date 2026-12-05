@@ -23,7 +23,7 @@ pub use crate::{
     },
     message::path_completion,
     platform::{notify, usage::process as process_usage},
-    project::git_summary,
+    project::{git_summary, within as resolve_project_path},
     release::{
         app_update::running_bundle,
         complete::{Step, complete, ensure_installed},

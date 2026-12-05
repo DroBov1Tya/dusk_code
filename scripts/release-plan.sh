@@ -12,7 +12,7 @@ kind="${2:?kind}"
 # Edit here when a crate gains or loses a dependency (clients -> server -> core -> protocol).
 # The server embeds the web client (clients/browser), so both shipped clients depend on it.
 shared=(Cargo.lock Cargo.toml .github/workflows/release.yml scripts/release-plan.sh resources
-  scripts/build-web.sh projects/protocol projects/core projects/server projects/clients/browser)
+  scripts/build-web.sh projects/protocol projects/core projects/server projects/clients/browser projects/clients/freehand)
 cli_paths=("${shared[@]}" projects/clients/terminal)
 desktop_paths=("${shared[@]}" projects/clients/desktop scripts/package-macos.sh scripts/package-linux.sh)
 

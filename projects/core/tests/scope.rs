@@ -343,6 +343,7 @@ fn apart(folder: &Path) -> Vec<Request> {
         }),
         Request::Store(StoreRequest::UpdateAll),
         Request::SystemReport,
+        Request::UsageReport { since_ms: 0 },
         Request::Terminal(TerminalRequest::Open {
             cwd: folder.to_path_buf(),
             cols: 80,

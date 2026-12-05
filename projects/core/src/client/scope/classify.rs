@@ -96,7 +96,7 @@ pub fn classify(request: &Request) -> Access<'_> {
             | Store::AddSource { .. }
             | Store::RemoveSource { .. },
         ) => apart(Area::StoreInstall),
-        Request::SystemReport => apart(Area::System),
+        Request::SystemReport | Request::UsageReport { .. } => apart(Area::System),
         Request::InstallUpdate { .. } => apart(Area::Update),
         Request::Shutdown => apart(Area::Shutdown),
         Request::Clients | Request::Disconnect { .. } => apart(Area::Clients),
@@ -301,6 +301,8 @@ fn project(request: &Project) -> Area {
         | Project::Archived
         | Project::ArchiveEffect { .. }
         | Project::Git { .. }
+        | Project::GitHistory { .. }
+        | Project::CommitPatch { .. }
         | Project::Diff { .. }
         | Project::SwitchBranch { .. }
         // As a branch switch: a client that may change projects may change their
