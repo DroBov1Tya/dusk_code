@@ -28,7 +28,7 @@ impl ContextReport {
         (self.saved_tokens > 0).then(|| {
             format!(
                 "Saved about {} tokens in this chat",
-                super::short_count(self.saved_tokens)
+                crate::thread::short_count(self.saved_tokens)
             )
         })
     }

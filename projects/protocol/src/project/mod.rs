@@ -1,4 +1,8 @@
 //! Projects: named folders the user works in, their git state, diffs and files.
+//!
+//! - `repo`: git state, pull requests and CI;
+//! - `changes`: diffs, unified diffs read back and the change ledger;
+//! - `graph`: what agents wrote about a project's files, as a client draws it.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -28,38 +32,36 @@ pub struct Project {
 }
 
 mod archive;
-mod diff;
+mod changes;
 mod files;
-mod forge;
-mod git;
 pub mod graph;
-mod ledger;
 mod path;
 mod removal;
+mod repo;
 mod schedule;
-mod unified;
 
 pub use archive::{Archive, ArchiveEffect, ArchivedChat, ArchivedProject};
-pub use diff::{DiffKind, DiffLine, DiffStat, FileDiff, Hunk};
+pub use changes::{
+    DiffKind, DiffLine, DiffStat, EditKind, FileChange, FileDiff, Hunk, MAX_FILE_CHANGES,
+    rewritten, rewritten_parts, unified_counts, unified_hunks,
+};
 pub use files::{
     FileEntry, FileStamp, FileText, MAX_EDIT_BYTES, MAX_PREVIEW_BYTES, OutputFile, OutputKind,
     OutputPreview,
 };
-pub use forge::{
-    Check, CheckStage, CheckState, Checks, Forge, ForgeOffer, ForgeSignIn, ForgeStatus, PullState,
-    PullStatus, PullSummary, RepositoryStatus, ThreadPull, pull_number, pull_numbers,
-};
-pub use git::{Change, ChangeKind, GitInfo, GitOutcome, GitSummary, ThreadBranch, Worktree};
 pub use graph::{
     GraphAsk, GraphBranch, GraphCommit, GraphEntry, GraphFile, GraphFix, GraphHit, GraphLink,
     GraphMark, GraphNode, GraphOverview, GraphTree, Reach,
 };
-pub use ledger::{EditKind, FileChange, MAX_FILE_CHANGES};
 pub use path::{PathCompletion, PathEntry};
 pub use removal::{KeptBranch, ProjectRemoval};
+pub use repo::{
+    Change, ChangeKind, Check, CheckStage, CheckState, Checks, Forge, ForgeOffer, ForgeSignIn,
+    ForgeStatus, GitInfo, GitOutcome, GitSummary, PullState, PullStatus, PullSummary,
+    RepositoryStatus, ThreadBranch, ThreadPull, Worktree, pull_number, pull_numbers,
+};
 pub use schedule::{
     Clock, DAY_NAMES, EVERY_DAY, MAX_INTERVAL_MINUTES, MAX_PROMPT_CHARS, MAX_SCHEDULES,
     MIN_INTERVAL_MINUTES, Repeat, RepeatKind, SCHEDULE_USAGE, Schedule, ScheduleDraft, WEEKDAYS,
     WEEKENDS, When, interval_name, parse_schedule,
 };
-pub use unified::{rewritten, rewritten_parts, unified_counts, unified_hunks};
