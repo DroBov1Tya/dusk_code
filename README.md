@@ -206,8 +206,8 @@ that, `cargo sweep` when it is installed), or everything with `--all`.
 
 ## Limitations
 
-- Pre-1.0: commands, configuration and the database schema may change. Full releases are
-  tagged on `stable`, beta pre-releases on `beta`, nightlies on `main`.
+- Pre-1.0: commands, configuration and the database schema may change. A tag `vX.Y.Z`
+  is a full release; a tag with a suffix (`-beta.N`, `-rc.N`, `-nightly...`) is a pre-release.
   A nightly builds only the programs (terminal, desktop) whose code changed since the
   previous tag (`scripts/release-plan.sh`); its notes name the previous tag for the rest.
 - Release builds are for macOS arm64 and Linux; there is no Windows build.

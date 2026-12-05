@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Decides which programs a release builds; prints `key=value` lines for $GITHUB_OUTPUT.
-#   scripts/release-plan.sh <commit> <kind>      kind: stable | beta | nightly | manual
-# A full release (stable, beta) or a manual run builds everything. A nightly builds a
+#   scripts/release-plan.sh <commit> <kind>      kind: full | prerelease | nightly | manual
+# A full release, a pre-release (-beta, -rc) or a manual run builds everything. A nightly builds a
 # program only when files changed since the previous tag under its own crate, a crate it
 # depends on, or the shared build inputs. No previous tag, or a diff that fails: build all.
 set -euo pipefail
