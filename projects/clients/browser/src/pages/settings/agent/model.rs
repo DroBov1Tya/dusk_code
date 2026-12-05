@@ -1,6 +1,6 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
-use super::Setting;
+use crate::pages::settings::Setting;
 use crate::{
     api,
     chat::data::now_ms,

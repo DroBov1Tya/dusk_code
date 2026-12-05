@@ -239,7 +239,7 @@ workspace/  (7)
 auth/  (4)
 files/  (4)
 local/  (9)
-  version/  (1)
+  version/  (2)
 ```
 
 The library the terminal and desktop clients link to serve browsers; it has no binary of its own and the
@@ -253,18 +253,26 @@ start, stop). Everything else is the core's.
 ```
 api/  (10)
 auth/  (2)
-chat/  (36)
+chat/  (41)
+  composer/  (6)
   data/  (2)
   inspector/  (9)
   shown/  (5)
+  strips/  (5)
+  text/  (4)
+  transcript/  (6)
 columns/  (4)
 dev/  (3)
   graph/  (2)
-pages/  (49)
+pages/  (53)
   customize/  (16)
     workshop/  (8)
   graph/  (7)
-  settings/  (16)
+  settings/  (20)
+    agent/  (4)
+    app/  (5)
+    safety/  (4)
+    workspace/  (4)
   welcome/  (4)
 ui/  (8)
 ```
@@ -272,7 +280,7 @@ ui/  (8)
 
 The Leptos client, built to wasm with trunk. `link` is the WebSocket, `api` the typed calls by domain,
 `state` what the whole page knows, `chat/data` the transcript as plain data (testable without a
-browser), `markdown` model output as DOM text only, `dev` made-up chats in debug builds only. It draws and
+browser), `chat/text/markdown` model output as DOM text only, `dev` made-up chats in debug builds only. It draws and
 calls; it decides nothing.
 
 ### clients/terminal

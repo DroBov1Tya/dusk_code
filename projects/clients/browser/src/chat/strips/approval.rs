@@ -1,7 +1,7 @@
 //! What a chat waits on: a tool's request for a yes, and a question the agent asks.
 
-use super::keys::KeyedText;
-use super::shown::{ReplyRow, question_labels};
+use crate::chat::keys::KeyedText;
+use crate::chat::shown::{ReplyRow, question_labels};
 use crate::{
     api,
     state::{Chat, state},
@@ -94,7 +94,7 @@ fn ApprovalCard(request: ApprovalRequest, who: String, thread: String) -> impl I
             })}
             {proposed.map(|(word, path, diff)| view! {
                 <div class="approval-diff">
-                    <super::file_diff::DiffBlock word path diff=Some(diff) folded=false />
+                    <crate::chat::transcript::file_diff::DiffBlock word path diff=Some(diff) folded=false />
                 </div>
             })}
             <div class="approval-actions">

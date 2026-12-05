@@ -1,6 +1,6 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
-use super::Setting;
+use crate::pages::settings::Setting;
 use crate::{
     api,
     state::state,
@@ -14,7 +14,7 @@ use dusk_protocol::{
 };
 use leptos::prelude::*;
 
-use super::flip;
+use crate::pages::settings::flip;
 
 #[component]
 pub fn Updates(

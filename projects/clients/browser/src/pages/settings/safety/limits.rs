@@ -1,7 +1,7 @@
 //! Settings > Limits: how much runs at once, how long a model call may take, and when a
 //! turn cut off by a restart goes on.
 
-use super::Setting;
+use crate::pages::settings::Setting;
 use crate::ui::{Section, Switch};
 use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
@@ -17,7 +17,7 @@ use dusk_protocol::{
 };
 use leptos::prelude::*;
 
-use super::{flip, number_row};
+use crate::pages::settings::{flip, number_row};
 
 #[component]
 pub fn Limits(

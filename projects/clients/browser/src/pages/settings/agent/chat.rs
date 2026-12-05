@@ -14,8 +14,8 @@ use dusk_protocol::{
     thread::{MAX_AUTO_COMPACT_PERCENT, MIN_AUTO_COMPACT_PERCENT},
 };
 
-use super::Setting;
-use super::{flip, number_row};
+use crate::pages::settings::Setting;
+use crate::pages::settings::{flip, number_row};
 use dusk_protocol::config::SettingRow;
 use leptos::prelude::*;
 

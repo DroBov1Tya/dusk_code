@@ -1,7 +1,7 @@
 //! Settings > Memory: what is remembered between chats, each project's work history, and
 //! whether the agent proposes fixes to the skills it used.
 
-use super::Setting;
+use crate::pages::settings::Setting;
 use crate::ui::Switch;
 use dusk_protocol::config::SettingRow;
 use dusk_protocol::{
@@ -13,7 +13,7 @@ use dusk_protocol::{
 };
 use leptos::prelude::*;
 
-use super::{flip, number_row};
+use crate::pages::settings::{flip, number_row};
 
 #[component]
 pub fn Memory(

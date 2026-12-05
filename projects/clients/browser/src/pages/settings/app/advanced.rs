@@ -1,6 +1,6 @@
 //! Settings > Advanced: logs, traces and what a chat records, in titled groups.
 
-use super::Setting;
+use crate::pages::settings::Setting;
 use crate::{
     api,
     state::state,
@@ -13,7 +13,7 @@ use dusk_protocol::{
 };
 use leptos::prelude::*;
 
-use super::flip;
+use crate::pages::settings::flip;
 
 #[component]
 pub fn Advanced(
