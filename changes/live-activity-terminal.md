@@ -1,2 +1,0 @@
-Changed
-The terminal says what the model is doing in its own words: the status on the message card and the folded run line show the running call's description or the title of the model's reasoning instead of "thinking" or the tool's phrase, cut to one line on a narrow terminal; each step row is titled by its description, with the command or path it runs on muted beside it. Steps without a description look as before.

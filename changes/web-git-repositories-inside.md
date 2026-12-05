@@ -1,2 +1,0 @@
-Fixed
-A project whose folder is not a git repository no longer shows an empty branch choice and a Review all button whose click covered the page with git's usage text. The web page and the desktop's Git panel say the folder is not a repository and list the repositories right inside it (hidden and vendored folders skipped), each with Open as project; Review all outside a repository now answers "This folder is not a git repository." and the web page shows a failed review as one line in place, with Refresh.
