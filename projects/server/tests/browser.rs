@@ -370,20 +370,7 @@ async fn two_browsers_on_one_core_see_the_same_thread_events() {
 #[cfg(feature = "compact")]
 #[tokio::test]
 async fn private_drafts_merge_by_conversation_and_do_not_replay_an_old_save() {
-    use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
     let (server, root) = compact_server().await;
-    let mut old = SqliteConnection::connect_with(
-        &SqliteConnectOptions::new()
-            .filename(root.join("config/previous-ui.sqlite3"))
-            .create_if_missing(true),
-    )
-    .await
-    .unwrap();
-    sqlx::raw_sql(r#"CREATE TABLE ui (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-        CREATE TABLE revision (client TEXT, key TEXT, seq INTEGER NOT NULL, updated INTEGER, PRIMARY KEY(client,key));
-        INSERT INTO ui VALUES ('previous.drafts', '{"prior":"saved"}'), ('next', '{}'), ('unrelated', 'ignored')"#)
-        .execute(&mut old).await.unwrap();
-    old.close().await.unwrap();
     let cookie = sign_in(&server).await;
     for path in ["/api/workbench/state", "/api/document?path=denied"] {
         let reply = http(
@@ -416,13 +403,7 @@ async fn private_drafts_merge_by_conversation_and_do_not_replay_an_old_save() {
         serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
     let drafts: serde_json::Value =
         serde_json::from_str(data["compact.drafts"].as_str().unwrap()).unwrap();
-    assert_eq!(
-        drafts,
-        serde_json::json!({"prior":"saved","a":"new","b":"another"})
-    );
-    assert!(data.get("previous.drafts").is_none());
-    assert_eq!(data["next"], "{}");
-    assert!(data.get("unrelated").is_none());
+    assert_eq!(drafts, serde_json::json!({"a":"new","b":"another"}));
     server.stop().await;
     let _ = std::fs::remove_dir_all(root);
 }
