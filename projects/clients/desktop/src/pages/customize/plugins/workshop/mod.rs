@@ -159,7 +159,7 @@ pub fn render(ws: &Workspace, query: &str, window: &Window, cx: &mut Context<Wor
             _ => crate::ui::loading("Reading the store...", cx),
         };
     };
-    let grid = Grid::of(ws, window);
+    let grid = Grid::of(ws, window, cx);
     // The page fills the column so its width can be measured; the grid stays inside it.
     let measured = div()
         .relative()

@@ -52,12 +52,13 @@ pub fn heavy(ws: &Workspace, module: Right) -> bool {
 pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
     let (panel, border) = (theme.sidebar, theme.sidebar_border);
+    let width = ws.column_width(crate::columns::edge::Side::Right, window, cx);
     let shown = match ws.right_screen_shown() {
-        Some(module) => screen_view(ws, module, window, cx).into_any_element(),
-        None => list(ws, window, cx).into_any_element(),
+        Some(module) => screen_view(ws, module, width, window, cx).into_any_element(),
+        None => list(ws, width, window, cx).into_any_element(),
     };
     div()
-        .w(px(WIDTH))
+        .w(px(width))
         // Never narrower than its width: while the column slides its frame is narrower
         // and clips it; a shrinking column would wrap its titles a letter a line.
         .flex_none()
@@ -76,7 +77,12 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
 
 /// The column's list: a row a module with its icon, name and one line of how it stands.
 /// A heavy module's row opens its screen; a light one's unfolds its body under it.
-fn list(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
+fn list(
+    ws: &mut Workspace,
+    width: f32,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> AnyElement {
     let muted = cx.theme().muted_foreground;
     let mut column =
         div().flex().flex_col().pt_2().pb_6().on_drop(
@@ -207,9 +213,9 @@ fn list(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
             .with_animation(
                 ("right-list", back),
                 crate::ui::motion::once(SLIDE, crate::ui::motion::ease_out),
-                |list, t| {
+                move |list, t| {
                     list.relative()
-                        .left(px(-0.28 * WIDTH * (1. - t)))
+                        .left(px(-0.28 * width * (1. - t)))
                         .opacity(t)
                 },
             )
@@ -235,6 +241,7 @@ fn tall(module: Right, body: Div) -> Div {
 fn screen_view(
     ws: &mut Workspace,
     module: Right,
+    width: f32,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
@@ -321,7 +328,7 @@ fn screen_view(
         .with_animation(
             ("right-screen", ws.right_moves),
             crate::ui::motion::once(SLIDE, crate::ui::motion::ease_out),
-            |screen, t| screen.relative().left(px(WIDTH * (1. - t))),
+            move |screen, t| screen.relative().left(px(width * (1. - t))),
         )
         .into_any_element()
 }

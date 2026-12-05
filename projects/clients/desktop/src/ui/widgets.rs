@@ -20,6 +20,21 @@ pub fn heading(text: impl Into<SharedString>, cx: &App) -> Div {
     caption(text, cx)
 }
 
+/// A chat's title cut to its room, its full text in a tooltip once the pointer has rested
+/// on it a while: long enough not to cover the list while the pointer passes over it.
+pub fn chat_title(id: impl Into<ElementId>, title: String) -> Stateful<Div> {
+    let full = SharedString::from(title);
+    div()
+        .id(id)
+        .min_w_0()
+        .truncate()
+        .child(full.clone())
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(window, cx)
+        })
+        .tooltip_show_delay(std::time::Duration::from_secs(2))
+}
+
 /// A row that highlights under the pointer and when `active`; both fills fade (`hover`).
 pub fn row(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();

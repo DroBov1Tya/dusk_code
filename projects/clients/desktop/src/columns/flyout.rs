@@ -38,9 +38,11 @@ pub fn render(
     if shown.leaving && kind == Flyout::Chats && !(ws.left_hidden || ws.quiet) {
         return None;
     }
+    // As wide as the sidebar it stands in for.
+    let width = ws.column_width(crate::columns::edge::Side::Left, window, cx);
     let body = match kind {
-        Flyout::Chats => crate::columns::sidebar::render(ws, cx),
-        Flyout::Schedules => schedules(ws, cx),
+        Flyout::Chats => crate::columns::sidebar::render(ws, width, cx),
+        Flyout::Schedules => schedules(ws, width, cx),
     };
     let theme = cx.theme();
     let panel = div()
@@ -49,7 +51,7 @@ pub fn render(
         .top(px(crate::columns::topbar::HEIGHT + 4.))
         .bottom(px(8.))
         .left(px(crate::columns::rail::width(ws) + 6.))
-        .w(px(crate::columns::sidebar::WIDTH))
+        .w(px(width))
         .rounded_xl()
         .overflow_hidden()
         .elevation(Level::Floating, cx)
@@ -61,10 +63,10 @@ pub fn render(
 }
 
 /// The timetable at a glance: a way to add a task and the next few.
-fn schedules(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+fn schedules(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
     let muted = cx.theme().muted_foreground;
     let mut column = div()
-        .w(px(crate::columns::sidebar::WIDTH))
+        .w(px(width))
         .h_full()
         .flex()
         .flex_col()

@@ -56,7 +56,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> O
         Some(_) => team.progress_note(),
     });
     let stop = running.then(|| crate::pages::team::module::stop("plan-stop", cx));
-    let room = crate::pages::chat::composer::lane_width(ws.chat_width(window));
+    let room = crate::pages::chat::composer::lane_width(ws.chat_width(window, cx));
     let tight = room < ROOM_FOR_TIME;
     let elapsed = elapsed.filter(|_| !tight);
     let title = div()
