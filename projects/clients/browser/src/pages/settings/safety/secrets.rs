@@ -1,6 +1,6 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
-use super::{Setting, flip};
+use crate::pages::settings::{Setting, flip};
 use crate::{
     api,
     state::state,

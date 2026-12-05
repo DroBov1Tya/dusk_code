@@ -1,6 +1,6 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
-use super::Setting;
+use crate::pages::settings::Setting;
 use crate::{api, ui::run};
 use dusk_protocol::config::SettingRow;
 use dusk_protocol::{client::SettingsRequest, config::Settings};
