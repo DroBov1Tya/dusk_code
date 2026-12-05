@@ -667,3 +667,65 @@ async fn the_context_report_agrees_with_the_tokens_event() {
     };
     tokio::join!(runner.run(), client);
 }
+
+#[tokio::test]
+async fn call_ids_a_local_server_repeats_across_steps_are_made_unique() {
+    let state = thread_state("repeated_call_ids").await;
+    let config = live_config("repeated_call_ids_config");
+    // Like llama.cpp and others: `call_0` at every step, and some calls with no ID.
+    let step = |a: &str, b: &str| {
+        vec![
+            Step::Echo(0, "call_0".into(), json!({ "text": a })),
+            Step::Echo(1, String::new(), json!({ "text": b })),
+            Step::Done,
+        ]
+    };
+    let provider = provider(vec![
+        step("a", "b"),
+        step("c", "d"),
+        vec![Step::Text("done"), Step::Done],
+    ]);
+    let (runner, input, mut output) = runner(&state, &provider, &config, model(None));
+    input.send("go").await.unwrap();
+    drop(input);
+    runner.run().await;
+    let finished = next_turn_finished(&mut output).await;
+    assert_eq!(finished.status, TurnStatus::Completed, "{finished:?}");
+    let messages = state.list_messages("thread").await.unwrap();
+    let calls: Vec<_> = messages
+        .iter()
+        .flat_map(|message| message.tool_calls.iter())
+        .collect();
+    assert_eq!(calls.len(), 4);
+    let ids: std::collections::HashSet<&str> = calls.iter().map(|call| call.id.as_str()).collect();
+    assert_eq!(ids.len(), 4, "{ids:?}");
+    assert!(ids.iter().all(|id| !id.trim().is_empty()));
+    // The first step's `call_0` stands; each result answers its call under the same ID.
+    assert_eq!(calls[0].id, "call_0");
+    for call in calls {
+        let result = messages
+            .iter()
+            .find(|message| message.tool_call_id.as_deref() == Some(call.id.as_str()))
+            .expect("a result under the call's id");
+        assert_eq!(result.content, call.arguments["text"].as_str().unwrap());
+    }
+    // The model is sent the same pairs: every result follows a call of its ID.
+    let last = provider.requests.lock().unwrap().last().unwrap().clone();
+    let sent: Vec<String> = last
+        .iter()
+        .filter_map(|message| match message {
+            ChatMessage::Assistant { tool_calls, .. } => Some(tool_calls.clone()),
+            _ => None,
+        })
+        .flatten()
+        .map(|call| call.id)
+        .collect();
+    let answered: Vec<String> = last
+        .iter()
+        .filter_map(|message| match message {
+            ChatMessage::Tool { call_id, .. } => Some(call_id.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sent, answered);
+}

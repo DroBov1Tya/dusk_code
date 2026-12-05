@@ -6,6 +6,8 @@
 //! tool. A call left without a result, by a crash or a failed write, gets a placeholder
 //! when its turn ends, because a model needs one result per call.
 
+use std::collections::HashSet;
+
 use anyhow::{Context, Result, bail, ensure};
 use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
 use uuid::Uuid;
@@ -134,6 +136,17 @@ impl State {
             .await
             .context("extend turn")?;
         Ok(())
+    }
+
+    /// The call IDs this turn has recorded; a new step's calls must not repeat them.
+    pub async fn turn_call_ids(&self, turn_id: &str) -> Result<HashSet<String>> {
+        let ids: Vec<String> =
+            sqlx::query_scalar("SELECT call_id FROM tool_executions WHERE turn_id = ?")
+                .bind(turn_id)
+                .fetch_all(&self.pool)
+                .await
+                .context("load the turn's call ids")?;
+        Ok(ids.into_iter().collect())
     }
 
     /// Stores the agent's message with its tool calls, before any of them runs.
