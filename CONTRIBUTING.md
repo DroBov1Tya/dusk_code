@@ -23,7 +23,11 @@ what you ran and what it showed, and what you did not check.
 3. Add `changes/<topic>.md`: the first line is `Added`, `Changed`, `Fixed`, `Removed` or
    `Security`, the rest is the entry. Run `python3 scripts/changelog.py check`.
 4. Open a pull request to `main` and fill in the template.
-5. The `ci-ok` check must pass before the change can merge.
+5. The `ci-ok` check must pass before the change can merge. CI builds and tests only the
+   crates the change touches and the crates that depend on them
+   (`scripts/affected-crates.py`; a docs-only change builds none, a change to `Cargo.lock`
+   or the workflow builds all). The whole workspace is still tested before a release
+   (`cargo +1.99.1 test --workspace`).
 
 By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
