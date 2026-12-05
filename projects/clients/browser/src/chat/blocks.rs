@@ -640,10 +640,13 @@ fn heading(chat: &ChatLog, steps: &[(u64, Part)], took: Option<i64>) -> Heading 
         None => tools
             .iter()
             .rev()
-            .map(|tool| match tool.detail.trim().is_empty() {
-                true => tool.name.clone(),
-                false => masked(&tool.detail),
-            })
+            .map(
+                |tool| match (&tool.description, tool.detail.trim().is_empty()) {
+                    (Some(description), _) => masked(description),
+                    (None, true) => tool.name.clone(),
+                    (None, false) => masked(&tool.detail),
+                },
+            )
             .next()
             .unwrap_or_else(|| "Thinking".to_owned()),
     };
@@ -829,13 +832,19 @@ fn ToolStep(tool: Memo<Option<Tool>>) -> impl IntoView {
             t.as_ref()
                 .is_some_and(|t| dusk_protocol::tools::is_agent_tool(&t.name))
         });
-        if agent {
-            "tool-name agent"
-        } else {
-            "tool-name"
+        let described = tool.with(|t| t.as_ref().is_some_and(|t| t.description.is_some()));
+        match (agent, described) {
+            (true, true) => "tool-name agent described",
+            (true, false) => "tool-name agent",
+            (false, true) => "tool-name described",
+            (false, false) => "tool-name",
         }
     };
+    // The model's own words for the call title the step when it gave them; the phrase
+    // stays on hover, and the command or path beside it either way.
     let phrase = field(|t| dusk_protocol::tools::phrase(&t.name, &t.call_id).to_owned());
+    let described = move || tool.with(|t| t.as_ref().and_then(|t| t.description.clone()));
+    let title = move || described().map(|d| masked(&d)).unwrap_or_else(&phrase);
     let output = field(|t| t.output.clone());
     // The state at the end of the line: a live mark while it runs, then a check or a
     // cross. One that finishes while it is on the page settles in once; one that was
@@ -861,7 +870,7 @@ fn ToolStep(tool: Memo<Option<Tool>>) -> impl IntoView {
     view! {
         <details class=state_class>
             <summary>
-                <span class=name_class>{phrase}</span>
+                <span class=name_class title=move || described().is_some().then(&phrase)>{title}</span>
                 <span class="muted">{field(|t| masked(&t.detail))}</span>
                 <Show when=move || state.get() == Some(ToolState::Failed)>
                     <span class="tool-failed">"Failed"</span>

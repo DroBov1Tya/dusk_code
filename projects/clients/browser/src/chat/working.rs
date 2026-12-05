@@ -63,7 +63,10 @@ fn swap_key(work: &Work) -> String {
     match work.kind {
         WorkKind::Held => "held".to_owned(),
         WorkKind::Agents { .. } => "agents".to_owned(),
-        kind => format!("{kind:?} {}", work.label),
+        kind => format!(
+            "{kind:?} {}",
+            work.description.as_ref().unwrap_or(&work.label)
+        ),
     }
 }
 
@@ -121,10 +124,11 @@ pub fn Working(chat: Chat) -> impl IntoView {
     let look =
         Memo::new(move |_| current.with(|r| r.as_ref().map(|r| (r.work.kind, r.work.stalled))));
     let words = Memo::new(move |_| {
-        // The label may quote a command; there is no room for an eye here.
+        // What the model said it does, else the phrase of the kind. Either may quote a
+        // command; there is no room for an eye here.
         current.with(|r| {
             r.as_ref()
-                .map(|r| super::keys::masked(&r.work.label))
+                .map(|r| super::keys::masked(r.work.description.as_ref().unwrap_or(&r.work.label)))
                 .unwrap_or_default()
         })
     });
@@ -188,7 +192,7 @@ pub fn Working(chat: Chat) -> impl IntoView {
                         // Drawn anew for each swap, so its coming in plays once.
                         let coming = swaps.get() > 0;
                         view! {
-                            <span class="working-words" class:coming=coming node_ref=shown
+                            <span class="working-words" class:coming=coming node_ref=shown title=words
                                 class:act-shimmer=move || look.get().is_some_and(|(kind, stalled)| kind == WorkKind::Thinking && !stalled)
                                 class:clear=move || look.get().is_some_and(|(kind, _)| kind == WorkKind::WaitingForUser)>
                                 {words}
@@ -310,6 +314,15 @@ mod tests {
         assert_ne!(
             swap_key(&work(WorkKind::Thinking, "Thinking")),
             swap_key(&work(WorkKind::Writing, "Writing"))
+        );
+        // The model's words for the call are what the row says, so a new call swaps.
+        let described = |description: &str| Work {
+            description: Some(description.into()),
+            ..work(WorkKind::Steps, "Running a command")
+        };
+        assert_ne!(
+            swap_key(&described("Find where sessions are created")),
+            swap_key(&described("Run the protocol tests"))
         );
     }
 
