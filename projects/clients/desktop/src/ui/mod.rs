@@ -11,21 +11,16 @@
 //! - Motion answers a person's action or what arrived, eased and played once; `motion`
 //!   holds the whole language: what enters, what leaves, what follows, what never moves.
 
-pub mod avatar;
-pub mod clipboard;
-pub mod controls;
 pub mod elevation;
-pub mod hover;
 pub mod icons;
 pub mod layout;
-pub mod looping;
 pub mod motion;
-pub mod phone;
-pub mod press;
 pub mod sticky;
 pub mod theme;
-pub mod usage;
 pub mod widgets;
+
+pub use motion::{hover, looping, press};
+pub use widgets::{avatar, clipboard, controls, phone, usage};
 
 use std::time::Duration;
 

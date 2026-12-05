@@ -11,14 +11,13 @@
 //! - `waves`: the plan in waves with a square a task, shared by the chat's plan card and
 //!   the Team screen.
 
-mod graph;
+mod layers;
 pub mod module;
 mod page;
-mod people;
-mod plan;
 mod queue;
 pub mod waves;
 
+use layers::{graph, people, plan};
 pub use page::render;
 pub use queue::dock_strip as delivery_strip;
 
