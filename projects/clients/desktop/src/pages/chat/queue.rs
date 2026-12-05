@@ -25,8 +25,8 @@ use crate::{
 pub struct Pending {
     pub thread_id: String,
     pub text: Entity<InputState>,
-    /// What the composer held, attachments too, given back on edit while the text is
-    /// as it was queued.
+    /// What the composer held, attachments too. The row shows only its typed text; what
+    /// goes, or comes back on edit, is the draft with the row's text.
     pub draft: Option<Draft>,
     /// Already with the core, which takes it in once its compaction is done.
     pub sent: bool,
@@ -81,6 +81,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                             .aria_label("Queued message")
                             .small(),
                     ),
+                )
+                .children(
+                    attached(pending.draft.as_ref())
+                        .map(|label| div().flex_none().text_xs().text_color(faint).child(label)),
                 )
                 .child(
                     Button::new(("pending-edit", index))
@@ -139,6 +143,26 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
     )
 }
 
+/// What a queued message carries beside its text, as its row says it.
+fn attached(draft: Option<&Draft>) -> Option<String> {
+    let draft = draft?;
+    let count = draft.attachments.len() + draft.pastes.len();
+    match count {
+        0 => None,
+        1 => Some("+1 attached".into()),
+        count => Some(format!("+{count} attached")),
+    }
+}
+
+/// The message a queued row sends: its text, and what its draft has attached.
+fn message(pending: &Pending, cx: &App) -> String {
+    let row = pending.text.read(cx).value().trim().to_owned();
+    match &pending.draft {
+        Some(draft) => draft.clone().with_row(&row).flat(),
+        None => row,
+    }
+}
+
 /// A message the core holds until its compaction is done: its text, and Edit on the newest,
 /// the one the core gives back.
 fn sent_row(ws: &Workspace, index: usize, newest: bool, cx: &mut Context<Workspace>) -> Div {
@@ -173,16 +197,17 @@ fn sent_row(ws: &Workspace, index: usize, newest: bool, cx: &mut Context<Workspa
 }
 
 impl Workspace {
-    /// Keeps the text for after the shown chat's turn; `draft` is what the composer held.
+    /// Keeps what the composer held for after the shown chat's turn. Its row shows the
+    /// typed text; the attachments stay in the draft, so they go as attachments.
     pub fn queue(
         &mut self,
         thread_id: String,
-        text: String,
         draft: Draft,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.hold(thread_id, text, Some(draft), false, window, cx);
+        let row = draft.row();
+        self.hold(thread_id, row, Some(draft), false, window, cx);
     }
 
     /// Shows a message the core holds while it compacts the chat's context.
@@ -269,11 +294,10 @@ impl Workspace {
         if !pending.sent {
             let pending = self.pending.remove(index);
             let text = pending.text.read(cx).value().to_string();
-            let queued = pending.draft.as_ref().map(|draft| draft.flat());
             let draft = match pending.draft {
                 // Edited in the row: its text is what the user wants back.
-                Some(draft) if queued.as_deref() == Some(text.trim()) => draft,
-                _ => Draft {
+                Some(draft) => draft.with_row(&text),
+                None => Draft {
                     text,
                     ..Default::default()
                 },
@@ -319,7 +343,7 @@ impl Workspace {
         self.pending = rest;
         let text = mine
             .iter()
-            .map(|pending| pending.text.read(cx).value().trim().to_owned())
+            .map(|pending| message(pending, cx))
             .filter(|text| !text.is_empty())
             .collect::<Vec<_>>()
             .join("\n\n");
@@ -332,7 +356,7 @@ impl Workspace {
             return;
         }
         let pending = self.pending.remove(index);
-        let text = pending.text.read(cx).value().trim().to_owned();
+        let text = message(&pending, cx);
         self.send_text(pending.thread_id, text, now, cx);
     }
 

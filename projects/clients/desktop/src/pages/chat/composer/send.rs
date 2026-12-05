@@ -47,7 +47,7 @@ impl Workspace {
         {
             // The agent is busy: the text waits, editable, until the turn ends.
             self.write_composer("", window, cx);
-            self.queue(thread_id, text, draft, window, cx);
+            self.queue(thread_id, draft, window, cx);
             return;
         }
         // Without a project, a new chat works in the workspace root.
