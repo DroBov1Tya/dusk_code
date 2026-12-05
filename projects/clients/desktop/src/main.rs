@@ -14,10 +14,12 @@
 //! - `dev`: tools for working on the window, behind their cargo features.
 
 mod columns;
+#[cfg(feature = "compact")]
 mod compact;
 mod core;
 #[cfg(feature = "screenshot")]
 mod dev;
+#[cfg(feature = "compact")]
 mod interface;
 mod modal;
 mod pages;
@@ -60,7 +62,12 @@ fn main() -> Result<()> {
     let telemetry =
         app::init_logs(&paths, env!("CARGO_CRATE_NAME"), "gui", app::LogRole::Owner).ok();
     let look_file = paths.config_root().join("gui.json");
+    #[cfg(feature = "compact")]
     let interface = interface::Preference::load(paths.config_root().join("desktop-interface.json"));
+    #[cfg(not(feature = "compact"))]
+    if std::env::args_os().any(|arg| arg == "--workbench") {
+        tracing::info!("--workbench ignored: this build has no Compact interface");
+    }
     let home = paths.workspace_root().to_path_buf();
     let hello = Hello::new(THREAD_SOURCE);
     let runtime = Arc::new(runtime);
@@ -76,19 +83,23 @@ fn main() -> Result<()> {
         }
     };
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
+    #[cfg(feature = "compact")]
     let taking_screenshots =
         cfg!(feature = "screenshot") && std::env::var_os("DUSK_SHOTS").is_some();
-    #[cfg(target_os = "macos")]
-    if !taking_screenshots {
-        let status = client.status.borrow();
-        platform::badge::authorize(status.notifications, status.sound_notifications);
-    }
+    #[cfg(feature = "compact")]
     if interface::for_launch(
         interface.selected,
         std::env::args_os().skip(1),
         taking_screenshots,
     ) == interface::Interface::Compact
     {
+        // Only Compact asks for the notification permission its Dock badge needs, so a
+        // default launch never shows the system prompt.
+        #[cfg(target_os = "macos")]
+        {
+            let status = client.status.borrow();
+            platform::badge::authorize(status.notifications, status.sound_notifications);
+        }
         let result = compact::run(&runtime, hub, client, interface);
         if let Some(telemetry) = telemetry {
             telemetry.shutdown();
@@ -106,6 +117,7 @@ fn main() -> Result<()> {
         .with_http_client(Arc::new(http))
         .run(move |cx| {
             gpui_kit::init(cx);
+            #[cfg(feature = "compact")]
             cx.set_global(interface);
             workspace::keys::bind(cx);
             platform::icon::set_dock_icon();

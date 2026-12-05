@@ -82,7 +82,8 @@ test("deleting from the sidebar is recoverable and uses the Dusk archive", async
 
 test("the chat's key display follows the core setting, including streamed fragments", () => {
   const {api, status} = harness();
-  const key = "sk-proj-ABC123abcdef456DEF7890Z";
+  // Built from parts and repeated so secret scanners do not read it as a real key.
+  const key = ["sk", "proj", "Fake1234".repeat(3)].join("-");
   assert.notEqual(api.mask(key), key);
   assert.match(api.mask("sk-test123", true), /•/);
   assert.equal(api.mask("read project/key-directory"), "read project/key-directory");

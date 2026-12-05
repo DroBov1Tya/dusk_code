@@ -3,13 +3,10 @@ use anyhow::{Result, ensure};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use sqlx::{
-    Connection, SqliteConnection, SqlitePool,
+    SqlitePool,
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
 };
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, path::PathBuf};
 use tokio::sync::OnceCell;
 
 pub struct Store {
@@ -50,7 +47,6 @@ impl Store {
             sqlx::query("CREATE TABLE IF NOT EXISTS ui (key TEXT PRIMARY KEY, value TEXT NOT NULL)").execute(&pool).await?;
             sqlx::query("CREATE TABLE IF NOT EXISTS revision (client TEXT, key TEXT, seq INTEGER NOT NULL, updated INTEGER, PRIMARY KEY(client,key))")
                 .execute(&pool).await?;
-            import_previous(&pool, &self.path).await?;
             Ok(pool)
         }).await
     }
@@ -143,78 +139,6 @@ fn known_key(key: &str) -> bool {
                     | "next"
                     | "noside"
             ))
-}
-
-// Earlier Compact builds used <namespace>-ui.sqlite3 and the same namespace for preference keys.
-// Only import our two-table schema, from an ordinary file in the application's config directory.
-async fn import_previous(pool: &SqlitePool, path: &Path) -> Result<()> {
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
-        .fetch_one(&mut *tx)
-        .await?;
-    if version != 0 {
-        tx.commit().await?;
-        return Ok(());
-    }
-
-    let mut entries =
-        tokio::fs::read_dir(path.parent().expect("UI database has a directory")).await?;
-    let mut imported = false;
-    while let Some(entry) = entries.next_entry().await? {
-        let name = entry.file_name();
-        let Some(namespace) = name.to_str().and_then(|s| s.strip_suffix("-ui.sqlite3")) else {
-            continue;
-        };
-        if entry.path() == path || namespace.is_empty() || !entry.file_type().await?.is_file() {
-            continue;
-        }
-        let options = SqliteConnectOptions::new()
-            .filename(entry.path())
-            .read_only(true)
-            .pragma("trusted_schema", "OFF");
-        let mut old = SqliteConnection::connect_with(&options).await?;
-        let tables: Vec<String> =
-            sqlx::query_scalar("SELECT sql FROM sqlite_schema WHERE type='table' ORDER BY name")
-                .fetch_all(&mut old)
-                .await?;
-        if tables
-            != [
-                "CREATE TABLE revision (client TEXT, key TEXT, seq INTEGER NOT NULL, updated INTEGER, PRIMARY KEY(client,key))",
-                "CREATE TABLE ui (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-            ]
-        {
-            continue;
-        }
-        ensure!(
-            !imported,
-            "Multiple previous UI databases found. Leave only the one to import in the config directory."
-        );
-        let prefix = format!("{namespace}.");
-        let rows: Vec<(String, String)> = sqlx::query_as("SELECT key,value FROM ui")
-            .fetch_all(&mut old)
-            .await?;
-        for (key, value) in rows {
-            let key = key
-                .strip_prefix(&prefix)
-                .map(|suffix| format!("compact.{suffix}"))
-                .unwrap_or(key);
-            if !known_key(&key) {
-                continue;
-            }
-            sqlx::query("INSERT OR IGNORE INTO ui(key,value) VALUES(?,?)")
-                .bind(key)
-                .bind(value)
-                .execute(&mut *tx)
-                .await?;
-        }
-        imported = true;
-    }
-    // New windows generate fresh revision IDs. Never replay a deleted draft on the next launch.
-    sqlx::query("PRAGMA user_version=1")
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(())
 }
 
 async fn newer(

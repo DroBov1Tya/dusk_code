@@ -77,7 +77,13 @@ if [ -n "$here" ] && [ -f "$here/projects/clients/desktop/Cargo.toml" ] && [ -z 
   command -v cargo >/dev/null 2>&1 || fail "cargo is needed to build from source: https://rustup.rs"
   say "building from $here (a few minutes the first time)"
   # gpui needs a newer Rust than some stable installs carry.
-  (cd "$here" && cargo build --release -p dusk_desktop) || fail "the build failed; try: rustup update stable"
+  # Compact as in the releases: on macOS only, where its WebView comes with the system.
+  case "$target" in
+    *-apple-darwin) features="--features compact" ;;
+    *) features="" ;;
+  esac
+  # shellcheck disable=SC2086
+  (cd "$here" && cargo build --release -p dusk_desktop $features) || fail "the build failed; try: rustup update stable"
   built="$here/target/release/duskcode-gui"
   case "$target" in
     *-apple-darwin) icon="$here/projects/clients/desktop/assets/icon-mac.png" ;;
