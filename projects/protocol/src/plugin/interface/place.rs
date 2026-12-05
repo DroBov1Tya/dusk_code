@@ -42,11 +42,11 @@ pub struct Part {
     pub opens: Opens,
     /// The clients that can draw it; all when empty.
     #[serde(default)]
-    pub clients: Vec<super::Client>,
+    pub clients: Vec<crate::plugin::Client>,
 }
 
 impl Part {
-    pub fn shown_in(&self, client: super::Client) -> bool {
-        super::allows(&self.clients, &client)
+    pub fn shown_in(&self, client: crate::plugin::Client) -> bool {
+        crate::plugin::allows(&self.clients, &client)
     }
 }

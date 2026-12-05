@@ -5,47 +5,30 @@
 //!
 //! - `contract`: what a plugin that serves a whole domain says to the core, and back;
 //! - `compat`: the systems and clients a plugin runs on;
-//! - `cover_art`: the gradient a plugin without a cover is drawn on;
-//! - `filter`: what narrows the Workshop's list, the same in every client;
 //! - `permission`: what a plugin asks to be allowed, and nothing more is;
-//! - `place`: where a plugin's part shows and what a click on it opens;
-//! - `scope`: which listings each shelf of Customize offers in its Workshop;
-//! - `store`: the plugins the store offers and what a client asks of it;
-//! - `suggestion`: a card of listings the agent put in a chat;
-//! - `view`: the widget tree a part is drawn from, and the events it sends back;
-//! - `wire`: the messages between the core and the plugin's process.
+//! - `interface`: where a plugin's parts show, the views they draw and the messages
+//!   between the core and the plugin's process;
+//! - `workshop`: the plugins the store offers, what a client asks of it, the filter and
+//!   shelves of its list, the agent's cards of listings and the cover art.
 
 mod compat;
 pub mod contract;
-mod cover_art;
-mod filter;
+mod interface;
 mod permission;
-mod place;
-mod scope;
-mod store;
-mod suggestion;
-mod view;
-mod wire;
+mod workshop;
 
 pub use compat::{Client, Os, allows, runs_here};
 pub use contract::{ForgeProvides, Provides};
-pub use cover_art::{CoverArt, Hsl, cover_art};
-pub use filter::{StoreFilter, categories};
-pub use permission::{KeyUse, Permissions, ProjectAccess};
-pub use place::{Opens, Part, Place};
-pub use scope::Scope;
-pub use store::{
-    Auth, CATEGORIES, Connector, ConnectorState, Contents, Cover, FilePreview, FileRef, Kind,
-    LOCAL_SOURCE, Listing, OFFICIAL_SOURCE, Order, PICKS, PREVIEW_BYTES, Picks, Probe, RepoStars,
-    Review, RunBy, Runs, ScreenshotRef, ServerSpec, SourceFailure, SourceRow, StoreList,
-    StoreRequest, Tier, UpdateReport,
+pub use interface::{
+    ButtonIcon, FromPlugin, ListItem, MAX_FRAME, MAX_LINE, MAX_NODES, MAX_TEXT, Opens, Part, Place,
+    RowLayout, Size, ToPlugin, Tone, TouchPhase, UiEvent, Widget, check_view,
 };
-pub use suggestion::{
-    MAX_LABEL_CHARS, MAX_SUGGESTED, SEARCH_WORKSHOP_TOOL, SUGGEST_TOOL, Suggested, Suggestion,
+pub use permission::{KeyUse, Permissions, ProjectAccess};
+pub use workshop::{
+    Auth, CATEGORIES, Connector, ConnectorState, Contents, Cover, CoverArt, FilePreview, FileRef,
+    Hsl, Kind, LOCAL_SOURCE, Listing, MAX_LABEL_CHARS, MAX_SUGGESTED, OFFICIAL_SOURCE, Order,
+    PICKS, PREVIEW_BYTES, Picks, Probe, RepoStars, Review, RunBy, Runs, SEARCH_WORKSHOP_TOOL,
+    SUGGEST_TOOL, Scope, ScreenshotRef, ServerSpec, SourceFailure, SourceRow, StoreFilter,
+    StoreList, StoreRequest, Suggested, Suggestion, Tier, UpdateReport, categories, cover_art,
     listing_id,
 };
-pub use view::{
-    ButtonIcon, ListItem, MAX_NODES, MAX_TEXT, RowLayout, Size, Tone, TouchPhase, UiEvent, Widget,
-    check_view,
-};
-pub use wire::{FromPlugin, MAX_FRAME, MAX_LINE, ToPlugin};

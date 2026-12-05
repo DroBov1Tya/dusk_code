@@ -278,5 +278,4 @@ pub fn visible<'a>(rows: &'a [Row], closed: &BTreeSet<String>) -> Vec<&'a Row> {
 }
 
 #[cfg(test)]
-#[path = "shown_tests.rs"]
 mod tests;

@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Message, MessageRole, links_in, thread_link};
 use crate::model::ToolCall;
+use crate::thread::{Message, MessageRole, links_in, thread_link};
 
 /// The tool that proposes a session.
 pub const PROPOSE_SESSION_TOOL: &str = "propose_session";
