@@ -16,7 +16,8 @@ const TRAVEL: f32 = 0.61;
 const WIDTH: f32 = 2.2;
 
 pub fn word(text: SharedString, base: Hsla, bright: Hsla) -> impl IntoElement {
-    div().flex_none().looping(CYCLE, move |holder, phase| {
+    // It may be narrowed: the text is then cut with the ellipsis its parent asks for.
+    div().min_w_0().looping(CYCLE, move |holder, phase| {
         let highlights = light(&text, phase)
             .into_iter()
             .map(|(range, near)| (range, base.mix_oklab(bright, near).into()));

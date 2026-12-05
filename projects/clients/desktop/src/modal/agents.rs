@@ -14,7 +14,9 @@ use gpui_kit::{
     component::{
         ActiveTheme, Colorize, IconName,
         button::{Button, ButtonVariants},
+        tooltip::Tooltip,
     },
+    prelude::FluentBuilder,
     *,
 };
 
@@ -149,6 +151,8 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
 struct Progress {
     steps: usize,
     said: Option<String>,
+    /// What it does now in its model's words, while it works and said so.
+    doing: Option<String>,
     /// `42% context · 1 compaction`, once known.
     context: Option<String>,
 }
@@ -172,6 +176,7 @@ fn progress(
     Progress {
         steps,
         said,
+        doing: transcript.work(now_ms()).and_then(|work| work.description),
         context: transcript.context_line(),
     }
 }
@@ -221,13 +226,19 @@ fn figure(
         AgentState::Failed => danger,
         _ => signal,
     };
-    let status = match &agent.state {
+    // What it does now: in its model's words while it works and said so, else the
+    // phrase of its state.
+    let doing = progress
+        .as_ref()
+        .and_then(|p| p.doing.clone())
+        .filter(|_| agent.state.working());
+    let status = doing.clone().unwrap_or_else(|| match &agent.state {
         AgentState::Thinking => "Thinking".to_owned(),
         AgentState::Writing => "Writing".to_owned(),
         AgentState::Tool(name) => dusk_protocol::tools::phrase(name, &agent.name).to_owned(),
         AgentState::Done => "Done".to_owned(),
         AgentState::Failed => "Failed".to_owned(),
-    };
+    });
     let open = id.to_owned();
     div()
         .id(SharedString::from(format!("agents-row-{id}")))
@@ -292,6 +303,7 @@ fn figure(
                         .gap_2()
                         .child(
                             div()
+                                .id(SharedString::from(format!("agents-doing-{id}")))
                                 .flex_1()
                                 .min_w_0()
                                 .meta()
@@ -300,6 +312,12 @@ fn figure(
                                     muted
                                 } else {
                                     color
+                                })
+                                .when_some(doing, |line, doing| {
+                                    let tip = SharedString::from(doing);
+                                    line.tooltip(move |window, cx| {
+                                        Tooltip::new(tip.clone()).build(window, cx)
+                                    })
                                 })
                                 .child(status),
                         )
