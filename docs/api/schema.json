@@ -13191,7 +13191,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "The thread's token counts, when it starts and after each turn and compaction. `limit` is the largest request: the\nconfigured input limit or the model window, whichever is smaller. A subagent's\nalso comes after each model call, and every few seconds while one streams, with\nwhat it streamed so far added to `spent` as an estimate.",
+          "description": "The thread's token counts: the one figure of how full its context is, which\nevery view of it reads (`tokens.context` of `limit`). Sent when the thread starts,\nafter each model call, each group of tool results, a compaction, the turn's end\nand `/undo`, after `ModelSelected` when the window changed, and to a client that\njoins a running thread. `limit` is the largest request: the configured input\nlimit or the model window, whichever is smaller. A subagent's also comes every few\nseconds while a call streams, with what it streamed so far added to `spent` as an\nestimate.",
           "properties": {
             "Tokens": {
               "properties": {

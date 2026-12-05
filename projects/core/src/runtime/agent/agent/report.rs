@@ -2,10 +2,7 @@
 //! progress, its events.
 
 use super::Agent;
-use crate::runtime::{
-    ThreadEvent,
-    thread::{ContextSource, Conversation, spec_tokens},
-};
+use crate::runtime::{ThreadEvent, thread::ContextSource};
 use crate::{
     config::{Config, Effort},
     state::AgentPhase,
@@ -61,23 +58,18 @@ impl Agent {
         Effort::for_subagent(chat, asked)
     }
 
+    /// Tells the clients how full the context is, counted where every `Tokens` event is
+    /// (`ContextSource::count`). Called whenever that can change: the thread's start, each
+    /// model call, each group of tool results, a compaction, the turn's end and `/undo`.
     /// Counting is for the client to see; a failure here does not touch the thread.
     pub async fn report_tokens(&self) {
-        let source = self.context_source();
-        let specs = source.specs();
-        let counted = async {
-            let mut tokens = self.state.thread_tokens(&self.thread_id).await?;
-            let stub_results = source.config.current().limits().sends_stubs();
-            let conversation =
-                Conversation::load(&self.state, &self.thread_id, stub_results).await?;
-            tokens.current.tool_specs = spec_tokens(&specs);
-            tokens.context = conversation.tokens(&specs);
-            anyhow::Ok(tokens)
-        };
-        match counted.await {
-            Ok(tokens) => {
-                let limit = source.limit();
-                *self.reported_tokens.lock() = Some((tokens, limit));
+        match self
+            .context_source()
+            .count(&self.state, &self.thread_id)
+            .await
+        {
+            Ok((tokens, limit)) => {
+                *self.reported_tokens.lock() = Some(tokens);
                 self.emit(ThreadEvent::Tokens { tokens, limit });
             }
             Err(error) => warn!("cannot count thread tokens: {error:#}"),
@@ -89,9 +81,11 @@ impl Agent {
     /// only once the call ends. The provider's count replaces it after the call; a call
     /// that ends without one tells the counts as they were (`reasoning` and `written` 0).
     pub(super) fn report_streamed(&self, reasoning: u64, written: u64) {
-        let Some((mut tokens, limit)) = *self.reported_tokens.lock() else {
+        let Some(mut tokens) = *self.reported_tokens.lock() else {
             return;
         };
+        // The limit as it is now: a model switched since the count tells its own.
+        let limit = self.input_limit();
         let spent = &mut tokens.spent;
         spent.reasoning_tokens = spent.reasoning_tokens.saturating_add(reasoning);
         spent.completion_tokens = spent

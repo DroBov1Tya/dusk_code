@@ -5,10 +5,15 @@ use crate::ui::compact;
 use dusk_protocol::thread::ContextReport;
 use leptos::prelude::*;
 
-pub fn report_view(report: ContextReport) -> impl IntoView {
+/// `filled` is the chat's own count, used and limit, which the ring shows too; until the
+/// chat told one, the report's count stands in.
+pub fn report_view(report: ContextReport, filled: Option<(u64, u64)>) -> impl IntoView {
     let saved = report.saved_line();
+    let (used, limit) = filled
+        .filter(|&(_, limit)| limit > 0)
+        .unwrap_or((report.total, report.limit));
     view! {
-        <p>{format!("{} of {} tokens", compact(report.total), compact(report.limit))}</p>
+        <p>{format!("{} of {} tokens", compact(used), compact(limit))}</p>
         {saved.map(|saved| view! { <p class="muted">{saved}</p> })}
         {report.sections.into_iter().map(|section| view! {
             <details class="section-row">

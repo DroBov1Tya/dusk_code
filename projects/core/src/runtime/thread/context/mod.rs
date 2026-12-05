@@ -10,6 +10,7 @@ use std::{
 };
 
 use anyhow::Result;
+use dusk_protocol::thread::ThreadTokens;
 
 use crate::{
     config::live::LiveConfig,
@@ -379,6 +380,18 @@ impl ContextSource {
     /// The largest request under the selected model policy and its known window.
     pub fn limit(&self) -> u64 {
         self.model.current_input_limit(&self.config.current())
+    }
+
+    /// The thread's token counts and its limit: the one place a thread's context usage
+    /// is counted, so every `Tokens` event, whoever sends it, tells the same figure.
+    pub async fn count(&self, state: &State, thread_id: &str) -> Result<(ThreadTokens, u64)> {
+        let specs = self.specs();
+        let stub_results = self.config.current().limits().sends_stubs();
+        let mut tokens = state.thread_tokens(thread_id).await?;
+        let conversation = Conversation::load(state, thread_id, stub_results).await?;
+        tokens.current.tool_specs = spec_tokens(&specs);
+        tokens.context = conversation.tokens(&specs);
+        Ok((tokens, self.limit()))
     }
 }
 

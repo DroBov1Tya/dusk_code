@@ -73,10 +73,12 @@ mod tests {
             0,
         );
         chat.apply(
-            ThreadEvent::ModelSelected {
-                name: "m".into(),
-                input_limit: 100_000,
-                effort: None,
+            ThreadEvent::Tokens {
+                tokens: crate::thread::ThreadTokens {
+                    context: 50_000,
+                    ..Default::default()
+                },
+                limit: 100_000,
             },
             0,
         );

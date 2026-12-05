@@ -133,10 +133,14 @@ pub enum ThreadEvent {
     EpisodeRecorded {
         kind: EpisodeKind,
     },
-    /// The thread's token counts, when it starts and after each turn and compaction. `limit` is the largest request: the
-    /// configured input limit or the model window, whichever is smaller. A subagent's
-    /// also comes after each model call, and every few seconds while one streams, with
-    /// what it streamed so far added to `spent` as an estimate.
+    /// The thread's token counts: the one figure of how full its context is, which
+    /// every view of it reads (`tokens.context` of `limit`). Sent when the thread starts,
+    /// after each model call, each group of tool results, a compaction, the turn's end
+    /// and `/undo`, after `ModelSelected` when the window changed, and to a client that
+    /// joins a running thread. `limit` is the largest request: the configured input
+    /// limit or the model window, whichever is smaller. A subagent's also comes every few
+    /// seconds while a call streams, with what it streamed so far added to `spent` as an
+    /// estimate.
     Tokens {
         tokens: ThreadTokens,
         limit: u64,
