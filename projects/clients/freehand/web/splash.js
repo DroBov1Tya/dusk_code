@@ -14,6 +14,7 @@
   overlay.setAttribute("aria-hidden", "true");
   const brand = source.cloneNode(true);
   brand.className = "dusk-wordmark splash-brand";
+  brand.querySelector("dusk-signature").setAttribute("write", "");
   overlay.append(brand);
   document.body.prepend(overlay);
 
@@ -27,5 +28,5 @@
   overlay.addEventListener("animationend", event => {
     if (event.target === overlay) finish();
   });
-  setTimeout(finish, 1100);
+  setTimeout(finish, 2000);
 })();

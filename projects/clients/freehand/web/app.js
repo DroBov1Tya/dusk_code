@@ -3118,11 +3118,11 @@ const deleteSession = guard(async (id, title) => {
 
 const NEEDS_MODEL = "Connect a model to send this. Your message stays here until you do.";
 
-function welcome() {
+function welcome(still = false) {
   const box = el("div", "welcome");
   const brand = document.querySelector("#side .dusk-wordmark").cloneNode(true);
   brand.className = "dusk-wordmark welcome-brand";
-  if (!still) brand.classList.add("welcome-enter");
+  if (!still) brand.querySelector("dusk-signature").setAttribute("write", "");
   box.append(brand);
   const ready = !view.overview || view.overview.ready;
   if (ready && $("notice").querySelector("[data-needs-model]")) notice("");   // connected: said and done
@@ -4892,7 +4892,7 @@ async function openSettings(tab = null, adding = null) {
         data = await api(path, { ...body, ...settingsLocation });
         if (data?.values) view.notify = data.values.notify;
         draw();
-        loadOverview().then(() => { if (!view.session) log.replaceChildren(welcome()); });
+        loadOverview().then(() => { if (!view.session) log.replaceChildren(welcome(true)); });
         return true;
       } catch (err) {
         toast(err.message);

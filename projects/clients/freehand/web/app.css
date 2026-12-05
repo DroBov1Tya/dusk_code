@@ -129,11 +129,15 @@ svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-widt
 .desktop.mac:has(body > .pop) :is(#head, #drawer > header, .drag) { -webkit-app-region: no-drag; }
 .brand { display: flex; align-items: center; justify-content: space-between; padding: 2px 0 12px 8px; }
 .brand-tools { display: flex; gap: 2px; }
-.dusk-wordmark { display: inline-flex; align-items: center; gap: .3em; width: fit-content;
-  font-family: var(--sans); font-weight: 650; line-height: 1; letter-spacing: -.048em;
-  white-space: nowrap; color: var(--ink); }
-.dusk-wordmark img { flex: none; width: 1.6em; height: 1.6em; }
-#side .dusk-wordmark { font-size: 18px; }
+.dusk-wordmark { display: inline-flex; align-items: center; gap: .28em; width: fit-content;
+  color: var(--ink); line-height: 1; white-space: nowrap; }
+.dusk-wordmark img { flex: none; width: 1.02em; height: 1.02em; }
+.dusk-wordmark dusk-signature { display: block; width: 3.8125em; height: 1em; text-align: left;
+  font: inherit; font-weight: 600; letter-spacing: -.045em; }
+.dusk-wordmark svg { display: block; width: 100%; height: 100%; }
+#side .dusk-wordmark { font-size: 26px; }
+/* Give the signature's hairlines enough ink at navigation size. */
+#side dusk-signature g > path { stroke: currentColor; stroke-width: .9; stroke-linejoin: round; }
 #search.on { color: var(--ink); background: var(--press); }
 .find input { width: 100%; background: var(--raised); border: 1px solid var(--hair); padding: 5px 10px;
               font-size: 13px; border-radius: 8px; }
@@ -1074,12 +1078,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 
 /* Duskcode's original crystal and wordmark appear together before the workbench opens. */
 #splash { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: var(--bg);
-  pointer-events: none; animation: dusk-startup .9s ease both; }
+  pointer-events: none; animation: dusk-startup 1.75s ease both; }
 .splash-brand { font-size: clamp(36px, 6vw, 68px); }
-@keyframes dusk-startup { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes dusk-startup { 0%, 83% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes dusk-arrive { from { opacity: 0; transform: translateY(5px) scale(.985); } }
 @media (prefers-reduced-motion: no-preference) {
-  .splash-brand, .welcome-enter { animation: dusk-arrive .38s cubic-bezier(.18,.72,.25,1) both; }
+  .splash-brand img { animation: dusk-arrive .38s cubic-bezier(.18,.72,.25,1) both; }
 }
 
 /* ---- how it feels: one clock and one curve for everything that moves, so nothing appears or leaves abruptly ----
@@ -1698,7 +1702,7 @@ dialog:not(.settings):not(.rewind-dialog) .row .btn.danger:hover { background: c
   black); }
 
 /* The README lettering is outlined, so it stays identical offline on every platform. */
-.welcome-brand { display: flex; margin: 0 auto 22px; font-size: clamp(34px, 4vw, 50px); }
+.welcome-brand { display: flex; margin: 0 auto 22px; font-size: clamp(42px, 4.7vw, 60px); }
 
 .turn.live > summary > .shimmer { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

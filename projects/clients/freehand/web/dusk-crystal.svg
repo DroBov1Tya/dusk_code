@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Duskcode crystal</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2=".82" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#292653"/><stop offset=".52" stop-color="#171632"/><stop offset="1" stop-color="#0f1027"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".8" y2="1"><stop stop-color="#7564ac"/><stop offset=".52" stop-color="#3d375e"/><stop offset="1" stop-color="#302950"/></linearGradient>
+    <linearGradient id="sky" x2=".78" y2="1"><stop stop-color="#acc7ff"/><stop offset="1" stop-color="#5e7dec"/></linearGradient>
+    <linearGradient id="violet" x2=".8" y2="1"><stop stop-color="#e0bcff"/><stop offset="1" stop-color="#8773e9"/></linearGradient>
+    <linearGradient id="indigo" x2=".9" y2="1"><stop stop-color="#8798ff"/><stop offset="1" stop-color="#575ed3"/></linearGradient>
+    <linearGradient id="shade" x2=".72" y2="1"><stop stop-color="#443069"/><stop offset="1" stop-color="#5c48b0"/></linearGradient>
+    <linearGradient id="base-left" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#5b72d7"/><stop offset="1" stop-color="#3d409f"/></linearGradient>
+    <linearGradient id="base-right" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#aa8bf5"/><stop offset="1" stop-color="#6459c0"/></linearGradient>
+    <radialGradient id="glint"><stop stop-color="#fbf7ff" stop-opacity=".8"/><stop offset="1" stop-color="#eceaff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="3" y="3" width="250" height="250" rx="57" fill="url(#tile)" stroke="url(#rim)" stroke-width="3"/>
+  <g id="crystal" stroke-linejoin="round">
+    <!-- Six outside vertices and a single facet junction retain the original crystal's silhouette. -->
+    <path fill="#6b6ad8" d="M128 32 204 78 204 164 128 224 52 164 52 78Z"/>
+    <path fill="url(#sky)" d="M128 32 117 119 52 78Z"/>
+    <path fill="url(#violet)" d="M128 32 204 78 117 119Z"/>
+    <path fill="url(#indigo)" d="M52 78 117 119 52 164Z"/>
+    <path fill="url(#shade)" d="M204 78 204 164 117 119Z"/>
+    <path fill="url(#base-left)" d="M52 164 117 119 128 224Z"/>
+    <path fill="url(#base-right)" d="M117 119 204 164 128 224Z"/>
+    <path id="facet-light" d="M52 78 117 119 128 32 M117 119 204 78 M117 119 128 224" fill="none" stroke="#e4deff" stroke-opacity=".76" stroke-width="2.7"/>
+    <path d="M52 164 117 119 204 164" fill="none" stroke="#a8a4fb" stroke-width="1.8"/>
+    <path d="M128 32 204 78 204 164 128 224 52 164 52 78Z" fill="none" stroke="#b7b1ff" stroke-opacity=".8" stroke-width="2.1"/>
+    <circle cx="117" cy="119" r="9" fill="url(#glint)"/>
+  </g>
+</svg>
