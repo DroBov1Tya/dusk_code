@@ -1,4 +1,4 @@
-// Operations that produce browser downloads or consume embedded FreeHand resources.
+// Operations that produce browser downloads or consume embedded Compact resources.
 (() => {
   let catalog;
   async function modelIcons(names) {

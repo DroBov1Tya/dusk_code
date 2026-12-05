@@ -532,7 +532,7 @@
     if (!scheduled) { scheduled = true; requestAnimationFrame(update); }
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  window.freehandLanguage = (value) => {
+  window.compactLanguage = (value) => {
     language = value;
     document.documentElement.lang = value === "zh" ? "zh-CN" : "en";
     update();

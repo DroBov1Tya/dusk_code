@@ -21,7 +21,7 @@ function installDuskWindow(origin, key, platform) {
 
   Object.defineProperty(window, "__duskDeliver", { value(message) {
     if (message.menu) {
-      if (message.menu === "panel") window.freehandPanels?.togglePanel();
+      if (message.menu === "panel") window.compactPanels?.togglePanel();
       else onCommand?.(message.menu, message.value);
       return;
     }
@@ -43,7 +43,7 @@ function installDuskWindow(origin, key, platform) {
     request: request => signedCall({ request }),
     fileAction: (path, action, editor = "code") => signedCall({ fileAction: { path, action, editor } }),
   }) });
-  Object.defineProperty(window, "freehandDesktop", { value: Object.freeze({
+  Object.defineProperty(window, "compactDesktop", { value: Object.freeze({
     platform,
     setInterface: choice => call({ setInterface: choice }),
     setShortcuts: keys => call({ setShortcuts: keys }),

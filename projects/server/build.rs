@@ -8,6 +8,6 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=../clients/browser/dist");
     if std::env::var_os("CARGO_FEATURE_COMPACT").is_some() {
-        println!("cargo:rerun-if-changed=../clients/freehand/web");
+        println!("cargo:rerun-if-changed=../clients/compact/web");
     }
 }

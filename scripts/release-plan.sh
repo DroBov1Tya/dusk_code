@@ -14,7 +14,7 @@ kind="${2:?kind}"
 shared=(Cargo.lock Cargo.toml .github/workflows/release.yml scripts/release-plan.sh resources
   scripts/build-web.sh projects/protocol projects/core projects/server projects/clients/browser)
 cli_paths=("${shared[@]}" projects/clients/terminal)
-desktop_paths=("${shared[@]}" projects/clients/desktop projects/clients/freehand scripts/package-macos.sh scripts/package-linux.sh)
+desktop_paths=("${shared[@]}" projects/clients/desktop projects/clients/compact scripts/package-macos.sh scripts/package-linux.sh)
 
 changed() { [[ -n "$(git diff --name-only "$previous" "$commit" -- "$@")" ]]; }
 

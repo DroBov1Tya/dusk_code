@@ -91,7 +91,7 @@ jobs:
           exit 1
       - name: Compact desktop UI tests
         if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: node --test projects/clients/freehand/tests/*
+        run: node --test projects/clients/compact/tests/*
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       # The published schema is current and only grew.

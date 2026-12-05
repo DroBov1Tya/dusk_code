@@ -1,4 +1,4 @@
-// Translate the FreeHand conversation UI's data contracts into Dusk core requests.
+// Translate the Compact conversation UI's data contracts into Dusk core requests.
 // The core owns the messages, permissions, project paths and model choices.
 (() => {
   "use strict";
@@ -214,7 +214,7 @@
     listen();
     if (!records.has(id)) await overview(new URLSearchParams());
     const c = chat(id);
-    // A second navigation can supersede an open before FreeHand attaches its
+    // A second navigation can supersede an open before Compact attaches its
     // stream. Background chats must not keep accumulating undelivered deltas.
     for (const other of chats.values()) other.pending = null;
     c.pending = [];
@@ -383,7 +383,7 @@
     }
   }
 
-  // Dusk approvals are richer than the FreeHand event format. Render the entire
+  // Dusk approvals are richer than the Compact event format. Render the entire
   // request, including every batch step and the exact patch, at the composer.
   let promptNode = null;
   function clearPrompt() { promptNode?.remove(); promptNode = null; }
@@ -755,7 +755,7 @@
     }
   });
   addEventListener("dusk-reconnected", () => {
-    // A second hello without 'resumed' makes FreeHand reopen the session, fetch
+    // A second hello without 'resumed' makes Compact reopen the session, fetch
     // persisted messages, and subscribe again to the running turn and its approvals.
     if (active) active.emit({type: "hello", state: state(active.id)});
   });

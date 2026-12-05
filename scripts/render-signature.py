@@ -63,7 +63,7 @@ def main():
     for name, path in STROKES:
         svg.append(f'<path mask="url(#ink-{name})" d="{ink(path, name)}"/>')
     svg += ['</g>', '</svg>']
-    dest = Path(__file__).resolve().parents[1] / 'projects/clients/freehand/web/dusk-signature.svg'
+    dest = Path(__file__).resolve().parents[1] / 'projects/clients/compact/web/dusk-signature.svg'
     dest.write_text('\n'.join(svg)+'\n')
 
 

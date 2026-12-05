@@ -1,7 +1,7 @@
 // Project tools stay together so the conversation has room even when a side panel is open.
 // These are the person's actions: none runs a model or adds a tool to its context.
 (() => {
-  const T = window.FreehandTerminal;
+  const T = window.CompactTerminal;
   const zh = () => document.documentElement.lang === "zh-CN";
   const tr = (en, cn) => (zh() && cn ? cn : en);
   let summary = null, summaryFor = "", summaryReq = 0, scripts = [], scriptsFor = "";
@@ -61,7 +61,7 @@
     row.title = tr(`What the files changed ${since(label)}`,
       label ? `自“${label}”以来的文件改动` : "自上一条消息以来的文件改动");
   }
-  addEventListener("freehand-changes", drawChangeCount);
+  addEventListener("compact-changes", drawChangeCount);
   // Everything is in this one list, short as it is; the web preview is a tab of the side panel.
   workspaceButton.addEventListener("click", () => {
     const project = view.session ? view.state?.project : view.cwd;
@@ -408,8 +408,8 @@
     ]);
   });
   // what a new conversation is created with: its worktree, then the person's setup scripts in it
-  window.freehandNewSession = () => (view.nextWorktree && view.cwd ? { worktree: view.nextWorktree } : {});
-  addEventListener("freehand-session-created", (event) => {
+  window.compactNewSession = () => (view.nextWorktree && view.cwd ? { worktree: view.nextWorktree } : {});
+  addEventListener("compact-session-created", (event) => {
     if (!event.detail.worktree) return;
     view.nextWorktree = null;
     const setup = scripts.filter((s) => s.setup);
@@ -430,14 +430,14 @@
   tabs.before(back);
   function openPanel(key) {
     if (!TABS.some(([tab]) => tab === key) || (key === "changes" && !view.session)) key = "files";
-    keep("freehand.panelTab", key);
+    keep("compact.panelTab", key);
     if (key === "changes") return guard(showChanges)();
-    return window.freehandWorkbench.open(key);
+    return window.compactWorkbench.open(key);
   }
   function drawTabs(kind) {
     const focused = tabs.contains(document.activeElement) ? document.activeElement.dataset.panel : null;
     // a document open from the list is not the list: the panel goes back to it instead
-    const active = kind === "workbench" ? window.freehandWorkbench?.selected() : kind === "files" ? null : kind;
+    const active = kind === "workbench" ? window.compactWorkbench?.selected() : kind === "files" ? null : kind;
     tabs.hidden = !TABS.some(([key]) => key === active);
     back.hidden = kind !== "files";
     $("drawer").classList.toggle("tabbed", !tabs.hidden);
@@ -457,9 +457,9 @@
     if (!$("drawer").hidden) { closeDrawer(); return; }
     // what was looked at last, while it still has something to show: a preview only where a site was opened, and
     // changes only in a conversation; else what this conversation changed, if anything, or its files
-    const sid = view.session, saved = recall("freehand.panelTab", null);
+    const sid = view.session, saved = recall("compact.panelTab", null);
     const shows = { changes: Boolean(sid), files: true, git: Boolean(summary?.repo),
-      preview: Boolean(sid && recall("freehand.previewURLs", {})[sid]) };
+      preview: Boolean(sid && recall("compact.previewURLs", {})[sid]) };
     openPanel(saved && shows[saved] ? saved : sid && view.changes?.files?.length ? "changes" : "files");
   }
   panelToggle.addEventListener("click", togglePanel);
@@ -666,7 +666,7 @@
       () => { screen.write("\x1b[H\x1b[2J\x1b[3J"); draw(); send("\x0c"); keys.focus(); });
     hide.addEventListener("click", hideDock);
     // the drawer's height, dragged at its top edge and kept
-    const height = recall("freehand.termHeight", 260);
+    const height = recall("compact.termHeight", 260);
     document.documentElement.style.setProperty("--term-height", `${height}px`);
     grip.addEventListener("pointerdown", (event) => {
       event.preventDefault();
@@ -677,7 +677,7 @@
       };
       const up = (e) => {
         removeEventListener("pointermove", move); removeEventListener("pointerup", up);
-        keep("freehand.termHeight", Math.max(120, Math.min(innerHeight - 200, from + startY - e.clientY)));
+        keep("compact.termHeight", Math.max(120, Math.min(innerHeight - 200, from + startY - e.clientY)));
         fit();
       };
       addEventListener("pointermove", move); addEventListener("pointerup", up);
@@ -692,7 +692,7 @@
 
   // ---- following the page -------------------------------------------------------------------------------------------
   let lastKey = "", wasBusy = false;
-  addEventListener("freehand-state", () => {
+  addEventListener("compact-state", () => {
     const key = placeKey();
     const busy = Boolean(view.state?.busy);
     if (key !== lastKey) {
@@ -704,6 +704,6 @@
     drawHeader();
   });
   addEventListener("focus", () => soon(100));
-  window.freehandPanels = { drawTabs, openPanel, togglePanel, terminal, refresh, summary: () => summary };
+  window.compactPanels = { drawTabs, openPanel, togglePanel, terminal, refresh, summary: () => summary };
   drawAll();
 })();

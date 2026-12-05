@@ -6,7 +6,7 @@
     ["usage", "Usage", "用量"], ["trash", "Trash", "废纸篓"],
     ["skills", "Skills", "技能管理"], ["appearance", "Appearance", "外观"],
     ["health", "About", "关于"], ["compaction", "Context", "上下文"], ["shortcuts", "Shortcuts", "快捷键"]];
-  const prefs = recall("freehand.appearance", { language: "en", font: "system", size: 14, density: "comfortable" });
+  const prefs = recall("compact.appearance", { language: "en", font: "system", size: 14, density: "comfortable" });
   // The active language may change after the startup preferences were loaded.
   const tr = (en, zh) => document.documentElement.lang === "zh-CN" ? zh || en : en;
   const label = (key) => { const s = sections.find((s) => s[0] === key); return tr(s[1], s[2]); };
@@ -14,7 +14,7 @@
     files: "Alt+1", git: "Alt+2", ...(window.duskNative ? { terminal: "Mod+J" } : {}), tasks: "Alt+4", health: "Alt+5", panel: "Mod+Alt+B" };
   let recordingKey = false;
   const syncKeys = () => {
-    const keys = { ...defaultKeys, ...recall("freehand.keybindings", {}) };
+    const keys = { ...defaultKeys, ...recall("compact.keybindings", {}) };
     desktop?.setShortcuts?.(keys).catch(() => toast("Native shortcut settings could not be updated."));
     const hint = $("new").querySelector("kbd");
     if (hint) hint.textContent = keys.new.replace("Mod+", MOD);
@@ -150,7 +150,7 @@
     }
   }
   async function open(key = selected) {
-    if (key === "terminal") { if (window.duskNative) window.freehandPanels?.terminal.show(); return; }
+    if (key === "terminal") { if (window.duskNative) window.compactPanels?.terminal.show(); return; }
     if (settingsTab[key]) {
       if (settingsHost?.isConnected && settingsHost.closest("dialog")?.open && settingsKey === key) {
         return render(key, settingsHost);
@@ -688,7 +688,7 @@
       tabs.firstChild.classList.add("on"); views.Changes();
     },
     async preview(body, sid) {
-      const saved = recall("freehand.previewURLs", {});
+      const saved = recall("compact.previewURLs", {});
       const frame = el("iframe", "dev-preview"); frame.title = "Local development server";
       frame.setAttribute("sandbox", "allow-scripts allow-forms allow-same-origin allow-modals allow-downloads");
       frame.referrerPolicy = "no-referrer";
@@ -699,7 +699,7 @@
       const stage = el("div", "preview-stage");
       const problem = el("p", "preview-problem");
       // a page as wide as the panel, or as a phone is
-      let phone = recall("freehand.previewPhone", false);
+      let phone = recall("compact.previewPhone", false);
       const fit = () => {
         stage.classList.toggle("phone", phone);
         for (const [node, on] of [[wide, !phone], [narrow, phone]]) node.setAttribute("aria-pressed", String(on));
@@ -714,7 +714,7 @@
         // Cookies are host-scoped, not port-scoped. Never disclose this app's cookie to a development server.
         u.hostname = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
         frame.src = u.href;
-        saved[sid] = typed; keep("freehand.previewURLs", saved);
+        saved[sid] = typed; keep("compact.previewURLs", saved);
         stage.replaceChildren(frame);
         problem.textContent = tr("A blank page? The server may refuse to be framed: open it in your browser.",
           "页面空白？服务器可能禁止嵌入，请在浏览器中打开。");
@@ -722,9 +722,9 @@
       const connect = () => { try { load(); } catch (error) { problem.textContent = error.message; } };
       const form = el("form", "preview-bar");
       const wide = tool("monitor", tr("As wide as the panel", "与面板同宽"), () => { phone = false;
-        keep("freehand.previewPhone", false); fit(); }, "toggle");
+        keep("compact.previewPhone", false); fit(); }, "toggle");
       const narrow = tool("phone", tr("As wide as a phone", "手机宽度"), () => { phone = true;
-        keep("freehand.previewPhone", true); fit(); }, "toggle");
+        keep("compact.previewPhone", true); fit(); }, "toggle");
       const devices = el("span", "preview-devices");
       devices.append(wide, narrow);
       form.append(tool("refresh", tr("Load again", "重新加载"), connect), address, devices,
@@ -732,7 +732,7 @@
           connect(); if (frame.src) window.open(frame.src, "_blank", "noopener,noreferrer");
         }));
       form.addEventListener("submit", (event) => { event.preventDefault(); connect(); });
-      const terminal = button(tr("Open a terminal", "打开终端"), () => window.freehandPanels?.terminal.show());
+      const terminal = button(tr("Open a terminal", "打开终端"), () => window.compactPanels?.terminal.show());
       const go = button(tr("Open", "打开"), connect, "ink");
       stage.append(panelEmpty("globe", tr("Preview a local site", "预览本地网站"), tr("Start your dev server in a "
         + "terminal, then type its address above. Only addresses on this computer open here.", "先在终端里启动开发"
@@ -1213,7 +1213,7 @@
       // the theme is kept by the server (every page and window shares it); the rest below is this browser's
       const themeNow = ["light", "dark"].includes(document.documentElement.dataset.theme)
         ? document.documentElement.dataset.theme : "system";
-      const change = (key, v) => { prefs[key] = v; keep("freehand.appearance", prefs); applyAppearance(); };
+      const change = (key, v) => { prefs[key] = v; keep("compact.appearance", prefs); applyAppearance(); };
       const font = select([["system", tr("System", "系统")], ["serif", tr("Serif", "衬线")],
         ["mono", tr("Monospace", "等宽")]], prefs.font, (v) => change("font", v));
       // a size to pick from a list, as in the system's own settings, not a number to type and check
@@ -1230,7 +1230,7 @@
           try {
             if (choice !== "compact") {
               keepDraft(); saveDrafts();
-              if (!(await window.freehandStorage.flush())) throw new Error(tr("Could not save your draft.", "无法保存草稿。"));
+              if (!(await window.compactStorage.flush())) throw new Error(tr("Could not save your draft.", "无法保存草稿。"));
             }
             await desktop.setInterface(choice);
           } catch (error) { toast(error.message); }
@@ -1260,7 +1260,7 @@
     },
     async shortcuts(body) {
       body.replaceChildren();
-      const bindings = recall("freehand.keybindings", {});
+      const bindings = recall("compact.keybindings", {});
       for (const [id, fallback] of Object.entries(defaultKeys)) {
         const title = { new: tr("New conversation", "新建会话"), switcher: tr("Go anywhere", "快速跳转"),
           settings: tr("Settings", "设置"), sidebar: tr("Show or hide the sidebar", "显示或隐藏侧边栏"),
@@ -1286,7 +1286,7 @@
               toast("Choose a unique modified shortcut. Editing and system shortcuts are reserved.");
               bind.textContent = pretty(bindings[id] || fallback); return;
             }
-            bindings[id] = combo; keep("freehand.keybindings", bindings); bind.textContent = pretty(combo); syncKeys();
+            bindings[id] = combo; keep("compact.keybindings", bindings); bind.textContent = pretty(combo); syncKeys();
           };
           document.addEventListener("keydown", capture, true);
         }, "keys-button");
@@ -1294,21 +1294,21 @@
         bind.title = tr("Choose, then press the new keys. Esc keeps this one.", "点击后按下新的组合键，Esc 保持不变。");
         body.append(card(title, "", bind));
       }
-      body.append(actions("", button(tr("Restore defaults", "恢复默认"), () => { keep("freehand.keybindings", {});
+      body.append(actions("", button(tr("Restore defaults", "恢复默认"), () => { keep("compact.keybindings", {});
         syncKeys(); open("shortcuts"); }, "quiet-btn")));
     },
     async health(body) {
       const data = await request("health");
       if (!active(body)) return;
-      const draftError = window.freehandStorage?.error;
+      const draftError = window.compactStorage?.error;
       const help = [];
       help.push(card(tr("Diagnostics", "诊断信息"), tr("The service's state for a bug report, without your files or "
         + "keys", "用于反馈问题的服务状态，不含文件与密钥"), button(tr("Copy diagnostics", "复制诊断信息"),
         () => copy(JSON.stringify({ ...data, home: "[local user directory]", origin: location.origin,
-          draft_error: window.freehandStorage?.error || null }, null, 2)))));
+          draft_error: window.compactStorage?.error || null }, null, 2)))));
       help.push(card(tr("The message box", "输入框"), tr("What you are writing is saved as you type",
         "输入的内容会随时保存"), button(tr("Flush drafts", "立即保存草稿"), async () => {
-        keepDraft(); saveDrafts(); await window.freehandStorage?.flush(); toast(tr("Drafts saved", "草稿已保存"));
+        keepDraft(); saveDrafts(); await window.compactStorage?.flush(); toast(tr("Drafts saved", "草稿已保存"));
       }), button(tr("Export current draft", "导出当前草稿"), () => {
         const blob = new Blob([JSON.stringify({ text: input.value, files: view.files, images: view.images },
           null, 2)], { type: "application/json" });
@@ -1320,7 +1320,7 @@
         + "会保留。"), button(tr("Restart service…", "重启服务…"), async () => {
         if (await danger("Restart local service?", "Running agent tasks block restart. Local terminals will be "
           + "closed. Conversations and saved drafts are kept.", "Restart")) {
-          keepDraft(); saveDrafts(); await window.freehandStorage.flush(); await desktop.restartService();
+          keepDraft(); saveDrafts(); await window.compactStorage.flush(); await desktop.restartService();
         }
       })));
       if (desktop?.checkUpdates) help.push(card(tr("Updates", "更新"), "", button(tr("Check for updates", "检查更新"),
@@ -1344,14 +1344,14 @@
   }
   document.addEventListener("keydown", (event) => {
     if (recordingKey || event.isComposing || dialog.open) return;
-    const bindings = { ...defaultKeys, ...recall("freehand.keybindings", {}) };
+    const bindings = { ...defaultKeys, ...recall("compact.keybindings", {}) };
     const combo = chord(event), found = Object.entries(bindings).find(([, key]) => key === combo);
     // in the terminal every key is the shell's, but the ones that hide it or the panel
     if (event.target.closest?.(".termdock") && !(found && ["terminal", "panel"].includes(found[0]))) return;
     if (found) {
       event.preventDefault(); event.stopImmediatePropagation();
       const actions = { new: clearSession, switcher: commandPalette, settings: openSettings, sidebar: toggleSide,
-        terminal: () => window.freehandPanels?.terminal.toggle(), panel: () => window.freehandPanels?.togglePanel() };
+        terminal: () => window.compactPanels?.terminal.toggle(), panel: () => window.compactPanels?.togglePanel() };
       if (actions[found[0]]) actions[found[0]](); else open(found[0]);
     } else if (Object.values(defaultKeys).includes(combo)) {
       event.preventDefault(); event.stopImmediatePropagation();
@@ -1369,21 +1369,21 @@
     }
     input.placeholder = tr("Ask anything, or describe a task", "问个问题，或描述你想完成的任务");
     if (!view.state?.title && !$("title").isContentEditable) $("title").textContent = tr("New conversation", "新建会话");
-    window.freehandLanguage?.(prefs.language);
+    window.compactLanguage?.(prefs.language);
   }
   const inbox = $("inbox");
   inbox.prepend(activityGlyph());
   inbox.addEventListener("click", () => open("tasks"));
   const storageStatus = el("button", "draft-storage-status");
-  storageStatus.textContent = window.freehandStorage?.error || "";
+  storageStatus.textContent = window.compactStorage?.error || "";
   storageStatus.hidden = !storageStatus.textContent;
   storageStatus.setAttribute("role", "status");
   storageStatus.addEventListener("click", async () => {
-    if (await window.freehandStorage.flush()) return;
+    if (await window.compactStorage.flush()) return;
     open("health");
   });
   $("dock").prepend(storageStatus);
-  addEventListener("freehand-storage", (event) => {
+  addEventListener("compact-storage", (event) => {
     storageStatus.textContent = event.detail; storageStatus.hidden = !event.detail;
   });
   // Settings opening anew: Models starts from its overview, or from adding *adding* when a page asked for that
@@ -1392,7 +1392,7 @@
     if (adding === "advanced") modelsView.advanced = "active";     // the default connection's full editor
     else if (adding) modelsView.adding = adding;
   };
-  window.freehandWorkbench = { open, render, feedback, resetModels, selected: () => selected,
+  window.compactWorkbench = { open, render, feedback, resetModels, selected: () => selected,
     actions: () => sections.map((s) => ({
       label: label(s[0]), detail: settingsTab[s[0]] ? tr("Settings", "设置") : tr("Side panel", "侧边面板"),
       run: () => open(s[0]),

@@ -1,4 +1,4 @@
-// node --test projects/clients/freehand/tests/workbench.test.cjs
+// node --test projects/clients/compact/tests/workbench.test.cjs
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

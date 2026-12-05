@@ -1,4 +1,4 @@
-// Translate FreeHand's workbench data into typed Dusk requests. The connected core
+// Translate Compact's workbench data into typed Dusk requests. The connected core
 // validates the client's scope, project roots, repository actions and settings.
 (() => {
   const status = () => window.dusk.status() || {};
@@ -293,7 +293,7 @@
     return configuration();
   }
   // Dusk sends ordered PTY bytes to the native client. Keep enough scrollback to
-  // rebuild a FreeHand terminal tab, including when a multibyte character spans frames.
+  // rebuild a Compact terminal tab, including when a multibyte character spans frames.
   const terms = new Map(), limit = 128 * 1024;
   function terminalRecord(id) {
     if (!terms.has(id)) terms.set(id, { id, decoder: new TextDecoder(), start: 0, text: "", exit: null });
@@ -340,7 +340,7 @@
     return {};
   }
   async function scriptList(p, post) {
-    const dir = await place(p), key = "freehand.scripts." + dir;
+    const dir = await place(p), key = "compact.scripts." + dir;
     if (post) {
       if (!Array.isArray(p.items) || p.items.some((s) => typeof s.command !== "string" || typeof s.name !== "string"))
         throw new Error("Each script needs a name and command.");
@@ -369,7 +369,7 @@
         return {};
       }
       const info = { name, path, can_open: false, can_edit: !!native?.fileAction && !image(path) && !/\.pdf$/i.test(path),
-        reveal_label: native?.fileAction ? (window.freehandDesktop?.platform === "darwin" ? "Show in Finder" : "Show in file manager") : "" };
+        reveal_label: native?.fileAction ? (window.compactDesktop?.platform === "darwin" ? "Show in Finder" : "Show in file manager") : "" };
       if (action === "file-info") return info;
       if (image(path)) return { ...info, kind: "image" };
       if (/\.pdf$/i.test(path)) return { ...info, kind: "pdf" };

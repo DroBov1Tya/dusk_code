@@ -14,10 +14,10 @@
 //! - `dev`: tools for working on the window, behind their cargo features.
 
 mod columns;
+mod compact;
 mod core;
 #[cfg(feature = "screenshot")]
 mod dev;
-mod freehand;
 mod interface;
 mod modal;
 mod pages;
@@ -89,7 +89,7 @@ fn main() -> Result<()> {
         taking_screenshots,
     ) == interface::Interface::Compact
     {
-        let result = freehand::run(&runtime, hub, client, interface);
+        let result = compact::run(&runtime, hub, client, interface);
         if let Some(telemetry) = telemetry {
             telemetry.shutdown();
         }

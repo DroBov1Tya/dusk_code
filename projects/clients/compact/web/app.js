@@ -1,4 +1,4 @@
-// FreeHand's browser and desktop workbench, connected to Dusk by dusk-transport.js.
+// Compact's browser and desktop workbench, connected to Dusk by dusk-transport.js.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -80,7 +80,7 @@ const activityGlyph = () => {
   svg.prepend(defs);
   return svg;
 };
-const desktop = window.freehandDesktop || null;
+const desktop = window.compactDesktop || null;
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 const view = {
   cwd: undefined, overview: null, session: null, state: null, stream: null, text: null, tool: null, tools: new Map(),
@@ -1181,7 +1181,7 @@ function userNode(ev) {
 async function fileAction(sid, path, action) {
   try {
     await api(`/api/sessions/${sid}/file-action`, { path, action,
-      ...(action === "editor" ? { editor: recall("freehand.editor", "code") } : {}) });
+      ...(action === "editor" ? { editor: recall("compact.editor", "code") } : {}) });
   }
   catch (err) { toast(err.message); }
 }
@@ -1488,7 +1488,7 @@ function showEvent(ev) {
       loadOverview().catch(() => {});
       break;
     case "suggestion":
-      if (!view.replaying) window.freehandSuggestions?.display(ev);
+      if (!view.replaying) window.compactSuggestions?.display(ev);
       break;
     case "hello":
     case "idle":
@@ -2074,7 +2074,7 @@ function drawFilePreview() {
     tabs.append(item);
   });
   const toolbar = el("div", "preview-toolbar");
-  const files = previewIcon("folder", "Browse files", () => window.freehandWorkbench?.open("files"));
+  const files = previewIcon("folder", "Browse files", () => window.compactWorkbench?.open("files"));
   const breadcrumb = el("div", "preview-breadcrumb");
   const fullPath = tab.info?.path || tab.path;
   breadcrumb.title = fullPath;
@@ -2272,7 +2272,7 @@ function commandPalette() {
               run: () => showArchived(view.overview.no_project) }] : []),
           ...(matches("New conversation Start without a project") ? [{ label: "New conversation",
             detail: "Start without a project", run: () => newConversation() }] : []),
-          ...(window.freehandWorkbench?.actions() || []).filter((a) => matches(a.label + " " + a.detail)),
+          ...(window.compactWorkbench?.actions() || []).filter((a) => matches(a.label + " " + a.detail)),
           ...COMMANDS.filter(([name, desc]) => matches(name + " " + desc)).map(([name, detail]) => ({
             label: name, detail, hint: name === "/new" ? `${MOD}N` : "", run: () => runCommand(name),
           })),
@@ -2348,10 +2348,10 @@ function initPanelResize() {
       handle.setAttribute("aria-valuemin", String(min));
       handle.setAttribute("aria-valuemax", String(Math.max(min, limit)));
       handle.setAttribute("aria-valuenow", String(size));
-      if (save) keep(`freehand.${id}Width`, size);
+      if (save) keep(`compact.${id}Width`, size);
       restoreReading(reading);
     };
-    const stored = recall(`freehand.${id}Width`, null);
+    const stored = recall(`compact.${id}Width`, null);
     if (typeof stored === "number") set(stored, false);
     else {
       handle.setAttribute("aria-valuemin", String(min));
@@ -2382,7 +2382,7 @@ function initPanelResize() {
     handle.addEventListener("dblclick", () => {
       const reading = readingPosition();
       $("app").style.removeProperty(prop);
-      keep(`freehand.${id}Width`, null);
+      keep(`compact.${id}Width`, null);
       handle.setAttribute("aria-valuenow", String(Math.round(panel.getBoundingClientRect().width)));
       restoreReading(reading);
     });
@@ -2446,7 +2446,7 @@ function setState(state) {
   view.state = state;
   if (syncModels() && state) prefetchModels();
   syncWaiting(state);
-  queueMicrotask(() => dispatchEvent(new Event("freehand-state")));   // workspace tools follow the current session
+  queueMicrotask(() => dispatchEvent(new Event("compact-state")));   // workspace tools follow the current session
   const busy = atWork(state);
   if (!$("title").isContentEditable) {                // being renamed: what the person types stays
     $("title").textContent = state?.title || (document.documentElement.lang === "zh-CN" ? "新建会话" : "New conversation");
@@ -2666,9 +2666,9 @@ async function loadOverview(cwd, current = () => true) {
   syncModels();
   const moved = view.cwd !== data.cwd;
   view.cwd = data.cwd;
-  if (moved) queueMicrotask(() => dispatchEvent(new Event("freehand-state")));
+  if (moved) queueMicrotask(() => dispatchEvent(new Event("compact-state")));
   if (!view.models) prefetchModels();               // so the model picker opens with its list
-  try { localStorage.setItem("freehand.cwd", data.cwd); } catch { /* not kept */ }
+  try { localStorage.setItem("compact.cwd", data.cwd); } catch { /* not kept */ }
   applyTheme(data.theme);
   if (!view.state) drawModel();
   $("about").textContent = "";                        // the version is in Settings, About
@@ -2709,16 +2709,16 @@ const SHOWN = 6;                                      // leave room for both con
 
 // Which sessions the person has seen finished, kept in this browser: a session that ends while they are elsewhere
 // gets a green dot until they open it. One met for the first time counts as seen as it is.
-const seen = (() => { try { return JSON.parse(localStorage.getItem("freehand.seen") || "{}"); } catch { return {}; } })();
+const seen = (() => { try { return JSON.parse(localStorage.getItem("compact.seen") || "{}"); } catch { return {}; } })();
 function markSeen(id, at) {
   seen[id] = Math.max(seen[id] || 0, at || Date.now() / 1000);
-  try { localStorage.setItem("freehand.seen", JSON.stringify(seen)); } catch { /* private mode: in memory only */ }
+  try { localStorage.setItem("compact.seen", JSON.stringify(seen)); } catch { /* private mode: in memory only */ }
 }
 
 // Undoing "Mark reviewed" in Activity: the time it was seen goes back to what it was (0, never, makes it unread).
 function unmarkSeen(id, at) {
   seen[id] = at || 0;
-  try { localStorage.setItem("freehand.seen", JSON.stringify(seen)); } catch { /* private mode: in memory only */ }
+  try { localStorage.setItem("compact.seen", JSON.stringify(seen)); } catch { /* private mode: in memory only */ }
 }
 
 // what sessionRow is about to show: a session met for the first time, or open in sight, counts as seen
@@ -3276,8 +3276,8 @@ function stopListening() {
 
 // What is typed (and the images attached) belongs to the session it was typed in, a new session included: switching
 // keeps it there and brings back the other one's. The text outlives a reload (localStorage), the images do not.
-const drafts = (() => { try { return JSON.parse(localStorage.getItem("freehand.drafts") || "{}"); } catch { return {}; } })();
-const draftImages = recall("freehand.draftImages", {}), draftFiles = recall("freehand.draftFiles", {});
+const drafts = (() => { try { return JSON.parse(localStorage.getItem("compact.drafts") || "{}"); } catch { return {}; } })();
+const draftImages = recall("compact.draftImages", {}), draftFiles = recall("compact.draftFiles", {});
 for (const images of Object.values(draftImages)) {
   for (const image of images) image.url = `data:image/${/\.png$/i.test(image.name) ? "png" : "jpeg"};base64,${image.data}`;
 }
@@ -3287,18 +3287,18 @@ const draftsTouched = new Set();                      // only these are this tab
 function saveDrafts() {
   clearTimeout(draftTimer);
   try {
-    const stored = JSON.parse(localStorage.getItem("freehand.drafts") || "{}");
+    const stored = JSON.parse(localStorage.getItem("compact.drafts") || "{}");
     for (const key of draftsTouched) { if (key in drafts) stored[key] = drafts[key]; else delete stored[key]; }
     draftsTouched.clear();
     const keys = Object.keys(stored);
     for (const key of keys.slice(0, Math.max(0, keys.length - 40))) delete stored[key];   // bounded
-    localStorage.setItem("freehand.drafts", JSON.stringify(stored));
-    keep("freehand.draftImages", draftImages);
-    keep("freehand.draftFiles", draftFiles);
+    localStorage.setItem("compact.drafts", JSON.stringify(stored));
+    keep("compact.draftImages", draftImages);
+    keep("compact.draftFiles", draftFiles);
   } catch { /* full or private */ }
 }
 addEventListener("storage", (event) => {               // typed in another tab: known here, for a switch to it
-  if (event.key !== "freehand.drafts") return;
+  if (event.key !== "compact.drafts") return;
   try {
     const stored = JSON.parse(event.newValue || "{}");
     for (const key of Object.keys(drafts)) if (!(key in stored) && !draftsTouched.has(key)) delete drafts[key];
@@ -3311,7 +3311,7 @@ addEventListener("storage", (event) => {               // typed in another tab: 
 // a reload or a closed window within the wait would lose the last words typed
 addEventListener("pagehide", saveDrafts);
 function keepDraft() {
-  window.freehandSuggestions?.draftChanged();
+  window.compactSuggestions?.draftChanged();
   const key = draftKey(), had = hasDraft(key);
   if ((drafts[key] || "") !== input.value) draftsTouched.add(key);
   if (input.value) drafts[key] = input.value; else delete drafts[key];
@@ -3347,9 +3347,9 @@ function putInInput(text) {
 // *loading*: the page has just loaded, and the input is empty because nothing has been brought to it yet, not
 // because the draft of the new session was taken out
 function clearSession(loading = false) {
-  window.freehandSuggestions?.leave();
+  window.compactSuggestions?.leave();
   if (!loading) keepDraft();
-  keep("freehand.lastSession", "");
+  keep("compact.lastSession", "");
   stopListening();
   clearTimeout(view.retryTimer);
   Object.assign(view, { retry: null, callNodes: new Set(), session: null, stream: null,
@@ -3362,7 +3362,7 @@ function clearSession(loading = false) {
   log.replaceChildren(welcome());
   toBottom();
   setState(null);
-  window.freehandSuggestions?.resume();
+  window.compactSuggestions?.resume();
   if (view.overview) drawSessions();
   // drawn again under a menu opened meanwhile (a project that has loaded): the menu keeps the focus, and stays open
   if (!document.querySelector(".pop")) $("input").focus();
@@ -3371,7 +3371,7 @@ function clearSession(loading = false) {
 // carry: the session is being made for what is in the input (picking a model, sending): the text and the images
 // stay where they are, instead of the input showing the new session's empty draft
 async function openSession(id, carry = false) {
-  window.freehandSuggestions?.leave();
+  window.compactSuggestions?.leave();
   const focusStart = typeof document === "undefined" ? null : document.activeElement;
   const load = stopListening();
   const current = () => load === sessionLoad;
@@ -3380,7 +3380,7 @@ async function openSession(id, carry = false) {
     data = await api(`/api/sessions/${id}`);
   } catch (err) {
     if (!current()) return false;
-    window.freehandSuggestions?.resume();
+    window.compactSuggestions?.resume();
     throw err;
   }
   if (!current()) return false;
@@ -3401,12 +3401,12 @@ async function openSession(id, carry = false) {
     }
   }
   markSeen(id);
-  keep("freehand.lastSession", id);
+  keep("compact.lastSession", id);
   if (location.hash !== `#${id}`) history.pushState(null, "", `#${id}`);    // Back goes to the one before
   setState(null);
   drawHistory(data.history, atWork(data.state));
   setState(data.state);
-  window.freehandSuggestions?.resume();
+  window.compactSuggestions?.resume();
   // Focus the loaded conversation now, not after the stream handshake: the person may navigate while it connects.
   if (typeof document === "undefined" || document.activeElement === focusStart
     || document.activeElement === document.body) $("input").focus();
@@ -3483,9 +3483,9 @@ function watchServer(id, stream) {
 }
 
 async function createSession() {
-  const extra = window.freehandNewSession?.() || {};      // a worktree of its own, chosen under the message
+  const extra = window.compactNewSession?.() || {};      // a worktree of its own, chosen under the message
   const made = (id) => {
-    dispatchEvent(new CustomEvent("freehand-session-created", { detail: { id, ...extra } }));
+    dispatchEvent(new CustomEvent("compact-session-created", { detail: { id, ...extra } }));
     return id;
   };
   try {
@@ -3532,7 +3532,7 @@ const input = $("input");
 // ↑ and ↓ go through what you sent, as in a shell and in the terminal: this session's messages first (read back from
 // the session, so in any browser), then what this browser sent in other sessions. Past the newest, ↓ brings back
 // what you were typing.
-const SENT_KEY = "freehand.sent";
+const SENT_KEY = "compact.sent";
 const backlog = { at: -1, list: [], draft: "" };
 function sentElsewhere() {
   try {
@@ -3568,7 +3568,7 @@ function backlogStep(older) {
 }
 // What the page puts in the input, through the editing commands, so Cmd+Z takes it back.
 function setInput(text, caret = text.length) {
-  window.freehandSuggestions?.editing();
+  window.compactSuggestions?.editing();
   view.settingInput = true;
   input.focus();
   input.setSelectionRange(0, input.value.length);
@@ -4073,7 +4073,7 @@ function runCommand(text) {
 
 let fileQuery = 0, fileSuggestPending = false;
 function showPopup(items, pick) {
-  if (items.length) window.freehandSuggestions?.cancel();
+  if (items.length) window.compactSuggestions?.cancel();
   const popup = $("popup");
   view.popupItems = items;
   view.popupPick = pick;
@@ -4247,8 +4247,8 @@ const chooseModel = guard(async (picked) => {
     setState((await api(at("config"), { key: "model", value: picked })).state);
     toast(view.state.busy ? `model: ${picked}, from your next message` : `model: ${picked}`);
   }
-  const recent = recall("freehand.recentModels", []).filter((n) => n !== picked);
-  keep("freehand.recentModels", [picked, ...recent].slice(0, 8));
+  const recent = recall("compact.recentModels", []).filter((n) => n !== picked);
+  keep("compact.recentModels", [picked, ...recent].slice(0, 8));
 });
 
 let effortWrite = Promise.resolve();
@@ -4359,10 +4359,10 @@ function pickModelAndEffort(focusEffort = false) {
   let shown = [], at = -1;
   // a star on each model, as bookmarks have it: on the row under the pointer, and kept in sight once starred.
   // From the keyboard, Mod-D stars the highlighted one.
-  const favorites = new Set(recall("freehand.favoriteModels", []));
+  const favorites = new Set(recall("compact.favoriteModels", []));
   const toggleFavorite = (name) => {
     if (favorites.has(name)) favorites.delete(name); else favorites.add(name);
-    keep("freehand.favoriteModels", [...favorites]);
+    keep("compact.favoriteModels", [...favorites]);
     draw();
     at = shown.indexOf(name);
     mark();
@@ -4381,7 +4381,7 @@ function pickModelAndEffort(focusEffort = false) {
     const available = new Set(view.models || []);
     // Where discovery is unavailable, the configured model and explicitly typed names still work, not global history.
     if (view.models && !view.models.length && now) available.add(now);
-    const recent = recall("freehand.recentModels", []).filter((name) => available.has(name));
+    const recent = recall("compact.recentModels", []).filter((name) => available.has(name));
     const starred = [...favorites].filter((name) => available.has(name));
     if (!view.models) list.append(el("p", "empty", view.modelsError || "Loading models…"));
     shown = [...new Set([...starred, ...recent, ...available])].filter(matches);
@@ -4477,7 +4477,7 @@ function openDrawer(kind, title, tools, body) {
   $("drawer-body").scrollTop = 0;
   $("drawer").hidden = false;
   $("app").classList.add("drawer");
-  window.freehandPanels?.drawTabs(kind);
+  window.compactPanels?.drawTabs(kind);
   restoreReading(reading);
   $("app").classList.remove("nav");
   drawSideButtons();
@@ -4507,7 +4507,7 @@ function closeDrawer() {
   view.drawerCommit = null;
   $("drawer").hidden = true;
   $("app").classList.remove("drawer", "nav");
-  window.freehandPanels?.drawTabs(null);
+  window.compactPanels?.drawTabs(null);
   restoreReading(reading);
   drawSideButtons();
   if (returnFocus) {
@@ -4525,7 +4525,7 @@ let changesRequest = 0;
 function setChanges(data) {
   changesRequest += 1;
   view.changes = data;
-  dispatchEvent(new Event("freehand-changes"));
+  dispatchEvent(new Event("compact-changes"));
 }
 const refreshChanged = guard(async () => {
   if (!view.session) { setChanges(null); return; }
@@ -4538,7 +4538,7 @@ const refreshChanged = guard(async () => {
 let changedTimer = 0;
 const refreshChangedSoon = () => { clearTimeout(changedTimer); changedTimer = setTimeout(refreshChanged, 700); };
 
-const diffPreferences = { split: recall("freehand.diffSplit", false), wrap: recall("freehand.diffWrap", false) };
+const diffPreferences = { split: recall("compact.diffSplit", false), wrap: recall("compact.diffWrap", false) };
 let diffKey = "", diffData = null;
 const showChanges = guard(async (commit, to, background = false) => {
   if (!view.session) { toast("no session yet"); return; }
@@ -4603,9 +4603,9 @@ function drawChanges(preserve = true) {
       n.open = !folded.has(n.dataset.path);
       n.querySelector(".d-body").scrollLeft = horizontal.get(n.dataset.path) || 0;
       const tools = el("div", "d-tools");
-      if (window.freehandWorkbench) {
+      if (window.compactWorkbench) {
         const comment = el("button", "quiet review-feedback", "Comment / feedback");
-        comment.addEventListener("click", () => window.freehandWorkbench.feedback(n.dataset.path));
+        comment.addEventListener("click", () => window.compactWorkbench.feedback(n.dataset.path));
         tools.append(comment);
       }
       // one file back as it was before your message; the others stay (undo puts back all of them)
@@ -4617,9 +4617,9 @@ function drawChanges(preserve = true) {
       n.append(tools);
       n.querySelector(".d-body").addEventListener("click", (event) => {
         const num = event.target.closest(".d-num");
-        if (!num || !window.freehandWorkbench) return;
+        if (!num || !window.compactWorkbench) return;
         const text = num.parentElement.querySelector(".d-text")?.textContent || "";
-        window.freehandWorkbench.feedback(n.dataset.path, num.dataset.line, text);
+        window.compactWorkbench.feedback(n.dataset.path, num.dataset.line, text);
       });
     });
     const names = { A: "Added", M: "Changed", D: "Removed" };
@@ -4660,7 +4660,7 @@ function drawChanges(preserve = true) {
     button.setAttribute("aria-label", key === "split" ? "Side-by-side diff" : "Wrap diff lines");
     button.addEventListener("click", () => {
       diffPreferences[key] = !diffPreferences[key];
-      keep(key === "split" ? "freehand.diffSplit" : "freehand.diffWrap", diffPreferences[key]);
+      keep(key === "split" ? "compact.diffSplit" : "compact.diffWrap", diffPreferences[key]);
       drawChanges();
       $("drawer-tools").querySelectorAll("button")[key === "split" ? 0 : 1]?.focus({ preventScroll: true });
     });
@@ -4926,7 +4926,7 @@ async function openSettings(tab = null, adding = null) {
   let poll = 0;
   // a question asked in place (a dialog cannot open over this one): what would be removed or replaced
   let confirming = null, notifyNote = "";
-  window.freehandWorkbench?.resetModels(adding);
+  window.compactWorkbench?.resetModels(adding);
   const mcpDraft = { name: "", target: "", pairs: "" };
   await openDialog((box, done) => {
     const alive = () => dialog.open && dialogResolve === done;
@@ -4980,7 +4980,7 @@ async function openSettings(tab = null, adding = null) {
       account() {
         const modelSettings = el("div", "settings-more model-settings");
         pane.append(modelSettings);
-        window.freehandWorkbench?.render("models", modelSettings, {connectionId: modelConnection,
+        window.compactWorkbench?.render("models", modelSettings, {connectionId: modelConnection,
           selected: (id) => { modelConnection = id; }, saved: async () => {
           if (!alive()) return;
           data = await api(settingsUrl);
@@ -4994,9 +4994,9 @@ async function openSettings(tab = null, adding = null) {
           for (const [id, name] of [["code", "VS Code"], ["cursor", "Cursor"], ["windsurf", "Windsurf"], ["zed", "Zed"]]) {
             const option = el("option", "", name); option.value = id; editors.append(option);
           }
-          editors.value = recall("freehand.editor", "code");
+          editors.value = recall("compact.editor", "code");
           editors.setAttribute("aria-label", "Open files in");
-          editors.addEventListener("change", () => keep("freehand.editor", editors.value));
+          editors.addEventListener("change", () => keep("compact.editor", editors.value));
           pane.append(card("Open files in", "Editor for project files", editors));
         }
         pane.append(el("h3", "", "Notifications"));
@@ -5023,7 +5023,7 @@ async function openSettings(tab = null, adding = null) {
         if (notifyNote) pane.append(el("p", "lede warn", notifyNote));
         const limits = el("div", "settings-more");
         pane.append(limits);
-        window.freehandWorkbench?.render("limits", limits);
+        window.compactWorkbench?.render("limits", limits);
       },
       mcp() {
         pane.append(el("h3", "", "Servers"));
@@ -5128,7 +5128,7 @@ async function openSettings(tab = null, adding = null) {
         const signOut = el("button", "btn", "Sign out");
         signOut.addEventListener("click", guard(async () => {
           keepDraft(); saveDrafts();
-          if (!(await window.freehandStorage.flush())) throw new Error("Save your draft before signing out.");
+          if (!(await window.compactStorage.flush())) throw new Error("Save your draft before signing out.");
           const response = await fetch("/api/logout", {method:"POST"});
           if (!response.ok) throw new Error("Sign-out failed.");
           location.replace("/");
@@ -5166,15 +5166,15 @@ async function openSettings(tab = null, adding = null) {
         }
         return;
       }
-      if (WORKBENCH_TABS[tab]) { window.freehandWorkbench?.render(WORKBENCH_TABS[tab], pane); return; }
+      if (WORKBENCH_TABS[tab]) { window.compactWorkbench?.render(WORKBENCH_TABS[tab], pane); return; }
       panes[tab]();
       // a page of the workbench's with this one's own part: the person's skills above the rest, the service's
       // health below what this is
       const extra = { skills: "skills", about: "health" }[tab];
-      if (extra && window.freehandWorkbench) {
+      if (extra && window.compactWorkbench) {
         const more = el("div", "settings-more");
         if (tab === "skills") pane.prepend(more); else pane.append(more);
-        window.freehandWorkbench.render(extra, more);
+        window.compactWorkbench.render(extra, more);
       }
     };
     for (const [id, label] of TABS) {
@@ -5240,7 +5240,7 @@ const composing = (event) => Boolean(event.isComposing || event.keyCode === 229)
 $("composer").addEventListener("submit", (event) => { event.preventDefault(); send(); });
 input.addEventListener("input", () => {
   if (view.settingInput) return;
-  window.freehandSuggestions?.editing();
+  window.compactSuggestions?.editing();
   backlog.at = -1;
   grow();
   suggest();
@@ -5249,12 +5249,12 @@ input.addEventListener("keydown", (event) => {
   if (composing(event)) return;
   const menu = view.popupItems.length > 0;
   if (!menu && !fileSuggestPending && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
-      && (event.key === "Tab" || event.key === "ArrowRight") && window.freehandSuggestions?.accept()) {
+      && (event.key === "Tab" || event.key === "ArrowRight") && window.compactSuggestions?.accept()) {
     event.preventDefault();
   } else if (!menu && !fileSuggestPending && event.key === "Escape" && !$("next-question").hidden) {
     event.preventDefault();
     event.stopPropagation();
-    window.freehandSuggestions?.cancel();
+    window.compactSuggestions?.cancel();
   } else if (menu && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
     event.preventDefault();
     const n = view.popupItems.length;
@@ -5693,7 +5693,7 @@ if (desktop && desktop.onCommand) {                   // the application menu's 
     }
     else if (name === "folder" && value) addProject(value);
     else if (name === "sidebar") toggleSide();
-    else if (name === "workbench") window.freehandWorkbench?.open(value);
+    else if (name === "workbench") window.compactWorkbench?.open(value);
     else if (name === "session" && value && value !== view.session) guard(openSession)(value);   // its notification
   });
 }
@@ -5714,10 +5714,10 @@ window.addEventListener("hashchange", () => {
 
 (async function start() {
   const initialLoad = sessionLoad;
-  const wanted = location.hash.slice(1) || recall("freehand.lastSession", "");             // read now: a first message sent meanwhile sets the hash too
+  const wanted = location.hash.slice(1) || recall("compact.lastSession", "");             // read now: a first message sent meanwhile sets the hash too
   try {
     // the folder last looked at (a server kept in the background was started in some other one)
-    const last = (() => { try { return localStorage.getItem("freehand.cwd"); } catch { return null; } })();
+    const last = (() => { try { return localStorage.getItem("compact.cwd"); } catch { return null; } })();
     const saved = desktop?.lastFolder ? await desktop.lastFolder() : desktop ? null : undefined;
     const folder = last === "null" ? null : last || saved;
     await loadOverview(folder).catch(() => loadOverview(desktop ? null : undefined));

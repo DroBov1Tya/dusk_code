@@ -6,7 +6,7 @@ use rust_embed::RustEmbed;
 mod ui_state;
 
 #[derive(RustEmbed)]
-#[folder = "../clients/freehand/web"]
+#[folder = "../clients/compact/web"]
 struct Workbench;
 
 pub async fn start_desktop(hub: Arc<Hub>) -> Result<WebServer> {
@@ -19,7 +19,7 @@ pub async fn start_desktop(hub: Arc<Hub>) -> Result<WebServer> {
 
 fn router(shared: Arc<Shared>) -> Router {
     let store = Arc::new(ui_state::Store::new(
-        shared.hub.config_root().join("freehand-ui.sqlite3"),
+        shared.hub.config_root().join("compact-ui.sqlite3"),
     ));
     session_routes()
         .route(

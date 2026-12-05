@@ -7,7 +7,7 @@
   const token = /^#[A-Za-z0-9_-]{43}$/.test(location.hash) ? location.hash.slice(1) : null;
   if (token) history.replaceState(null, "", location.pathname + location.search);
   // Pasting a new sign-in address into this tab is a same-document navigation.
-  // Handle it before FreeHand interprets the fragment as a conversation ID.
+  // Handle it before Compact interprets the fragment as a conversation ID.
   window.addEventListener("hashchange", event => {
     if (/^#[A-Za-z0-9_-]{43}$/.test(location.hash)) {
       event.stopImmediatePropagation();
@@ -65,7 +65,7 @@
   }
   async function startInterface() {
     const preferences = await fetch("/api/workbench/state");
-    if (preferences.ok) window.freehandSavedState = await preferences.json();
+    if (preferences.ok) window.compactSavedState = await preferences.json();
     for (const src of ["state", "dusk-chat", "dusk-workbench", "dusk-files", "app", "suggestions", "i18n", "workbench", "terminal", "panels"]) {
       await script(src);
     }

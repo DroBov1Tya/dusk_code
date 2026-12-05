@@ -1,4 +1,4 @@
-//! The FreeHand page in the system WebView. HTTP and WebSocket use the same
+//! The Compact page in the system WebView. HTTP and WebSocket use the same
 //! authenticated loopback service as a browser. Only this window also has IPC.
 mod files;
 mod menu;

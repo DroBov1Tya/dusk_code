@@ -175,7 +175,7 @@ Report a vulnerability as [SECURITY.md](SECURITY.md) says.
 | `~/.config/duskcode/config.yml` | Providers, model, limits, tools, agents, skills, MCP servers, logging |
 | `~/.config/duskcode/rules/` | Agents, skills, modes, prompts, plugins and memory, as Markdown |
 | `~/.config/duskcode/session/` | The chat database and artifacts |
-| `~/.config/duskcode/freehand-ui.sqlite3` | Compact desktop drafts and window preferences |
+| `~/.config/duskcode/compact-ui.sqlite3` | Compact desktop drafts and window preferences |
 | `~/.config/duskcode/logs/` | Logs; `logging.enabled: false` switches them off |
 | `~/Documents/duskcode/` | Chat workspaces; `projects/` holds project memory |
 | `~/.local/share/duskcode/` | The installed program and its resources |

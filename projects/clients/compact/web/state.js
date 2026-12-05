@@ -2,13 +2,13 @@
 (() => {
   const nativeGet = Storage.prototype.getItem, nativeSet = Storage.prototype.setItem;
   const nativeRemove = Storage.prototype.removeItem;
-  const known = (key) => key.startsWith("freehand.") || key.startsWith("dusk.chat.") || ["dusk.theme", "dusk.workbench.models"].includes(key) || ["folded", "sectionsFolded", "next", "noside"].includes(key);
-  const dictionary = new Set(["freehand.drafts", "freehand.draftImages", "freehand.draftFiles", "freehand.seen"]);
-  const saved = window.freehandSavedState || {};
+  const known = (key) => key.startsWith("compact.") || key.startsWith("dusk.chat.") || ["dusk.theme", "dusk.workbench.models"].includes(key) || ["folded", "sectionsFolded", "next", "noside"].includes(key);
+  const dictionary = new Set(["compact.drafts", "compact.draftImages", "compact.draftFiles", "compact.seen"]);
+  const saved = window.compactSavedState || {};
   const values = { ...saved };
   let pending = {}, timer = 0, flight = null, sending = null, lastError = "", seq = 0;
   const client = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
-  const report = () => window.dispatchEvent(new CustomEvent("freehand-storage", { detail: lastError }));
+  const report = () => window.dispatchEvent(new CustomEvent("compact-storage", { detail: lastError }));
   const enqueue = (key, value, old) => {
     if (!known(key) || old === value) return;
     if (dictionary.has(key)) {
@@ -22,7 +22,7 @@
         pending[key] = delta;
       } catch { pending[key] = value; }
     } else pending[key] = value;
-    window.freehandDesktop?.saveUIState?.({ [key]: pending[key] }).catch(() => {
+    window.compactDesktop?.saveUIState?.({ [key]: pending[key] }).catch(() => {
       lastError = "Desktop recovery backup could not be saved. Check disk space."; report();
     });
     clearTimeout(timer);
@@ -56,7 +56,7 @@
           // keepalive has a shared byte quota, not a JavaScript character limit (notably for Chinese drafts).
           keepalive: leaving === true && new Blob([body]).size < 50000 });
         if (!response.ok) throw new Error((await response.json()).error || "Draft storage unavailable");
-        await window.freehandDesktop?.ackUIState?.(changes);
+        await window.compactDesktop?.ackUIState?.(changes);
         if (sent === seq) lastError = "";
       } catch (error) {
         // A pagehide save supersedes the older one; its late failure must not resurrect stale drafts or warnings.
@@ -113,5 +113,5 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
   addEventListener("online", () => flush());
   setInterval(() => { if (lastError) flush(); }, 5000);
-  window.freehandStorage = { flush, get error() { return lastError; } };
+  window.compactStorage = { flush, get error() { return lastError; } };
 })();

@@ -12,7 +12,7 @@ import resvg_py
 
 CLIENTS = Path(__file__).resolve().parents[1] / 'projects' / 'clients'
 DESKTOP = CLIENTS / 'desktop' / 'assets'
-WEB = CLIENTS / 'freehand' / 'web'
+WEB = CLIENTS / 'compact' / 'web'
 
 
 def crystal(size, small=False):
