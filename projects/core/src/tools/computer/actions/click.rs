@@ -8,9 +8,10 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::physical_input::USE_PHYSICAL_INPUT;
 #[cfg(test)]
-use super::Desktop;
-use super::{physical_input::USE_PHYSICAL_INPUT, screen::Screen, step::Step};
+use crate::tools::computer::Desktop;
+use crate::tools::computer::{screen::Screen, step::Step};
 use crate::{
     BoxFuture,
     platform::Needs,
@@ -215,7 +216,7 @@ mod tests {
 
     #[test]
     fn unsupported_backend_actions_fail_before_permission_or_event_access() {
-        let at = super::super::Point { x: 0.0, y: 0.0 };
+        let at = super::super::super::Point { x: 0.0, y: 0.0 };
         assert!(
             Desktop
                 .click(at, true, 1, PointerMode::Independent, None)

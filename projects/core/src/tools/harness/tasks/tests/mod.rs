@@ -1,3 +1,7 @@
+//! `tasks` on its own arguments; `lead`: the plan form and each of the lead's actions.
+
+mod lead;
+
 use serde_json::json;
 
 use super::*;

@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use super::super::{backend::NativeWindow, click::PointerMode};
+use super::super::{actions::click::PointerMode, backend::NativeWindow};
 use super::*;
 use serde_json::Value;
 

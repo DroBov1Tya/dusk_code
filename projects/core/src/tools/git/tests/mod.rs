@@ -1,5 +1,8 @@
 //! The boundaries of an agent's branch: where its tools act, what a confined command may
 //! write, the conflict flow that never touches the user's folder, and the refusals.
+//! `graph`: the project graph across a branch's life.
+
+mod graph;
 
 use std::{
     path::{Path, PathBuf},

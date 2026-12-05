@@ -28,8 +28,8 @@ use crate::tools::{
     tool::{Tool, ToolContext, ToolKind},
 };
 
+use super::super::shape::Shaped;
 use super::process::{CommandEnv, Running, exit_line, report};
-use super::shape::Shaped;
 use crate::runtime::jobs::Launch;
 
 const DEFAULT_TIMEOUT_SECONDS: u64 = 120;
@@ -319,13 +319,13 @@ impl Tool for RunCommand {
     /// Only a command that ended in the foreground has an exit code and output of its own.
     fn shape(&self, arguments: &Value, result: &crate::tools::ToolResult) -> Option<Shaped> {
         result.exit_code?;
-        super::shape::shape(arguments["command"].as_str()?, &result.content)
+        super::super::shape::shape(arguments["command"].as_str()?, &result.content)
     }
 
     /// Only a command that ended in the foreground and failed has tests to run again.
     fn rerun(&self, arguments: &Value, result: &crate::tools::ToolResult) -> Option<String> {
         result.exit_code.filter(|code| *code != 0)?;
-        super::rerun::rerun(arguments["command"].as_str()?, &result.content)
+        super::super::rerun::rerun(arguments["command"].as_str()?, &result.content)
     }
 
     fn call<'a>(&'a self, arguments: Value, context: ToolContext) -> BoxFuture<'a, String> {

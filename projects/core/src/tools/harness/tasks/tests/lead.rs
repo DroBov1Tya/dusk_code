@@ -10,7 +10,7 @@ use dusk_protocol::thread::{GoalCheck, Team};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 
-use super::*;
+use super::super::*;
 use crate::{
     catalog::agents::Agents,
     state::{Claim, PassedBy, PlanStatus},
@@ -852,12 +852,12 @@ impl TeamRunner for Recorder {
         _goal: &'a str,
         _isolate: Option<bool>,
         _progress: Option<crate::tools::Progress>,
-    ) -> BoxFuture<'a, super::team::Started> {
+    ) -> BoxFuture<'a, super::super::team::Started> {
         *self.runs.lock() += 1;
         Box::pin(async {
-            Ok(super::team::Started {
+            Ok(super::super::team::Started {
                 given: 2,
-                gates: super::team::GatesYes::NotAsked,
+                gates: super::super::team::GatesYes::NotAsked,
             })
         })
     }
@@ -917,7 +917,7 @@ async fn run_and_stop_reach_the_team_runner() {
         .call(json!({ "action": "stop" }), f.context.clone())
         .await
         .unwrap();
-    assert_eq!(answer, super::lead::STOPPING);
+    assert_eq!(answer, super::super::lead::STOPPING);
     assert_eq!(*recorder.stops.lock(), 1);
 }
 

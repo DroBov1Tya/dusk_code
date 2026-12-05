@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Desktop, Keys, Screen, screen::keys, step::Step};
+use crate::tools::computer::{Desktop, Keys, Screen, screen::keys, step::Step};
 use crate::{
     BoxFuture,
     platform::Needs,

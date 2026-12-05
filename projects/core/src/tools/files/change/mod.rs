@@ -1,6 +1,14 @@
 //! What `edit_file` and `write_file` share: where a file may be written, the file as it
 //! is on disk, and the write itself, which asks first where the mode says so and leaves
-//! a row in the change ledger.
+//! a row in the change ledger. `edit` and `write` are the two tools.
+
+mod edit;
+#[cfg(test)]
+mod tests;
+mod write;
+
+pub use edit::EditFile;
+pub use write::WriteFile;
 
 use std::{
     borrow::Cow,

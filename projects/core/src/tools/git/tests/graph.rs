@@ -12,11 +12,8 @@ use std::{
 use dusk_protocol::tools::Decision;
 use serde_json::{Value, json};
 
-use super::{
-    follow,
-    tests::{answering, commit_in, repository},
-    work,
-};
+use super::super::{follow, work};
+use super::{answering, commit_in, repository};
 use crate::{
     project::graph::refresh_within,
     state::{State, ThreadWorktree, graph::branch_key},

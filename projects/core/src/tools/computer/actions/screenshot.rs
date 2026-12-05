@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{
+use crate::tools::computer::{
     screen::{Region, Screen, Target},
     step::Step,
 };

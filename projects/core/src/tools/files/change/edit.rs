@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::change::{apply, counts, encode, load, locate, with_endings};
+use super::{apply, counts, encode, load, locate, with_endings};
 use crate::{
     BoxFuture,
     tools::{

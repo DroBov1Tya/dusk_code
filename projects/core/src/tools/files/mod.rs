@@ -4,20 +4,15 @@
 
 mod change;
 mod changes;
-mod edit;
-#[cfg(test)]
-mod edit_tests;
 mod graph;
 mod known;
 mod read;
 mod search;
 mod text;
-mod write;
 
+pub use change::{EditFile, WriteFile};
 pub use changes::Changes;
-pub use edit::EditFile;
 pub use graph::ProjectGraph;
 pub use read::ReadFile;
 pub use search::SearchFiles;
 pub use text::read_text;
-pub use write::WriteFile;

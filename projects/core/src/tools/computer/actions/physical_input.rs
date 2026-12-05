@@ -9,7 +9,8 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Desktop, click::PointerMode, screen::Screen, step::Step};
+use super::click::PointerMode;
+use crate::tools::computer::{Desktop, screen::Screen, step::Step};
 use crate::{
     BoxFuture,
     platform::Needs,

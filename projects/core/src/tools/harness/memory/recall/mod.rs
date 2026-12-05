@@ -171,5 +171,4 @@ fn cut(text: &str, max: usize) -> String {
 }
 
 #[cfg(test)]
-#[path = "recall_tests.rs"]
 mod tests;

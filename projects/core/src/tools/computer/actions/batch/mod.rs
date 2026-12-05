@@ -9,7 +9,8 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::{Click, PressKeys, Screenshot, TypeText, screen::Screen, step::Step};
+use super::{Click, PressKeys, Screenshot, TypeText};
+use crate::tools::computer::{screen::Screen, step::Step};
 use crate::{
     BoxFuture,
     platform::Needs,
@@ -192,5 +193,4 @@ impl Tool for ComputerActions {
 }
 
 #[cfg(test)]
-#[path = "batch_tests.rs"]
 mod tests;

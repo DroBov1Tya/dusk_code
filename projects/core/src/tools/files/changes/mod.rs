@@ -284,5 +284,4 @@ fn ago(ms: i64) -> String {
 }
 
 #[cfg(test)]
-#[path = "changes_tests.rs"]
 mod tests;

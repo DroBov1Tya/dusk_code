@@ -6,7 +6,7 @@ use std::{fs, path::PathBuf, sync::Arc};
 use dusk_protocol::project::EditKind;
 use serde_json::{Value, json};
 
-use super::{EditFile, ReadFile, WriteFile};
+use super::super::{EditFile, ReadFile, WriteFile};
 use crate::{
     runtime::ThreadEvent,
     state::{ChangeQuery, State},

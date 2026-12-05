@@ -140,7 +140,7 @@ impl Screen {
         y: f64,
         right: bool,
         count: i64,
-        mode: super::click::PointerMode,
+        mode: super::actions::click::PointerMode,
         expected_scope: Option<&str>,
     ) -> Result<()> {
         let _operation = self
@@ -153,7 +153,7 @@ impl Screen {
         #[cfg(target_os = "macos")]
         if let Some(session) = session {
             ensure!(
-                mode == super::click::PointerMode::Independent,
+                mode == super::actions::click::PointerMode::Independent,
                 "system pointer is disabled in a window session"
             );
             mode.validate_click(right, count)?;
@@ -171,10 +171,10 @@ impl Screen {
             return Ok(());
         }
         let (at, expected_window) = match mode {
-            super::click::PointerMode::Independent => self.independent_point(x, y)?,
-            super::click::PointerMode::System => (self.point(x, y)?, None),
+            super::actions::click::PointerMode::Independent => self.independent_point(x, y)?,
+            super::actions::click::PointerMode::System => (self.point(x, y)?, None),
         };
-        if mode == super::click::PointerMode::System {
+        if mode == super::actions::click::PointerMode::System {
             self.mark(at);
         }
         Desktop.click(at, right, count, mode, expected_window)
@@ -699,5 +699,4 @@ mod tests {
 }
 
 #[cfg(all(test, target_os = "macos"))]
-#[path = "window_tests.rs"]
 mod window_tests;
