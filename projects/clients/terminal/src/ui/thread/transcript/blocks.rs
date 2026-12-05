@@ -194,32 +194,36 @@ pub(super) fn tool(
             Span::styled(DONE, fg(POSITIVE)),
         ),
     };
-    // Said as a person would, the tool's own name once the step is open; work handed to
-    // another agent carries the accent.
-    let said = if open {
-        tool.name.clone()
-    } else {
-        dusk_protocol::tools::phrase(&tool.name, &tool.call_id).to_owned()
+    // Said as a person would: what the call does in the model's words, else the tool's
+    // phrase; the tool's own name once the step is open. Work handed to another agent
+    // carries the accent.
+    let described = tool.description.as_deref().filter(|text| !text.is_empty());
+    let said = match (open, described) {
+        (true, _) => tool.name.clone(),
+        (false, Some(text)) => text.to_owned(),
+        (false, None) => dusk_protocol::tools::phrase(&tool.name, &tool.call_id).to_owned(),
     };
     let lead = if dusk_protocol::tools::is_agent_tool(&tool.name) {
         ACCENT
     } else {
         TEXT
     };
+    // One line whatever the width: the status always shows, the title is cut first to
+    // leave it room, and what was asked takes what is left.
+    let room = width.saturating_sub(mark.content.width() + 2 + status.content.width() + 2);
+    let said = wrap::clip(&said, room);
+    let room = room.saturating_sub(said.width() + 2);
     let name = Span::styled(said, fg(lead));
-    // A command says what it does in a few words; the command itself is in the body.
-    let about = arguments
-        .as_ref()
-        .and_then(|arguments| arguments.get("description"))
-        .and_then(|text| text.as_str())
-        .map(|text| {
-            // Whatever is left after the mark, the name and the status, so the status
-            // always shows.
-            let used = mark.content.width() + name.content.width() + 2 + status.content.width();
-            let room = width.saturating_sub(used + 2);
-            format!("  {}", wrap::clip(&one_line(text), room.min(60)))
-        })
-        .filter(|about| about.trim().len() > 1)
+    // Beside the title, muted: under a description, the command or path it runs on, which
+    // stays in sight; open, the description itself, with the arguments in the body.
+    let beside = match (open, described) {
+        (false, Some(_)) => Some(tool.detail.as_str()),
+        (true, Some(text)) => Some(text),
+        (_, None) => None,
+    };
+    let about = beside
+        .map(|text| format!("  {}", wrap::clip(&one_line(text), room.min(60))))
+        .filter(|about| about.trim().chars().count() > 1)
         .unwrap_or_default();
     let header = Line::from(vec![
         mark,
