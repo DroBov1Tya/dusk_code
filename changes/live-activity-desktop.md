@@ -1,2 +1,0 @@
-Changed
-Desktop: while a turn runs, the working row, the turn's heading, a subagent's own chat and its line in the agents window say what the model does in its own words ("Find where sessions are created", or the title of what it is thinking about) instead of "Running a command" or "Thinking", cut with an ellipsis on one line and whole under the pointer. A step that carries a description shows it as its title, with the command or path beside it; a step without one looks as before.

@@ -6,6 +6,48 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.79.0 - 2026-12-05
+
+### Added
+
+- The live status can say what the model is doing right now in its own words: tool calls (commands, file reads, searches, edits, plans, agent requests) carry a short optional `description` such as "Find where sessions are created", and while the model thinks the title of its latest reasoning section is used. The protocol hands it to every client as one masked line, `Work::description` for the live indicator and `Tool::description` on each step; a step's detail now shows the command or path rather than the description.
+
+- In the desktop app the sidebar and the side panel are resized by dragging their inner edge, between a minimum and 40% of the window, and keep their width across restarts. The sidebar and side panel buttons (and their shortcuts) leave quiet mode, and resting the pointer on a chat's title for two seconds shows its full title.
+
+- The subagent models in Settings (Strong, Default, Weak) are picked from the same searchable list as the model for new chats: typing filters by model and provider name, Enter picks the first match, and "Same as the chat" stays first.
+
+### Changed
+
+- Open chats, files, Git and model settings in the desktop workbench by choosing Compact in Settings → Appearance → Interface. The app reopens automatically. Compact is in the macOS release; Linux release builds leave it out, so they do not need WebKitGTK, and a source build adds it with `--features compact`. The native desktop workspace opens by default and uses short transitions for navigation. On macOS the Dock badge counts turns that finish in the background and clears when the window regains focus.
+
+- Deleting a chat ends it at once: its turn, its agents and team, its background jobs and the commands run from it stop together, and the desktop app takes the chat away as soon as the deletion is confirmed instead of waiting for the core. A task on the chat's board can be deleted by hand with the cross on its card, in the desktop app and on the web; one the team is working on is refused.
+
+- Desktop: while a turn runs, the working row, the turn's heading, a subagent's own chat and its line in the agents window say what the model does in its own words ("Find where sessions are created", or the title of what it is thinking about) instead of "Running a command" or "Thinking", cut with an ellipsis on one line and whole under the pointer. A step that carries a description shows it as its title, with the command or path beside it; a step without one looks as before.
+
+- The terminal says what the model is doing in its own words: the status on the message card and the folded run line show the running call's description or the title of the model's reasoning instead of "thinking" or the tool's phrase, cut to one line on a narrow terminal; each step row is titled by its description, with the command or path it runs on muted beside it. Steps without a description look as before.
+
+- The web client says what the model is doing in its own words: the working row under a running turn shows the call's description or the title of the latest reasoning section instead of a bare "Thinking" or "Running a command" (full text on hover), and each step is titled with its description, with the command or path still beside it.
+
+- In Main mode the plan steps aside: the desktop app hides the plan card over the composer and the Plan module of the side panel, and the web client hides its plan strip. "Show the plan" in the chat's menu brings it back until the mode changes again. The Arbiter module of the desktop side panel shows only while the chat is in arbiter mode.
+
+- Links to files in the desktop chat open: a picture, a PDF or another file opens in its own app, a text file of the project in the viewer, and a folder or a program is shown in Finder. This covers file:// links, paths in links and absolute or ~/ paths in code, and mail links now open the mail app.
+
+- The web page takes the desktop's control sizes and spacing: inputs, selects and form buttons are 36 px, a list row's buttons 32, fields and buttons no longer touch, full pages are one centred column of 880 px, About me and snippets are labelled forms on cards, the Connect a provider form has one labelled field per cell with full placeholders, the models' search heads their card, and a provider's Show all and Hide all are real buttons. Long user messages and tool outputs fold to their first lines with Show more and Show less, code blocks over 14 lines fold with "Show N more lines", projects in the side panel fold one by one or all at once (kept in the browser), and nested groups in Customize, Agents fold.
+
+### Fixed
+
+- The context ring beside the message box and the Context section of the Overview now show the same figure and follow it as the chat works: the core counts a chat's context in one place and tells it after every model call, every batch of tool results, a compaction, the turn's end, `/undo`, a model or context-window change, and to a client that joins a running chat, instead of only when a turn ends. The Overview reads the used and free space from that count, as the ring does, on desktop and on the web.
+
+- A picture or file attached to a message written while the agent works now goes as an attachment when the queued message is sent. Its path used to lose the line break before it in the queued row and reach the model glued to the text.
+
+- Sending the agent's running command to the background (Ctrl+B in the terminal, the button on the running step in the desktop app) failed with "background job launch has no matching recorded call"; the command now goes on as a background job.
+
+- A turn on a local model server (llama.cpp, LM Studio, Ollama, vLLM and others) no longer fails with "cannot store the tool calls: UNIQUE constraint failed" when the server gives tool calls an empty ID or reuses one, such as `call_0` at every step: such a call gets a fresh ID, used for its result, its record and what the clients show.
+
+- Switching chats quickly on the web page could stop it with an empty transcript, when a scroll to the end of the chat just left ran after its list was gone.
+
+- A project whose folder is not a git repository no longer shows an empty branch choice and a Review all button whose click covered the page with git's usage text. The web page and the desktop's Git panel say the folder is not a repository and list the repositories right inside it (hidden and vendored folders skipped), each with Open as project; Review all outside a repository now answers "This folder is not a git repository." and the web page shows a failed review as one line in place, with Refresh.
+
 ## 0.78.3 - 2026-12-03
 
 ### Changed
