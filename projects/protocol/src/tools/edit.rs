@@ -14,7 +14,13 @@ pub fn is_edit_tool(tool: &str) -> bool {
 /// `arguments`, once its string is complete; `None` before that. A client shows it as
 /// the file being written while the rest of the call arrives.
 pub fn streamed_path(arguments: &str) -> Option<String> {
-    let after_key = arguments.split_once("\"path\"")?.1.trim_start();
+    streamed_string(arguments, "path")
+}
+
+/// The string argument `key` of a call whose JSON arguments are still streaming in
+/// `arguments`, once its string is complete; `None` before that or when it is no string.
+pub fn streamed_string(arguments: &str, key: &str) -> Option<String> {
+    let after_key = arguments.split_once(&format!("\"{key}\""))?.1.trim_start();
     let value = after_key.strip_prefix(':')?.trim_start();
     if !value.starts_with('"') {
         return None;

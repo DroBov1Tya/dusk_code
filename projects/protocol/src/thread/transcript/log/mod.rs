@@ -605,6 +605,7 @@ impl<L> ChatLog<L> {
                 kind: WorkKind::Thinking,
                 label: "Thinking".to_owned(),
                 stalled: false,
+                description: None,
             })
         })
     }

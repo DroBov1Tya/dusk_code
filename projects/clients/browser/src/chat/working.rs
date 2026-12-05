@@ -297,6 +297,7 @@ mod tests {
             kind,
             label: label.into(),
             stalled: false,
+            description: None,
         };
         assert_eq!(
             swap_key(&work(WorkKind::Held, "Rate limited; continues in 12s")),
