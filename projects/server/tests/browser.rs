@@ -1,7 +1,11 @@
 //! The server against a real core: what a browser may and may not do.
 
-use dusk_core::app::{Paths, start_hub};
+use dusk_core::{
+    app::{Paths, start_hub},
+    client::Hub,
+};
 use dusk_server::{Config, WebServer, start};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -9,23 +13,27 @@ use tokio::{
 };
 
 async fn server() -> (WebServer, std::path::PathBuf) {
+    let (hub, root) = test_core().await;
+    let config = Config {
+        bind: ([127, 0, 0, 1], 0).into(),
+        ..Config::default()
+    };
+    (start(hub, config).await.unwrap(), root)
+}
+
+#[cfg(feature = "compact")]
+async fn compact_server() -> (WebServer, std::path::PathBuf) {
+    let (hub, root) = test_core().await;
+    (dusk_server::start_desktop(hub).await.unwrap(), root)
+}
+
+async fn test_core() -> (Arc<Hub>, std::path::PathBuf) {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let root = std::env::temp_dir().join(format!("dusk-web-{}-{n}", std::process::id()));
     let paths = Paths::new(root.join("config"), root.join("work"));
     let hub = start_hub(paths, Some(root.join("state.db"))).await.unwrap();
-    (
-        start(
-            hub,
-            Config {
-                bind: ([127, 0, 0, 1], 0).into(),
-                ..Config::default()
-            },
-        )
-        .await
-        .unwrap(),
-        root,
-    )
+    (hub, root)
 }
 
 /// One raw HTTP/1.1 exchange; the whole answer as text.
@@ -80,6 +88,24 @@ async fn the_page_has_the_security_headers_and_the_stream_needs_a_session() {
         assert!(page.contains(header), "missing {header}");
     }
 
+    let policy = page
+        .lines()
+        .find(|line| line.starts_with("content-security-policy:"))
+        .unwrap();
+    assert!(!policy.contains("unsafe-inline") && !policy.contains("frame-src"));
+    assert!(page.contains("x-frame-options: deny"));
+    for path in [
+        "/api/workbench/state",
+        "/api/document",
+        "/workbench.js",
+        "/dusk/",
+    ] {
+        let get = format!("GET {path} HTTP/1.1\r\nHost: {{addr}}\r\nConnection: close\r\n\r\n");
+        assert!(
+            http(&server, &get).await.starts_with("HTTP/1.1 404"),
+            "{path}"
+        );
+    }
     let rebound = http(
         &server,
         "GET / HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n",
@@ -124,6 +150,23 @@ async fn signing_in_checks_the_token_the_origin_and_the_host() {
         "{right}"
     );
 
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[cfg(feature = "compact")]
+#[tokio::test]
+async fn isolated_webkit_window_authenticates_on_loopback() {
+    let (server, root) = compact_server().await;
+    assert!(server.addr().ip().is_loopback());
+    let cookie = sign_in(&server).await;
+    assert!(cookie.starts_with("dusk="));
+    let get = "GET /workbench.js HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n";
+    assert!(http(&server, get).await.starts_with("HTTP/1.1 200"));
+    let get = format!(
+        "GET /api/session HTTP/1.1\r\nHost: {{addr}}\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n"
+    );
+    assert!(http(&server, &get).await.starts_with("HTTP/1.1 204"));
     server.stop().await;
     let _ = std::fs::remove_dir_all(root);
 }
@@ -230,6 +273,8 @@ async fn the_stream_answers_requests_and_refuses_what_a_browser_may_not_do() {
     assert!(matches!(listed, Response::Threads(_)), "{listed:?}");
     let stopped = call(&mut stream, 2, Request::Shutdown).await;
     assert!(matches!(stopped, Response::Error(_)), "{stopped:?}");
+    let usage = call(&mut stream, 4, Request::UsageReport { since_ms: 0 }).await;
+    assert_eq!(usage, stopped);
     // The core is still there after that.
     let again = call(&mut stream, 3, Request::Thread(ThreadRequest::List)).await;
     assert!(matches!(again, Response::Threads(_)));
@@ -318,6 +363,47 @@ async fn two_browsers_on_one_core_see_the_same_thread_events() {
         assert!(seen, "a browser missed the thread's events");
     }
 
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[cfg(feature = "compact")]
+#[tokio::test]
+async fn private_drafts_merge_by_conversation_and_do_not_replay_an_old_save() {
+    let (server, root) = compact_server().await;
+    let cookie = sign_in(&server).await;
+    for path in ["/api/workbench/state", "/api/document?path=denied"] {
+        let reply = http(
+            &server,
+            &format!("GET {path} HTTP/1.1\r\nHost: {{addr}}\r\nConnection: close\r\n\r\n"),
+        )
+        .await;
+        assert!(reply.starts_with("HTTP/1.1 401"));
+    }
+    for (seq, changes) in [(2, r#"{"a":"new"}"#), (1, r#"{"a":"stale","b":"another"}"#)] {
+        let body = format!(
+            r#"{{"client":"window","seq":{seq},"changes":{{"compact.drafts":{changes}}}}}"#
+        );
+        let post = format!(
+            "POST /api/workbench/state HTTP/1.1\r\nHost: {{addr}}\r\nOrigin: http://{{addr}}\r\nCookie: {cookie}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        assert!(http(&server, &post).await.starts_with("HTTP/1.1 204"));
+    }
+    // Read the whole body (the HTTP helper only waits for headers).
+    let mut socket = TcpStream::connect(server.addr()).await.unwrap();
+    let get = format!(
+        "GET /api/workbench/state HTTP/1.1\r\nHost: {}\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n",
+        server.addr()
+    );
+    socket.write_all(get.as_bytes()).await.unwrap();
+    let mut raw = String::new();
+    socket.read_to_string(&mut raw).await.unwrap();
+    let data: serde_json::Value =
+        serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
+    let drafts: serde_json::Value =
+        serde_json::from_str(data["compact.drafts"].as_str().unwrap()).unwrap();
+    assert_eq!(drafts, serde_json::json!({"a":"new","b":"another"}));
     server.stop().await;
     let _ = std::fs::remove_dir_all(root);
 }

@@ -8,4 +8,7 @@ pub use forge::{
     Check, CheckStage, CheckState, Checks, Forge, ForgeOffer, ForgeSignIn, ForgeStatus, PullState,
     PullStatus, PullSummary, RepositoryStatus, ThreadPull, pull_number, pull_numbers,
 };
-pub use git::{Change, ChangeKind, GitInfo, GitOutcome, GitSummary, ThreadBranch, Worktree};
+pub use git::{
+    Change, ChangeKind, CommitPatch, GitCommit, GitHistory, GitInfo, GitOutcome, GitSummary,
+    ThreadBranch, Worktree,
+};

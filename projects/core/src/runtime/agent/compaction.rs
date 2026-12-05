@@ -334,6 +334,7 @@ impl Agent {
             turn_id: turn.map(|turn| turn.turn_id.clone()),
             purpose: CallPurpose::Compact,
             compaction_id: conversation.compaction.as_ref().map(|c| c.compaction_id),
+            provider: choice.provider_name.clone(),
             model: choice.model.id.clone(),
             through_sequence: through,
         };

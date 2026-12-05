@@ -135,6 +135,7 @@ async fn called_long_ago(state: &State) {
         turn_id: None,
         purpose: CallPurpose::Title,
         compaction_id: None,
+        provider: "test".into(),
         model: "fake".into(),
         through_sequence: 1,
     };

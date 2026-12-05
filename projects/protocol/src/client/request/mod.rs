@@ -14,6 +14,10 @@ pub enum Request {
     /// A slash command that does not run in a thread.
     Command(Command),
     SystemReport,
+    /// Daily model usage from calls recorded at or after this Unix millisecond.
+    UsageReport {
+        since_ms: i64,
+    },
     /// Recordings in, speech out.
     Voice(VoiceRequest),
     /// The user's own shell in the window; the agents never see it.

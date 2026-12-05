@@ -7,4 +7,7 @@ fn main() {
         println!("cargo:warning=cannot create {}: {error}", dist.display());
     }
     println!("cargo:rerun-if-changed=../clients/browser/dist");
+    if std::env::var_os("CARGO_FEATURE_COMPACT").is_some() {
+        println!("cargo:rerun-if-changed=../clients/compact/web");
+    }
 }

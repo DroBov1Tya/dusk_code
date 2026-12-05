@@ -273,6 +273,8 @@ pub struct Workspace {
     pub overview: crate::columns::inspector::overview::Shown,
     /// The plan strip and the views tab over the composer.
     pub dock: chat::dock::Dock,
+    #[cfg(target_os = "macos")]
+    pub dock_badge: crate::platform::badge::Badge,
     pub alerts: crate::platform::notify::Alerts,
     /// The shown chat's pinned plan.
     pub plan: crate::columns::inspector::plan::Plan,

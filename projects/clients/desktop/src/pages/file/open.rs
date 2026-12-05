@@ -61,7 +61,7 @@ impl Workspace {
     }
 
     /// Whether the open file has changes that leaving it would lose; says so when it has.
-    fn unsaved_file(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn unsaved_file(&mut self, cx: &mut Context<Self>) -> bool {
         if self.file.dirty {
             self.center = Center::File;
             self.fail(

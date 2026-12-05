@@ -56,9 +56,10 @@ pub use graph::{
 pub use path::{PathCompletion, PathEntry};
 pub use removal::{KeptBranch, ProjectRemoval};
 pub use repo::{
-    Change, ChangeKind, Check, CheckStage, CheckState, Checks, Forge, ForgeOffer, ForgeSignIn,
-    ForgeStatus, GitInfo, GitOutcome, GitSummary, PullState, PullStatus, PullSummary,
-    RepositoryStatus, ThreadBranch, ThreadPull, Worktree, pull_number, pull_numbers,
+    Change, ChangeKind, Check, CheckStage, CheckState, Checks, CommitPatch, Forge, ForgeOffer,
+    ForgeSignIn, ForgeStatus, GitCommit, GitHistory, GitInfo, GitOutcome, GitSummary, PullState,
+    PullStatus, PullSummary, RepositoryStatus, ThreadBranch, ThreadPull, Worktree, pull_number,
+    pull_numbers,
 };
 pub use schedule::{
     Clock, DAY_NAMES, EVERY_DAY, MAX_INTERVAL_MINUTES, MAX_PROMPT_CHARS, MAX_SCHEDULES,

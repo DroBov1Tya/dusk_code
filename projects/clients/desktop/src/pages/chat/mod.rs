@@ -37,7 +37,10 @@ use gpui_kit::{
     *,
 };
 
-use crate::{ui::Type, workspace::Workspace};
+use crate::{
+    ui::{Type, motion},
+    workspace::Workspace,
+};
 
 pub use glide::Glide;
 
@@ -111,7 +114,13 @@ pub fn render(
                 .relative()
                 .flex_1()
                 .min_h_0()
-                .child(body)
+                .overflow_hidden()
+                .child(motion::enter(
+                    div().size_full().child(body),
+                    ws.history.entered_at,
+                    window,
+                    cx,
+                ))
                 .children(fireflies::render(ws, cx))
                 .children(to_bottom(ws, cx))
                 .children(pins::drawer(ws, cx)),

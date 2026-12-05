@@ -65,6 +65,13 @@ async fn change(
             git::add_worktree(project, &branch, base.as_deref()).await?
         }
         GitRequest::RemoveWorktree { path } => git::remove_worktree(project, &path).await?,
+        GitRequest::Stash => git::stash(project, false).await?,
+        GitRequest::PopStash => git::stash(project, true).await?,
+        GitRequest::AddRemote { name, url } => git::add_remote(project, &name, &url).await?,
+        GitRequest::RemoveRemote { name } => git::remove_remote(project, &name).await?,
+        GitRequest::DeleteMergedBranch { branch } => {
+            git::delete_merged_branch(project, &branch).await?
+        }
         GitRequest::Fetch => git::fetch(project).await?,
         GitRequest::Pull => git::pull(project).await?,
         GitRequest::Push => git::push(project).await?,

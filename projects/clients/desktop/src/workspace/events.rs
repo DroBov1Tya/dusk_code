@@ -100,6 +100,8 @@ impl Workspace {
                     .entry(thread_id.clone())
                     .or_default()
                     .hear(&event);
+                #[cfg(target_os = "macos")]
+                self.dock_badge.hear(&event);
                 self.notify_event(&thread_id, &event, cx);
                 self.watch_plan(&thread_id, &event, cx);
                 self.overview_heard(&thread_id, &event, cx);

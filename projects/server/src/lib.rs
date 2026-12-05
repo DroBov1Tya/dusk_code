@@ -20,4 +20,6 @@ pub mod local;
 mod server;
 mod stream;
 
+#[cfg(feature = "compact")]
+pub use server::compact::start_desktop;
 pub use server::{Config, DEFAULT_PORT, WebServer, start};

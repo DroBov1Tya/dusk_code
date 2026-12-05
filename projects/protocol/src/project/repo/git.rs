@@ -28,6 +28,34 @@ pub struct GitInfo {
     pub repositories: Vec<String>,
 }
 
+/// History for a project's Git panel. Remote URLs and their credentials are never returned.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GitHistory {
+    pub commits: Vec<GitCommit>,
+    pub stashes: Vec<String>,
+    pub remotes: Vec<String>,
+    pub upstream: Option<String>,
+    /// Stash and pop operate on a whole checkout.
+    pub checkout_root: bool,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GitCommit {
+    pub id: String,
+    pub author: String,
+    pub date: String,
+    pub subject: String,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommitPatch {
+    pub patch: String,
+    pub cut: bool,
+}
+
 /// The repository a client's own folder is in, for a status line.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -13,9 +13,9 @@
 //! - Arriving in a list (`arrive`): fades in and rises 4 px, a batch all together. No
 //!   stagger: rows and blocks come one at a time anyway. Removed (`REMOVE`): fades where
 //!   it stands, then the list closes over it.
-//! - Following a value (`toward`): a gauge runs to its new share; a column's width rides
-//!   the kit's spring, damped so it does not bounce.
-//! - Places: a page fades in over the last (`switch`), a page of a row slides (`slide`),
+//! - Following a value (`toward`): a gauge runs to its new share; a column follows its
+//!   requested width and can turn around before settling.
+//! - Places: a page fades in over the last (`enter`), a page of a row slides (`slide`),
 //!   a moved row settles (`SETTLE`), a scroll to the newest message glides (`GLIDE`).
 //!
 //! Never moving: text being streamed, the caret, a focus ring, a press, what the keyboard
@@ -69,7 +69,7 @@ pub const RISE_WINDOW: f32 = 8.;
 /// A value catching up with a new one: a gauge, a count.
 pub const FOLLOW: Duration = Duration::from_millis(220);
 /// A page taking the place of another.
-pub const SWITCH: Duration = Duration::from_millis(150);
+pub const SWITCH: Duration = Duration::from_millis(180);
 /// A message or a block arriving in the chat.
 pub const ARRIVE: Duration = Duration::from_millis(200);
 /// A moved row settling into its new place.
@@ -134,9 +134,9 @@ pub fn toward<T>(
 where
     T: motion::Interpolate + PartialEq + 'static,
 {
-    if still(cx) {
-        return target;
-    }
+    // Keep the stored value in sync while reduced motion is on, so enabling
+    // animation again cannot replay a change that is already on screen.
+    let length = if still(cx) { Duration::ZERO } else { length };
     let id: ElementId = id.into();
     motion::transition(
         id,
@@ -221,17 +221,20 @@ impl<T> Shown<T> {
     }
 }
 
-/// A page that fades in over the one it replaced. gpui keeps no element after it is
-/// gone, so the old page cannot fade out under it; at 150 ms that reads as a cross-fade.
-pub fn switch<E>(id: impl Into<ElementId>, page: E) -> AnimationElement<E>
-where
-    E: IntoElement + Styled + 'static,
-{
-    page.with_animation(id, once(SWITCH, ease_out), |page, t| page.opacity(t))
+/// A new page is legible on its first frame. The offset changes its painted position
+/// without resizing it or replacing its stateful children.
+pub fn enter(page: Div, since: Option<Instant>, window: &Window, cx: &App) -> Div {
+    match since.and_then(|at| progress(at, SWITCH, window, cx)) {
+        Some(t) => page
+            .relative()
+            .top(px(6. * (1. - t)))
+            .opacity(0.78 + 0.22 * t),
+        None => page,
+    }
 }
 
 /// A page turned sideways: it fades in and slides the last 24 px from the side it lies
-/// on, `toward` 1 from the right, -1 from the left. As with `switch`, the old page is
+/// on, `toward` 1 from the right, -1 from the left. As with `enter`, the old page is
 /// already gone, so a short slide reads as the row moving.
 pub fn slide<E>(id: impl Into<ElementId>, page: E, toward: isize) -> AnimationElement<E>
 where

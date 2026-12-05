@@ -1,0 +1,23 @@
+#dusk-login { width: min(24rem, 90vw); }
+#dusk-login form { display: grid; gap: .85rem; padding: 1.4rem; }
+#dusk-login input { padding: .65rem; font: inherit; }
+#dusk-login p:empty { display: none; }
+
+.dusk-prompt { display: flex; flex-direction: column; min-width: 0; max-height: 45vh; overflow: auto;
+               margin-block: 0 8px; border: 1px solid var(--hair); border-radius: 14px; background: var(--raised); }
+.dusk-prompt-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 14px; }
+.dusk-prompt h3 { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.dusk-prompt pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dusk-prompt-option { display: flex; align-items: baseline; gap: 9px; padding: 5px 7px; border-radius: 6px;
+                      cursor: pointer; line-height: 1.45; overflow-wrap: anywhere; }
+.dusk-prompt-option:first-of-type { margin-top: 6px; }
+.dusk-prompt-option input { flex: none; margin: 0; accent-color: var(--accent); }
+.dusk-prompt-option span { min-width: 0; }
+.dusk-prompt-option:hover, .dusk-prompt-option:focus-within { background: var(--hover); }
+.dusk-prompt-actions { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 8px;
+                       padding: 8px 14px; border-top: 1px solid var(--hair); }
+.dusk-prompt-answer { flex: 1 1 12rem; min-width: min(100%, 8rem); padding: 6px 10px; border-radius: 7px;
+                      border: 1px solid var(--hair); background: var(--bg); }
+.dusk-prompt-actions .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.dusk-prompt [role="status"] { margin: 0; padding: 0 14px 8px; color: var(--muted); overflow-wrap: anywhere; }
+.dusk-prompt [role="status"]:empty { display: none; }

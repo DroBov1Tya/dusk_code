@@ -1,4 +1,4 @@
-//! The window drawn: the header, the rail, the side columns sliding on springs, the page
+//! The window drawn: the header, the rail, the sliding side columns, the page
 //! in the middle and what opens over it.
 
 use gpui_kit::{base::spring, component::ActiveTheme, prelude::FluentBuilder, *};
@@ -11,6 +11,7 @@ use crate::{
     },
     modal,
     pages::{artifacts, chat, customize, review, schedules, settings, welcome},
+    ui::motion,
 };
 
 impl Workspace {
@@ -139,6 +140,13 @@ impl Render for Workspace {
                 .border_l_1()
                 .border_color(theme_border)
         });
+        let center = div().flex_1().min_h_0().child(center);
+        // Chat animates its transcript alone so the composer stays under the caret.
+        let center = if self.center != Center::Chat || welcome::shown(self) {
+            motion::enter(center, self.history.entered_at, window, cx)
+        } else {
+            center
+        };
         let page = div()
             .relative()
             .size_full()
@@ -175,10 +183,7 @@ impl Render for Workspace {
                                     .overflow_hidden()
                                     .flex()
                                     .flex_col()
-                                    .child(crate::ui::motion::switch(
-                                        ("center", self.center as usize),
-                                        div().flex_1().min_h_0().child(center),
-                                    ))
+                                    .child(center)
                                     .children(terminal)
                                     .children(bottom_dock),
                             )

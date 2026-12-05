@@ -360,6 +360,11 @@ fn projects() -> Vec<P> {
         P::Archived,
         P::ArchiveEffect { id: word() },
         P::Git { id: word() },
+        P::GitHistory { id: word() },
+        P::CommitPatch {
+            id: word(),
+            commit: word(),
+        },
         P::Diff {
             id: word(),
             path: None,
@@ -429,6 +434,14 @@ fn projects() -> Vec<P> {
             base: None,
         }),
         repository(G::RemoveWorktree { path: "/x".into() }),
+        repository(G::Stash),
+        repository(G::PopStash),
+        repository(G::AddRemote {
+            name: word(),
+            url: word(),
+        }),
+        repository(G::RemoveRemote { name: word() }),
+        repository(G::DeleteMergedBranch { branch: word() }),
         repository(G::Fetch),
         repository(G::Pull),
         repository(G::Push),
@@ -514,6 +527,7 @@ fn rest() -> Vec<R> {
     let part = |request: fn(String, String) -> Pl| R::Plugin(request(word(), word()));
     vec![
         R::SystemReport,
+        R::UsageReport { since_ms: 0 },
         R::Voice(V::Transcribe { audio: Vec::new() }),
         R::Voice(V::Speak { text: word() }),
         R::Voice(V::Models),

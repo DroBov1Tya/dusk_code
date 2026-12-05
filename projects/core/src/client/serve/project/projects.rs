@@ -55,6 +55,12 @@ impl Server {
             ProjectRequest::Git { id } => {
                 Response::Git(project::git(&project::find(state, &id).await?).await?)
             }
+            ProjectRequest::GitHistory { id } => Response::GitHistory(
+                project::git::history(&project::find(state, &id).await?).await?,
+            ),
+            ProjectRequest::CommitPatch { id, commit } => Response::CommitPatch(
+                project::git::commit_patch(&project::find(state, &id).await?, &commit).await?,
+            ),
             ProjectRequest::Diff { id, path } => Response::Diff(
                 project::diff(&project::find(state, &id).await?.dir, path.as_deref()).await?,
             ),

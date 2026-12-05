@@ -149,14 +149,15 @@ jobs:
         shell: bash
         # The desktop client builds with the terminal one in a single call on macOS, so
         # cargo shares the dependencies and compiles both at once; a nightly leaves out
-        # the one that did not change.
+        # the one that did not change. Only macOS ships Compact: its WebView is part of
+        # the system there, while on Linux it would need WebKitGTK.
         env:
           CLI: ${{ needs.plan.outputs.cli }}
           DESKTOP: ${{ needs.plan.outputs.desktop }}
         run: |
           packages=()
           if [[ "$CLI" == true ]]; then packages+=(-p dusk_terminal); fi
-          if [[ "$RUNNER_OS" == macOS && "$DESKTOP" == true ]]; then packages+=(-p dusk_desktop); fi
+          if [[ "$RUNNER_OS" == macOS && "$DESKTOP" == true ]]; then packages+=(-p dusk_desktop --features dusk_desktop/compact); fi
           cargo build --release --locked --target ${{ matrix.target }} "${packages[@]}"
       - name: Signing certificate
         # Every release is signed by the same certificate, so macOS keeps the permissions
@@ -333,7 +334,8 @@ jobs:
           version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "dusk_core"))')
           # The commit time, so the same commit gives the same file.
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
-            "$RUNNER_TEMP/cargo-cyclonedx" cyclonedx --format json --spec-version 1.5 --target all
+            "$RUNNER_TEMP/cargo-cyclonedx" cyclonedx --format json --spec-version 1.5 --target all \
+              --features dusk_desktop/compact
           mkdir -p dist
           # Only the programs this release ships; the web client goes with either client.
           if [[ "$CLI" == true ]]; then

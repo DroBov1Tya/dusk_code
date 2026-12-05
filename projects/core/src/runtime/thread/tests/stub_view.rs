@@ -106,6 +106,7 @@ async fn counted(state: &State, through: u64, prompt_tokens: u64) {
         turn_id: None,
         purpose: CallPurpose::Answer,
         compaction_id: None,
+        provider: "test".into(),
         model: "model".into(),
         through_sequence: through,
     };
