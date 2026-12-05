@@ -3,38 +3,35 @@
 //!
 //! - `thread`: the thread on screen, its turns, agents and access mode;
 //! - `work`: what a thread works on: plan, sources, jobs;
-//! - `settings`: providers, plugins and the values of the settings panel;
-//! - `settings_pages`: what the later settings pages ask: web access, secrets, sources;
+//! - `chats`: the chats list's, the transcript's and the welcome's requests, and the archive;
+//! - `settings`: providers, plugins and the values of the settings panel, and in `pages`
+//!   what the later settings pages ask: web access, secrets, sources;
 //! - `providers`: one provider's check, new key and hidden models, and the connect form's check;
-//! - `store`: the Workshop's list of the plugin store, installs and removals;
+//! - `store`: the Workshop's list of the plugin store, installs and removals, and a store
+//!   listing's files (`contents`);
 //! - `files`: the files the app edits in place: @me, snippets, skills, agents, MCP servers;
 //! - `panels`: commands answered in a panel, and the update window;
 //! - `browser`: pages opened in the system's browser;
-//! - `projects`, `git`, `browse`, `contents`: projects, git on the diff, the files panel
-//!   and a store listing's files;
-//! - `graph`: the project graph's panel.
+//! - `folders`: projects, git on the diff, the files panel (`browse`) and the project graph.
 
-mod archive;
-mod browse;
 mod browser;
 mod chats;
-mod contents;
 mod files;
-mod git;
-mod graph;
+mod folders;
 mod panels;
-mod projects;
 mod providers;
 mod settings;
-mod settings_pages;
 mod store;
 mod thread;
 mod work;
 
+use folders::{browse, git, graph, projects};
+use store::contents;
+
+pub use folders::here;
 pub use graph::open as open_graph;
 pub use panels::set_update_note;
-pub use projects::here;
-pub use settings_pages::load_wanted;
+pub use settings::load_wanted;
 
 use anyhow::Result;
 use dusk_core::client::Client;
@@ -200,7 +197,7 @@ pub async fn apply(
         }
         Action::UnqueueAgent(thread_id) => thread::unqueue_agent(client, app, thread_id).await,
         Action::Copy(text) => copy(app, text),
-        Action::Settings(ask) => settings_pages::apply(client, app, open, ask).await,
+        Action::Settings(ask) => settings::pages::apply(client, app, open, ask).await,
         Action::Chats(action) => chats::apply(client, app, open, action).await,
         Action::Work(action) => work::apply(client, app, action).await,
     }

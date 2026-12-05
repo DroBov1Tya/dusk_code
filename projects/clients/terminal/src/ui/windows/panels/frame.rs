@@ -9,17 +9,15 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-use super::connection::connection;
-use super::context::context;
+use super::chats::{draw_threads, sheet};
+use super::folders;
 use super::help::help;
-use super::jobs::jobs;
-use super::models::{model_hints, models};
-use super::overview::overview;
+use super::overview::{context, jobs, overview};
 use super::paste::draw_paste;
 use super::plugins::plugins;
+use super::providers::{connection, model_hints, models};
 use super::schedules::schedules;
 use super::source;
-use super::threads::draw_threads;
 use super::unsent::unsent;
 use super::update::draw_update;
 use super::workshop::workshop;
@@ -42,10 +40,10 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Some(Panel::Update { .. }) => return draw_update(frame, screen, shape, app),
         Some(Panel::Agent(_)) => return agent_window::draw(frame, screen, shape, app),
         Some(Panel::Settings(_)) => return settings::draw(frame, screen, shape, app),
-        Some(Panel::Sheet(_)) => return super::sheet::draw(frame, screen, shape, app),
+        Some(Panel::Sheet(_)) => return sheet::draw(frame, screen, shape, app),
         Some(Panel::Work(_)) => return super::work::draw(frame, screen, shape, app),
-        Some(ref panel) if super::folder_sheet::owns(panel) => {
-            return super::folder_sheet::draw(frame, screen, shape, app);
+        Some(ref panel) if folders::owns(panel) => {
+            return folders::draw(frame, screen, shape, app);
         }
         _ => {}
     }
