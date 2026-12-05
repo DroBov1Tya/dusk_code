@@ -38,7 +38,12 @@
   function emit(event) { for (const fn of listeners) fn(event); }
   window.addEventListener("dusk-native-event", event => emit(event.detail));
   async function request(request) {
-    if (window.duskNative && (request.Terminal || request.Project?.WriteFile || request.Catalog?.SaveMcpServer?.old != null)) {
+    const project = request.Project;
+    const git = project?.Repository?.request;
+    const desktopGit = git === "Stash" || git === "PopStash" || git?.AddRemote || git?.RemoveRemote || git?.DeleteMergedBranch;
+    const nativeRequest = desktopGit || project?.GitHistory || project?.CommitPatch || request.UsageReport
+      || request.Terminal || project?.WriteFile || request.Catalog?.SaveMcpServer?.old != null;
+    if (window.duskNative && nativeRequest) {
       const result = await window.duskNative.request(request);
       if (result?.Error !== undefined) throw new Error(result.Error);
       return result;

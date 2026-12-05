@@ -1,7 +1,6 @@
 [build]
 target = "index.html"
 dist = "dist"
-public_url = "/dusk/"
 # Files are named by their hash, so the server may cache them hard.
 filehash = true
 

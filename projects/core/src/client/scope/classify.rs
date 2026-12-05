@@ -3,9 +3,10 @@
 
 use dusk_protocol::{
     client::{
-        CatalogRequest as Catalog, Command, PluginRequest as Plugin, ProjectRequest as Project,
-        Request, SettingsRequest as Settings, TerminalRequest as Terminal, ThreadRequest as Thread,
-        VoiceRequest as Voice, WorkRequest as Work,
+        CatalogRequest as Catalog, Command, GitRequest as Git, PluginRequest as Plugin,
+        ProjectRequest as Project, Request, SettingsRequest as Settings,
+        TerminalRequest as Terminal, ThreadRequest as Thread, VoiceRequest as Voice,
+        WorkRequest as Work,
     },
     plugin::StoreRequest as Store,
 };
@@ -96,7 +97,8 @@ pub fn classify(request: &Request) -> Access<'_> {
             | Store::AddSource { .. }
             | Store::RemoveSource { .. },
         ) => apart(Area::StoreInstall),
-        Request::SystemReport | Request::UsageReport { .. } => apart(Area::System),
+        Request::SystemReport => apart(Area::System),
+        Request::UsageReport { .. } => apart(Area::DesktopWorkbench),
         Request::InstallUpdate { .. } => apart(Area::Update),
         Request::Shutdown => apart(Area::Shutdown),
         Request::Clients | Request::Disconnect { .. } => apart(Area::Clients),
@@ -291,6 +293,27 @@ fn catalog(request: &Catalog) -> Area {
 
 fn project(request: &Project) -> Area {
     match request {
+        Project::GitHistory { .. } | Project::CommitPatch { .. } => Area::DesktopWorkbench,
+        Project::Repository { request, .. } => match request {
+            Git::Stash
+            | Git::PopStash
+            | Git::AddRemote { .. }
+            | Git::RemoveRemote { .. }
+            | Git::DeleteMergedBranch { .. } => Area::DesktopWorkbench,
+            Git::CreateBranch { .. }
+            | Git::Stage { .. }
+            | Git::StageAll
+            | Git::Unstage { .. }
+            | Git::Commit { .. }
+            | Git::Discard { .. }
+            | Git::Merge { .. }
+            | Git::AbortMerge
+            | Git::AddWorktree { .. }
+            | Git::RemoveWorktree { .. }
+            | Git::Fetch
+            | Git::Pull
+            | Git::Push => Area::Project,
+        },
         Project::WriteFile { .. } => Area::FileWrite,
         Project::List
         | Project::Save { .. }
@@ -301,14 +324,8 @@ fn project(request: &Project) -> Area {
         | Project::Archived
         | Project::ArchiveEffect { .. }
         | Project::Git { .. }
-        | Project::GitHistory { .. }
-        | Project::CommitPatch { .. }
         | Project::Diff { .. }
         | Project::SwitchBranch { .. }
-        // As a branch switch: a client that may change projects may change their
-        // repositories. A scope bound to threads takes none of them; push and discard
-        // are asked of the user by the client before they are sent.
-        | Project::Repository { .. }
         | Project::RepositoryStatus { .. }
         | Project::PullStatus { .. }
         | Project::CreatePull { .. }

@@ -16,7 +16,7 @@ pub fn take_fragment_token() -> Option<String> {
     }
     let token = token.to_owned();
     if let Ok(history) = window.history() {
-        let _ = history.replace_state_with_url(&JsValue::NULL, "", Some("/dusk/"));
+        let _ = history.replace_state_with_url(&JsValue::NULL, "", Some("/"));
     }
     Some(token)
 }

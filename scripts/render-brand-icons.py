@@ -13,7 +13,6 @@ import resvg_py
 CLIENTS = Path(__file__).resolve().parents[1] / 'projects' / 'clients'
 DESKTOP = CLIENTS / 'desktop' / 'assets'
 WEB = CLIENTS / 'freehand' / 'web'
-BROWSER = CLIENTS / 'browser' / 'assets'
 
 
 def crystal(source, size, small=False):
@@ -34,8 +33,6 @@ def main():
         icon.save(WEB / name)
         if size == 192:
             icon.save(DESKTOP / 'mark.png')  # The mark used by the README and project site.
-        else:
-            icon.save(BROWSER / name)
 
     # Center the tile on the canvas. The shadow sits eight pixels lower, independent of the gem.
     mac_tile = tile.resize((842, 842), Image.Resampling.LANCZOS)

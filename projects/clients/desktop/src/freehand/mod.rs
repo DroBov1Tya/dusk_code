@@ -61,12 +61,13 @@ enum WindowMessage {
 /// Keep the same owner and ordered terminal events as the GPUI client. All writes still
 /// go through the core, including its project-root and stale-file checks.
 fn permitted(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Terminal(_)
-            | Request::Project(ProjectRequest::WriteFile { .. })
-            | Request::Catalog(CatalogRequest::SaveMcpServer { .. })
-    )
+    dusk_core::client::Area::of(request) == dusk_core::client::Area::DesktopWorkbench
+        || matches!(
+            request,
+            Request::Terminal(_)
+                | Request::Project(ProjectRequest::WriteFile { .. })
+                | Request::Catalog(CatalogRequest::SaveMcpServer { .. })
+        )
 }
 
 fn open_link(url: &str) -> Result<()> {
@@ -350,7 +351,7 @@ mod tests {
     use dusk_protocol::client::TerminalRequest;
 
     #[test]
-    fn desktop_ipc_is_limited_to_editor_terminal_and_mcp_edits() {
+    fn desktop_ipc_accepts_workbench_requests_and_refuses_owner_admin() {
         assert!(permitted(&Request::Terminal(TerminalRequest::Host)));
         assert!(permitted(&Request::Project(ProjectRequest::WriteFile {
             path: "file".into(),
@@ -363,6 +364,7 @@ mod tests {
                 text: String::new()
             }
         )));
+        assert!(permitted(&Request::UsageReport { since_ms: 0 }));
         assert!(!permitted(&Request::Shutdown));
         assert!(!permitted(&Request::Clients));
     }
