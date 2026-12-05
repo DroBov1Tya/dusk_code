@@ -63,6 +63,9 @@ pub struct AppState {
     /// The access mode picked for the chat about to start; none keeps the default. It
     /// goes to the core with the first message and is dropped for each new chat.
     pub access_next: RwSignal<Option<ApprovalPolicy>>,
+    /// The plan asked back from the chat's menu while Main mode hides it; a mode switch
+    /// clears it.
+    pub plan_reopened: RwSignal<bool>,
     /// Unsent messages by chat, none for the draft chat; in memory only.
     drafts: StoredValue<HashMap<Option<String>, crate::chat::Draft>>,
     pub dictations: RwSignal<HashMap<Option<String>, Vec<String>>>,
@@ -120,6 +123,7 @@ impl AppState {
             project: RwSignal::new(None),
             temporary_next: RwSignal::new(false),
             access_next: RwSignal::new(None),
+            plan_reopened: RwSignal::new(false),
             drafts: StoredValue::new(HashMap::new()),
             dictations: RwSignal::new(HashMap::new()),
             pending_pictures: RwSignal::new(HashMap::new()),
@@ -137,6 +141,16 @@ impl AppState {
     }
 
     /// Shows `tab` in the chat's right column, opening its drawer on a narrow page.
+    /// Main mode works without a plan, so the plan strip steps aside there until the
+    /// chat's menu asks it back.
+    pub fn plan_hidden(self) -> bool {
+        let main = self.status.with(|s| {
+            s.as_ref()
+                .is_some_and(|s| s.mode.eq_ignore_ascii_case("main"))
+        });
+        main && !self.plan_reopened.get()
+    }
+
     pub fn show_inspector(self, tab: crate::chat::inspector::Tab) {
         self.inspector_tab.set(tab);
         self.inspector_asked.update(|asked| *asked += 1);
@@ -149,7 +163,16 @@ impl AppState {
         let signed_out = std::rc::Rc::new(signed_out);
         link::connect(Handlers {
             on_event: Box::new(move |event| self.on_event(event)),
-            on_status: Box::new(move |status| self.status.set(Some(status))),
+            on_status: Box::new(move |status| {
+                // A plan asked back in Main mode hides again on the next switch to it.
+                let moved = self
+                    .status
+                    .with_untracked(|was| was.as_ref().is_some_and(|was| was.mode != status.mode));
+                if moved {
+                    self.plan_reopened.set(false);
+                }
+                self.status.set(Some(status));
+            }),
             on_conn: Box::new(move |conn| {
                 self.conn.set(conn);
                 match conn {
