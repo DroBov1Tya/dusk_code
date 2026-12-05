@@ -470,6 +470,7 @@ mod auto_compact;
 mod busy;
 mod chant;
 mod chat_model;
+mod context_usage;
 mod dropped;
 mod episodes;
 mod goals;

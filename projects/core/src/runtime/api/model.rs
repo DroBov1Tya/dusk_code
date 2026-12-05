@@ -36,6 +36,9 @@ impl Runtime {
         let config = self.config().update(|config| {
             config.set_context_policy(&choice.provider_name, &choice.model.id, policy);
         })?;
+        // The window of every chat on this model changed: each is told its new share.
+        let launcher = self.launcher.clone();
+        tokio::spawn(async move { launcher.announce_models().await });
         Ok(choice.input_limit(&config))
     }
 
@@ -100,6 +103,16 @@ impl Runtime {
             input_limit: choice.input_limit(&config),
             effort: chat.effort,
         }))
+    }
+
+    /// What tells a client that joins a running thread how full its context is; none
+    /// once its runner has gone.
+    pub async fn tokens_event(&self, thread_id: &str) -> Result<Option<ThreadEvent>> {
+        let launcher = self.of(thread_id).await;
+        match launcher.mailboxes.get(thread_id).await {
+            Some(mailbox) => Ok(Some(launcher.tokens_event(thread_id, &mailbox).await?)),
+            None => Ok(None),
+        }
     }
 
     /// The effort of the chat `thread_id`, or with none the one new chats start with.

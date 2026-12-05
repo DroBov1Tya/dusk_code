@@ -58,6 +58,7 @@ impl Server {
                     let agents = runtime.agents_at_work(&thread_id).await?;
                     let goal = runtime.goal(&thread_id).await?;
                     let model = runtime.chat_model_event(&thread_id).await?;
+                    let tokens = runtime.tokens_event(&thread_id).await?;
                     let cleared = runtime.cleared_agents_event(&thread_id).await?;
                     let approvals = runtime.waiting_approvals(&thread_id).await;
                     let Some(open) = self.threads.get_mut(&thread_id) else {
@@ -98,7 +99,7 @@ impl Server {
                     for event in [model, cleared]
                         .into_iter()
                         .chain(events)
-                        .chain([goal, agents, suggestion])
+                        .chain([tokens, goal, agents, suggestion])
                         .flatten()
                         .chain(approvals)
                     {
