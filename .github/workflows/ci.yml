@@ -78,8 +78,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Libraries of the window
         if: runner.os == 'Linux'
-        # The desktop crate links the system's window libraries. A mirror that does not
-        # answer fails a run; try again a few times.
+        # The desktop crate links the system's window libraries, and WebKitGTK for its
+        # Compact feature. A mirror that does not answer fails a run; try again a few times.
         run: |
           for attempt in 1 2 3; do
             sudo apt-get update && sudo apt-get install -y -o Acquire::Retries=5 --no-install-recommends \
@@ -94,6 +94,9 @@ jobs:
         run: node --test projects/clients/compact/tests/*
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # Compact is off by default; keep it compiling and its server tests running.
+      - run: cargo clippy -p dusk_desktop -p dusk_server --all-targets --features dusk_desktop/compact --locked -- -D warnings
+      - run: cargo test -p dusk_desktop -p dusk_server --features dusk_desktop/compact --locked
       # The published schema is current and only grew.
       - name: API schema
         if: matrix.target == 'x86_64-unknown-linux-gnu'
