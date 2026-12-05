@@ -1,9 +1,7 @@
-/* A brief appearance of the Duskcode mark at startup. The same artwork is used in the sidebar. */
+/* The calligraphic signature appears only at startup. */
 (() => {
   "use strict";
   if (navigator.webdriver || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const source = document.querySelector("#side .dusk-wordmark");
-  if (!source) return;
   try {
     if (sessionStorage.getItem("dusk.splashed")) return;
     sessionStorage.setItem("dusk.splashed", "1");
@@ -12,10 +10,7 @@
   const overlay = document.createElement("div");
   overlay.id = "splash";
   overlay.setAttribute("aria-hidden", "true");
-  const brand = source.cloneNode(true);
-  brand.className = "dusk-wordmark splash-brand";
-  brand.querySelector("dusk-signature").setAttribute("write", "");
-  overlay.append(brand);
+  overlay.append(document.getElementById("splash-brand").content.cloneNode(true));
   document.body.prepend(overlay);
 
   function finish() {

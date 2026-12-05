@@ -17,6 +17,9 @@
 <script src="/dusk-transport.js" defer></script>
 </head>
 <body>
+<template id="splash-brand">
+  <span class="dusk-wordmark splash-brand"><img src="dusk-mark.png" width="32" height="32" alt=""><dusk-signature write>duskcode</dusk-signature></span>
+</template>
 <script src="/splash.js" defer></script>
 <dialog id="dusk-login" aria-labelledby="login-title">
   <form><h2 id="login-title">Connect to Duskcode</h2>
@@ -29,7 +32,10 @@
   <aside id="side" aria-label="Sessions">
     <div class="drag"></div>
     <div class="brand">
-      <span class="logo dusk-wordmark"><img src="dusk-mark.png" width="32" height="32" alt=""><dusk-signature role="img" aria-label="duskcode">duskcode</dusk-signature></span>
+      <span class="logo dusk-wordmark" role="img" aria-label="Duskcode">
+        <img src="dusk-mark.png" width="32" height="32" alt="">
+        <span class="dusk-name"><b>D</b><b>u</b><b>s</b><b>k</b>code</span>
+      </span>
       <span class="brand-tools">
         <button id="hide-side" class="icon" type="button" aria-label="Hide the sidebar"></button>
       </span>

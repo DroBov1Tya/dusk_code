@@ -136,8 +136,15 @@ svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-widt
   font: inherit; font-weight: 600; letter-spacing: -.045em; }
 .dusk-wordmark svg { display: block; width: 100%; height: 100%; }
 #side .dusk-wordmark { font-size: 26px; }
-/* Give the signature's hairlines enough ink at navigation size. */
-#side dusk-signature g > path { stroke: currentColor; stroke-width: .9; stroke-linejoin: round; }
+#side .dusk-name { font-size: 1.02rem; }
+/* The native top bar sets each letter of Dusk separately and dims the suffix. */
+.dusk-name { font-family: var(--sans); font-weight: 400; letter-spacing: normal;
+  color: color-mix(in srgb, var(--ink) 72%, transparent); }
+.dusk-name b { font-weight: 700; }
+.dusk-name b:nth-child(1) { color: hsl(268 72% 68%); }
+.dusk-name b:nth-child(2) { color: hsl(300 62% 66%); }
+.dusk-name b:nth-child(3) { color: hsl(338 76% 66%); }
+.dusk-name b:nth-child(4) { color: hsl(24 92% 62%); }
 #search.on { color: var(--ink); background: var(--press); }
 .find input { width: 100%; background: var(--raised); border: 1px solid var(--hair); padding: 5px 10px;
               font-size: 13px; border-radius: 8px; }
@@ -1701,7 +1708,6 @@ dialog:not(.settings):not(.rewind-dialog) .row .btn.danger { background: var(--r
 dialog:not(.settings):not(.rewind-dialog) .row .btn.danger:hover { background: color-mix(in srgb, var(--red) 86%,
   black); }
 
-/* The README lettering is outlined, so it stays identical offline on every platform. */
 .welcome-brand { display: flex; margin: 0 auto 22px; font-size: clamp(42px, 4.7vw, 60px); }
 
 .turn.live > summary > .shimmer { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
