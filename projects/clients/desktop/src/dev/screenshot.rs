@@ -1249,6 +1249,7 @@ fn act(
                     call_id: format!("c{index}"),
                     name: name.into(),
                     detail: detail.into(),
+                    description: None,
                     arguments: format!("{{\"path\": \"{detail}\"}}"),
                     output: "ok".into(),
                     state: ToolState::Done,
@@ -1260,6 +1261,7 @@ fn act(
                 call_id: "c0".into(),
                 name: "run_command".into(),
                 detail: "cargo test -p cache --all-features".into(),
+                description: Some("Run every cache test with all features".into()),
                 arguments:
                     "{\"command\": \"cargo test -p cache --all-features -- --nocapture expiry\", \
                      \"cwd\": \"/Users/me/work/cache\", \"timeout_ms\": 120000}"
@@ -1368,6 +1370,7 @@ fn act(
                     call_id: "ask-1".into(),
                     name: "ask_agent".into(),
                     detail: "Compare the two takes".into(),
+                    description: None,
                     arguments: "{}".into(),
                     output: String::new(),
                     state: dusk_protocol::thread::ToolState::Running,
@@ -1947,6 +1950,7 @@ fn long_agent_chat(ws: &mut Workspace, count: &str, cx: &mut Context<Workspace>)
                 call_id: format!("long-{step}"),
                 name: name.into(),
                 detail: detail.clone(),
+                description: None,
                 arguments: format!("{{\"path\": \"{detail}\"}}"),
                 output: "ok".into(),
                 state: ToolState::Done,

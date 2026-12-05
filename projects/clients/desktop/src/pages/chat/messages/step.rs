@@ -6,6 +6,7 @@ use gpui_kit::{
     component::{
         ActiveTheme, IconName, Sizable,
         button::{Button, ButtonVariants},
+        tooltip::Tooltip,
     },
     prelude::FluentBuilder,
     *,
@@ -152,12 +153,18 @@ pub fn step(
         .clone()
         .unwrap_or_else(|| "Menlo".to_owned());
     let detail = keys::mask(tool.detail.trim(), cx).into_owned();
-    // Said as a person would; the tool's own name shows once the step is open.
-    let summary = if tool.name == "load_skill" {
+    // Said as a person would: what the model said the step does, else the tool's phrase.
+    // The tool's own name shows once the step is open.
+    let phrase = if tool.name == "load_skill" {
         "Skill"
     } else {
         dusk_protocol::tools::phrase(&tool.name, &tool.call_id)
     };
+    let description = tool
+        .description
+        .as_deref()
+        .map(|text| keys::mask(text, cx).into_owned());
+    let summary = SharedString::from(description.clone().unwrap_or_else(|| phrase.to_owned()));
     // Work handed to another agent is the turn's big move: it carries the accent.
     let lead = if dusk_protocol::tools::is_agent_tool(&tool.name) {
         theme.primary
@@ -171,8 +178,22 @@ pub fn step(
     )
     .flex_1()
     .aria_label(format!("{summary}, {}, {status}", tool.name))
+    .when_some(tool.description.clone(), |row, description| {
+        let tip = SharedString::from(keys::mask(&description, cx).into_owned());
+        row.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+    })
     .child(widgets::icon(icon, color))
-    .child(div().flex_none().text_color(lead).child(summary))
+    .child(match description {
+        // The model's words lead and give way to the command or path beside them only
+        // down to a share of the row, so both stay in sight.
+        Some(_) => div()
+            .min_w_0()
+            .max_w(relative(0.62))
+            .truncate()
+            .text_color(lead)
+            .child(summary.clone()),
+        None => div().flex_none().text_color(lead).child(summary.clone()),
+    })
     .child(
         div()
             .flex_1()

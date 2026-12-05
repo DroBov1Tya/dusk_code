@@ -6,8 +6,11 @@
 //! are a dot each; waiting for the user is a steady ring; compacting draws three lines
 //! together; a turn the provider holds is a ring that does not move.
 //!
-//! When the kind or its words change, the new take the old one's place in a short swap
-//! (`swap`): never a hard cut, and what stands after the words glides to its new place.
+//! The words are what the model says the work is ("Find where sessions are created"),
+//! when it said so, else the kind's own phrase ("Running a command"); one line, cut
+//! with an ellipsis where the row ends. When the kind or its words change, the new take
+//! the old one's place in a short swap (`swap`): never a hard cut, and what stands after
+//! the words glides to its new place.
 //!
 //! Every mark stands in one slot of the same size, so the row never moves when the kind
 //! changes. What moves is drawn through `ui::looping`: one shared clock, at most thirty
@@ -23,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use dusk_protocol::thread::{ToolState, Work, WorkKind};
 use gpui_kit::{
-    component::{ActiveTheme, Colorize},
+    component::{ActiveTheme, Colorize, tooltip::Tooltip},
     *,
 };
 
@@ -64,9 +67,14 @@ impl swap::Shown for Said {
         match self.0.kind {
             WorkKind::Held => "held".to_owned(),
             WorkKind::Agents { .. } => "agents".to_owned(),
-            kind => format!("{kind:?} {}", self.0.label),
+            kind => format!("{kind:?} {}", said(&self.0)),
         }
     }
+}
+
+/// What the words of `work` say: the model's description, else the phrase.
+pub fn said(work: &Work) -> &str {
+    work.description.as_deref().unwrap_or(&work.label)
 }
 
 /// The same work as a mark tells it: the kind alone, and whether it stalled.
@@ -126,11 +134,27 @@ pub fn mark_swapping(work: &Work, swaps: &RowSwaps, cx: &App) -> Div {
     )
 }
 
-/// The words of `work`, taking the last words' place in a swap.
-pub fn words_swapping(work: &Work, swaps: &RowSwaps, cx: &App) -> Div {
-    swaps
+/// The words of `work`, taking the last words' place in a swap. A description is cut
+/// where the row ends; the whole of it shows under the pointer.
+pub fn words_swapping(work: &Work, swaps: &RowSwaps, cx: &App) -> AnyElement {
+    let words = swaps
         .words
-        .words("words", Said(work.clone()), |said| words(&said.0, cx), cx)
+        .words("words", Said(work.clone()), |said| words(&said.0, cx), cx);
+    with_tip("working-words", work, words)
+}
+
+/// `words` with the whole description in a tooltip, when there is one to cut.
+pub fn with_tip(id: impl Into<ElementId>, work: &Work, words: Div) -> AnyElement {
+    match work.description.clone() {
+        Some(description) => {
+            let tip = SharedString::from(description);
+            words
+                .id(id)
+                .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+                .into_any_element()
+        }
+        None => words.into_any_element(),
+    }
 }
 
 /// A turn heading's phrase, taking the last one's place in a swap.
@@ -175,7 +199,7 @@ fn mark_of(work: &Work, cx: &App) -> AnyElement {
 /// waits for the user says so in the text's own colour.
 pub fn words(work: &Work, cx: &App) -> AnyElement {
     let tones = tones(cx);
-    let label = SharedString::from(work.label.clone());
+    let label = SharedString::from(said(work).to_owned());
     match work.kind {
         WorkKind::Thinking if !work.stalled => {
             shimmer::word(label, tones.muted, tones.text).into_any_element()
