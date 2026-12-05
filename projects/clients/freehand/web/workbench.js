@@ -1167,10 +1167,13 @@
         const result = await post("signin");
         const link = el("a", "btn", tr("Open sign-in page", "打开登录页面"));
         link.href = result.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-        form.replaceChildren(card(tr("Finish signing in in your browser", "请在浏览器中完成登录"), "", link),
-          button(tr("Refresh connections", "刷新连接"), redraw));
+        const refresh = actions("", button(tr("Refresh connections", "刷新连接"), redraw));
+        refresh.classList.add("leading");
+        form.replaceChildren(card(tr("Finish signing in in your browser", "请在浏览器中完成登录"), "", link), refresh);
       });
-      list.append(signIn);
+      const signInActions = actions("", signIn);
+      signInActions.classList.add("leading");
+      list.append(signInActions);
       if (!data.items.length || modelsView.adding) { add(); modelsView.adding = null; }
       else if (modelsView.advanced) {
         const index = data.items.findIndex((p) => p.id === data.active);

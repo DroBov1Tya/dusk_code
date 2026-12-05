@@ -5073,7 +5073,9 @@ async function openSettings(tab = null, adding = null) {
           if (!response.ok) throw new Error("Sign-out failed.");
           location.replace("/");
         }));
-        pane.append(classic, signOut);
+        const actions = el("div", "settings-actions leading");
+        actions.append(classic, signOut);
+        pane.append(actions);
         const credits = el("p", "lede"), license = el("a", "", "Interface license"), thirdParty = el("a", "", "Third-party notices");
         license.href = "/licenses/interface-MIT.txt"; thirdParty.href = "/licenses/Third-party-notices.txt";
         for (const link of [license, thirdParty]) link.setAttribute("download", "");
