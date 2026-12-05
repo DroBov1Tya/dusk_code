@@ -1,27 +1,22 @@
 //! The agent: runs a turn over a thread step by step. Each step streams the model's
 //! response; when it calls tools, they run and the next step sends their results back,
-//! until the model answers without calling a tool.
+//! until the model answers without calling a tool. `recovery` keeps a turn going through
+//! failures, `context` decides what of its results the model reads, and `checks` watch
+//! over it.
 
 mod calls;
-mod episodes;
-mod judge;
+mod checks;
+mod context;
 mod mode;
-mod pictures;
 mod place;
+mod recovery;
 mod report;
-mod resume;
-mod retry;
-mod save;
-mod shaped;
-mod skill_nudge;
 mod step;
-mod stubs;
 #[cfg(test)]
 mod tests;
 mod turn;
-mod wait;
 
-pub use resume::{Decision, Recovered};
+pub use recovery::resume::{Decision, Recovered};
 pub(crate) use turn::Admit;
 
 use super::Stop;
@@ -81,9 +76,9 @@ pub struct Agent {
     pub effort_refused: Mutex<Option<String>>,
     /// The model that refused the loop judge's effort; the judge asks it without one.
     pub judge_effort_refused: Mutex<Option<String>>,
-    /// The token counts last told with their limit, which a subagent's running call adds
-    /// its streamed output to (`report_streamed`).
-    pub reported_tokens: Mutex<Option<(dusk_protocol::thread::ThreadTokens, u64)>>,
+    /// The token counts last told, which a subagent's running call adds its streamed
+    /// output to (`report_streamed`).
+    pub reported_tokens: Mutex<Option<dusk_protocol::thread::ThreadTokens>>,
     /// Where the turn is: planning, carrying out, or working out a surprise.
     pub pace: Mutex<Pace>,
     /// Calls repeated with the same result, to tell a stuck model.

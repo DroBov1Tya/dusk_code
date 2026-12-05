@@ -40,6 +40,10 @@ impl Workspace {
                     if let Some(id) = crate::ui::theme::follow(&next.theme, cx) {
                         this.wear_theme(id, cx);
                     }
+                    // A plan asked back in Main mode hides again on the next switch to it.
+                    if next.mode != this.status.mode {
+                        this.plan.reopened = false;
+                    }
                     this.status = next;
                     this.prune_plugin_parts(cx);
                     if diffs.is_some() {
@@ -96,6 +100,8 @@ impl Workspace {
                     .entry(thread_id.clone())
                     .or_default()
                     .hear(&event);
+                #[cfg(target_os = "macos")]
+                self.dock_badge.hear(&event);
                 self.notify_event(&thread_id, &event, cx);
                 self.watch_plan(&thread_id, &event, cx);
                 self.overview_heard(&thread_id, &event, cx);

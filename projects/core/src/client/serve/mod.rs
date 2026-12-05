@@ -1,34 +1,27 @@
 //! The core's side of the protocol: one task that owns the runtime, answers requests in
 //! the order they come, forwards the events of open threads and keeps the status fresh.
+//!
+//! The handlers are grouped by what they answer about: `access` (what a client may ask
+//! and see: `admit`, `publish`, `shown`), `chat` (one thread and its work, archive,
+//! schedules and unread marks), `project` (projects, their repository and pull requests),
+//! `setup` (settings, catalog and speech), `window` (plugin parts and terminals of the
+//! client that opened them); `clients` and `status` are about the core itself.
 
-mod admit;
-mod archive;
-#[cfg(test)]
-mod archive_tests;
-mod catalog;
+mod access;
+mod chat;
 mod clients;
-mod git;
-#[cfg(test)]
-mod plan_tests;
-mod plugin;
-#[cfg(test)]
-mod project_tests;
-mod projects;
-mod publish;
-mod pulls;
-mod schedules;
-mod settings;
-mod shown;
+mod project;
+mod setup;
 mod status;
-mod terminal;
 #[cfg(test)]
 mod tests;
-mod thread;
-mod thread_pulls;
-mod unread;
-mod user_runs;
-mod voice;
-mod work;
+mod window;
+
+use self::access::{publish, shown};
+#[cfg(test)]
+use self::chat::thread;
+use self::chat::{schedules, unread, user_runs};
+use self::project::{pulls, thread_pulls};
 
 pub(super) use publish::stopping;
 use shown::ErrorView;
@@ -442,6 +435,9 @@ impl Server {
             Request::Voice(request) => self.voice(request).await,
             Request::Terminal(request) => self.terminal(request).await,
             Request::SystemReport => Ok(Response::System(self.runtime.system_report().await?)),
+            Request::UsageReport { since_ms } => Ok(Response::UsageReport(
+                self.runtime.usage_report(since_ms).await?,
+            )),
             Request::Plugin(request) => self.plugin(request).await,
             Request::Clients => Ok(Response::Clients(self.attached())),
             Request::Disconnect { id } => self.disconnect(id).await,

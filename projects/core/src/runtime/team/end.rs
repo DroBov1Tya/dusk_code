@@ -19,7 +19,10 @@ use dusk_protocol::{
 };
 use tracing::warn;
 
-use super::{allow, branch, contain, critic, delivery, dispatch, events, gate, lead_lines};
+use super::{
+    branches::branch, branches::delivery, checks::allow, checks::critic, checks::gate, dispatch,
+    members::contain, messages::events, messages::lead_lines,
+};
 use crate::{
     runtime::{Launcher, agent::Input},
     state::{

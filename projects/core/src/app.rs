@@ -18,12 +18,13 @@ pub use crate::{
     },
     catalog::mentions::complete as complete_mention,
     init::{
+        files::write_private,
         logs::{LogRole, Telemetry, init as init_logs},
         paths::{Paths, expand_home},
     },
     message::path_completion,
     platform::{notify, usage::process as process_usage},
-    project::git_summary,
+    project::{git_summary, within as resolve_project_path},
     release::{
         app_update::running_bundle,
         complete::{Step, complete, ensure_installed},

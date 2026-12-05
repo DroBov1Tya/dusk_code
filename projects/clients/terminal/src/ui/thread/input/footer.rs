@@ -5,6 +5,7 @@ use crate::app::{Activity, App, Focus};
 use crate::ui::thread::{
     theme::{ACCENT, DEEP, DUSK, NEGATIVE, TEXT_MUTED, TEXT_SOFT, WARNING, bold, dim, fg},
     transcript::spinner,
+    wrap::clip,
 };
 use dusk_protocol::config::ApprovalPolicy;
 use dusk_protocol::project::GitSummary;
@@ -62,6 +63,9 @@ pub(super) fn git_line(summary: &GitSummary, worktree: bool) -> Line<'static> {
     Line::from(spans)
 }
 
+/// The fewest columns the words of the status keep on a very narrow row.
+const MIN_WORDS: usize = 12;
+
 /// The star of a thinking turn, shape after shape and back.
 const STAR: [&str; 10] = [
     "\u{00B7}", "\u{2722}", "\u{2733}", "\u{2736}", "\u{273B}", "\u{273D}", "\u{273B}", "\u{2736}",
@@ -88,12 +92,18 @@ fn doing(app: &App, activity: &Activity) -> (&'static str, ratatui::style::Color
             app.thinking_label().to_owned(),
         );
     };
-    let words = work.label.to_lowercase();
+    // What the model said the work is, in its own words, stands over the generic phrase.
+    let said = work.description.clone();
+    let words = said.clone().unwrap_or_else(|| work.label.to_lowercase());
     match work.kind {
         WorkKind::Thinking => (
             STAR[(app.frame / 3) % STAR.len()],
             if work.stalled { WARNING } else { ACCENT },
-            format!("{}{}", app.thinking_label(), app.rate_note()),
+            format!(
+                "{}{}",
+                said.as_deref().unwrap_or(app.thinking_label()),
+                app.rate_note()
+            ),
         ),
         WorkKind::Writing => ("\u{00B7}", ACCENT, format!("{words}{}", app.rate_note())),
         WorkKind::Planning | WorkKind::Steps | WorkKind::Agents { .. } => {
@@ -108,8 +118,10 @@ fn doing(app: &App, activity: &Activity) -> (&'static str, ratatui::style::Color
 
 /// The rule: what the agent is doing and how far the transcript is scrolled.
 /// What goes on the card's top edge, and the note for its right end.
-pub(super) fn status(app: &App, brief: bool) -> (Vec<Span<'static>>, String) {
-    let doing = match (&app.activity, app.focus) {
+/// `width` is the row's: a long description is cut to one line there, so the time and
+/// the spend after it stay in view.
+pub(super) fn status(app: &App, brief: bool, width: usize) -> (Vec<Span<'static>>, String) {
+    let mut doing = match (&app.activity, app.focus) {
         (Activity::Idle, Focus::Browse(index)) => {
             let keys = match app.transcript.has_keys(index) {
                 true => "  v keys",
@@ -165,6 +177,20 @@ pub(super) fn status(app: &App, brief: bool) -> (Vec<Span<'static>>, String) {
         (None, 0) => String::new(),
         (None, scroll) => format!("{scroll} lines below"),
     };
+    if let [mark, what, took] = doing.as_mut_slice() {
+        // The edges, the spaces around the line, the mode and what is below take theirs.
+        let chip = match app.mode.is_empty() {
+            true => 0,
+            false => mode_chip(&app.mode).width() + 2,
+        };
+        let below_width = match below.is_empty() {
+            true => 0,
+            false => below.width() + 2,
+        };
+        let used = 4 + chip + mark.width() + took.width() + below_width;
+        let room = width.saturating_sub(used).max(MIN_WORDS);
+        *what = Span::styled(clip(&what.content, room), what.style);
+    }
     let mut spans = vec![Span::raw(" ")];
     if !app.mode.is_empty() {
         spans.push(mode_chip(&app.mode));

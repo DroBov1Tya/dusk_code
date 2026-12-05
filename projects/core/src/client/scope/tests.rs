@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use dusk_protocol::{
-    client::{CatalogRequest, ProjectRequest, Request, SettingsRequest, ThreadRequest},
+    client::{CatalogRequest, GitRequest, ProjectRequest, Request, SettingsRequest, ThreadRequest},
     plugin::StoreRequest,
     tools::Decision,
 };
@@ -24,6 +24,19 @@ fn bridge_refused(request: &Request) -> bool {
             | Request::Catalog(
                 CatalogRequest::McpServerText { .. }
                     | CatalogRequest::SaveMcpServer { old: Some(_), .. }
+            )
+            | Request::UsageReport { .. }
+            | Request::Project(
+                ProjectRequest::GitHistory { .. }
+                    | ProjectRequest::CommitPatch { .. }
+                    | ProjectRequest::Repository {
+                        request: GitRequest::Stash
+                            | GitRequest::PopStash
+                            | GitRequest::AddRemote { .. }
+                            | GitRequest::RemoveRemote { .. }
+                            | GitRequest::DeleteMergedBranch { .. },
+                        ..
+                    }
             )
             | Request::Terminal(_)
             | Request::Plugin(_)
@@ -95,6 +108,7 @@ fn every_area() -> &'static [Area] {
         Area::McpConfig,
         Area::Project,
         Area::FileWrite,
+        Area::DesktopWorkbench,
         Area::Command,
         Area::System,
         Area::Voice,
@@ -120,6 +134,7 @@ fn every_area() -> &'static [Area] {
             | Area::Catalog
             | Area::McpConfig
             | Area::Project
+            | Area::DesktopWorkbench
             | Area::FileWrite
             | Area::Command
             | Area::System
@@ -162,6 +177,7 @@ fn a_scope_bound_to_threads_reaches_nothing_but_threads() {
                 | Request::Plugin(_)
                 | Request::Store(_)
                 | Request::Voice(_)
+                | Request::UsageReport { .. }
                 | Request::SystemReport
                 | Request::InstallUpdate { .. }
                 | Request::Shutdown
@@ -203,6 +219,7 @@ fn reading_and_writing_shared_threads_is_this_list_and_no_more() {
         "thread.cancel",
         "thread.clear_agents",
         "thread.close",
+        "thread.delete_task",
         "thread.dismiss_proposal",
         "thread.get_approvals",
         "thread.list",
@@ -252,6 +269,7 @@ fn reading_and_writing_shared_threads_is_this_list_and_no_more() {
         "thread.cancel",
         "thread.clear_agents",
         "thread.close",
+        "thread.delete_task",
         "thread.dismiss_proposal",
         "thread.pin",
         "thread.rename",
@@ -295,6 +313,14 @@ fn a_browser_is_refused_this_list_and_no_more() {
         "plugin.event",
         "plugin.open",
         "plugin.redetect",
+        "project.commit_patch",
+        "project.git_history",
+        "project.repository.add_remote",
+        "project.repository.delete_merged_branch",
+        "project.repository.pop_stash",
+        "project.repository.remove_remote",
+        "project.repository.stash",
+        "usage_report",
         "project.write_file",
         "settings.plugin_enabled.on",
         "shutdown",

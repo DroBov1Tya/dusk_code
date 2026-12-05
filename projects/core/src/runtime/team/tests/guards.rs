@@ -8,9 +8,9 @@ use dusk_protocol::thread::{DeliveryState, TaskMerge};
 use serde_json::json;
 
 use super::super::{
+    branches::queue::{EMPTY, NO_CHANGE, empty_note},
     end::MAX_STALLS,
-    hand_in::Report,
-    queue::{EMPTY, NO_CHANGE, empty_note},
+    members::hand_in::Report,
 };
 use super::{
     branches::{full_access, git, isolated, repository, writer},

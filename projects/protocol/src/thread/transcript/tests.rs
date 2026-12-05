@@ -23,6 +23,24 @@ fn a_step_shows_the_first_line_of_what_it_was_asked() {
 }
 
 #[test]
+fn a_step_keeps_what_it_does_apart_from_what_it_was_asked() {
+    let tool = Tool::new(
+        &call(serde_json::json!({
+            "command": "cargo test",
+            "description": " Run the\ntests ",
+        })),
+        ToolState::Running,
+    );
+    assert_eq!(tool.detail, "cargo test");
+    assert_eq!(tool.description.as_deref(), Some("Run the tests"));
+    let plain = Tool::new(
+        &call(serde_json::json!({ "command": "ls" })),
+        ToolState::Done,
+    );
+    assert_eq!(plain.description, None);
+}
+
+#[test]
 fn a_result_lands_on_its_step_and_long_text_is_clipped() {
     let mut tool = Tool::new(&call(serde_json::json!({})), ToolState::Running);
     tool.finish(&ToolResult::text("out".into()));

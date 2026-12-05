@@ -1,6 +1,8 @@
 //! Back and forward through the places the user went: the page, the chat shown, the
 //! settings page. A place is recorded when it changes, whatever changed it.
 
+use std::time::Instant;
+
 use crate::{
     pages::settings::SettingsPage,
     workspace::{Center, Workspace},
@@ -16,12 +18,21 @@ pub struct Place {
     settings: SettingsPage,
 }
 
+impl Place {
+    fn visible_change(&self, next: &Self) -> bool {
+        self.center != next.center
+            || (next.center == Center::Chat && self.shown != next.shown)
+            || (next.center == Center::Settings && self.settings != next.settings)
+    }
+}
+
 #[derive(Default)]
 pub struct History {
     back: Vec<Place>,
     forward: Vec<Place>,
     current: Option<Place>,
     navigation: u64,
+    pub entered_at: Option<Instant>,
 }
 
 impl History {
@@ -45,6 +56,9 @@ impl History {
     fn record(&mut self, place: Place) {
         match self.current.replace(place.clone()) {
             Some(previous) if previous != place => {
+                if previous.visible_change(&place) {
+                    self.entered_at = Some(Instant::now());
+                }
                 self.moved();
                 self.back.push(previous);
                 if self.back.len() > DEPTH {
@@ -65,6 +79,9 @@ impl History {
         let place = from.pop()?;
         self.navigation = self.navigation.wrapping_add(1);
         if let Some(current) = self.current.replace(place.clone()) {
+            if current.visible_change(&place) {
+                self.entered_at = Some(Instant::now());
+            }
             to.push(current);
         }
         Some(place)
@@ -82,6 +99,13 @@ impl Workspace {
 
     /// Called on every draw, so every way of moving is caught in one place.
     pub fn record_place(&mut self) {
+        if self.history.current.as_ref().is_some_and(|place| {
+            place.center == self.center
+                && place.shown == self.shown
+                && place.settings == self.settings_page
+        }) {
+            return;
+        }
         let place = self.place();
         self.history.record(place);
     }
@@ -119,6 +143,30 @@ mod tests {
             shown: None,
             settings: SettingsPage::Appearance,
         }
+    }
+
+    #[test]
+    fn only_a_change_to_the_visible_page_starts_its_entrance() {
+        let mut history = History::default();
+        let mut thread = at(Center::Chat);
+        history.record(thread.clone());
+        assert!(history.entered_at.is_none());
+        thread.shown = Some("first".into());
+        history.record(thread.clone());
+        let entered = history.entered_at.unwrap();
+        history.record(thread.clone());
+        assert_eq!(history.entered_at, Some(entered));
+
+        let mut settings = at(Center::Settings);
+        history.record(settings.clone());
+        history.entered_at = None;
+        settings.shown = Some("background-chat".into());
+        history.record(settings);
+        assert!(history.entered_at.is_none());
+        history.step(true);
+        assert!(history.entered_at.is_none());
+        assert!(history.step(true) == Some(thread));
+        assert!(history.entered_at.is_some());
     }
 
     #[test]

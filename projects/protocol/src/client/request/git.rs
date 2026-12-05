@@ -47,6 +47,22 @@ pub enum GitRequest {
     RemoveWorktree {
         path: PathBuf,
     },
+    /// Stash tracked and untracked changes in this checkout, leaving ignored files alone.
+    Stash,
+    /// Apply the most recent stash. Git keeps it when conflicts need resolving.
+    PopStash,
+    /// Add an HTTPS or SSH remote; credentials stay in Git's credential helper.
+    AddRemote {
+        name: String,
+        url: String,
+    },
+    RemoveRemote {
+        name: String,
+    },
+    /// Git refuses an unmerged branch and a branch checked out in any worktree.
+    DeleteMergedBranch {
+        branch: String,
+    },
     Fetch,
     /// Fast-forward only.
     Pull,

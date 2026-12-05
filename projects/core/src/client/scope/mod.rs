@@ -54,6 +54,8 @@ pub enum Area {
     /// of a chat's folder, which is its whole project's.
     Project,
     FileWrite,
+    /// Git and usage operations added for the Compact desktop window.
+    DesktopWorkbench,
     /// Slash commands outside a thread: model, provider, settings, effort, migrate and
     /// the context report; and
     /// naming a file of this machine for a thread's sources, by `/sources add` or by a
@@ -74,6 +76,12 @@ pub enum Area {
     Shutdown,
     /// Listing the attached clients and detaching one.
     Clients,
+}
+
+impl Area {
+    pub fn of(request: &Request) -> Self {
+        classify(request).area
+    }
 }
 
 /// What a browser may ask: everything but stopping the core, a shell, plugin parts,

@@ -6,62 +6,37 @@
 //! is updated or removed by it, and only from the source that installed it; a folder the
 //! user made is never touched.
 //!
-//! - `source` — the lists, read at once, and the tier each one earns;
-//! - `index` — one list and its signature;
+//! - `lists` — where listings come from: `source` (the lists, read at once, and the tier
+//!   each one earns), `index` (one list and its signature), `add` (adding a source) and
+//!   `guard` (what a source without a key may bring, and what names it may not take);
 //! - `listing` — what a client is shown, and in which order;
-//! - `fetch` — files over https to public addresses, capped and checked;
-//! - `picture` — the covers and screenshots of the cards;
-//! - `record` — what the store did here;
-//! - `unpack` — a package into a folder;
-//! - `content`, `pack` — skills, packs and agents, which are plain files;
-//! - `contents` — the files of a listing, for a client to look through;
-//! - `connector` — an MCP server a listing adds to the connectors, with no files;
-//! - `guard` — what a source without a key may bring, and what names it may not take;
-//! - `review` — what an install would write and change, asked before an Unverified one;
-//! - `origin` — which skills and agents here came from an Unverified source.
+//! - `download` — files over https to public addresses, capped and checked: `fetch`,
+//!   `picture` (the covers and screenshots of the cards), `unpack` (a package into a
+//!   folder) and `upstream` (files straight from their author's repository);
+//! - `skills` — `content`, `pack`: skills, packs and agents, which are plain files;
+//! - `inspect` — `contents` (the files of a listing, for a client to look through) and
+//!   `review` (what an install would write and change, asked before an Unverified one);
+//! - `provenance` — `record` (what the store did here) and `origin` (which skills and
+//!   agents here came from an Unverified source);
+//! - `connector` — an MCP server a listing adds to the connectors, with no files.
 
-pub mod add;
-#[cfg(test)]
-mod brings_tests;
 pub mod connector;
-#[cfg(test)]
-mod connector_tests;
-mod content;
-#[cfg(test)]
-mod content_tests;
-pub mod contents;
-#[cfg(test)]
-mod contents_tests;
-#[cfg(test)]
-mod credit_tests;
-mod fetch;
-mod guard;
-#[cfg(test)]
-mod guard_tests;
-pub mod index;
+mod download;
+mod inspect;
 mod listing;
-pub mod origin;
-mod pack;
-mod picture;
-#[cfg(test)]
-mod picture_tests;
-mod record;
-#[cfg(test)]
-mod release_tests;
-#[cfg(test)]
-mod repositories_tests;
-pub mod review;
-mod source;
+mod lists;
+mod provenance;
+mod skills;
 #[cfg(test)]
 mod tests;
-mod unpack;
-mod upstream;
-#[cfg(test)]
-mod upstream_tests;
-#[cfg(test)]
-mod workshop_dist_tests;
-#[cfg(test)]
-mod workshop_tests;
+
+use self::download::{fetch, picture, unpack, upstream};
+pub use self::inspect::{contents, review};
+pub use self::lists::{add, index};
+use self::lists::{guard, source};
+pub use self::provenance::origin;
+use self::provenance::record;
+use self::skills::{content, pack};
 
 use std::{fs, path::Path, sync::LazyLock};
 

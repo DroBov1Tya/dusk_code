@@ -37,11 +37,11 @@ pub enum Order {
     Recent,
 }
 
-pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+pub fn render(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
     let panel = theme.sidebar;
     div()
-        .w(px(WIDTH))
+        .w(px(width))
         .h_full()
         .flex()
         .flex_col()

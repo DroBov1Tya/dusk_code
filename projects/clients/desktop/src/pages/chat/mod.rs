@@ -1,36 +1,32 @@
 //! The middle column: the shown chat's transcript with its pins' drawer on top, the cards
 //! that wait for the user, the composer and the bar under it.
 
-mod access_menu;
 pub mod activity;
-mod approval;
 pub mod audio;
-pub mod code;
-mod commands;
+mod bar;
 pub mod composer;
 pub mod dictation;
 pub mod dock;
 mod fireflies;
-mod glide;
-pub mod keys;
-pub mod links;
-mod marks;
-mod media;
+mod markdown;
 pub mod messages;
-pub mod mode_menu;
-mod model_bar;
-pub mod model_menu;
-mod navigator;
-mod parts;
-pub mod pins;
-pub mod proposal;
-pub mod pull_link;
-pub mod queue;
-mod ring;
+mod navigation;
 pub mod timing;
 pub mod transcript;
+mod waiting;
 mod welcome;
 pub mod working;
+
+pub use bar::access_menu;
+pub use bar::{mode_menu, model_menu};
+use bar::{model_bar, parts, ring};
+use composer::commands;
+use markdown::media;
+pub use markdown::{code, keys, links, pull_link};
+pub use navigation::pins;
+use navigation::{glide, navigator};
+use waiting::approval;
+pub use waiting::{proposal, queue};
 
 use gpui_kit::{
     component::{
@@ -41,7 +37,10 @@ use gpui_kit::{
     *,
 };
 
-use crate::{ui::Type, workspace::Workspace};
+use crate::{
+    ui::{Type, motion},
+    workspace::Workspace,
+};
 
 pub use glide::Glide;
 
@@ -115,7 +114,13 @@ pub fn render(
                 .relative()
                 .flex_1()
                 .min_h_0()
-                .child(body)
+                .overflow_hidden()
+                .child(motion::enter(
+                    div().size_full().child(body),
+                    ws.history.entered_at,
+                    window,
+                    cx,
+                ))
                 .children(fireflies::render(ws, cx))
                 .children(to_bottom(ws, cx))
                 .children(pins::drawer(ws, cx)),

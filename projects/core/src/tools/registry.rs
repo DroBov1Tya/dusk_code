@@ -542,9 +542,26 @@ mod tests {
             #[cfg(target_os = "macos")]
             tools.push(Box::new(crate::tools::WindowSession(screen)));
         }
+        // The tools a person watches run say what each call does.
+        let described = [
+            "run_command",
+            "read_file",
+            "search_files",
+            "edit_file",
+            "write_file",
+            "plan_edit",
+        ];
         for tool in tools {
             let schema = tool.parameters();
             let name = tool.name();
+            if described.contains(&name) {
+                assert_eq!(
+                    schema["properties"]["description"]["type"], "string",
+                    "{name}"
+                );
+                let required = schema["required"].as_array().cloned().unwrap_or_default();
+                assert!(!required.contains(&"description".into()), "{name}");
+            }
             assert_eq!(schema["type"], "object", "{name}");
             for key in ["oneOf", "anyOf", "allOf", "$ref", "$defs", "$schema"] {
                 assert!(schema.get(key).is_none(), "{name} has {key} at the top");

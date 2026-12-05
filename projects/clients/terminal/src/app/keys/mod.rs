@@ -1,18 +1,12 @@
 //! Keys. Typing goes to the message; Tab walks the foldable entries; panels take every
-//! key while open.
+//! key while open. The keys of the message box are in `input`, of the panels in `panels`,
+//! and of each area's own panels in `chats`, `folders`, `providers`, `work` and `workshop`.
 
-mod archive;
-mod files;
+mod chats;
 mod folders;
-mod git;
-mod graph;
 mod input;
 mod panels;
-mod projects;
 mod providers;
-mod schedule_edit;
-mod sheet;
-mod threads;
 mod work;
 mod workshop;
 

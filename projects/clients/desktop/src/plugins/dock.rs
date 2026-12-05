@@ -161,7 +161,7 @@ pub fn bottom(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> O
     }
     let height = bottom_height(ws.plugins.bottom_height, window);
     let room = Room {
-        width: (ws.chat_width(window) - 2. * PADDING).max(1.),
+        width: (ws.chat_width(window, cx) - 2. * PADDING).max(1.),
         height: height - TABS - PADDING,
     };
     // The edge is the handle, as the terminal's: drag it for more room or less.

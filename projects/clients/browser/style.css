@@ -170,6 +170,8 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .tool > summary { padding: var(--s1) 0; cursor: pointer; display: flex; gap: 10px; overflow: hidden; white-space: nowrap; }
 .tool > summary .muted { overflow: hidden; text-overflow: ellipsis; }
 .tool.failed .tool-name { color: var(--bad); }
+/* The model's words for a call can be long: they give way first, and the command beside them keeps some room. */
+.tool-name.described { min-width: 0; max-width: 65%; overflow: hidden; text-overflow: ellipsis; }
 /* A step's state stands at the end of its line: a live mark while it runs, then a check or a cross that does not move. */
 .tool-mark { margin-left: auto; flex: none; width: 16px; height: 1.5em; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .tool-mark .glyph { width: 13px; height: 13px; }
@@ -289,7 +291,7 @@ button.key-eye .glyph { width: 14px; height: 14px; }
 @keyframes sun-grey { 0%, 15% { color: var(--bad); } }
 .agent-context { font-size: var(--fs-meta); }
 .agent-state { font-size: var(--fs-meta); color: var(--muted); } .agent-state.live { color: var(--accent); } .agent-state.bad { color: var(--bad); }
-.task { margin-bottom: 10px; } .task.done .task-name, li.done { text-decoration: line-through; color: var(--muted); }
+.task { margin-bottom: 10px; } .task-head { display: flex; align-items: flex-start; gap: 6px; } .task-head .task-name { flex: 1; min-width: 0; } .task.done .task-name, li.done { text-decoration: line-through; color: var(--muted); }
 .pulls { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-small); }
 .pulls li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pull-state { padding: 0 6px; border-radius: var(--r-sm); font-size: var(--fs-meta); flex: none; }

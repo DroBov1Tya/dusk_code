@@ -1,26 +1,22 @@
 //! One thread's agent: the loop of model calls and tool calls, compaction of its context,
-//! and the inbox and mailboxes that carry messages to it; `mail` delivers messages between
-//! agents and reports an agent's answer to its asker.
+//! the `messages` that reach it (inbox, mailboxes, and the `mail` between agents), and
+//! the `model_call` it makes, with what watches that call.
 
 // Named after its primary item, `Agent`, as the style guide asks.
 #[allow(clippy::module_inception)]
 mod agent;
 mod compaction;
-pub mod generation;
-mod inbox;
-mod mail;
-mod mailboxes;
-mod rate;
+mod messages;
+mod model_call;
 mod repeats;
 mod skill_nudge;
-mod thinking;
-mod vision;
 
 pub(crate) use agent::Admit;
 pub use agent::{Agent, Decision, Recovered};
 pub use compaction::Keep;
 pub(crate) use compaction::Loaded;
-pub use inbox::{Inbox, Input, Stop};
-pub(crate) use mail::MAX_AGENT_MESSAGES;
-pub use mailboxes::{Mailbox, Mailboxes};
+pub use messages::inbox::{Inbox, Input, Stop};
+pub(crate) use messages::mail::MAX_AGENT_MESSAGES;
+pub use messages::mailboxes::{Mailbox, Mailboxes};
+pub use model_call::generation;
 pub(crate) use repeats::TestOutcome;

@@ -7,7 +7,7 @@ use std::{
 };
 
 /// The unsent message of one chat.
-#[derive(Default, Debug, PartialEq)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct Draft {
     pub text: String,
     pub attachments: Vec<PathBuf>,
@@ -41,6 +41,22 @@ impl Draft {
             }
         }
         text
+    }
+
+    /// The typed text as a one-line queued row shows it, which drops line breaks. The
+    /// attachments and pastes stay with the draft, not in the row: a path put among the
+    /// text there would lose the line break before it and reach the core glued to a word.
+    pub fn row(&self) -> String {
+        self.text.trim().replace(['\n', '\r'], "")
+    }
+
+    /// The draft with the text its queued row holds now: its own text while the row is
+    /// as it was queued, so the line breaks stay; the attachments and pastes always.
+    pub fn with_row(mut self, row: &str) -> Draft {
+        if row.trim() != self.row() {
+            self.text = row.to_owned();
+        }
+        self
     }
 }
 
@@ -101,6 +117,12 @@ pub struct Drafts {
 }
 
 impl Drafts {
+    /// Asked before switching to Compact, which restarts the app.
+    #[cfg(feature = "compact")]
+    pub fn has_stored_text(&self) -> bool {
+        self.kept.values().any(|draft| !draft.is_empty())
+    }
+
     /// The identity of the unsent chat currently being composed.
     pub fn generation(&self) -> u64 {
         self.generation
@@ -354,5 +376,27 @@ mod tests {
         assert_eq!(draft.text, "failed message\n\nnew words");
         assert_eq!(draft.attachments.len(), 1);
         assert_eq!(draft.pastes, ["large paste"]);
+    }
+
+    #[test]
+    fn a_queued_picture_stays_on_its_own_line_after_the_text() {
+        let picture = "/Users/me/Shots/Shot 1.png";
+        let draft = Draft {
+            text: "what is this\ntell me".into(),
+            attachments: vec![picture.into()],
+            pastes: Vec::new(),
+        };
+        let row = draft.row();
+        assert_eq!(row, "what is thistell me");
+        // Sent as queued: the typed line breaks and the picture's own line are kept.
+        assert_eq!(
+            draft.clone().with_row(&row).flat(),
+            format!("what is this\ntell me\n\"{picture}\"")
+        );
+        // Edited in the row: the new text, and still the picture on a line of its own.
+        assert_eq!(
+            draft.with_row("what is it").flat(),
+            format!("what is it\n\"{picture}\"")
+        );
     }
 }

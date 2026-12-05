@@ -1,14 +1,14 @@
-# The gate for main, beta and stable. A pull request must pass `ci-ok` on an
+# The gate for main and the experimental/** branches. A pull request must pass `ci-ok` on an
 # up-to-date branch (a user-owned repository has no merge queue; merge_group is kept for
 # when it moves to an organization), and a push runs the checks again on the merged result.
 name: ci
 
 on:
   pull_request:
-    branches: [main, beta, stable]
+    branches: [main, 'experimental/**']
   merge_group:
   push:
-    branches: [main, beta, stable]
+    branches: [main, 'experimental/**']
 
 permissions:
   contents: read
@@ -44,9 +44,33 @@ jobs:
       - name: Changelog fragments
         run: python3 scripts/changelog.py check
 
+  # Which workspace packages the change touches: the changed ones and all that depend on
+  # them (scripts/affected-crates.py). check and web build only those; the whole workspace
+  # is tested before a release (CONTRIBUTING.md).
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      packages: ${{ steps.scope.outputs.packages }}
+      all: ${{ steps.scope.outputs.all }}
+      none: ${{ steps.scope.outputs.none }}
+      web: ${{ steps.scope.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          # A push that created the branch has an all-zero `before`; the script then
+          # checks everything.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: python3 scripts/affected-crates.py "$BASE"
+
   # clippy and test share one matrix: each target is built once per job, and the two
   # runners are the ones releases are built on.
   check:
+    needs: scope
+    if: needs.scope.outputs.none != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +87,8 @@ jobs:
     # Mac (a self-hosted runner), except for pull requests from forks: the repository is
     # public, and a fork's code must never run on that machine.
     runs-on: ${{ (matrix.target == 'aarch64-apple-darwin' && vars.MAC_SELF_HOSTED == 'true' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.runner }}
+    env:
+      PACKAGES: ${{ needs.scope.outputs.all == 'true' && '--workspace' || needs.scope.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,22 +104,33 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Libraries of the window
         if: runner.os == 'Linux'
-        # The desktop crate links the system's window libraries. A mirror that does not
-        # answer fails a run; try again a few times.
+        # The desktop crate links the system's window libraries, and WebKitGTK for its
+        # Compact feature. A mirror that does not answer fails a run; try again a few times.
         run: |
           for attempt in 1 2 3; do
             sudo apt-get update && sudo apt-get install -y -o Acquire::Retries=5 --no-install-recommends \
               clang cmake pkg-config curl imagemagick \
               libasound2-dev libfontconfig-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
-              libx11-xcb-dev libxcb1-dev libvulkan-dev libssl-dev libzstd-dev && exit 0
+              libx11-xcb-dev libxcb1-dev libwebkit2gtk-4.1-dev libvulkan-dev libssl-dev libzstd-dev && exit 0
             sleep $((attempt * 20))
           done
           exit 1
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      # PACKAGES is `--workspace` or `-p a -p b`; it is split into words on purpose.
+      - run: cargo clippy $PACKAGES --all-targets --locked -- -D warnings
+      - run: cargo test $PACKAGES --locked
+      # Compact is off by default; keep it compiling and its tests running when the desktop
+      # client or the server it lives in is affected.
+      - name: Compact desktop UI tests
+        if: matrix.target == 'x86_64-unknown-linux-gnu' && (contains(needs.scope.outputs.packages, 'dusk_desktop') || contains(needs.scope.outputs.packages, 'dusk_server'))
+        run: node --test projects/clients/compact/tests/*
+      - name: Compact feature
+        if: contains(needs.scope.outputs.packages, 'dusk_desktop') || contains(needs.scope.outputs.packages, 'dusk_server')
+        run: |
+          cargo clippy -p dusk_desktop -p dusk_server --all-targets --features dusk_desktop/compact --locked -- -D warnings
+          cargo test -p dusk_desktop -p dusk_server --features dusk_desktop/compact --locked
       # The published schema is current and only grew.
       - name: API schema
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        if: matrix.target == 'x86_64-unknown-linux-gnu' && contains(needs.scope.outputs.packages, 'dusk_protocol')
         run: |
           cargo test -p dusk_protocol --features schema --example schema --locked
           cargo run -p dusk_protocol --features schema --example schema --locked -- --check
@@ -107,6 +144,8 @@ jobs:
   # The web client is built for wasm exactly as releases build it, so a change that breaks
   # it fails here and not on a release tag.
   web:
+    needs: scope
+    if: needs.scope.outputs.web == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -194,10 +233,12 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 .
 
-  # One name for branch protection and the merge queue to require.
+  # One name for branch protection and the merge queue to require. check and web are
+  # skipped on purpose when the change does not touch them, so skipped counts as passed;
+  # when scope fails they are skipped too, but scope's own failure fails this job.
   ci-ok:
     if: always()
-    needs: [fmt, changes, check, web, deny, osv, secrets]
+    needs: [fmt, changes, scope, check, web, deny, osv, secrets]
     runs-on: ubuntu-24.04
     steps:
       - name: All jobs passed
@@ -205,5 +246,5 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           for result in $RESULTS; do
-            [[ "$result" == success ]] || { echo "a job ended as: $result" >&2; exit 1; }
+            [[ "$result" == success || "$result" == skipped ]] || { echo "a job ended as: $result" >&2; exit 1; }
           done

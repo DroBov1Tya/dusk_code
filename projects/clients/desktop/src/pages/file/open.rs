@@ -4,8 +4,13 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::*;
 
+use dusk_protocol::project::OutputKind;
+
 use super::Load;
-use crate::workspace::{Center, Workspace};
+use crate::{
+    modal::viewer::kind,
+    workspace::{Center, Workspace},
+};
 
 impl Workspace {
     /// Opens `path` in the middle column, at `line` when given. The core reads it, so only
@@ -56,7 +61,7 @@ impl Workspace {
     }
 
     /// Whether the open file has changes that leaving it would lose; says so when it has.
-    fn unsaved_file(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn unsaved_file(&mut self, cx: &mut Context<Self>) -> bool {
         if self.file.dirty {
             self.center = Center::File;
             self.fail(
@@ -129,14 +134,31 @@ impl Workspace {
             .to_string()
     }
 
-    /// Opens a path from the chat, `path` or `path:line`, relative to the project.
-    pub fn open_path(&mut self, path: &str, cx: &mut Context<Self>) {
-        let (name, line) = match path.rsplit_once(':') {
-            Some((name, line)) => (name, line.parse().ok()),
-            None => (path, None),
+    /// Opens a path a link in the chat names, `path` or `path:line`, relative to the
+    /// project, absolute or under `~/`. A text file of the project opens in the viewer,
+    /// another file in its own app; a folder, a program or a file without an extension,
+    /// which no app reads, is shown in Finder instead.
+    pub fn open_link(&mut self, link: &str, cx: &mut Context<Self>) {
+        let (name, line) = match link.rsplit_once(':') {
+            Some((name, line)) if line.bytes().all(|b| b.is_ascii_digit()) => {
+                (name, line.parse().ok())
+            }
+            _ => (link, None),
         };
         let dir = self.project_dir().unwrap_or_else(|| self.home.clone());
-        self.open_file(dir.join(name), line, cx);
+        let path = resolve(name, &dir);
+        let Ok(meta) = std::fs::metadata(&path) else {
+            self.fail(anyhow::anyhow!("{} was not found", path.display()), cx);
+            return;
+        };
+        // The viewer only reads, so a script of the project opens there too.
+        if meta.is_file() && kind(&path) == OutputKind::Text && path.starts_with(&dir) {
+            self.open_file(path, line, cx);
+        } else if meta.is_dir() || path.extension().is_none() || executable(&meta) {
+            cx.reveal_path(&path);
+        } else {
+            cx.open_with_system(&path);
+        }
     }
 
     /// The chosen project's folder.
@@ -145,5 +167,41 @@ impl Workspace {
             .iter()
             .find(|project| Some(&project.id) == self.project.as_ref())
             .map(|project| project.dir.clone())
+    }
+}
+
+/// `name` as a path: under the home folder for `~/`, as it is when absolute, else in `dir`.
+fn resolve(name: &str, dir: &Path) -> PathBuf {
+    match name.strip_prefix("~/") {
+        Some(rest) => std::env::var_os("HOME")
+            .map_or_else(|| dir.join(name), |home| PathBuf::from(home).join(rest)),
+        None => dir.join(name),
+    }
+}
+
+/// Whether the file is a program, which opening would run.
+#[cfg(unix)]
+fn executable(meta: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    meta.permissions().mode() & 0o111 != 0
+}
+
+#[cfg(not(unix))]
+fn executable(_: &std::fs::Metadata) -> bool {
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn a_link_resolves_in_the_project_unless_absolute() {
+        let dir = Path::new("/p");
+        assert_eq!(resolve("shots/a.png", dir), Path::new("/p/shots/a.png"));
+        assert_eq!(resolve("/tmp/a.png", dir), Path::new("/tmp/a.png"));
+        if let Some(home) = std::env::var_os("HOME") {
+            assert_eq!(resolve("~/a.pdf", dir), PathBuf::from(home).join("a.pdf"));
+        }
     }
 }

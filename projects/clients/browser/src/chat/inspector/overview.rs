@@ -93,6 +93,12 @@ pub fn OverviewTab(id: String, wide: RwSignal<bool>) -> impl IntoView {
         app.chat(&id.get_value())
             .and_then(|chat| chat.with(|data| data.usage))
     });
+    // How full the context is, from the chat's `Tokens` as the ring reads it; the report
+    // only breaks it into parts.
+    let filled = Memo::new(move |_| {
+        app.chat(&id.get_value())
+            .and_then(|chat| chat.with(|data| data.tokens))
+    });
     let load_older = move |_| {
         let thread = id.get_value();
         let oldest = older.with_untracked(|lines| lines.last().map(|line| line.at));
@@ -136,7 +142,7 @@ pub fn OverviewTab(id: String, wide: RwSignal<bool>) -> impl IntoView {
                         {usage.get().and_then(|usage| tokens(usage, a.plan))}
                         <section class="ov-sec">
                             <Head title="Context" aside=String::new() />
-                            {super::context::report_view(a.context.clone())}
+                            {super::context::report_view(a.context.clone(), filled.get())}
                         </section>
                         {changes(&a.overview)}
                         {activity(&a.overview)}

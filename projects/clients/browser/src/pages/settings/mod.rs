@@ -123,36 +123,19 @@ pub fn flip(flag: Flag, on: bool, reload: impl Fn() + 'static) {
     run(api::switch(flag, on), move |()| reload());
 }
 
-mod about_me;
 pub mod address;
-mod advanced;
-mod appearance;
-mod chat;
-mod limits;
+mod agent;
+mod app;
 mod marks;
-mod memory;
-mod model;
-mod model_tiers;
-mod notifications;
 mod safety;
-mod secrets;
-mod system;
-mod version_control;
+mod workspace;
 
-use about_me::AboutMe;
-use advanced::Advanced;
-use appearance::Appearance;
-use chat::ChatPage;
-use limits::Limits;
+use agent::{ChatPage, ModelPage};
+use app::{Advanced, Appearance, Notifications, Updates, Usage};
 pub use marks::Setting;
 use marks::{PageReset, Search};
-use memory::Memory;
-use model::ModelPage;
-use notifications::Notifications;
-use safety::Safety;
-use secrets::Secrets;
-use system::{Updates, Usage};
-use version_control::VersionControl;
+use safety::{Limits, Safety, Secrets};
+use workspace::{AboutMe, Memory, VersionControl};
 
 /// A row with a number to save: the limits, the memory sizes and the idle screen. A
 /// number outside its bounds is refused with the reason, not brought in silently.

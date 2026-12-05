@@ -1,31 +1,22 @@
-//! Panels over the transcript, one file each; `frame` picks the one to draw.
+//! Panels over the transcript; `frame` picks the one to draw. A panel is a file of its
+//! own, or a directory when several panels share an area:
+//!
+//! - `chats`: the chats list, its archive and the small windows of the chats work;
+//! - `folders`: the panels about projects and their folders, in one window;
+//! - `overview`: /overview with /context and /jobs;
+//! - `providers`: /model and /connect;
+//! - `work`: the team's panels; `workshop`: the store and the skill packs.
 
-mod archive;
-#[cfg(test)]
-mod chats_tests;
-mod connection;
-mod context;
-mod diff;
-mod files;
-mod folder_sheet;
+mod chats;
+mod folders;
 mod frame;
-mod graph;
-#[cfg(test)]
-mod graph_shots;
 mod help;
-mod jobs;
-mod models;
 pub mod overview;
 mod paste;
 mod plugins;
-mod projects;
-mod schedule_editor;
+mod providers;
 mod schedules;
-mod sheet;
-#[cfg(test)]
-mod sheet_shots;
 mod source;
-mod threads;
 mod unsent;
 mod update;
 mod work;

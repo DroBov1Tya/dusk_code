@@ -42,6 +42,8 @@ struct SearchArguments {
     name: Option<String>,
     /// File or folder to search.
     path: Option<String>,
+    #[allow(dead_code)]
+    description: Option<schema::CallDescription>,
 }
 
 impl Tool for SearchFiles {

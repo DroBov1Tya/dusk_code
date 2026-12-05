@@ -273,6 +273,8 @@ pub struct Workspace {
     pub overview: crate::columns::inspector::overview::Shown,
     /// The plan strip and the views tab over the composer.
     pub dock: chat::dock::Dock,
+    #[cfg(target_os = "macos")]
+    pub dock_badge: crate::platform::badge::Badge,
     pub alerts: crate::platform::notify::Alerts,
     /// The shown chat's pinned plan.
     pub plan: crate::columns::inspector::plan::Plan,
@@ -354,6 +356,8 @@ pub struct Workspace {
     /// The places the user went, for Back and Forward.
     pub history: topbar::history::History,
     pub right_hidden: bool,
+    /// The sidebar's or the side panel's edge while it is held.
+    pub edge_drag: Option<crate::columns::edge::Drag>,
     /// Files to send with the next message.
     pub attachments: Vec<PathBuf>,
     /// Long pasted texts, sent as the core's paste tags so it keeps them as files.

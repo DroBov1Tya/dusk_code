@@ -18,14 +18,13 @@
 //! - `settings`: the Settings page of the parts placed there.
 
 mod dock;
-mod fields;
-mod frames;
 mod link;
-mod lists;
 mod menu;
 pub mod place;
 mod settings;
 mod view;
+
+use view::fields;
 
 use std::{
     collections::{HashMap, HashSet},

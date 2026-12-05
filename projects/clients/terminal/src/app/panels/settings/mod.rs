@@ -1,27 +1,23 @@
 //! The settings panel: the state of its rows and selection (`view`), what keys, paste and
 //! the mouse do in it (`input`), the editor of a skill, agent or MCP server file
-//! (`editor`), and the plain types they share (`types`). The chat page has its own file
-//! (`chat`); the later pages keep what they read in `pages`, handle their keys in
-//! `page_keys` and ask the session through `SettingsAsk` (`ask`). Saving goes back to the
-//! session as an `Action`.
+//! (`editor`), search (`find`) and the plain types they share (`types`). The chat page and
+//! the later pages are in `pages`: what they read, their keys and what they ask the
+//! session through `SettingsAsk`. Saving goes back to the session as an `Action`.
 
-mod ask;
-mod chat;
 mod editor;
 mod find;
 mod input;
-mod page_keys;
 mod pages;
 mod types;
 mod view;
 
-pub use ask::SettingsAsk;
-pub use chat::MODE_ROW;
 pub use editor::FileEditor;
-pub use page_keys::{AboutRow, HIDE_KEYS_ROW, REMOVE_PROVIDERS_ROW, SOURCE_FORM_ROWS};
 #[cfg(test)]
 pub use pages::LineEdit;
-pub use pages::{LineTarget, PickFor, REMOVE_WORD};
+pub use pages::{
+    AboutRow, HIDE_KEYS_ROW, LineTarget, MODE_ROW, PickFor, REMOVE_PROVIDERS_ROW, REMOVE_WORD,
+    SOURCE_FORM_ROWS, SettingsAsk,
+};
 pub use types::{
     AgentRow, EditTarget, FileButton, HitTarget, McpRow, SettingCategory, SettingsHit, SwitchKind,
 };

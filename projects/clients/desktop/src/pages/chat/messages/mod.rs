@@ -8,22 +8,20 @@
 //! `texts` the parsed words of the rows, kept while the chat is shown; `run_card` a team
 //! or subagents the chat started, where it started them.
 
-mod activity;
 mod block;
 mod command;
-mod cost;
 mod error_row;
 mod feedback;
-mod file_diff;
-mod goal;
-mod picture;
+mod pictures;
 mod row;
 mod run_card;
-mod sent_picture;
-mod skill_change;
-mod step;
+mod steps;
 mod texts;
-mod working_row;
+mod turn;
+
+use pictures::{picture, sent_picture};
+use steps::{file_diff, skill_change, step};
+use turn::{activity, cost, goal, working_row};
 
 pub use activity::{activity_text, agent_report, notice, selectable};
 pub use block::{Pick, pills, render as block};
@@ -66,7 +64,7 @@ pub enum Row {
 pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
     // Rows stand in a lane at most 780 px wide, with 24 px beside it. An open right dock
     // takes its width from the chat too, or a diagram is laid out wider than its room.
-    let room = ws.chat_width(window) - crate::plugins::right_width(ws);
+    let room = ws.chat_width(window, cx) - crate::plugins::right_width(ws);
     ws.reading_width = (room - 48.).clamp(0., 780.);
     let shown = ws.shown.clone().unwrap_or_default();
     let Some(chat) = ws.chats.get(&shown) else {

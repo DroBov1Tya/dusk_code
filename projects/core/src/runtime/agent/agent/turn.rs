@@ -1,7 +1,7 @@
 //! A turn: starting it, running it, and what joins it from outside.
 
-use super::judge::Judged;
-use super::wait::Waited;
+use super::checks::judge::Judged;
+use super::recovery::wait::Waited;
 use super::{Agent, Pace, StepEnd};
 use crate::plugins::HookEvent;
 use crate::runtime::agent::{Inbox, Keep, Stop};

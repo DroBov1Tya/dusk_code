@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Decides which programs a release builds; prints `key=value` lines for $GITHUB_OUTPUT.
-#   scripts/release-plan.sh <commit> <kind>      kind: stable | beta | nightly | manual
-# A full release (stable, beta) or a manual run builds everything. A nightly builds a
+#   scripts/release-plan.sh <commit> <kind>      kind: full | prerelease | nightly | manual
+# A full release, a pre-release (-beta, -rc) or a manual run builds everything. A nightly builds a
 # program only when files changed since the previous tag under its own crate, a crate it
 # depends on, or the shared build inputs. No previous tag, or a diff that fails: build all.
 set -euo pipefail
@@ -14,7 +14,7 @@ kind="${2:?kind}"
 shared=(Cargo.lock Cargo.toml .github/workflows/release.yml scripts/release-plan.sh resources
   scripts/build-web.sh projects/protocol projects/core projects/server projects/clients/browser)
 cli_paths=("${shared[@]}" projects/clients/terminal)
-desktop_paths=("${shared[@]}" projects/clients/desktop scripts/package-macos.sh scripts/package-linux.sh)
+desktop_paths=("${shared[@]}" projects/clients/desktop projects/clients/compact scripts/package-macos.sh scripts/package-linux.sh)
 
 changed() { [[ -n "$(git diff --name-only "$previous" "$commit" -- "$@")" ]]; }
 

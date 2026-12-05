@@ -1,6 +1,7 @@
 //! The core's side of the protocol. `Hub` (in `hub`) is the running core that clients
-//! attach to; `Client` (in `connection`) is one client's handle, with a part per area:
-//! `catalog`, `plugins`, `projects`, `settings`, `terminal`, `threads` and `work`.
+//! attach to; `Client` (in `handle/connection`) is one client's handle, with a part per
+//! area in `handle`: `catalog`, `plugins`, `projects`, `settings`, `terminal`, `threads`
+//! and `work`. `remote` links a client to a core over a socket.
 //! `serve` answers the calls inside the core, each one first checked against the `Scope`
 //! (in `scope`) its client was attached with.
 
@@ -9,18 +10,13 @@ use dusk_protocol::client::Hello;
 
 use crate::runtime::Runtime;
 
-mod catalog;
-mod connection;
+mod handle;
 mod hub;
-mod plugins;
-mod projects;
 mod remote;
 mod scope;
 mod serve;
-mod settings;
-mod terminal;
-mod threads;
-mod work;
+
+use self::handle::{catalog, connection, plugins, projects, settings, terminal, threads, work};
 
 use connection::unexpected;
 

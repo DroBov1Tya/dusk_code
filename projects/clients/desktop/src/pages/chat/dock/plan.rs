@@ -26,13 +26,19 @@ const WAVES_MAX: f32 = 300.;
 const ROOM_FOR_LINK: f32 = 260.;
 const ROOM_FOR_TIME: f32 = 190.;
 
-pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> Option<Div> {
-    let chat = ws.shown_chat()?;
+/// Whether the shown chat has a plan of tasks for the card to show.
+pub fn has_tasks(ws: &Workspace) -> bool {
     let all = ws
         .dock
         .counts_of(ws.shown.as_deref())
         .map_or(0, |counts| counts.total());
-    if chat.tasks.is_empty() && all == 0 {
+    ws.shown_chat()
+        .is_some_and(|chat| !chat.tasks.is_empty() || all > 0)
+}
+
+pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> Option<Div> {
+    let chat = ws.shown_chat()?;
+    if !has_tasks(ws) || crate::columns::inspector::plan::hidden_by_mode(ws) {
         return None;
     }
     let open = ws.dock.plan_open;
@@ -50,7 +56,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> O
         Some(_) => team.progress_note(),
     });
     let stop = running.then(|| crate::pages::team::module::stop("plan-stop", cx));
-    let room = crate::pages::chat::composer::lane_width(ws.chat_width(window));
+    let room = crate::pages::chat::composer::lane_width(ws.chat_width(window, cx));
     let tight = room < ROOM_FOR_TIME;
     let elapsed = elapsed.filter(|_| !tight);
     let title = div()

@@ -4,29 +4,31 @@
 //! when something happens in a thread, and a platform such as a chat bot. Its programs
 //! run as processes of their own, so no plugin runs inside the core.
 //!
-//! - `manifest` — what `plugin.yml` says;
-//! - `catalog` — finding plugins and applying those that are on;
-//! - `install` — their skills and agents in the config folder;
+//! - `installed` — the plugins in the rules folder: `manifest` (what `plugin.yml` says),
+//!   `catalog` (finding plugins and applying those that are on) and `install` (their
+//!   skills and agents in the config folder);
 //! - `hooks` — programs run on thread events;
 //! - `platform` — programs that bring the user in from elsewhere;
 //! - `ui` — programs that draw parts of the window;
-//! - `isolation` — how every program of a plugin is confined;
-//! - `lines` — reading a plugin program's lines with a hard cap;
+//! - `process` — a plugin's programs as they run: `isolation` (how every program is
+//!   confined) and `lines` (reading a program's lines with a hard cap);
 //! - `broker` — a plugin's only way to the network, which holds its keys;
 //! - `contract` — calling a program that serves a contract, once per call;
 //! - `store` — installing plugins from the signed store.
 
 pub mod broker;
-pub mod catalog;
 pub mod contract;
 pub mod hooks;
-mod install;
-pub mod isolation;
-mod lines;
-pub mod manifest;
+mod installed;
 pub mod platform;
+mod process;
 pub mod store;
 pub mod ui;
+
+use self::installed::install;
+pub use self::installed::{catalog, manifest};
+pub use self::process::isolation;
+use self::process::lines;
 
 pub use catalog::{PluginInfo, Plugins};
 pub use hooks::Hooks;

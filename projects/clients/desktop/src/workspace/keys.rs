@@ -138,7 +138,21 @@ impl Workspace {
     }
 
     pub fn on_toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {
-        self.left_hidden = !self.left_hidden;
+        self.toggle_sidebar(cx);
+    }
+
+    /// Shows or hides the sidebar. In quiet mode it is hidden whatever it was before, so
+    /// the switch leaves quiet and shows it.
+    pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
+        self.left_hidden = !(self.left_hidden || self.quiet);
+        self.quiet = false;
+        cx.notify();
+    }
+
+    /// The same for the side panel.
+    pub fn toggle_side_panel(&mut self, cx: &mut Context<Self>) {
+        self.right_hidden = !(self.right_hidden || self.quiet);
+        self.quiet = false;
         cx.notify();
     }
 
@@ -173,8 +187,7 @@ impl Workspace {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.right_hidden = !self.right_hidden;
-        cx.notify();
+        self.toggle_side_panel(cx);
     }
 
     /// Escape closes what is on top, one thing a press: a window, a menu, then the review.

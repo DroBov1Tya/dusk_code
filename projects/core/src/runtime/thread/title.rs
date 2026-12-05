@@ -97,6 +97,7 @@ impl Agent {
                 turn_id: None,
                 purpose: CallPurpose::Title,
                 compaction_id: None,
+                provider: choice.provider_name.clone(),
                 model: choice.model.id.clone(),
                 through_sequence: first.sequence,
             };

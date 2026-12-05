@@ -76,6 +76,14 @@ pub async fn tasks(thread_id: &str) -> Res<Vec<Task>> {
     ask!(thread(ThreadRequest::Tasks { thread_id }), Response::Tasks(t) => t)
 }
 
+pub async fn delete_task(thread_id: &str, task_id: &str) -> Res<()> {
+    done(thread(ThreadRequest::DeleteTask {
+        thread_id: thread_id.to_owned(),
+        task_id: task_id.to_owned(),
+    }))
+    .await
+}
+
 pub async fn send(thread_id: &str, text: String, now: bool) -> Res<()> {
     let thread_id = thread_id.to_owned();
     done(thread(ThreadRequest::Send {

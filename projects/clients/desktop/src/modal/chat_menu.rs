@@ -44,10 +44,19 @@ pub fn render(
         cx,
     )?;
     let (thread_id, at) = shown.value.clone();
+    // The plan Main mode hid comes back from here; it is the shown chat's plan only.
+    let plan = {
+        use crate::columns::inspector::plan;
+        let written = ws.plan.chat.as_deref() == Some(thread_id.as_str()) && plan::has_content(ws);
+        ws.shown.as_deref() == Some(thread_id.as_str())
+            && plan::hidden_by_mode(ws)
+            && (written || crate::pages::chat::dock::plan_has_tasks(ws))
+    };
     // Near the bottom the menu opens upward, so it stays whole on screen.
     let room = window.viewport_size().height - at.y;
-    let top = if room < px(MENU_HEIGHT + 8.) {
-        at.y - px(MENU_HEIGHT)
+    let height = MENU_HEIGHT + if plan { crate::ui::ROW } else { 0. };
+    let top = if room < px(height + 8.) {
+        at.y - px(height)
     } else {
         at.y
     };
@@ -110,6 +119,17 @@ pub fn render(
                             ws.open_schedule_editor(None, window, cx);
                         })),
                 )
+                .when(plan, |menu| {
+                    menu.child(
+                        widgets::menu_item("menu-plan", cx)
+                            .child(widgets::icon(IconName::Map, muted))
+                            .child("Show the plan")
+                            .on_click(cx.listener(|ws, _, _, cx| {
+                                ws.chat_menu = None;
+                                ws.reopen_plan(cx);
+                            })),
+                    )
+                })
                 .when(!temporary, |menu| {
                     menu.child(
                         widgets::menu_item("menu-archive", cx)
@@ -420,26 +440,32 @@ impl Workspace {
         };
         let thread_id = thread_id.clone();
         let id = thread_id.clone();
+        // The chat goes from the window at once; the core stops what runs in it and
+        // erases it meanwhile. A failed delete brings the row back with the list.
+        self.forget_chat(&id, cx);
+        self.drop_modal();
+        // The row fades out first and then leaves the list; the core's answer reads the
+        // list again.
+        self.fading.insert(id.clone());
+        let faded = id.clone();
+        cx.spawn(async move |ws, cx| {
+            cx.background_executor().timer(FADE).await;
+            let _ = ws.update(cx, |ws, cx| {
+                ws.fading.remove(&faded);
+                ws.threads.retain(|thread| thread.id != faded);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
         self.core.call(
             cx,
             move |client| async move { client.threads().delete(&thread_id).await },
-            move |ws, result, cx| match result {
-                Ok(()) => {
-                    ws.forget_chat(&id, cx);
-                    ws.drop_modal();
-                    // The row fades out first; the list is read again after.
-                    ws.fading.insert(id.clone());
-                    cx.spawn(async move |ws, cx| {
-                        cx.background_executor().timer(FADE).await;
-                        let _ = ws.update(cx, |ws, cx| {
-                            ws.fading.remove(&id);
-                            ws.reload_threads(cx);
-                        });
-                    })
-                    .detach();
-                    cx.notify();
+            move |ws, result, cx| {
+                if let Err(error) = result {
+                    ws.fail(error, cx);
                 }
-                Err(error) => ws.fail(error, cx),
+                ws.reload_threads(cx);
             },
         );
     }

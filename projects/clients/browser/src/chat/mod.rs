@@ -1,30 +1,22 @@
 //! The chat page: header, transcript, approvals, queue and composer.
 
-pub mod approval;
-mod blocks;
 mod composer;
-mod controls;
-mod delivery;
-mod file_diff;
-mod goal;
-pub mod keys;
-mod markdown;
-mod panel;
-mod pictures;
-mod pins;
-mod plan;
-mod pull_link;
-mod shown;
-mod skill_change;
-mod spark;
-mod voice;
-mod working;
-pub use composer::Draft;
-pub use pictures::Picture;
 pub mod data;
 pub mod inspector;
+mod pins;
 pub mod seen;
+mod shown;
+mod strips;
 pub mod subagent;
+mod text;
+mod transcript;
+
+pub use composer::message_box::Draft;
+pub use composer::pictures::Picture;
+pub use text::{keys, markdown};
+
+use strips::{approval, delivery, goal, plan};
+use transcript::{blocks, file_diff, skill_change};
 
 use crate::{
     api,
@@ -32,7 +24,7 @@ use crate::{
     ui::{Icon, IconName, run},
 };
 use blocks::{Source, Transcript};
-use composer::Composer;
+use composer::message_box::Composer;
 use data::ChatData;
 use leptos::prelude::*;
 
@@ -100,7 +92,7 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
                     {move || branch.get().map(|(name, place)| view! {
                         <span class="chat-project muted" title=place>{name}</span>
                     })}
-                    {menu_id.clone().map(|id| view! { <ChatMenu id /> })}
+                    {menu_id.clone().map(|id| view! { <ChatMenu id chat /> })}
                 </header>
             </Show>
             {id.clone().map(|id| view! { <pins::Pins id chat /> })}
@@ -119,10 +111,13 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
     }
 }
 
-/// Rename, copy the link of, close and delete the chat.
+/// Rename, copy the link of, close and delete the chat, and bring back a plan Main mode
+/// hid.
 #[component]
-fn ChatMenu(id: String) -> impl IntoView {
+fn ChatMenu(id: String, chat: ChatSignal) -> impl IntoView {
     let app = state();
+    // The plan Main mode hid comes back from here.
+    let plan_hidden = move || app.plan_hidden() && !chat.with(|c| c.tasks.is_empty());
     let rename = {
         let id = id.clone();
         move |_| {
@@ -151,6 +146,11 @@ fn ChatMenu(id: String) -> impl IntoView {
             <button class="ghost" title="Copy a link to paste into another chat" on:click=move |_| blocks::copy(&link)>
                 <Icon name=IconName::Copy />"Copy link"
             </button>
+            <Show when=plan_hidden>
+                <button class="ghost" title="Show the plan Main mode hides" on:click=move |_| app.plan_reopened.set(true)>
+                    <Icon name=IconName::Map />"Show the plan"
+                </button>
+            </Show>
             <button class="ghost" title="Stop using it here; it stays in the list" on:click=close>
                 <Icon name=IconName::Close />"Close"
             </button>

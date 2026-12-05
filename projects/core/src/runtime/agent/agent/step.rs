@@ -1,7 +1,7 @@
 //! One step of a turn: a model call and the tools it asks for.
 
 use super::calls::Called;
-use super::wait::waits_out;
+use super::recovery::wait::waits_out;
 use super::{
     Agent, StepEnd, insert_identity, insert_project, interrupted, missing_tools, recorded_reasoning,
 };
@@ -181,6 +181,7 @@ impl Agent {
                 turn_id: Some(turn.turn_id.clone()),
                 purpose: CallPurpose::Answer,
                 compaction_id: conversation.compaction.as_ref().map(|c| c.compaction_id),
+                provider: choice.provider_name.clone(),
                 model: choice.model.id.clone(),
                 through_sequence: conversation.newest_sequence(),
             };
@@ -189,11 +190,9 @@ impl Agent {
                 return Ok(StepEnd::Answered(TurnOutcome::failed(error)));
             }
             self.report_progress(&turn.turn_id).await;
-            // A subagent's card shows its tokens and calls as they grow, not only once
-            // its turn ends, which for a member can be many minutes away.
-            if self.depth > 0 {
-                self.report_tokens().await;
-            }
+            // The provider just counted the context: the ring and the Overview follow it
+            // each call, not only once the turn ends, which can be many minutes away.
+            self.report_tokens().await;
         }
         // The answer went round: the step is taken again. A stream that ended before the
         // cut took effect went round all the same.

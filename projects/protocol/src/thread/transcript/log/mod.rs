@@ -605,6 +605,7 @@ impl<L> ChatLog<L> {
                 kind: WorkKind::Thinking,
                 label: "Thinking".to_owned(),
                 stalled: false,
+                description: None,
             })
         })
     }
@@ -828,13 +829,9 @@ impl<L> ChatLog<L> {
                 self.cost = tokens.cost();
                 self.usage = Some(tokens);
             }
-            ThreadEvent::ModelSelected {
-                name,
-                input_limit,
-                effort,
-            } => {
-                let used = self.tokens.map_or(0, |(used, _)| used);
-                self.tokens = Some((used, input_limit));
+            // The window it brings comes with the `Tokens` event the core sends after it,
+            // so the context is told in one place.
+            ThreadEvent::ModelSelected { name, effort, .. } => {
                 self.model = Some(name);
                 self.effort = effort;
             }

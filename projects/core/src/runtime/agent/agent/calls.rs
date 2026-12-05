@@ -1,10 +1,10 @@
 //! The model call with its retries, the tool calls and the hooks around them.
 
-use super::retry::{Bound, MAX_RETRY_DELAY, retry_delay};
-use super::wait::waits_out;
+use super::recovery::retry::{Bound, MAX_RETRY_DELAY, retry_delay};
+use super::recovery::wait::waits_out;
 use super::{Agent, Pace, StepEnd};
 use crate::plugins::{HookEvent, hooks::Outcome};
-use crate::runtime::agent::{Inbox, Stop, generation, repeats, thinking};
+use crate::runtime::agent::{Inbox, Stop, model_call::generation, model_call::thinking, repeats};
 use crate::runtime::{ThreadEvent, model_choice::Choice};
 use crate::state::AgentPhase;
 use crate::{
@@ -188,7 +188,7 @@ impl Agent {
         loop {
             let mut output = ModelOutput::default();
             let events = self.events.clone();
-            let mut meter = crate::runtime::agent::rate::RateMeter::default();
+            let mut meter = crate::runtime::agent::model_call::rate::RateMeter::default();
             let mut chant = chant.map(repeats::Chant::new);
             // Wakes the call below once the text went round, which ends the stream.
             let went_round = tokio::sync::Notify::new();
@@ -204,7 +204,8 @@ impl Agent {
                         if let Some(tokens_per_sec) = meter.observe(event, Instant::now()) {
                             self.emit(ThreadEvent::OutputRate {
                                 tokens_per_sec,
-                                window_ms: crate::runtime::agent::rate::WINDOW.as_millis() as u64,
+                                window_ms: crate::runtime::agent::model_call::rate::WINDOW
+                                    .as_millis() as u64,
                             });
                         }
                         let _ = events.send(ThreadEvent::Model(event.clone()));
@@ -231,7 +232,7 @@ impl Agent {
             if let Some(tokens_per_sec) = meter.current(Instant::now()) {
                 self.emit(ThreadEvent::OutputRate {
                     tokens_per_sec,
-                    window_ms: crate::runtime::agent::rate::WINDOW.as_millis() as u64,
+                    window_ms: crate::runtime::agent::model_call::rate::WINDOW.as_millis() as u64,
                 });
             }
             // The estimate goes once the call ends; the provider's count replaces it.
@@ -489,6 +490,8 @@ impl Agent {
                 };
                 surprised |= self.settle(turn, call, config, ran).await?;
             }
+            // The group's results are in the context now; it is counted once for them.
+            self.report_tokens().await;
         }
         let planned = std::mem::replace(
             &mut *self.pace.lock(),

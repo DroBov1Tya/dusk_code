@@ -1,0 +1,2 @@
+Fixed
+The context ring beside the message box and the Context section of the Overview now show the same figure and follow it as the chat works: the core counts a chat's context in one place and tells it after every model call, every batch of tool results, a compaction, the turn's end, `/undo`, a model or context-window change, and to a client that joins a running chat, instead of only when a turn ends. The Overview reads the used and free space from that count, as the ring does, on desktop and on the web.

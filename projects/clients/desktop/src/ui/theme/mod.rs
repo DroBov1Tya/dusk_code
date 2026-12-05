@@ -65,6 +65,9 @@ pub struct Prefs {
     pub plugin_pins: std::collections::BTreeMap<String, bool>,
     /// The first run's welcome was finished or skipped, so it never shows again.
     pub welcome_done: bool,
+    /// The sidebar's and the side panel's widths as the user dragged their edges.
+    pub sidebar_width: f32,
+    pub side_panel_width: f32,
 }
 
 impl Default for Prefs {
@@ -90,6 +93,8 @@ impl Default for Prefs {
             layout: Default::default(),
             plugin_pins: Default::default(),
             welcome_done: false,
+            sidebar_width: crate::columns::sidebar::WIDTH,
+            side_panel_width: crate::columns::inspector::WIDTH,
         }
     }
 }
@@ -97,6 +102,7 @@ impl Default for Prefs {
 struct Stored {
     file: PathBuf,
     prefs: Prefs,
+    system_reduced_motion: bool,
     /// A theme chosen by its old name before the core kept the choice, until the core is
     /// told; see `follow`.
     legacy: Option<&'static str>,
@@ -121,7 +127,10 @@ pub fn init(file: PathBuf, cx: &mut App) {
         file,
         prefs,
         legacy,
+        // Hold motion still while the first asynchronous Linux portal read is in flight.
+        system_reduced_motion: cfg!(target_os = "linux"),
     });
+    crate::platform::motion::refresh(cx);
     apply(cx);
 }
 
@@ -177,6 +186,11 @@ pub fn follow(id: &str, cx: &mut App) -> Option<&'static str> {
     None
 }
 
+pub(crate) fn system_motion(reduced: bool, cx: &mut App) {
+    cx.global_mut::<Stored>().system_reduced_motion = reduced;
+    cx.set_reduce_motion(reduced || prefs(cx).reduce_motion);
+}
+
 fn apply(cx: &mut App) {
     let prefs = prefs(cx).clone();
     let palette = themes::find(&prefs.theme);
@@ -188,7 +202,7 @@ fn apply(cx: &mut App) {
         }
     };
     let mode = config.mode;
-    cx.set_reduce_motion(prefs.reduce_motion || crate::platform::motion::reduced());
+    cx.set_reduce_motion(prefs.reduce_motion || cx.global::<Stored>().system_reduced_motion);
     Theme::update(cx, |theme| theme.apply_config(&Rc::new(config)));
     Theme::change(mode, None, cx);
     // Theme::change reinstalls the library's text defaults, so ours goes after it.

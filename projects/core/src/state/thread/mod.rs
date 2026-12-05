@@ -1,30 +1,28 @@
 //! What a thread is made of: its record, then in three parts the conversation (its
 //! messages, the messages waiting for it, compactions, undo points and sources), the
 //! work done in it (turns, token usage, the task board and background jobs) and its
-//! standing goal. `files` keeps the files its commands touched, `changes` the ledger of what
-//! they changed in them, `worktrees` the branch a thread works on in a folder of its own.
+//! standing goal. `ledger` keeps the files its commands touched and what they changed in
+//! them, `git` the branch a thread works on in a folder of its own and its pull requests,
+//! `settings` the chat's own mode, model and approval mode.
 
-mod approvals;
-mod changes;
 mod cleared;
 mod conversation;
-mod files;
+mod git;
 mod goal;
-mod mode;
-mod model;
-mod pulls;
+mod ledger;
+mod settings;
 mod threads;
 mod unread;
 mod work;
-mod worktrees;
 
-pub use changes::ChangeQuery;
 pub use conversation::{
     CallEnd, Compaction, Delivery, Ended, LocalUnsent, Message, MessageRole, NewStub,
     PendingMessage, ShapedResult, Source, Stub, UndoPoint, calls_of, estimate_tokens, saved_tokens,
 };
+pub use git::ThreadWorktree;
+pub use git::slim_pull;
 pub use goal::{Goal, GoalCheck, GoalEvaluation, GoalStatus, GoalVerdict};
-pub use pulls::slim_pull;
+pub use ledger::ChangeQuery;
 pub use threads::{MEMBER_SOURCE, Thread};
 pub(crate) use threads::{chat_of, erase_chat};
 pub use work::{
@@ -43,6 +41,5 @@ pub use work::{
     StoppedBy, TeamAsk, TeamBranchRow, TeamCheck, TeamCounts, TeamError, TeamRun, WindWhy, Winding,
     member_summary,
 };
-pub use worktrees::ThreadWorktree;
 
 use super::{State, timestamp_ms};

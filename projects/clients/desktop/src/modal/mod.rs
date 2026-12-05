@@ -2,20 +2,19 @@
 //! the source reader.
 //! One at a time; a click on the dimmed backdrop or the close button shuts it.
 
-mod agent_chat;
-mod agents;
 mod arbiter;
 mod chat_menu;
 pub mod detail;
-mod picture;
 mod project;
 mod search;
-pub mod source;
-mod sphere;
-mod task_card;
-mod team;
-mod viewer;
+mod subagents;
+mod viewers;
 mod whats_new;
+
+use subagents::{agent_chat, agents, task_card, team};
+use viewers::picture;
+pub use viewers::source;
+pub use viewers::viewer;
 
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::{Type, motion};

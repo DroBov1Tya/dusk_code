@@ -63,8 +63,8 @@ pub async fn run(
         .set_artifact_store(ArtifactStore::new(status.artifacts_dir.clone()));
     let mut open = None;
     let mut held = Held::new();
-    let mut seen = super::seen::Seen::default();
-    let mut saved_tabs = super::saved_tabs::SavedTabs::new(tabs_file.clone());
+    let mut seen = super::thread::Seen::default();
+    let mut saved_tabs = super::tabs::SavedTabs::new(tabs_file.clone());
     tabs::restore(client, &mut app, &mut open, &mut held, saved_tabs.read()).await;
     super::schedules::away(client, &mut app, tabs_file.with_file_name("schedules-seen")).await;
     if let Some(thread_id) = thread {

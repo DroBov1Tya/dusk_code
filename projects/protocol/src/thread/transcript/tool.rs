@@ -1,4 +1,7 @@
-use crate::{model::ToolCall, tools::ToolResult};
+use crate::{
+    model::ToolCall,
+    tools::{ToolResult, call_description},
+};
 
 /// How much of a tool's arguments and answer an unfolded step shows.
 pub const SHOWN_CHARS: usize = 4000;
@@ -10,6 +13,9 @@ pub struct Tool {
     pub name: String,
     /// The first line of what it was asked: its command, path or query.
     pub detail: String,
+    /// What the call does in the model's words, "Find where sessions are created": one
+    /// masked line, `None` when the call gave none. A client shows it over `detail`.
+    pub description: Option<String>,
     /// The arguments, clipped, for the unfolded step.
     pub arguments: String,
     /// The start of what the tool answered, once it has.
@@ -42,6 +48,7 @@ impl Tool {
             call_id: call.id.clone(),
             name: call.name.clone(),
             detail: tool_detail(&call.arguments),
+            description: call_description(&call.arguments),
             arguments: clip(&call.arguments.to_string()),
             output: String::new(),
             state,
@@ -73,15 +80,8 @@ pub fn clip(text: &str) -> String {
 }
 
 /// The arguments that say what a tool was asked, in the order they are looked for.
-pub const DETAIL_KEYS: [&str; 7] = [
-    "description",
-    "command",
-    "path",
-    "query",
-    "url",
-    "pattern",
-    "task",
-];
+/// The call's `description` is not among them: it says why, and has a field of its own.
+pub const DETAIL_KEYS: [&str; 6] = ["command", "path", "query", "url", "pattern", "task"];
 
 /// A line of what a tool was asked: the first of `DETAIL_KEYS` that holds text. A skill,
 /// loaded by its name, shows that name where no other argument says what was asked.

@@ -25,8 +25,9 @@ use std::collections::{BTreeSet, HashMap};
 use dusk_protocol::{text::clip_chars, thread::RepeatRung};
 
 use super::{
-    Facts, hash,
-    signature::{self, RUN_COMMAND, Signature},
+    Facts,
+    errors::signature::{self, RUN_COMMAND, Signature},
+    hash,
 };
 use crate::{
     config::Limits, providers::ToolCall, tools::ToolResult,
