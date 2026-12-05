@@ -9,7 +9,7 @@
   let projects = [];
   let lastShell = 0;
   let nextQueued = 0;
-  const efforts = ["default", "off", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+  const efforts = ["low", "medium", "high", "xhigh", "max"];
   const commandList = [
     ["compact", "Compact this chat's context"], ["goal", "Set or show a standing goal"],
     ["fork", "Summarize this chat into a new conversation"], ["graph", "Build the project graph"],

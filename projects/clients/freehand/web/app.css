@@ -676,24 +676,30 @@ code.math.display.m-src { display: block; text-align: left; padding: 8px 12px; b
 .pop.models .model-list .i { width: 15px; height: 15px; flex: none; color: var(--violet); }
 .pop.models .empty { color: var(--muted); font-size: 13px; padding: 10px; margin: 0; }
 .pop.models .efforts { border-top: 1px solid var(--hair); padding: 12px 10px 4px; }
-.effort-heading { display: flex; align-items: center; justify-content: space-between; }
+.effort-heading { position: relative; padding: 0 32px; text-align: center; }
 .effort-caption, .effort-level { display: block; }
 .effort-caption { color: var(--muted); font-size: 11.5px; }
 .effort-level { margin-top: 2px; font-size: 17px; line-height: 1.3; }
 .effort-model { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                 margin-top: 3px; font-size: 12px; color: var(--muted); }
-.pop.models .effort-reset { width: 28px; height: 28px; padding: 6px; color: var(--muted); }
+.pop.models .effort-reset { position: absolute; inset: 0 0 auto auto; width: 28px; height: 28px; padding: 6px; color: var(--muted); }
 .pop.models .effort-reset:disabled { opacity: .35; }
-.effort-control { position: relative; height: 32px; margin-top: 4px; }
-.effort-rail { position: absolute; inset: 50% 10px auto; transform: translateY(-50%); height: 8px;
-               border-radius: 8px; background: linear-gradient(to right, var(--accent) var(--progress), var(--fill-strong) 0);
-               display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
-.effort-rail i { width: 3px; height: 3px; background: var(--muted); border-radius: 50%; }
+.effort-control { --knob: 30px; position: relative; height: 40px; margin-top: 7px; }
+.effort-rail { position: absolute; inset: 50% 0 auto; transform: translateY(-50%); height: 24px;
+               border-radius: 999px; background: var(--fill-strong); pointer-events: none;
+               padding: 0 calc(var(--knob) / 2); display: flex; align-items: center; justify-content: space-between; }
+.effort-rail::before { content: ""; position: absolute; inset: 0 auto 0 0; border-radius: 999px 0 0 999px;
+                       width: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--progress)); background: var(--accent); }
+.effort-control.unselected .effort-rail::before { visibility: hidden; }
+.effort-rail i { position: relative; width: 0; }
+.effort-rail i::after { content: ""; position: absolute; width: 4px; height: 4px; border-radius: 50%;
+                        transform: translate(-50%, -50%); background: var(--muted); }
 .effort-control input[type="range"] { position: relative; display: block; width: 100%; height: 100%; margin: 0;
                                       padding: 0; border: 0; appearance: none; background: transparent; cursor: pointer; }
-.effort-control input::-webkit-slider-runnable-track { height: 20px; background: transparent; }
-.effort-control input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border-radius: 50%;
-    background: var(--raised); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.24); }
+.effort-control input::-webkit-slider-runnable-track { height: var(--knob); background: transparent; }
+.effort-control input::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); border-radius: 50%;
+    background: var(--raised); border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.24); }
+.effort-control.unselected input::-webkit-slider-thumb { opacity: 0; }
 .effort-control input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; }
 
 /* ---- the drawer: diffs, the model's context ---- */

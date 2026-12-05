@@ -4292,34 +4292,47 @@ function effortControl(levels) {
   rail.setAttribute("aria-hidden", "true");
   for (const _ of levels) rail.append(el("i"));
   control.append(rail, slider);
-  text.append(label, level);
+  text.append(label, level, model);
   heading.append(text, reset);
-  box.append(heading, model, control);
+  box.append(heading, control);
 
-  const show = () => {
-    const index = slider.valueAsNumber, selected = levels[index];
+  const show = selected => {
+    const index = levels.indexOf(selected);
+    // Default and older Dusk settings remain active until the user picks a stop.
+    control.classList.toggle("unselected", index < 0);
     level.textContent = effortName(selected);
     slider.setAttribute("aria-valuetext", level.textContent);
-    rail.style.setProperty("--progress", (100 * index / Math.max(1, levels.length - 1)) + "%");
-    reset.disabled = selected === "default" || !levels.includes("default");
+    rail.style.setProperty("--progress", String(Math.max(0, index) / Math.max(1, levels.length - 1)));
+    reset.disabled = selected === "default";
   };
   const sync = () => {
-    slider.value = String(Math.max(0, levels.indexOf(effortNow())));
-    show();
+    const current = effortNow() || "default";
+    slider.value = String(Math.max(0, levels.indexOf(current)));
+    show(current);
   };
   let revision = 0;
-  const commit = async () => {
+  const commit = async selected => {
     const saved = ++revision;
-    await setEffort(levels[slider.valueAsNumber]);
+    show(selected);
+    await setEffort(selected);
     if (saved === revision && box.isConnected) sync();
   };
-  slider.addEventListener("input", () => { revision++; show(); });
-  slider.addEventListener("change", commit);
+  slider.addEventListener("input", () => { revision++; show(levels[slider.valueAsNumber]); });
+  slider.addEventListener("change", () => commit(levels[slider.valueAsNumber]));
+  // The native range emits no change when its first stop is clicked from an unset state.
+  slider.addEventListener("click", () => {
+    if (control.classList.contains("unselected")) void commit(levels[slider.valueAsNumber]);
+  });
+  slider.addEventListener("keydown", event => {
+    if (control.classList.contains("unselected") && ["Home", "ArrowLeft", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+      void commit(levels[0]);
+    }
+  });
   reset.addEventListener("click", () => {
-    slider.value = String(levels.indexOf("default"));
-    show();
+    slider.value = "0";
     slider.focus();
-    void commit();
+    void commit("default");
   });
   sync();
   return box;
