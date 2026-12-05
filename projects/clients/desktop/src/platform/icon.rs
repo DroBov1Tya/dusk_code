@@ -11,7 +11,7 @@ pub fn set_dock_icon() {
     use objc2_app_kit::{NSApplication, NSImage};
     use objc2_foundation::NSData;
 
-    static ICON: &[u8] = include_bytes!("../../assets/icon-mac.png");
+    static ICON: &[u8] = include_bytes!("../../assets/icon.png");
     let Some(main_thread) = MainThreadMarker::new() else {
         tracing::warn!("the dock icon is set off the main thread; skipped");
         return;

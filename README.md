@@ -10,7 +10,7 @@ or browser. Chat history is stored locally, and you choose which model provider 
 
 ## Run this fork
 
-The desktop and web clients use Microsoft's MIT-licensed FreeHand interface. Both connect to the Dusk core and share its existing projects and conversations.
+The Duskcode desktop and browser workbenches share projects and conversations with the terminal client.
 
 ```sh
 git clone https://github.com/fuad00/dusk_code.git
@@ -22,7 +22,7 @@ cargo +1.99.1 run --locked -p dusk_terminal -- --web     # browser
 Install the Rust toolchain with `rustup toolchain install 1.99.1` if needed. On Linux, building the desktop window also requires WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` on Ubuntu). See the [web client guide](docs/web.md) for the sign-in flow and additional Dusk tools.
 
 <p align="center">
-  <img src="docs/screenshots/freehand-workbench.png" alt="The FreeHand workbench showing a Dusk conversation and a Markdown file preview" width="900">
+  <img src="docs/screenshots/duskcode-workbench.png" alt="The Duskcode workbench showing a Dusk conversation and a Markdown file preview" width="900">
 </p>
 
 - **One core, thin clients.** The desktop window, the terminal client and the web client
@@ -37,8 +37,8 @@ Install the Rust toolchain with `rustup toolchain install 1.99.1` if needed. On 
 
 | Desktop | Terminal | Web |
 | --- | --- | --- |
-| <img src="docs/screenshots/freehand-workbench.png" alt="The FreeHand desktop workbench" width="290"> | <img src="docs/screenshots/terminal.png" alt="The terminal client: the rail, the steps of a turn and the answer" width="290"> | <img src="docs/screenshots/freehand-workbench.png" alt="The shared browser workbench" width="290"> |
-| `duskcode-gui`: chats and projects, a file viewer and editor, a terminal panel, and FreeHand navigation. Use `--native` for GPUI plugin, subagent and arbiter windows. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
+| <img src="docs/screenshots/duskcode-workbench.png" alt="The Duskcode desktop workbench" width="290"> | <img src="docs/screenshots/terminal.png" alt="The terminal client: the rail, the steps of a turn and the answer" width="290"> | <img src="docs/screenshots/duskcode-workbench.png" alt="The shared browser workbench" width="290"> |
+| `duskcode-gui`: chats and projects, a file viewer and editor, a terminal panel, and workspace navigation. Use `--native` for GPUI plugin, subagent and arbiter windows. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
 
 ## Connect a model
 
@@ -136,7 +136,7 @@ uncommitted or untracked files.
 | `projects/protocol` | Requests, responses, events and status every client shares |
 | `projects/core` | All logic and state: providers, runtime, tools, agents, config |
 | `projects/server` | The way into the core from outside its process: the web server today |
-| `projects/clients/terminal`, `desktop`, `browser` | What a person sees: they draw and call the core; the shared FreeHand page is plain JavaScript, and the additional Dusk workspace tools at `/dusk/` use Leptos and WebAssembly |
+| `projects/clients/terminal`, `desktop`, `browser` | What a person sees: they draw and call the core; the shared workbench is plain JavaScript, and the additional Dusk workspace tools at `/dusk/` use Leptos and WebAssembly |
 | `projects/evals` | Tasks that measure the engine, and their runner |
 | `resources/` | Shipped modes, agents, skills, plugins and prompts |
 
@@ -170,7 +170,7 @@ Report a vulnerability as [SECURITY.md](SECURITY.md) says.
 | `~/.config/duskcode/config.yml` | Providers, model, limits, tools, agents, skills, MCP servers, logging |
 | `~/.config/duskcode/rules/` | Agents, skills, modes, prompts, plugins and memory, as Markdown |
 | `~/.config/duskcode/session/` | The chat database and artifacts |
-| `~/.config/duskcode/freehand-ui.sqlite3` | FreeHand drafts and window preferences |
+| `~/.config/duskcode/freehand-ui.sqlite3` | Duskcode drafts and window preferences |
 | `~/.config/duskcode/logs/` | Logs; `logging.enabled: false` switches them off |
 | `~/Documents/duskcode/` | Chat workspaces; `projects/` holds project memory |
 | `~/.local/share/duskcode/` | The installed program and its resources |

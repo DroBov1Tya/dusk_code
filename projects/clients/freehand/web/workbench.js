@@ -250,13 +250,13 @@
           steps.append(button(tr("Install Codex CLI…", "安装 Codex CLI…"), async () => {
             // the button only asks; what will run is spelled out, and nothing runs until the person agrees
             const yes = await confirmDialog(tr("Install the Codex CLI?", "安装 Codex CLI？"),
-              tr(`Freehand will run “${item.install}” on this computer. That downloads OpenAI's Codex command-line `
+              tr(`Duskcode will run “${item.install}” on this computer. That downloads OpenAI's Codex command-line `
                 + "program from the npm registry and installs it for your user account, next to your other global "
-                + "npm programs. Nothing else is changed, and Freehand does not read Codex's sign-in. Afterwards, "
+                + "npm programs. Nothing else is changed, and Duskcode does not read Codex's sign-in. Afterwards, "
                 + `run “${item.login}” in a terminal to sign in. You can remove it later with `
                 + "“npm uninstall -g @openai/codex”.",
-              `Freehand 将在这台电脑上运行“${item.install}”：从 npm 仓库下载 OpenAI 的 Codex 命令行程序，并安装到`
-                + "你的用户账号下（与其他全局 npm 程序放在一起）。不会改动其他内容，Freehand 也不会读取 Codex 的登录"
+              `Duskcode 将在这台电脑上运行“${item.install}”：从 npm 仓库下载 OpenAI 的 Codex 命令行程序，并安装到`
+                + "你的用户账号下（与其他全局 npm 程序放在一起）。不会改动其他内容，Duskcode 也不会读取 Codex 的登录"
                 + `信息。安装后请在终端运行“${item.login}”登录。之后可用“npm uninstall -g @openai/codex”卸载。`),
               tr("Install", "安装"));
             if (!yes) return;
@@ -328,7 +328,7 @@
   // each model's share of the cost as a stretch of one ring, the ring itself the logo's colours all the way round
   // (yellow at the top, through orange, red, pink and violet, to blue and cyan), parted by a thin gap between
   // models; the total in its middle, a legend beside it, and pointing at either picks out both
-  const SPECTRUM = ["#ffc42e", "#ff8a2a", "#ff4a4a", "#ff4d8d", "#d43dd0", "#7a4dff", "#3a78ff", "#22c3f3"];
+  const SPECTRUM = ["#5564c8", "#6070d2", "#7176df", "#8879eb", "#9d78e2", "#a17be5", "#7787e4", "#719ede"];
   const hue = (t) => {
     const x = Math.min(Math.max(t, 0), 1) * (SPECTRUM.length - 1), i = Math.min(Math.floor(x), SPECTRUM.length - 2);
     const rgb = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
@@ -709,7 +709,7 @@
         const u = new URL(/^[a-z]+:\/\//i.test(typed) ? typed : `http://${typed}`);
         if (!["http:", "https:"].includes(u.protocol) || !["127.0.0.1", "localhost"].includes(u.hostname)
           || !u.port || u.username || u.password || u.port === location.port) throw new Error("Use a different local "
-            + "development port, not Freehand's own service. Example: http://localhost:3000");
+            + "development port, not Duskcode's own service. Example: http://localhost:3000");
         address.value = typed;
         // Cookies are host-scoped, not port-scoped. Never disclose this app's cookie to a development server.
         u.hostname = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
@@ -1236,7 +1236,7 @@
         card(tr("Font", "字体"), tr("Of conversations and the message box", "用于对话与输入框"), font),
         card(tr("Font size", "字号"), "", fontSize),
         el("h3", "", tr("Language", "语言")),
-        card(tr("Language", "语言"), tr("Of Freehand's own words; the model answers in yours", "界面语言；模型会用你的语言回答"),
+        card(tr("Language", "语言"), tr("Of Duskcode's own words; the model answers in yours", "界面语言；模型会用你的语言回答"),
           language));
     },
     async shortcuts(body) {
@@ -1293,7 +1293,7 @@
       }), button(tr("Export current draft", "导出当前草稿"), () => {
         const blob = new Blob([JSON.stringify({ text: input.value, files: view.files, images: view.images },
           null, 2)], { type: "application/json" });
-        const link = el("a"); link.href = URL.createObjectURL(blob); link.download = "freehand-draft.json";
+        const link = el("a"); link.href = URL.createObjectURL(blob); link.download = "duskcode-draft.json";
         link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 5000);
       })));
       if (desktop?.restartService) help.push(card(tr("Restart the service", "重启服务"), tr("Running turns stop a "

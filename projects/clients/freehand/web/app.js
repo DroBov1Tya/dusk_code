@@ -69,7 +69,7 @@ const activityGlyph = () => {
   };
   const grad = node("linearGradient", { id: "activity-flow", gradientUnits: "userSpaceOnUse", spreadMethod: "reflect",
                                         x1: "3", y1: "0", x2: "21", y2: "0" });
-  const colors = ["#ffc42e", "#ff8a2a", "#ff4a4a", "#ff4d8d", "#d43dd0", "#7a4dff", "#3a78ff", "#22c3f3"];
+  const colors = ["#5564c8", "#6070d2", "#7176df", "#8879eb", "#9d78e2", "#a17be5", "#7787e4", "#719ede"];
   colors.forEach((c, n) => grad.append(node("stop", { offset: String(n / (colors.length - 1)), "stop-color": c })));
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     grad.append(node("animateTransform", { attributeName: "gradientTransform", type: "translate", from: "0 0",
@@ -103,8 +103,8 @@ view.next = recall("next", null);                     // the model and effort pi
 async function api(path, body) {
   return window.dusk.route(path, body);
 }
-const GONE = "The connection to dusk_code was lost. Your draft is kept.";
-const STALE = "Open the current sign-in address from dusk_code.";
+const GONE = "The connection to Duskcode was lost. Your draft is kept.";
+const STALE = "Open the current sign-in address from Duskcode.";
 const at = (path) => `/api/sessions/${view.session}/${path}`;
 const locationBody = () => view.cwd === null ? { project: null } : { cwd: view.cwd };
 const withCwd = (path) => view.cwd === undefined ? path
@@ -1442,7 +1442,7 @@ function contextLine(what, note, cls = "") {
   return line;
 }
 
-// Whether the model works on this session: here, or in another Freehand process (the terminal, another window).
+// Whether the model works on this session: here, or in another Duskcode process (the terminal, another window).
 const atWork = (state) => Boolean(state && (state.busy || state.elsewhere));
 
 const FOLDS_LIVE = new Set(["model_call", "tool_start", "tool_end", "context_edit"]);
@@ -1698,14 +1698,14 @@ function showEvent(ev) {
       add(el("div", "note")).append(filesChip(ev));
       if (!view.replaying) refreshChanged();
       break;
-    case "external": {                                // another Freehand process works on this session
+    case "external": {                                // another Duskcode process works on this session
       if (view.replaying) break;
       const top = log.scrollTop, stick = nearBottom();
       drawHistory(ev.history, atWork(ev.state));
       setState(ev.state);
       if (!stick) { view.stuck = false; log.scrollTop = top; syncLatest(); }   // where the person was reading
       // "send it once that turn is done": it is done, and the note would stay to say otherwise
-      if (!ev.state.elsewhere && $("notice").textContent.includes("another Freehand window or terminal")) notice("");
+      if (!ev.state.elsewhere && $("notice").textContent.includes("another Duskcode window or terminal")) notice("");
       refreshChanged();
       loadOverview().catch(() => {});
       if (ev.done) {
@@ -1808,13 +1808,13 @@ function ended(id, title, body) {
     return;
   }
   if (desktop && desktop.notify) {                    // the app's own card (desktop/notice.js), in the page's look
-    desktop.notify(title || "Freehand", body, id, { ok: body === "The model is done.",
+    desktop.notify(title || "Duskcode", body, id, { ok: body === "The model is done.",
       dark: getComputedStyle(document.documentElement).colorScheme === "dark", lang: document.documentElement.lang });
     return;
   }
   if (!window.Notification || Notification.permission !== "granted") return;
   try {
-    const note = new Notification(title || "Freehand", { body, tag: `freehand-${id}` });
+    const note = new Notification(title || "Duskcode", { body, tag: `duskcode-${id}` });
     note.onclick = () => {
       window.focus();
       if (desktop && desktop.focus) desktop.focus();
@@ -2475,7 +2475,7 @@ function drawTitle() {
   // the open session by its live state: its row is only as fresh as the last overview
   const busy = atWork(st) || rows.some((r) => r.busy && r.id !== view.session);
   const unseen = rows.some((r) => !r.busy && r.id in seen && r.updated > seen[r.id] + 1 && !looking(r.id));
-  document.title = (busy ? "● " : unseen ? "✓ " : "") + (st && st.title ? `${st.title} · Freehand` : "Freehand");
+  document.title = (busy ? "● " : unseen ? "✓ " : "") + (st && st.title ? `${st.title} · Duskcode` : "Duskcode");
 }
 
 // The model and the effort of this session. Before there is one: those a session started here would get, or those
@@ -2637,7 +2637,7 @@ function hint() {
   const left = stopping ? "Stopping…"
     : busy ? (view.state && view.state.steer ? `Enter steers · ${MOD}Enter queues · Esc stops`
       : `Enter sends for the next step · ${MOD}Enter queues · Esc stops`)
-    : view.state && view.state.elsewhere ? "Working in another Freehand window or terminal: followed here as it goes"
+    : view.state && view.state.elsewhere ? "Working in another Duskcode window or terminal: followed here as it goes"
       : `Enter sends · ${MOD}Enter queues · Shift+Enter new line`;
   $("hint").replaceChildren(el("span", "", left));
 }
@@ -3118,22 +3118,16 @@ const deleteSession = guard(async (id, title) => {
 
 const NEEDS_MODEL = "Connect a model to send this. Your message stays here until you do.";
 
-// *still*: the same page drawn again in place (after Settings changed), not a new session arriving: it does not write
-// itself again
-function welcome(still = false) {
+function welcome() {
   const box = el("div", "welcome");
-  const brand = el("div", "welcome-brand");
-  for (const theme of ["light", "dark"]) {
-    const logo = el("img", `on-${theme}`);
-    logo.src = `logo-on-${theme}.svg`;
-    logo.alt = "Freehand";
-    brand.append(logo);
-  }
+  const brand = document.querySelector("#side .dusk-wordmark").cloneNode(true);
+  brand.className = "dusk-wordmark welcome-brand";
+  if (!still) brand.classList.add("welcome-enter");
   box.append(brand);
   const ready = !view.overview || view.overview.ready;
   if (ready && $("notice").querySelector("[data-needs-model]")) notice("");   // connected: said and done
   if (!ready) {
-    box.append(el("h2", "welcome-title", "Welcome to Freehand"));
+    box.append(el("h2", "welcome-title", "Welcome to Duskcode"));
     // the services as Models offers them, each with its brand; one opens Models on adding it
     const setup = el("div", "setup");
     setup.append(el("p", "setup-lede", "Pick the service you have an account with to start."));
@@ -3157,17 +3151,11 @@ function welcome(still = false) {
       tile.addEventListener("click", () => connect(tab));
       tiles.append(tile);
     }
-    setup.append(tiles, el("p", "setup-note", "dusk_code talks to the service directly, with your own account or key."));
+    setup.append(tiles, el("p", "setup-note", "Duskcode talks to the service directly, with your own account or key."));
     box.append(setup);
     return box;
   }
-  const title = el("h2", "welcome-title welcome-tagline");
-  const lettering = el("img");
-  lettering.src = "welcome-tagline.svg";
-  lettering.alt = "Give the model a freehand!";
-  title.append(lettering);
-  box.append(title);
-  if (!still) window.freehandWelcomeMotion?.(box);
+  box.append(el("h2", "welcome-title", "What are we working on?"));
   if (view.overview) {                                // the next session's project, or its own persistent folder
     const where = el("button", "chip where");
     where.type = "button";
@@ -3511,8 +3499,7 @@ async function createSession() {
     const folder = el("div", "trust-folder");
     folder.title = err.project;
     folder.append(icon("folder"), el("span", "", short(err.project)));
-    about.append(folder, el("p", "", "Either way, commands run with your permissions: Freehand has no sandbox. "
-      + "Use a container for code you do not trust."));
+    about.append(folder, el("p", "", "Commands can run with your user permissions. Use a container for code you do not trust."));
     const trusted = await choose("Do you trust the files in this folder?", about, [
       { value: true, label: "Yes, I trust this folder", detail: "Its AGENTS.md and project skills are loaded" },
       { value: false, label: "No", detail: "Its AGENTS.md and project skills are left out" }]);
@@ -4020,7 +4007,7 @@ async function send(mode = "steer") {
     view.sentPics = null;
     giveBack();
     notice(err.message);
-    if (/freehand login/.test(err.message)) connect("chatgpt");
+    if (/sign in to ChatGPT/i.test(err.message)) connect("chatgpt");
   } finally {
     view.sending = false;
   }
@@ -4726,8 +4713,8 @@ function pickRewind() {
   mine[mine.length - 1].click();
 }
 
-const KINDS = { user: ["You", "#3a78ff"], assistant: ["The model", "#7a4dff"], reasoning: ["Thinking", "#d43dd0"],
-                call: ["Commands", "#ff4d8d"], result: ["Output", "#ff8a2a"], note: ["Notes", "#9aa0a8"] };
+const KINDS = { user: ["You", "#7787e4"], assistant: ["The model", "#a17be5"], reasoning: ["Thinking", "#9d78e2"],
+                call: ["Commands", "#8879eb"], result: ["Output", "#6070d2"], note: ["Notes", "#9aa0a8"] };
 
 const showContext = guard(async () => {
   if (!view.session) { toast("no session yet"); return; }
@@ -4782,15 +4769,15 @@ const showContext = guard(async () => {
 const TABS = [["defaults", "General"], ["appearance", "Appearance"], ["shortcuts", "Shortcuts"],
               ["account", "Models"], ["context", "Context"], ["mcp", "MCP servers"], ["skills", "Skills"],
               ["usage", "Usage"], ["workspaces", "Workspaces"], ["trash", "Trash"], ["about", "About"]];
-const SETTINGS_GROUPS = { mcp: "Tools", usage: "Data", about: "dusk_code" };
+const SETTINGS_GROUPS = { mcp: "Tools", usage: "Data", about: "Duskcode" };
 // what each page is for, under its title: one line, in the person's terms
 const SETTINGS_HEADS = {
-  defaults: ["General", "How conversations behave, and when Freehand asks for your attention."],
+  defaults: ["General", "How conversations behave, and when Duskcode asks for your attention."],
   appearance: ["Appearance", "Theme, type and spacing. The theme follows you to every window."],
   shortcuts: ["Shortcuts", "Keys for what you do most. Choose one and press the new keys."],
-  account: ["Models", "The model new conversations use, and how Freehand reaches it. Open conversations keep theirs."],
+  account: ["Models", "The model new conversations use, and how Duskcode reaches it. Open conversations keep theirs."],
   context: ["Context", "What happens when a long conversation outgrows the model's context window."],
-  mcp: ["MCP servers", "Tools from MCP servers. The model reaches them from bash with freehand mcp."],
+  mcp: ["MCP servers", "Tools that MCP servers make available to the model."],
   skills: ["Skills", "Instructions you keep for particular kinds of task, read by the model when one matches."],
   usage: ["Usage", "What your conversations cost, estimated from the tokens they used."],
   workspaces: ["Workspaces", "Saved Dusk projects and their conversations."],
@@ -4905,7 +4892,7 @@ async function openSettings(tab = null, adding = null) {
         data = await api(path, { ...body, ...settingsLocation });
         if (data?.values) view.notify = data.values.notify;
         draw();
-        loadOverview().then(() => { if (!view.session) log.replaceChildren(welcome(true)); });
+        loadOverview().then(() => { if (!view.session) log.replaceChildren(welcome()); });
         return true;
       } catch (err) {
         toast(err.message);
@@ -5063,10 +5050,10 @@ async function openSettings(tab = null, adding = null) {
       about() {
         const hero = el("div", "about-hero");
         const mark = el("img");
-        mark.src = "favicon.svg";
+        mark.src = "dusk-mark.png";
         mark.alt = "";
         const words = el("div");
-        words.append(el("b", "", "dusk_code"), el("span", "", "FreeHand interface · Dusk core"));
+        words.append(el("b", "", "Duskcode"), el("span", "", "Open-source coding agent"));
         hero.append(mark, words);
         pane.append(hero, el("h3", "", "Where things are"));
         for (const [label, path] of [["Settings", data.paths.config], ["Conversations", data.paths.sessions]]) {
@@ -5088,8 +5075,8 @@ async function openSettings(tab = null, adding = null) {
           location.replace("/");
         }));
         pane.append(classic, signOut);
-        const credits = el("p", "lede"), license = el("a", "", "FreeHand license"), thirdParty = el("a", "", "Third-party notices");
-        license.href = "/licenses/FreeHand.txt"; thirdParty.href = "/licenses/Third-party-notices.txt";
+        const credits = el("p", "lede"), license = el("a", "", "Interface license"), thirdParty = el("a", "", "Third-party notices");
+        license.href = "/licenses/interface-MIT.txt"; thirdParty.href = "/licenses/Third-party-notices.txt";
         for (const link of [license, thirdParty]) link.setAttribute("download", "");
         credits.append(license, " · ", thirdParty); pane.append(credits);
       },
@@ -5488,7 +5475,7 @@ const removeProject = guard(async (p) => {
   const next = sessionGroups(view.overview).find((other) => other.path !== p.path && !other.missing);
   if (p.path !== view.cwd) await loadOverview();
   else if (next) await openFolder(next.path);
-  else { toast("this is the folder Freehand was opened in: it stays"); return; }
+  else { toast("this is the folder Duskcode was opened in: it stays"); return; }
   toast("removed from the sidebar; its sessions are kept");
 });
 $("add-project").addEventListener("click", () => addProject());

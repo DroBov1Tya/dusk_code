@@ -79,10 +79,7 @@ if [ -n "$here" ] && [ -f "$here/projects/clients/desktop/Cargo.toml" ] && [ -z 
   # gpui needs a newer Rust than some stable installs carry.
   (cd "$here" && cargo build --release -p dusk_desktop) || fail "the build failed; try: rustup update stable"
   built="$here/target/release/duskcode-gui"
-  case "$target" in
-    *-apple-darwin) icon="$here/projects/clients/desktop/assets/icon-mac.png" ;;
-    *) icon="$here/projects/clients/desktop/assets/icon.png" ;;
-  esac
+  icon="$here/projects/clients/desktop/assets/icon.png"
 else
   version="${DUSKCODE_VERSION:-latest}"
   if [ "$version" = "latest" ]; then

@@ -2,7 +2,7 @@
 
 The default web and desktop workbench comes from [Microsoft FreeHand](https://github.com/microsoft/FreeHand/tree/60e8ae331d6961dcdf0191c50649fc14e07e4c3b/src/freehand/web). Its HTML, CSS and JavaScript live in `projects/clients/freehand/web`. The Rust server embeds them. `dusk-transport.js` connects the page to Dusk's authenticated WebSocket. The chat and workbench adapters translate actions into the same requests used by Dusk's other clients. FreeHand's Python service and Electron runtime are unnecessary.
 
-The desktop uses [FreeHand’s original app icons](https://github.com/microsoft/FreeHand/tree/60e8ae331d6961dcdf0191c50649fc14e07e4c3b/desktop/build). The macOS export includes the Dock margins and shadow. The Linux launcher and browser favicons use the edge-to-edge artwork.
+The sidebar, welcome screen and desktop application use the Duskcode artwork.
 
 ## Running it
 
@@ -13,7 +13,7 @@ cargo +1.99.1 run --locked -p dusk_desktop
 
 The web command prints a sign-in address. Its fragment is exchanged for an HttpOnly cookie and removed from the address. The desktop window uses a private WebView and a loopback server on a fresh port. The window can access the project terminal, write files, reveal project files in the system file manager and open text files in a configured editor. These operations use the desktop IPC bridge. Ordinary browser clients use Dusk's existing web permissions. To open the GPUI client, pass `--native` to `duskcode-gui`.
 
-`/dusk/` serves the Leptos client for Dusk-specific tools such as schedules, plugins and the project graph. Build it with `RUSTUP_TOOLCHAIN=1.99.1 scripts/build-web.sh` before compiling a distribution. It is also available under **Settings → About → Dusk workspace tools**. The main FreeHand interface builds directly from its source files.
+`/dusk/` serves the Leptos client for Dusk-specific tools such as schedules, plugins and the project graph. Build it with `RUSTUP_TOOLCHAIN=1.99.1 scripts/build-web.sh` before compiling a distribution. It is also available under **Settings → About → Dusk workspace tools**. The main Duskcode interface builds directly from its source files.
 
 The Git panel shows commit history and patches. It also handles staging, commits, branch and worktree management, stash, and remotes. The Usage panel reads daily totals from Dusk’s database. Older records without a provider name remain visible, and calls without a known price are counted separately.
 
@@ -76,7 +76,7 @@ dropped. Deny by default, in one place:
 - A random 256-bit token per run, compared in constant time, exchanged for an opaque session
   id (256 bits, in memory, 12 h idle, at most 32). The cookie is `HttpOnly; SameSite=Strict`,
   and `__Host-` with `Secure` where the page is on a loopback name (browsers accept it there).
-  The desktop WebView uses a private cookie store and an ordinary HttpOnly cookie on its loopback port. FreeHand stores drafts and preferences locally and syncs them to the authenticated UI-state endpoint. Five failed sign-ins in a minute lock
+  The desktop WebView uses a private cookie store and an ordinary HttpOnly cookie on its loopback port. Duskcode stores drafts and preferences locally and syncs them to the authenticated UI-state endpoint. Five failed sign-ins in a minute lock
   that TCP peer out (behind a proxy that is everyone). The token works for the whole run. An
   open stream is checked every 20 s: signing out or an expired session ends it.
 - `Host` is checked on every request (DNS rebinding); `Origin` on every request that is not a
@@ -96,7 +96,7 @@ dropped. Deny by default, in one place:
 - Provider keys, plugin secrets and project variables never reach the page: the page only sends
   new values (password inputs) and shows whether one is set. Known gap: the text of an MCP
   server's config, opened for editing, includes its `env` and `headers` values.
-- FreeHand renders chat Markdown with escaping. Static HTML file previews run in a sandboxed iframe with scripts disabled. The development preview accepts a separate loopback origin.
+- Duskcode renders chat Markdown with escaping. Static HTML file previews run in a sandboxed iframe with scripts disabled. The development preview accepts a separate loopback origin.
 - Cards are served by ID from the artifact folder (typed by their bytes); outputs by a path the
   core's preview rule allows. The document viewer also accepts bounded files with a PDF signature.
 - A browser that goes away does not stop its running turn at once: a thread nobody keeps open

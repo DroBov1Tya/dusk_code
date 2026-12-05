@@ -20,7 +20,7 @@
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token: value.trim()})
     });
     if (!response.ok) throw new Error(response.status === 429 ? "Too many attempts. Try again in a minute."
-      : "Copy the sign-in token from the current dusk_code address.");
+      : "Copy the sign-in token from the current Duskcode address.");
   }
   function promptLogin(error) {
     login.querySelector('[role="status"]').textContent = error || "";
@@ -43,7 +43,7 @@
       if (result?.Error !== undefined) throw new Error(result.Error);
       return result;
     }
-    if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("The connection to dusk_code was lost.");
+    if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("The connection to Duskcode was lost.");
     const id = ++next;
     return new Promise((resolve, reject) => {
       socket.send(JSON.stringify({id, request}));
@@ -91,7 +91,7 @@
     };
     socket.onclose = () => {
       status = null;
-      for (const call of pending.values()) call.reject(new Error("The connection to dusk_code was lost."));
+      for (const call of pending.values()) call.reject(new Error("The connection to Duskcode was lost."));
       pending.clear();
       window.dispatchEvent(new Event("dusk-disconnected"));
       retry = setTimeout(checkSession, 1500);
@@ -102,7 +102,7 @@
       const response = await fetch("/api/session");
       if (response.status === 401) promptLogin();
       else if (response.ok) connect();
-      else throw new Error("dusk_code is unavailable.");
+      else throw new Error("Duskcode is unavailable.");
     } catch { retry = setTimeout(checkSession, 2000); }
   }
   window.dusk = {
@@ -114,7 +114,7 @@
       if (wb !== undefined) return wb;
       const chat = await window.duskChat.route(path, body);
       if (chat !== undefined) return chat;
-      throw new Error("This action is unavailable in dusk_code.");
+      throw new Error("This action is unavailable in Duskcode.");
     }
   };
   (async () => {

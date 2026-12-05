@@ -13,7 +13,7 @@ struct Bundle;
 struct Freehand;
 
 const MISSING: &str = "<!doctype html><meta charset=utf-8><title>duskcode</title>\
-<p>The additional Dusk tools require the Leptos bundle. <a href=\"/\">Open FreeHand</a> or run <code>scripts/build-web.sh</code> and \
+<p>The additional Dusk tools require the Leptos bundle. <a href=\"/\">Open Duskcode</a> or run <code>scripts/build-web.sh</code> and \
 build again.";
 
 /// A file of the bundle and its content type.

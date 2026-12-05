@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>dusk_code · FreeHand</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<title>Duskcode</title>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/workbench.css">
 <link rel="stylesheet" href="/panels.css">
@@ -14,11 +16,9 @@
 <script src="/dusk-transport.js" defer></script>
 </head>
 <body>
-<script src="/pen.js"></script>
-<script src="/splash.js"></script>
-<script src="/welcome-motion.js"></script>
+<script src="/splash.js" defer></script>
 <dialog id="dusk-login" aria-labelledby="login-title">
-  <form><h2 id="login-title">Connect to dusk_code</h2>
+  <form><h2 id="login-title">Connect to Duskcode</h2>
     <label for="dusk-token">Sign-in token from the terminal</label>
     <input id="dusk-token" type="password" autocomplete="off" required>
     <p role="status"></p><button type="submit" class="btn">Connect</button>
@@ -28,10 +28,7 @@
   <aside id="side" aria-label="Sessions">
     <div class="drag"></div>
     <div class="brand">
-      <span class="logo">
-        <img class="on-light" src="logo-on-light.svg" alt="Freehand">
-        <img class="on-dark" src="logo-on-dark.svg" alt="Freehand">
-      </span>
+      <span class="logo dusk-wordmark"><img src="dusk-mark.png" width="32" height="32" alt=""><span>duskcode</span></span>
       <span class="brand-tools">
         <button id="hide-side" class="icon" type="button" aria-label="Hide the sidebar"></button>
       </span>
