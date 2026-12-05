@@ -5,15 +5,12 @@
 //! archive, `graph` a made-up project graph.
 
 mod archive;
-mod blocks;
-mod diagrams;
-mod goal;
+mod chat;
 pub mod graph;
-mod keys;
 mod plugins;
-mod polish;
 pub mod screenshot;
-mod sources;
 mod store;
 mod team;
-mod team_sizes;
+
+use chat::{blocks, diagrams, goal, keys, polish, sources};
+use team::team_sizes;

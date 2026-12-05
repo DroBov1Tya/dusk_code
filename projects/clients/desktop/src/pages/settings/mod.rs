@@ -1,28 +1,26 @@
 //! The settings page: a menu of categories on the left, the chosen one on the right.
 
 pub mod about_me;
-mod advanced;
 pub mod ai;
 mod appearance;
-pub mod arbiter;
 mod behavior;
-pub mod compaction;
-mod default_model;
-mod economy;
-pub mod find;
+mod search;
 pub use behavior::LimitEdit;
 pub use find::SettingsFind;
-mod marks;
 pub use marks::{setting, setting_hinted};
-mod limits;
 pub mod providers;
 mod secrets;
 pub use secrets::TokenBox;
+mod program;
 mod shortcuts;
-mod system;
-pub mod tiers;
-pub mod uninstall;
 mod workshop;
+
+use behavior::{advanced, default_model, economy, limits};
+pub use behavior::{arbiter, compaction, tiers};
+use program::system;
+pub use program::uninstall;
+pub use search::find;
+use search::marks;
 pub use workshop::Repositories;
 
 use crate::ui::elevation::{Elevation, Level};

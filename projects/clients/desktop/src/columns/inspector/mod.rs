@@ -3,7 +3,6 @@
 //! git and files, and the chat's todo list, subagents and background jobs. Each module
 //! folds on its header and is dragged to another place by its grip (see `order`).
 
-pub mod checks;
 pub mod context;
 mod environment;
 mod files;
@@ -13,11 +12,11 @@ pub mod mascot;
 pub mod order;
 pub mod overview;
 pub mod plan;
-pub mod pulls;
 mod screenshots;
 mod sources;
-mod todo;
-pub mod touched;
+
+pub use git::{checks, pulls, touched};
+use plan::todo;
 
 use gpui_kit::{
     component::{ActiveTheme, Icon, IconName, Sizable, button::ButtonVariants},
