@@ -4,22 +4,27 @@ An open-source coding agent in Rust. Open the same chats from the desktop app, t
 or browser. Chat history is stored locally, and you choose which model provider to use.
 
 [Website](https://drobov1tya.github.io/dusk_code/) ·
-[Fork on GitHub](https://github.com/fuad00/dusk_code) ·
+[Releases](https://github.com/DroBov1Tya/dusk_code/releases) ·
 [Plugin Workshop](https://drobov1tya.github.io/duskcode-workshop/) ·
 [Plugins repository](https://github.com/DroBov1Tya/duskcode-workshop)
 
-## Run this fork
-
-The Duskcode desktop and browser workbenches share projects and conversations with the terminal client.
+## Install
 
 ```sh
-git clone https://github.com/fuad00/dusk_code.git
-cd dusk_code
-cargo +1.99.1 run --locked -p dusk_desktop     # desktop
-cargo +1.99.1 run --locked -p dusk_terminal -- --web     # browser
+curl -fsSL https://raw.githubusercontent.com/DroBov1Tya/dusk_code/main/install.sh | sh   # download and run the installer
 ```
 
-Install the Rust toolchain with `rustup toolchain install 1.99.1` if needed. On Linux, building the desktop window also requires WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` on Ubuntu). See the [web client guide](docs/web.md) for the sign-in flow and additional Dusk tools.
+The installer asks what to install: the terminal client, the desktop client, or both.
+`DUSKCODE_INSTALL=tui`, `gui` or `both` answers ahead, for a server or a script. It
+downloads a release build for macOS arm64 or Linux x86_64 / arm64 and checks it against
+the digest GitHub keeps for the release.
+
+Open the desktop app or run `duskcode` from a project folder. Run `duskcode --web` to
+open the browser client. [Connect a model](#connect-a-model) to start a chat.
+
+`/update` installs a newer release; `duskcode remove` uninstalls and asks first.
+
+See the [web client guide](docs/web.md) for building the workbench from source, browser sign-in and desktop permissions. On Linux, the desktop build requires WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` on Ubuntu).
 
 <p align="center">
   <img src="docs/screenshots/duskcode-workbench.png" alt="The Duskcode workbench showing a Dusk conversation and a Markdown file preview" width="900">

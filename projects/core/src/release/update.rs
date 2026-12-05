@@ -26,7 +26,7 @@ pub use dusk_protocol::release::{
     App, Channel, InstallProgress, InstallStage, Installed, UpdateInfo,
 };
 
-pub(super) const REPOSITORY: &str = "fuad00/dusk_code";
+pub(super) const REPOSITORY: &str = "DroBov1Tya/dusk_code";
 const API: &str = "https://api.github.com/repos";
 const DOWNLOADS: &str = "https://github.com";
 const TARGET: &str = env!("DUSK_TARGET");

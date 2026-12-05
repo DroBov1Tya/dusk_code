@@ -10,7 +10,7 @@ set -eu
 say() { printf '  %s\n' "$1"; }
 fail() { printf '\n  x %s\n    nothing was changed\n\n' "$1" >&2; exit 1; }
 
-repo="fuad00/dusk_code"
+repo="DroBov1Tya/dusk_code"
 here="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd || true)"
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 case "$data_home" in /*) ;; *) fail "XDG_DATA_HOME must be absolute" ;; esac

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs or updates the terminal client from the latest release; install.sh runs it:
-#   curl -fsSL https://raw.githubusercontent.com/fuad00/dusk_code/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/DroBov1Tya/dusk_code/main/install.sh | sh
 # Binary and resources go under $XDG_DATA_HOME/duskcode (default ~/.local/share).
 # A duskcode link goes to /usr/local/bin
 # when it is writable, otherwise to ~/.local/bin. DUSKCODE_VERSION=v0.46.0 picks a release.
@@ -33,7 +33,7 @@ fail() {
 
 printf '\n  %sdusk%s%scode%s  %sinstaller%s\n' "$bold$violet" "$reset" "$rose" "$reset" "$dim" "$reset"
 
-repo="fuad00/dusk_code"
+repo="DroBov1Tya/dusk_code"
 version="${DUSKCODE_VERSION:-latest}"
 
 case "$(uname -s)-$(uname -m)" in
