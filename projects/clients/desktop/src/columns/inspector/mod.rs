@@ -474,9 +474,10 @@ impl Workspace {
     pub fn has_content(&self, module: Right) -> bool {
         let chat = self.shown_chat();
         match module {
+            // Only a chat in arbiter mode has an arbiter to show.
             Right::Arbiter => {
-                self.status.approvals == dusk_protocol::config::ApprovalPolicy::Arbiter
-                    || chat.is_some_and(|chat| !chat.exchanges.is_empty())
+                crate::pages::chat::access_menu::current(self)
+                    == dusk_protocol::config::ApprovalPolicy::Arbiter
             }
             Right::Overview => chat.is_some(),
             Right::Team => crate::pages::team::module::has_content(self),
@@ -487,7 +488,7 @@ impl Workspace {
             }),
             Right::Files => self.project.is_some(),
             Right::Touched => !self.touched.is_empty(),
-            Right::Plan => plan::has_content(self),
+            Right::Plan => plan::has_content(self) && !plan::hidden_by_mode(self),
             Right::Todo => chat.is_some_and(|chat| !chat.tasks.is_empty()),
             Right::Jobs => !self.jobs.is_empty(),
             Right::Sources => !self.sources.is_empty(),

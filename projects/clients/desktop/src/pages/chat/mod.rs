@@ -1,7 +1,7 @@
 //! The middle column: the shown chat's transcript with its pins' drawer on top, the cards
 //! that wait for the user, the composer and the bar under it.
 
-mod access_menu;
+pub mod access_menu;
 pub mod activity;
 mod approval;
 pub mod audio;

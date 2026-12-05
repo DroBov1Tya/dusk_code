@@ -8,7 +8,7 @@ pub mod panel;
 mod plan;
 
 pub use goal::render as goal_strip;
-pub use plan::render as plan_strip;
+pub use plan::{has_tasks as plan_has_tasks, render as plan_strip};
 
 use dusk_protocol::thread::{PlanCounts, ThreadEvent};
 use gpui_kit::*;

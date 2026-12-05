@@ -36,6 +36,9 @@ pub struct Plan {
     pub calls: HashSet<String>,
     /// Every plan of the chat in `chat`, newest written first; the first is `text`'s.
     pub plans: Vec<PlanFile>,
+    /// Asked back from the chat's menu while Main mode hides the plan; a mode switch
+    /// clears it.
+    pub reopened: bool,
 }
 
 /// What a yes in the confirmation deletes.
@@ -67,6 +70,7 @@ impl Plan {
             fill: None,
             calls: HashSet::new(),
             plans: Vec::new(),
+            reopened: false,
         }
     }
 }
@@ -324,6 +328,7 @@ impl Workspace {
     pub fn edit_plan(&mut self, cx: &mut Context<Self>) {
         self.plan.fill = Some(self.plan.text.clone().unwrap_or_default());
         self.plan.editing = true;
+        self.plan.reopened = true;
         self.folded.remove(&crate::workspace::Right::Plan);
         self.right_hidden = false;
         cx.notify();
@@ -433,4 +438,19 @@ impl Workspace {
 /// Shown while the chat has a plan, or the user is writing one.
 pub fn has_content(ws: &Workspace) -> bool {
     ws.plan.editing || ws.plan.text.is_some()
+}
+
+/// Main mode works without a plan, so the plan steps aside there, this module and the
+/// plan card over the composer both, until the chat's menu asks it back.
+pub fn hidden_by_mode(ws: &Workspace) -> bool {
+    ws.status.mode.eq_ignore_ascii_case("main") && !ws.plan.reopened
+}
+
+impl Workspace {
+    /// Brings back the plan Main mode hid: the card unfolded, the module in the list.
+    pub fn reopen_plan(&mut self, cx: &mut Context<Self>) {
+        self.plan.reopened = true;
+        self.dock.plan_open = true;
+        cx.notify();
+    }
 }
