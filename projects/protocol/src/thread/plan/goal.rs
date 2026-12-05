@@ -5,7 +5,7 @@ use anyhow::{Result, bail, ensure};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{duration_words, plural, short_count};
+use crate::thread::{duration_words, plural, short_count};
 
 /// The longest condition `/goal` takes, in characters.
 pub const MAX_GOAL_CHARS: usize = 4000;

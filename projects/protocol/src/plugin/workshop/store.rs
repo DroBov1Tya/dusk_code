@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Client, Os};
+use crate::plugin::{Client, Os};
 
 /// The source the core's own key signs; a mirror can never take its name.
 pub const OFFICIAL_SOURCE: &str = "official";

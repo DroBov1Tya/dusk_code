@@ -6,7 +6,7 @@
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use super::ThreadEvent;
+use crate::thread::ThreadEvent;
 
 /// The tool that proposes the user's next message.
 pub const SUGGEST_NEXT_TOOL: &str = "suggest_next";
