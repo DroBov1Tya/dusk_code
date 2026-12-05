@@ -241,7 +241,9 @@ fn inside(scope: &ToolScope, dir: &Path) -> bool {
 struct RunCommandArguments {
     /// Shell command line.
     command: String,
-    /// What the command does, in a few words, shown to the user.
+    /// What this command does, in 5-10 words, present tense, such as "Run the protocol
+    /// tests" or "Find where sessions are created". Always give it: the person watching
+    /// reads it while the command runs.
     description: Option<String>,
     /// With background=true, required: what the job does in 2-6 words, such as "Run the
     /// test suite". The user's list of jobs shows it.

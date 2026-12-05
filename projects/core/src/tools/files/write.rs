@@ -20,6 +20,8 @@ use crate::{
 struct WriteArguments {
     /// The file.
     path: String,
+    #[allow(dead_code)]
+    description: Option<schema::CallDescription>,
     /// The whole text of the file.
     content: String,
 }

@@ -55,6 +55,8 @@ struct AskAgentArguments {
     agent: Option<String>,
     /// Everything the agent needs.
     task: String,
+    #[allow(dead_code)]
+    description: Option<schema::CallDescription>,
     /// The name of an agent asked before, such as Fable-3a, or its thread, to write to it
     /// again.
     thread: Option<String>,

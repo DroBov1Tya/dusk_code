@@ -6,7 +6,7 @@
 use anyhow::{Context, Result};
 use jsonschema::Validator;
 use schemars::{JsonSchema, generate::SchemaSettings};
-use serde::de::DeserializeOwned;
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 
 /// Problems listed per call; the first few are enough to fix a call.
@@ -18,6 +18,15 @@ const MAX_QUOTED_SCHEMA: usize = 2048;
 pub fn parse_arguments<T: DeserializeOwned>(arguments: Value) -> Result<T> {
     serde_json::from_value(arguments).context("invalid arguments")
 }
+
+/// The optional `description` argument of a tool a person watches run: the model says
+/// what the call does, and every client shows it as the live status and on the step
+/// (`dusk_protocol::tools::call_description`). The tool itself never reads it.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(
+    description = "What this call does, in 5-10 words, present tense, for the person watching, such as \"Find where sessions are created\"."
+)]
+pub struct CallDescription(#[allow(dead_code)] String);
 
 /// The arguments schema of `T`, as providers accept it: one object at the top, every
 /// subschema inline, no meta keys. An absent optional field is just not required.
@@ -154,6 +163,36 @@ mod tests {
     enum Kind {
         A,
         B,
+    }
+
+    #[derive(Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    #[allow(dead_code)]
+    struct Described {
+        path: String,
+        description: Option<CallDescription>,
+    }
+
+    /// The description is one optional string, told to the model, that a call may carry
+    /// or leave out; nothing else about the call changes.
+    #[test]
+    fn a_call_description_is_an_optional_string() {
+        let schema = of::<Described>();
+        assert_eq!(schema["required"], json!(["path"]));
+        let property = &schema["properties"]["description"];
+        assert_eq!(property["type"], "string", "{property}");
+        let told = property["description"].as_str().unwrap_or_default();
+        assert!(told.contains("5-10 words"), "{property}");
+        let check = Check::new(&schema);
+        for call in [
+            json!({ "path": "a" }),
+            json!({ "path": "a", "description": "Read the config" }),
+        ] {
+            assert!(check.problems("t", &schema, &call).is_none(), "{call}");
+            assert!(parse_arguments::<Described>(call).is_ok());
+        }
+        let wrong = json!({ "path": "a", "description": 3 });
+        assert!(check.problems("t", &schema, &wrong).is_some());
     }
 
     #[test]
