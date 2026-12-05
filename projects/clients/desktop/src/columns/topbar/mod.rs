@@ -120,17 +120,14 @@ fn tool_of(
         Part::Plugins => crate::plugins::place::header(ws, cx)?,
         Part::SidePanel if ws.side_panel_allowed() => tool(
             "top-panel",
-            if ws.right_hidden {
+            if ws.right_hidden || ws.quiet {
                 IconName::PanelRightOpen
             } else {
                 IconName::PanelRightClose
             },
             "Show or hide the side panel",
         )
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.right_hidden = !ws.right_hidden;
-            cx.notify();
-        }))
+        .on_click(cx.listener(|ws, _, _, cx| ws.toggle_side_panel(cx)))
         .into_any_element(),
         _ => return None,
     })
@@ -168,17 +165,14 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
         .child(
             tool(
                 "top-sidebar",
-                if ws.left_hidden {
+                if ws.left_hidden || ws.quiet {
                     IconName::PanelLeftOpen
                 } else {
                     IconName::PanelLeftClose
                 },
                 "Show or hide the chats",
             )
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.left_hidden = !ws.left_hidden;
-                cx.notify();
-            })),
+            .on_click(cx.listener(|ws, _, _, cx| ws.toggle_sidebar(cx))),
         )
         .child(
             tool("top-back", IconName::ArrowLeft, "Back")
