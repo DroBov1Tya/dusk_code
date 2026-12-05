@@ -30,6 +30,15 @@ pub struct JobSummary {
     pub owner_lease_path: Option<String>,
 }
 
+/// The model's `run_command` call a job comes from, as recorded for its turn.
+#[derive(Debug, Clone, Copy)]
+pub enum JobCall<'a> {
+    /// The model asked for the background itself: the call says `background=true`.
+    Launched(&'a str),
+    /// The user sent the running foreground call to the background.
+    Adopted(&'a str),
+}
+
 impl State {
     #[cfg(test)]
     pub async fn create_job(
@@ -44,7 +53,8 @@ impl State {
             .await
     }
 
-    /// A launch by the model must match the call recorded for it, still running.
+    /// A job from a call must match the call recorded for it, still running: one the
+    /// model launched in the background, or a foreground one the user sent there.
     #[allow(clippy::too_many_arguments, reason = "one row's columns")]
     pub async fn create_job_for_call(
         &self,
@@ -54,21 +64,26 @@ impl State {
         command: &str,
         runtime_id: &str,
         lease_path: &str,
-        call_id: Option<&str>,
+        call: Option<JobCall<'_>>,
     ) -> Result<()> {
         let mut transaction = self.begin().await.context("begin background job")?;
-        if let Some(call_id) = call_id {
+        if let Some(call) = call {
+            let (call_id, background) = match call {
+                JobCall::Launched(call_id) => (call_id, true),
+                JobCall::Adopted(call_id) => (call_id, false),
+            };
             let recorded: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM tool_executions e
                 JOIN turns t ON t.turn_id = e.turn_id AND t.thread_id = e.thread_id
                 WHERE e.thread_id = ? AND e.call_id = ? AND e.tool_name = 'run_command'
                     AND e.outcome = 'pending' AND t.status = 'running'
                     AND json_extract(e.arguments_json, '$.command') = ?
-                    AND json_extract(e.arguments_json, '$.background') = 1)",
+                    AND COALESCE(json_extract(e.arguments_json, '$.background'), 0) = ?)",
             )
             .bind(thread_id)
             .bind(call_id)
             .bind(command)
+            .bind(background)
             .fetch_one(&mut *transaction)
             .await?;
             ensure!(
