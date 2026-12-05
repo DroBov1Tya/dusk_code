@@ -4034,7 +4034,7 @@ const runShell = async (text) => {
 const COMMANDS = [
   ["/new", "start a new session in this folder", () => clearSession()],
   ["/model", "switch the model", () => pickModelAndEffort()],
-  ["/effort", "reasoning effort", () => pickEffort($("model"))],
+  ["/effort", "reasoning effort", () => pickModelAndEffort(true)],
   ["/diff", "what the files changed since your last message", () => showChanges()],
   ["/undo", "rewind the conversation to your latest message", () => undo()],
   ["/rewind", "go back to before one of your messages", () => pickRewind()],
@@ -4251,15 +4251,81 @@ const chooseModel = guard(async (picked) => {
   keep("freehand.recentModels", [picked, ...recent].slice(0, 8));
 });
 
-const setEffort = guard(async (effort) => {
-  if (!view.session) chooseNext("reasoning_effort", effort);
-  else setState((await api(at("config"), { key: "reasoning_effort", value: effort })).state);
-  input.focus();
-});
+let effortWrite = Promise.resolve();
+function setEffort(level) {
+  if (!view.session) {
+    chooseNext("reasoning_effort", level);
+    return Promise.resolve();
+  }
+  const id = view.session, path = at("config");
+  effortWrite = effortWrite.then(guard(async () => {
+    const { state } = await api(path, { key: "reasoning_effort", value: level });
+    if (view.session === id) setState(state);
+  }, true));
+  return effortWrite;
+}
 const effortNow = () => (view.state ? view.state.pending?.reasoning_effort || view.state.reasoning_effort
   : nextModel().reasoning_effort);
 
-function pickModelAndEffort() {
+function effortControl(levels) {
+  const box = el("div", "efforts");
+  const heading = el("div", "effort-heading"), text = el("div");
+  const label = el("label", "effort-caption", "Reasoning effort");
+  const level = el("strong", "effort-level");
+  const name = modelNow();
+  const model = modelName(name, modelLabel(name));
+  model.classList.add("effort-model");
+  const reset = el("button", "effort-reset");
+  reset.type = "button";
+  reset.title = "Reset to default";
+  reset.setAttribute("aria-label", reset.title);
+  reset.append(icon("refresh"));
+  const slider = el("input");
+  slider.type = "range";
+  slider.id = "reasoning-effort-slider";
+  label.htmlFor = slider.id;
+  slider.min = "0";
+  slider.max = String(levels.length - 1);
+  slider.step = "1";
+  slider.disabled = levels.length === 1;
+  const control = el("div", "effort-control"), rail = el("div", "effort-rail");
+  rail.setAttribute("aria-hidden", "true");
+  for (const _ of levels) rail.append(el("i"));
+  control.append(rail, slider);
+  text.append(label, level);
+  heading.append(text, reset);
+  box.append(heading, model, control);
+
+  const show = () => {
+    const index = slider.valueAsNumber, selected = levels[index];
+    level.textContent = effortName(selected);
+    slider.setAttribute("aria-valuetext", level.textContent);
+    rail.style.setProperty("--progress", (100 * index / Math.max(1, levels.length - 1)) + "%");
+    reset.disabled = selected === "default" || !levels.includes("default");
+  };
+  const sync = () => {
+    slider.value = String(Math.max(0, levels.indexOf(effortNow())));
+    show();
+  };
+  let revision = 0;
+  const commit = async () => {
+    const saved = ++revision;
+    await setEffort(levels[slider.valueAsNumber]);
+    if (saved === revision && box.isConnected) sync();
+  };
+  slider.addEventListener("input", () => { revision++; show(); });
+  slider.addEventListener("change", commit);
+  reset.addEventListener("click", () => {
+    slider.value = String(levels.indexOf("default"));
+    show();
+    slider.focus();
+    void commit();
+  });
+  sync();
+  return box;
+}
+
+function pickModelAndEffort(focusEffort = false) {
   syncModels();
   const anchor = $("model");
   if (toggleMenuClosed(anchor)) return;
@@ -4356,22 +4422,8 @@ function pickModelAndEffort() {
       if (shown[at] && list.querySelectorAll("button")[at]?.querySelector(".star")) toggleFavorite(shown[at]);
     }
   });
-  const efforts = el("div", "efforts");
-  efforts.append(el("span", "sub", "Reasoning effort"));
-  {
-    const row = el("div", "seg");
-    row.setAttribute("role", "group");
-    row.setAttribute("aria-label", "Reasoning effort");
-    for (const effort of view.overview.efforts) {
-      const button = el("button", effort === effortNow() ? "on" : "", effortName(effort));
-      button.type = "button";
-      button.setAttribute("aria-pressed", String(effort === effortNow()));
-      button.addEventListener("click", () => { closeMenus(); setEffort(effort); });
-      row.append(button);
-    }
-    efforts.append(row);
-  }
-  pop.append(search, list, efforts);
+  pop.append(search, list);
+  if (view.overview.efforts.length) pop.append(effortControl(view.overview.efforts));
   draw();
   document.body.append(pop);
   const place = () => {
@@ -4385,14 +4437,10 @@ function pickModelAndEffort() {
     growFrom(pop, box, left, below);
   };
   place();
-  search.focus({ preventScroll: true });
+  const focus = focusEffort && pop.querySelector('input[type="range"]:enabled');
+  (focus || search).focus({ preventScroll: true });
   watchMenu(pop, anchor);
   prefetchModels().then(() => { if (pop.isConnected) { draw(); place(); } });
-}
-
-function pickEffort(anchor) {
-  popMenu(anchor, ["reasoning effort", ...view.overview.efforts.map((effort) => [
-    effort + (effort === effortNow() ? "  ✓" : ""), () => setEffort(effort)])]);
 }
 
 // ---- the drawer: changes, context ---------------------------------------------------------------------------------
