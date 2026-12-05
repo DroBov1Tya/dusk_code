@@ -32,14 +32,14 @@ pub struct Grid {
 pub struct Measured(Rc<Cell<Option<f32>>>);
 
 impl Grid {
-    pub fn of(ws: &Workspace, window: &Window) -> Self {
+    pub fn of(ws: &Workspace, window: &Window, cx: &App) -> Self {
         // Before the first measure: the middle column less the page's own margins.
         let room = ws
             .workshop
             .measured
             .0
             .get()
-            .unwrap_or_else(|| ws.chat_width(window) - 2. * size::GAP_XXL);
+            .unwrap_or_else(|| ws.chat_width(window, cx) - 2. * size::GAP_XXL);
         Self::at(room)
     }
 

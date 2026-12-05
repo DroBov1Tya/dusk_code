@@ -176,7 +176,7 @@ voice/  (15)
 ### clients/desktop
 
 ```
-columns/  (35)
+columns/  (36)
   inspector/  (18)
     overview/  (3)
   sidebar/  (6)

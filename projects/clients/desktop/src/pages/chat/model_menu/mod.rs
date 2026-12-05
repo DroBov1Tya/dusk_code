@@ -45,7 +45,7 @@ pub fn render(
     let current = ws.chat_model().unwrap_or_default();
     let provider = current.split('/').next().unwrap_or_default();
     let max_height = (viewport.height.as_f32() - 165.).clamp(150., 440.);
-    let chat_width = ws.chat_width(window);
+    let chat_width = ws.chat_width(window, cx);
     let composer_width = chat_width.min(super::composer::WIDTH);
     let rem = window.rem_size().as_f32();
     // Account for the centered composer and the padding, Send and optional

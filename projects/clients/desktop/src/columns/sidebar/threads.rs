@@ -165,12 +165,9 @@ pub fn chat_row(
             )
         })
         .child(
-            div()
+            widgets::chat_title(SharedString::from(format!("{prefix}-title-{id}")), title)
                 .flex_1()
-                .min_w_0()
-                .truncate()
-                .when(thread.unread, |title| title.font_weight(FontWeight::MEDIUM))
-                .child(title),
+                .when(thread.unread, |title| title.font_weight(FontWeight::MEDIUM)),
         )
         .children(super::pulls::badge(thread, prefix, cx))
         // A temporary chat is never archived: it goes when the core stops.

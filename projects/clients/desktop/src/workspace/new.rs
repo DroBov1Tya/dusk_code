@@ -261,6 +261,7 @@ impl Workspace {
             unfolded_modules: HashSet::new(),
             history: Default::default(),
             right_hidden: false,
+            edge_drag: None,
             attachments: Vec::new(),
             pastes: Vec::new(),
             sent_rows: Vec::new(),

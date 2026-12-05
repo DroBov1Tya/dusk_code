@@ -354,6 +354,8 @@ pub struct Workspace {
     /// The places the user went, for Back and Forward.
     pub history: topbar::history::History,
     pub right_hidden: bool,
+    /// The sidebar's or the side panel's edge while it is held.
+    pub edge_drag: Option<crate::columns::edge::Drag>,
     /// Files to send with the next message.
     pub attachments: Vec<PathBuf>,
     /// Long pasted texts, sent as the core's paste tags so it keeps them as files.

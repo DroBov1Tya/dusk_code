@@ -65,6 +65,9 @@ pub struct Prefs {
     pub plugin_pins: std::collections::BTreeMap<String, bool>,
     /// The first run's welcome was finished or skipped, so it never shows again.
     pub welcome_done: bool,
+    /// The sidebar's and the side panel's widths as the user dragged their edges.
+    pub sidebar_width: f32,
+    pub side_panel_width: f32,
 }
 
 impl Default for Prefs {
@@ -90,6 +93,8 @@ impl Default for Prefs {
             layout: Default::default(),
             plugin_pins: Default::default(),
             welcome_done: false,
+            sidebar_width: crate::columns::sidebar::WIDTH,
+            side_panel_width: crate::columns::inspector::WIDTH,
         }
     }
 }
