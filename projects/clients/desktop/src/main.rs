@@ -83,14 +83,9 @@ fn main() -> Result<()> {
         }
     };
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
-    #[cfg(any(feature = "compact", target_os = "macos"))]
+    #[cfg(feature = "compact")]
     let taking_screenshots =
         cfg!(feature = "screenshot") && std::env::var_os("DUSK_SHOTS").is_some();
-    #[cfg(target_os = "macos")]
-    if !taking_screenshots {
-        let status = client.status.borrow();
-        platform::badge::authorize(status.notifications, status.sound_notifications);
-    }
     #[cfg(feature = "compact")]
     if interface::for_launch(
         interface.selected,
@@ -98,6 +93,13 @@ fn main() -> Result<()> {
         taking_screenshots,
     ) == interface::Interface::Compact
     {
+        // Only Compact asks for the notification permission its Dock badge needs, so a
+        // default launch never shows the system prompt.
+        #[cfg(target_os = "macos")]
+        {
+            let status = client.status.borrow();
+            platform::badge::authorize(status.notifications, status.sound_notifications);
+        }
         let result = compact::run(&runtime, hub, client, interface);
         if let Some(telemetry) = telemetry {
             telemetry.shutdown();
