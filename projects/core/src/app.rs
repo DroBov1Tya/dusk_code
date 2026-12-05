@@ -18,6 +18,7 @@ pub use crate::{
     },
     catalog::mentions::complete as complete_mention,
     init::{
+        files::write_private,
         logs::{LogRole, Telemetry, init as init_logs},
         paths::{Paths, expand_home},
     },

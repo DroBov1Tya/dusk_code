@@ -8,6 +8,7 @@ use gpui_kit::{
 
 use super::{section, section_hint_color};
 use crate::{
+    interface::{Interface, Preference},
     ui::{
         Type,
         controls::{Fit, Height},
@@ -100,11 +101,36 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         )
         .child(fonts);
     let font_controls = super::marks::mark(ws, SettingRow::InterfaceFont, font_controls, cx);
+    let selected = cx.global::<Preference>().selected;
+    let mut interfaces = div().flex().gap_1();
+    for (choice, label) in [
+        (Interface::Default, "Default"),
+        (Interface::Compact, "Compact"),
+    ] {
+        interfaces = interfaces.child(
+            crate::ui::controls::choice(Button::new(label).compact(), selected == choice, cx)
+                .label(label)
+                .on_click(cx.listener(move |ws, _, _, cx| {
+                    if let Err(error) = cx.global_mut::<Preference>().save(choice) {
+                        ws.toast(format!("Could not save the interface: {error}"), cx);
+                    }
+                    cx.notify();
+                })),
+        );
+    }
     let themes = super::marks::mark(ws, SettingRow::Theme, themes, cx).rounded_md();
     div()
         .flex()
         .flex_col()
         .gap_4()
+        .child(
+            section(
+                "Interface",
+                "Choose the workspace to open next time you launch Duskcode.",
+                cx,
+            )
+            .child(interfaces),
+        )
         .child(section("Theme", "", cx).child(themes))
         .child(
             section("Atmosphere", "", cx)

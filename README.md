@@ -43,7 +43,7 @@ See the [web client guide](docs/web.md) for building the workbench from source, 
 | Desktop | Terminal | Web |
 | --- | --- | --- |
 | <img src="docs/screenshots/desktop.png" alt="The native Duskcode desktop workspace" width="290"> | <img src="docs/screenshots/terminal.png" alt="The terminal client: the rail, the steps of a turn and the answer" width="290"> | <img src="docs/screenshots/duskcode-workbench.png" alt="The shared browser workbench" width="290"> |
-| `duskcode-gui` opens the native workspace with chats, projects, a terminal panel and dedicated subagent and arbiter windows. `--workbench` opens the web workbench in a desktop window. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
+| `duskcode-gui` opens the native **Default** workspace with chats, projects, a terminal panel and dedicated subagent and arbiter windows. Select **Compact** under **Settings → Appearance → Interface** and reopen the app for the desktop workbench. `--native` and `--workbench` override the choice for one launch. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
 
 ## Connect a model
 

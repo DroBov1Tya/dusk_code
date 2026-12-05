@@ -18,6 +18,7 @@ mod core;
 #[cfg(feature = "screenshot")]
 mod dev;
 mod freehand;
+mod interface;
 mod modal;
 mod pages;
 mod platform;
@@ -59,6 +60,7 @@ fn main() -> Result<()> {
     let telemetry =
         app::init_logs(&paths, env!("CARGO_CRATE_NAME"), "gui", app::LogRole::Owner).ok();
     let look_file = paths.config_root().join("gui.json");
+    let interface = interface::Preference::load(paths.config_root().join("desktop-interface.json"));
     let home = paths.workspace_root().to_path_buf();
     let hello = Hello::new(THREAD_SOURCE);
     let runtime = Arc::new(runtime);
@@ -74,12 +76,15 @@ fn main() -> Result<()> {
         }
     };
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
-    // Normal launches and the screenshot driver use the native workspace.
-    let workbench = std::env::args_os().any(|arg| arg == "--workbench");
     let taking_screenshots =
         cfg!(feature = "screenshot") && std::env::var_os("DUSK_SHOTS").is_some();
-    if workbench && !taking_screenshots {
-        let result = freehand::run(&runtime, hub, client);
+    if interface::for_launch(
+        interface.selected,
+        std::env::args_os().skip(1),
+        taking_screenshots,
+    ) == interface::Interface::Compact
+    {
+        let result = freehand::run(&runtime, hub, client, interface);
         if let Some(telemetry) = telemetry {
             telemetry.shutdown();
         }
@@ -96,6 +101,7 @@ fn main() -> Result<()> {
         .with_http_client(Arc::new(http))
         .run(move |cx| {
             gpui_kit::init(cx);
+            cx.set_global(interface);
             workspace::keys::bind(cx);
             platform::icon::set_dock_icon();
             ui::theme::init(look_file, cx);

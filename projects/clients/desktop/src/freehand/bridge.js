@@ -45,6 +45,8 @@ function installDuskWindow(origin, key, platform) {
   }) });
   Object.defineProperty(window, "freehandDesktop", { value: Object.freeze({
     platform,
+    getInterface: () => call("getInterface"),
+    setInterface: choice => call({ setInterface: choice }),
     setShortcuts: keys => call({ setShortcuts: keys }),
     onCommand: listener => { onCommand = listener; },
     pickFolder: () => call("pickFolder"),

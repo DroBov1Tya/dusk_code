@@ -3,6 +3,7 @@
 mod files;
 mod menu;
 
+use crate::interface::{Interface, Preference};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -40,6 +41,8 @@ struct Message {
 enum Command {
     Request(Value),
     FileAction(files::FileAction),
+    GetInterface,
+    SetInterface(Interface),
     PickFolder,
     OpenExternal(String),
     SetShortcuts(std::collections::BTreeMap<String, String>),
@@ -76,11 +79,16 @@ fn open_link(url: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn run(runtime: &Runtime, hub: Arc<Hub>, mut owner: Client) -> Result<()> {
+pub fn run(
+    runtime: &Runtime,
+    hub: Arc<Hub>,
+    mut owner: Client,
+    interface: Preference,
+) -> Result<()> {
     let server = runtime.block_on(dusk_server::start_desktop(hub))?;
     let events = std::mem::replace(&mut owner.events, mpsc::unbounded_channel().1);
     let owner = Arc::new(owner);
-    let result = window(runtime, &server, &owner, events);
+    let result = window(runtime, &server, &owner, events, interface);
     runtime.block_on(async {
         server.stop().await;
         let _ = tokio::time::timeout(Duration::from_secs(10), owner.shutdown()).await;
@@ -93,6 +101,7 @@ fn window(
     server: &dusk_server::WebServer,
     owner: &Arc<Client>,
     mut events: mpsc::UnboundedReceiver<CoreEvent>,
+    mut interface: Preference,
 ) -> Result<()> {
     let mut event_loop = EventLoopBuilder::<WindowMessage>::with_user_event().build();
     let window = WindowBuilder::new()
@@ -299,6 +308,11 @@ fn window(
                     },
                     Command::OpenExternal(url) => match open_link(&url) {
                         Ok(()) => Value::Null,
+                        Err(error) => json!({ "Error": error.to_string() }),
+                    },
+                    Command::GetInterface => json!(interface.selected),
+                    Command::SetInterface(choice) => match interface.save(choice) {
+                        Ok(()) => json!(choice),
                         Err(error) => json!({ "Error": error.to_string() }),
                     },
                     Command::PickFolder => {

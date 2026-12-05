@@ -1220,7 +1220,27 @@
       const language = select([["en", "English"], ["zh", "简体中文"]], prefs.language, (v) => change("language", v));
       font.setAttribute("aria-label", "Font"); fontSize.setAttribute("aria-label", "Font size");
       language.setAttribute("aria-label", "Language");
-      body.append(el("h3", "", tr("Appearance", "外观")),
+      body.append(el("h3", "", tr("Appearance", "外观")));
+      if (desktop?.getInterface) {
+        const selected = await desktop.getInterface();
+        if (!active(body)) return;
+        const options = [["default", tr("Default", "默认")], ["compact", tr("Compact", "紧凑")]];
+        const picker = seg(options, selected, async (choice) => {
+          try { showSelection(await desktop.setInterface(choice)); }
+          catch (error) { toast(error.message); }
+        });
+        function showSelection(choice) {
+          options.forEach(([value], i) => {
+            const item = picker.children[i];
+            item.classList.toggle("on", value === choice);
+            item.setAttribute("aria-pressed", String(value === choice));
+          });
+        }
+        showSelection(selected);
+        body.append(card(tr("Interface", "界面"), tr("Choose the workspace to open next time you launch Duskcode.",
+          "选择下次启动 Duskcode 时打开的工作界面。"), picker));
+      }
+      body.append(
         card(tr("Theme", "主题"), tr("System follows your computer's light or dark setting",
           "“系统”跟随电脑的浅色或深色设置"), seg([["system", tr("System", "系统"), "monitor"],
           ["light", tr("Light", "浅色"), "sun"], ["dark", tr("Dark", "深色"), "moon"]], themeNow, async (choice) => {
