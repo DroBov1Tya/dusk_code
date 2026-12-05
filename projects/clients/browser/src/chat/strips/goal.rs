@@ -3,7 +3,7 @@
 //! with the condition, the time, the turns judged, the tokens spent, why it is paused and
 //! the evaluator's newest reason. Clear sends `/goal clear`, as typing it would.
 
-use super::data::now_ms;
+use crate::chat::data::now_ms;
 use crate::{
     state::{Chat, state},
     ui::{Icon, IconName},

@@ -1,6 +1,7 @@
 //! The message box: send, send now, stop, dictate, and the slash commands it offers.
 
-use super::{data::ChatData, voice};
+use super::voice;
+use crate::chat::data::ChatData;
 use crate::{
     api,
     state::{Chat, state},

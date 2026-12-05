@@ -5,15 +5,13 @@
 //! follows its own revision. So a token redraws its answer alone, and a fold the reader
 //! opened stays open while the turn under it goes on.
 
-use super::data::{ChatData, Item};
-use super::{
-    file_diff::FileChanges,
+use super::{file_diff::FileChanges, skill_change::SkillChanges, working::Working};
+use crate::chat::data::{ChatData, Item};
+use crate::chat::{
+    composer::voice,
     keys::{KeyedText, masked},
     markdown::Markdown,
     shown::ShownBlock,
-    skill_change::SkillChanges,
-    voice,
-    working::Working,
 };
 use crate::{
     state::{Chat, View, state},
@@ -296,7 +294,7 @@ pub fn Transcript(
                                     <button
                                         class="link quiet"
                                         title="Back into the composer; it is not sent"
-                                        on:click=move |_| super::composer::take_back(thread.clone(), chat)
+                                        on:click=move |_| crate::chat::composer::message_box::take_back(thread.clone(), chat)
                                     >
                                         "Edit"
                                     </button>
@@ -307,7 +305,7 @@ pub fn Transcript(
                 </div>
             </For>
             // Agents below the chat may work on after its own turn: the row stays for them.
-            <Show when=move || source.with(|c| c.work(super::data::now_ms()).is_some())>
+            <Show when=move || source.with(|c| c.work(crate::chat::data::now_ms()).is_some())>
                 <Working chat />
             </Show>
         </div>
@@ -567,7 +565,7 @@ fn assistant_view(
 fn writing(source: Source, id: u64) -> Signal<bool> {
     Signal::derive(move || {
         source.with(|c| {
-            c.writing(super::data::now_ms())
+            c.writing(crate::chat::data::now_ms())
                 .is_some_and(|at| c.id(at) == id)
         })
     })
@@ -601,7 +599,7 @@ fn CopyButton(#[prop(into)] text: Signal<String>, label: &'static str) -> impl I
     }
 }
 
-pub(super) fn copy(text: &str) {
+pub(in crate::chat) fn copy(text: &str) {
     // The clipboard API is still unstable in web-sys, so it is reached by name.
     let Some(window) = web_sys::window() else {
         return;
@@ -1192,7 +1190,7 @@ mod tests {
 #[component]
 fn RunCardView(id: u64, source: Source) -> impl IntoView {
     use dusk_protocol::thread::{RunKind, RunMark};
-    let now = RwSignal::new(super::data::now_ms());
+    let now = RwSignal::new(crate::chat::data::now_ms());
     let card = Memo::new(move |_| {
         source.with(|c| c.index_of(id).and_then(|at| c.run_card(at, now.get())))
     });
@@ -1204,7 +1202,7 @@ fn RunCardView(id: u64, source: Source) -> impl IntoView {
             let running =
                 card.with_untracked(|card| card.as_ref().is_some_and(|card| card.running));
             if running && !hidden {
-                now.set(super::data::now_ms());
+                now.set(crate::chat::data::now_ms());
             }
         },
         std::time::Duration::from_secs(1),
@@ -1218,8 +1216,8 @@ fn RunCardView(id: u64, source: Source) -> impl IntoView {
     move || {
         let card = card.get()?;
         let tab = match card.kind {
-            RunKind::Team => super::inspector::Tab::Tasks,
-            RunKind::Subagents => super::inspector::Tab::Agents,
+            RunKind::Team => crate::chat::inspector::Tab::Tasks,
+            RunKind::Subagents => crate::chat::inspector::Tab::Agents,
         };
         let marks = card
             .marks
