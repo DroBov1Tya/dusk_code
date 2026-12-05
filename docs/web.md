@@ -1,6 +1,6 @@
 # The web client
 
-The default web and desktop workbench comes from [Microsoft FreeHand](https://github.com/microsoft/FreeHand/tree/60e8ae331d6961dcdf0191c50649fc14e07e4c3b/src/freehand/web). Its HTML, CSS and JavaScript live in `projects/clients/freehand/web`. The Rust server embeds them. `dusk-transport.js` connects the page to Dusk's authenticated WebSocket. The chat and workbench adapters translate actions into the same requests used by Dusk's other clients. FreeHand's Python service and Electron runtime are unnecessary.
+The browser workbench comes from [Microsoft FreeHand](https://github.com/microsoft/FreeHand/tree/60e8ae331d6961dcdf0191c50649fc14e07e4c3b/src/freehand/web). Its HTML, CSS and JavaScript live in `projects/clients/freehand/web`. The Rust server embeds them. `dusk-transport.js` connects the page to Dusk's authenticated WebSocket. The chat and workbench adapters translate actions into the same requests used by Dusk's other clients. FreeHand's Python service and Electron runtime are unnecessary.
 
 The sidebar, welcome screen and desktop application use the Duskcode artwork.
 
@@ -8,10 +8,10 @@ The sidebar, welcome screen and desktop application use the Duskcode artwork.
 
 ```sh
 cargo +1.99.1 run --locked -p dusk_terminal -- --web
-cargo +1.99.1 run --locked -p dusk_desktop
+cargo +1.99.1 run --locked -p dusk_desktop -- --workbench
 ```
 
-The web command prints a sign-in address. Its fragment is exchanged for an HttpOnly cookie and removed from the address. The desktop window uses a private WebView and a loopback server on a fresh port. The window can access the project terminal, write files, reveal project files in the system file manager and open text files in a configured editor. These operations use the desktop IPC bridge. Ordinary browser clients use Dusk's existing web permissions. To open the GPUI client, pass `--native` to `duskcode-gui`.
+The web command prints a sign-in address. Its fragment is exchanged for an HttpOnly cookie and removed from the address. The optional desktop workbench uses a private WebView and a loopback server on a fresh port. The window can access the project terminal, write files, reveal project files in the system file manager and open text files in a configured editor. These operations use the desktop IPC bridge. Ordinary browser clients use Dusk's existing web permissions. Starting `duskcode-gui` without arguments opens the native GPUI workspace.
 
 `/dusk/` serves the Leptos client for Dusk-specific tools such as schedules, plugins and the project graph. Build it with `RUSTUP_TOOLCHAIN=1.99.1 scripts/build-web.sh` before compiling a distribution. It is also available under **Settings → About → Dusk workspace tools**. The main Duskcode interface builds directly from its source files.
 

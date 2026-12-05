@@ -121,8 +121,13 @@ impl Workspace {
         )
         .detach();
         // A chat shown while the window was in the back is read once it comes forward.
-        cx.observe_window_activation(window, |_, _, cx| cx.notify())
-            .detach();
+        cx.observe_window_activation(window, |_, window, cx| {
+            if window.is_window_active() {
+                crate::platform::motion::refresh(cx);
+            }
+            cx.notify();
+        })
+        .detach();
         // Loops ask for no frames while the window is off screen; it draws again as it
         // comes back, so they take up where the clock is.
         cx.observe_window_visibility(window, |_, visibility, _, cx| {

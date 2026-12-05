@@ -74,10 +74,11 @@ fn main() -> Result<()> {
         }
     };
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
-    // Keep the GPUI client available for plugin windows, and for its screenshot driver.
-    let native = std::env::args().any(|arg| arg == "--native")
-        || (cfg!(feature = "screenshot") && std::env::var_os("DUSK_SHOTS").is_some());
-    if !native {
+    // Normal launches and the screenshot driver use the native workspace.
+    let workbench = std::env::args_os().any(|arg| arg == "--workbench");
+    let taking_screenshots =
+        cfg!(feature = "screenshot") && std::env::var_os("DUSK_SHOTS").is_some();
+    if workbench && !taking_screenshots {
         let result = freehand::run(&runtime, hub, client);
         if let Some(telemetry) = telemetry {
             telemetry.shutdown();
