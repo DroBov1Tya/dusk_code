@@ -106,6 +106,13 @@ fn window(
             .with_titlebar_transparent(true)
             .with_fullsize_content_view(true)
     };
+    #[cfg(target_os = "linux")]
+    let window = {
+        let pixels = image::load_from_memory(include_bytes!("../../assets/mark.png"))?.into_rgba8();
+        let (width, height) = pixels.dimensions();
+        let icon = tao::window::Icon::from_rgba(pixels.into_raw(), width, height)?;
+        window.with_window_icon(Some(icon))
+    };
     let window = window.build(&event_loop)?;
     crate::platform::icon::set_dock_icon();
     let menus = menu::Menus::install(&window, event_loop.create_proxy())?;

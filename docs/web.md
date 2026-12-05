@@ -2,6 +2,8 @@
 
 The default web and desktop workbench comes from [Microsoft FreeHand](https://github.com/microsoft/FreeHand/tree/60e8ae331d6961dcdf0191c50649fc14e07e4c3b/src/freehand/web). Its HTML, CSS and JavaScript live in `projects/clients/freehand/web`. The Rust server embeds them. `dusk-transport.js` connects the page to Dusk's authenticated WebSocket. The chat and workbench adapters translate actions into the same requests used by Dusk's other clients. FreeHand's Python service and Electron runtime are unnecessary.
 
+The desktop uses [FreeHand’s original app icons](https://github.com/microsoft/FreeHand/tree/60e8ae331d6961dcdf0191c50649fc14e07e4c3b/desktop/build). The macOS export includes the Dock margins and shadow. The Linux launcher and browser favicons use the edge-to-edge artwork.
+
 ## Running it
 
 ```sh
