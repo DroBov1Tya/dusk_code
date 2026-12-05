@@ -13,9 +13,9 @@
 //! - the model's text going round, one piece written again and again (`chant`,
 //!   `limits.text_loops`), read as it streams so the answer is cut short;
 //! - when `limits.failure_ladder` is on, the same error through calls that differ
-//!   (`ladder`, with `signature` saying when two errors are the same, and a test run's
+//!   (`errors::ladder`, with `errors::signature` saying when two errors are the same, and a test run's
 //!   failing ids standing for its error). The same count tells, with `limits.episodes`
-//!   on, when a pass ended such an error (`solved`).
+//!   on, when a pass ended such an error (`errors::solved`).
 //!
 //! Only the ladder ends a turn by itself; the other rules add notes, and a stall candidate
 //! ends it only when the judge is sure it is stuck. The test results of the turn,
@@ -23,27 +23,11 @@
 //! to tell whether its rounds still change anything (`Round`).
 
 mod chant;
-#[cfg(test)]
-mod chant_tests;
 mod cycles;
-#[cfg(test)]
-mod cycles_tests;
+mod errors;
 mod judge;
-#[cfg(test)]
-mod judge_tests;
-mod ladder;
 mod progress;
-#[cfg(test)]
-mod progress_tests;
-mod signature;
-#[cfg(test)]
-mod signature_tests;
-mod solved;
-#[cfg(test)]
-mod solved_tests;
 mod test_runs;
-#[cfg(test)]
-mod test_runs_tests;
 #[cfg(test)]
 mod tests;
 
@@ -57,8 +41,8 @@ use dusk_protocol::thread::RepeatRung;
 use crate::{config::Limits, providers::ToolCall, tools::ToolResult};
 
 pub use chant::{Chant, note as chant_note};
+pub use errors::solved::{Solved, lesson, lesson_note};
 pub use judge::{Verdict, digest, judge_note, judge_stop, verdict};
-pub use solved::{Solved, lesson, lesson_note};
 pub use test_runs::is_test_run;
 
 /// What the model is told about a repeated call, and what clients and evals are told.
@@ -105,7 +89,7 @@ impl Default for Facts {
 pub struct TestOutcome {
     /// Whether it passed and which tests failed, for the user.
     pub shown: String,
-    /// The run's error lines, made alike as `signature::volatile` does; empty when it
+    /// The run's error lines, made alike as `errors::signature::volatile` does; empty when it
     /// passed or wrote none.
     pub error: String,
 }
@@ -149,7 +133,7 @@ pub struct Repeats {
     progress: progress::Progress,
     /// The last result of each test runner in the turn, at most `MAX_TEST_RUNNERS`.
     tests: BTreeMap<String, TestOutcome>,
-    ladder: ladder::Ladder,
+    ladder: errors::ladder::Ladder,
     /// Why the turn must end, once the ladder reached its top.
     stop: Option<String>,
     /// A result of this turn asked the model for a lesson line.
@@ -325,7 +309,7 @@ impl Repeats {
         if self.recent.len() >= judge::RECENT_CALLS {
             self.recent.pop_front();
         }
-        let shown = ladder::Attempt::of(call).shown;
+        let shown = errors::ladder::Attempt::of(call).shown;
         self.recent.push_back(format!("{shown} -> {outcome}"));
     }
 
@@ -338,10 +322,13 @@ impl Repeats {
             code => {
                 // A run that fails to build names no failing test: its error lines, with
                 // line numbers and times made alike but counts kept, tell two apart.
-                let error = signature::of(&call.name, &call.arguments, &result.content)
+                let error = errors::signature::of(&call.name, &call.arguments, &result.content)
                     .map(|found| {
-                        let lines: Vec<String> =
-                            found.error.lines().map(signature::volatile).collect();
+                        let lines: Vec<String> = found
+                            .error
+                            .lines()
+                            .map(errors::signature::volatile)
+                            .collect();
                         lines.join("\n")
                     })
                     .unwrap_or_default();

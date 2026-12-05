@@ -1,6 +1,6 @@
 //! The secrets a user keeps by hand.
 
-use super::providers::checked_key;
+use super::provider::providers::checked_key;
 use crate::runtime::Runtime;
 use anyhow::{Context, Result, ensure};
 

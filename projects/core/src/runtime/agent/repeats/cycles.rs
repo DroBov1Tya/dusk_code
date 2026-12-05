@@ -27,7 +27,7 @@ use std::collections::VecDeque;
 
 use dusk_protocol::thread::RepeatRung;
 
-use super::{hash, signature};
+use super::{errors::signature, hash};
 use crate::config::Limits;
 
 /// Calls kept, newest last: the window OpenHands looks back over.
