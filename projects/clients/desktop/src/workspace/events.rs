@@ -40,6 +40,10 @@ impl Workspace {
                     if let Some(id) = crate::ui::theme::follow(&next.theme, cx) {
                         this.wear_theme(id, cx);
                     }
+                    // A plan asked back in Main mode hides again on the next switch to it.
+                    if next.mode != this.status.mode {
+                        this.plan.reopened = false;
+                    }
                     this.status = next;
                     this.prune_plugin_parts(cx);
                     if diffs.is_some() {

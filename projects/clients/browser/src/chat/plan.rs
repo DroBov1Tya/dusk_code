@@ -36,7 +36,11 @@ pub fn PlanStrip(id: String, chat: Chat) -> impl IntoView {
             },
         );
     });
-    let shown = move || !tasks.with(Vec::is_empty) || counts.get().is_some_and(|c| c.total() > 0);
+    let app = crate::state::state();
+    let shown = move || {
+        (!tasks.with(Vec::is_empty) || counts.get().is_some_and(|c| c.total() > 0))
+            && !app.plan_hidden()
+    };
     // An ended team says how it ended in the place of a task in work: none is.
     let current = Memo::new(move |_| {
         chat.with(|c| {
