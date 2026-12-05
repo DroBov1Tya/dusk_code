@@ -23,10 +23,11 @@ pub use project::{EpisodeKind, NewEpisode};
 pub use skill_changes::{NewSkillChange, StoredSkillChange};
 pub use thread::{
     BackgroundJob, CHECK_NOTE, CUT_OFF, CallEnd, CallPurpose, ChangeQuery, Compaction, Delivery,
-    Ended, Goal, GoalCheck, GoalEvaluation, GoalStatus, GoalVerdict, JobSummary, LastPrompt,
-    LocalUnsent, Message, MessageRole, ModelCall, NewStub, PendingMessage, ProviderFailure, Settle,
-    ShapedResult, Source, Stub, Task, Thread, Turn, TurnAnswer, TurnFailure, TurnOutcome,
-    TurnStatus, UndoPoint, Unfinished, calls_of, estimate_tokens, saved_tokens,
+    Ended, Goal, GoalCheck, GoalEvaluation, GoalStatus, GoalVerdict, JobCall, JobSummary,
+    LastPrompt, LocalUnsent, Message, MessageRole, ModelCall, NewStub, PendingMessage,
+    ProviderFailure, Settle, ShapedResult, Source, Stub, Task, Thread, Turn, TurnAnswer,
+    TurnFailure, TurnOutcome, TurnStatus, UndoPoint, Unfinished, calls_of, estimate_tokens,
+    saved_tokens,
 };
 pub use thread::{MEMBER_SOURCE, ThreadWorktree, short_task_id, slim_pull};
 // The plan's store. Its callers are the team's runtime (T1) and the plan form of the

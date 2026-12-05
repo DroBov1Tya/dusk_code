@@ -17,7 +17,7 @@ use uuid::Uuid;
 use super::lease::{JobLease, Owner};
 use crate::{
     runtime::agent::{Input, Mailboxes},
-    state::{BackgroundJob, JobSummary, State},
+    state::{BackgroundJob, JobCall, JobSummary, State},
     tools::console::process::{CommandEnv, HeadTail, Running, exit_line, report},
 };
 
@@ -206,7 +206,8 @@ impl JobManager {
         call_id: Option<&str>,
     ) -> Result<String> {
         let running = || Running::start(command, launch.cwd, launch.confinement, launch.env);
-        self.launch(owner, name, command, call_id, running, timeout_seconds)
+        let call = call_id.map(JobCall::Launched);
+        self.launch(owner, name, command, call, running, timeout_seconds)
             .await
     }
 
@@ -226,7 +227,8 @@ impl JobManager {
                 .take()
                 .ok_or_else(|| anyhow::anyhow!("command taken twice"))
         };
-        self.launch(owner, name, command, call_id, take, timeout_seconds)
+        let call = call_id.map(JobCall::Adopted);
+        self.launch(owner, name, command, call, take, timeout_seconds)
             .await
     }
 
@@ -271,7 +273,7 @@ impl JobManager {
         owner: &str,
         name: &str,
         command: &str,
-        call_id: Option<&str>,
+        call: Option<JobCall<'_>>,
         process: impl FnOnce() -> Result<Running>,
         timeout_seconds: u64,
     ) -> Result<String> {
@@ -308,7 +310,7 @@ impl JobManager {
                 command,
                 &self.lease.id,
                 self.lease.stored_path()?,
-                call_id,
+                call,
             )
             .await?;
         ensure!(!self.mailboxes.is_closed(), "the runtime is shutting down");
@@ -568,6 +570,43 @@ mod tests {
         drop(handed);
         let gone = manager.send_to_background("thread", "call_1").await;
         assert!(gone.is_err(), "the switch goes with its command");
+        let job = finished(&state, &id).await;
+        assert_eq!(job.status, "completed");
+        assert!(job.output.contains("early") && job.output.contains("late"));
+    }
+
+    /// The model's foreground call is recorded without `background=true`; sent to the
+    /// background by the user, it becomes a job all the same.
+    #[tokio::test]
+    async fn a_recorded_foreground_call_sent_to_the_background_becomes_a_job() {
+        let (state, database) = open("job-adopt-recorded").await;
+        let manager = manager(&state, &database).await;
+        let command = "echo early; sleep 0.2; echo late";
+        state.add_user_message("thread", "go", "go").await.unwrap();
+        let turn = state.start_turn("thread").await.unwrap().unwrap();
+        let call = crate::providers::ToolCall {
+            id: "call_1".into(),
+            name: "run_command".into(),
+            arguments: serde_json::json!({ "command": command }),
+        };
+        let answer = crate::state::TurnAnswer {
+            content: String::new(),
+            reasoning: None,
+        };
+        (state.record_tool_calls(&turn.turn_id, answer, vec![call]))
+            .await
+            .unwrap();
+        // The model did not ask for the background: it cannot launch a job from it.
+        let launched = manager
+            .start("thread", "", command, launch(), 10, Some("call_1"))
+            .await;
+        assert!(launched.is_err());
+        let running =
+            Running::start(command, Path::new("."), None, &CommandEnv::default()).unwrap();
+        let id = manager
+            .adopt("thread", "", command, Some("call_1"), running, 10)
+            .await
+            .unwrap();
         let job = finished(&state, &id).await;
         assert_eq!(job.status, "completed");
         assert!(job.output.contains("early") && job.output.contains("late"));

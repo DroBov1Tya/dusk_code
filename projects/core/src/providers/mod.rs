@@ -35,7 +35,7 @@ pub use health::Health;
 pub use limits::Account;
 #[cfg(test)]
 pub use output::{ChatStream, FinishReason};
-pub use output::{ModelEvent, ModelOutput, ToolCall, Usage, text_calls};
+pub use output::{ModelEvent, ModelOutput, ToolCall, Usage, text_calls, unique_ids};
 pub use registry::{Model, ModelProvider, Provider, ProviderRegistry, validate_provider};
 pub use request::{ChatMessage, ChatRequest, Picture, ToolSpec};
 pub use transport::http::is_loopback;
