@@ -6,11 +6,19 @@ use dusk_server::{Config, start};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let port: u16 = std::env::args()
-        .nth(1)
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(0);
-    let paths = match std::env::args_os().nth(2) {
+    let mut arguments = std::env::args_os().skip(1);
+    let port = match arguments.next() {
+        Some(value) if value == "--version" => {
+            println!("duskcode {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        Some(value) => value
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("invalid port"))?
+            .parse::<u16>()?,
+        None => 0,
+    };
+    let paths = match arguments.next() {
         Some(root) => {
             let root = std::path::PathBuf::from(root).canonicalize()?;
             Paths::new(root.join("config"), root.join("work"))
