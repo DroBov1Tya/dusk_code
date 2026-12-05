@@ -31,7 +31,7 @@ use std::collections::{HashSet, VecDeque};
 
 use dusk_protocol::thread::RepeatRung;
 
-use super::{hash, ladder, signature};
+use super::{errors::ladder, errors::signature, hash};
 use crate::{config::Limits, providers::ToolCall, tools::ToolResult};
 
 /// Hashes kept per kind in a turn; the oldest go first, so a turn of any length holds

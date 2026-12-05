@@ -132,7 +132,7 @@ async fn stopped_after_the_turn(rig: &Rig, outcome: TurnOutcome) -> (String, Str
         now: timestamp_ms().unwrap(),
     };
     let claimed = state.claim_task(&rig.lead, &id, claim).await.unwrap();
-    let card = super::super::card::uid(&claimed);
+    let card = super::super::members::card::uid(&claimed);
     state
         .add_message_from(&made, &card, "the card", Some(&rig.lead))
         .await

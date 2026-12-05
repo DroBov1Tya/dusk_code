@@ -1,6 +1,6 @@
 //! What a member may do is the core's to fix, and with the switch off nothing runs.
 
-use super::{super::member::MEMBER_TOOLS, *};
+use super::{super::members::member::MEMBER_TOOLS, *};
 use crate::config::ApprovalPolicy;
 
 const DENIED: [&str; 6] = [
@@ -193,7 +193,8 @@ fn a_task_answers_on_its_tier_below_the_roles_own_model() {
           team:\n  models:\n    code-reviewer: big/strong\n",
     )
     .unwrap();
-    let name = |role: &str, tier| super::super::member::model_name(&config, role, tier, None);
+    let name =
+        |role: &str, tier| super::super::members::member::model_name(&config, role, tier, None);
     assert_eq!(
         name("general", Some(Tier::Strong)).as_deref(),
         Some("big/deep")

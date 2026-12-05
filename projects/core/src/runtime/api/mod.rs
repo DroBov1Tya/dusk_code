@@ -1,27 +1,20 @@
-//! The runtime's calls, one file for each area a client asks about. Each file is an `impl Runtime`
+//! The runtime's calls, one file for each area a client asks about, the areas of threads,
+//! providers and the catalog grouped in `thread`, `provider` and `catalog`. Each file is an `impl Runtime`
 //! block: the struct and its start are in `runtime/start.rs`.
 
-mod agents;
-mod archive;
-mod chatgpt;
-mod context;
+mod catalog;
 mod mcp;
-mod model;
 mod plugins;
 mod projects;
-mod providers;
+mod provider;
 mod secrets;
 mod settings;
-mod skill_changes;
-mod skills;
 mod system;
-mod team;
-mod threads;
+mod thread;
 mod updates;
 mod voice;
-mod work;
 
-pub(super) use chatgpt::keep_renewed as keep_renewed_chatgpt;
+pub(super) use provider::chatgpt::keep_renewed as keep_renewed_chatgpt;
 
 use super::{Launcher, Runtime};
 

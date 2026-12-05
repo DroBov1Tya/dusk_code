@@ -336,9 +336,15 @@ async fn a_card_delivered_again_is_dropped() {
     let member = rig.members().await.remove(0);
     let task = rig.task(&ids[0]).await;
     for _ in 0..2 {
-        super::super::member::deliver_start(rig.launcher(), &rig.lead, &member, &task, &rig.folder)
-            .await
-            .unwrap();
+        super::super::members::member::deliver_start(
+            rig.launcher(),
+            &rig.lead,
+            &member,
+            &task,
+            &rig.folder,
+        )
+        .await
+        .unwrap();
         rig.pass().await;
     }
     until("the member read its card", || async {
