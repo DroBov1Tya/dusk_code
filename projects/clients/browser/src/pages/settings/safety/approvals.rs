@@ -1,7 +1,7 @@
 //! Settings > Approvals: the approval mode as one choice, and under Auto its arbiter: the
 //! model it judges on and its review prompt.
 
-use super::Setting;
+use crate::pages::settings::Setting;
 use crate::{
     api,
     state::state,

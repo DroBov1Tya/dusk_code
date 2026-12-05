@@ -1,7 +1,8 @@
 //! The row an agent's skill change leaves under its step: what changed and why, the diff
 //! on request, and Undo. Everything the core sends is skill data, drawn as text nodes.
 
-use super::{blocks::Source, shown::plain};
+use super::blocks::Source;
+use crate::chat::shown::plain;
 use crate::{api, state::Chat};
 use dusk_protocol::catalog::{DiffKind, SkillDiff};
 use leptos::prelude::*;

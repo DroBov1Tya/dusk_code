@@ -1,30 +1,22 @@
 //! The chat page: header, transcript, approvals, queue and composer.
 
-pub mod approval;
-mod blocks;
 mod composer;
-mod controls;
-mod delivery;
-mod file_diff;
-mod goal;
-pub mod keys;
-mod markdown;
-mod panel;
-mod pictures;
-mod pins;
-mod plan;
-mod pull_link;
-mod shown;
-mod skill_change;
-mod spark;
-mod voice;
-mod working;
-pub use composer::Draft;
-pub use pictures::Picture;
 pub mod data;
 pub mod inspector;
+mod pins;
 pub mod seen;
+mod shown;
+mod strips;
 pub mod subagent;
+mod text;
+mod transcript;
+
+pub use composer::message_box::Draft;
+pub use composer::pictures::Picture;
+pub use text::{keys, markdown};
+
+use strips::{approval, delivery, goal, plan};
+use transcript::{blocks, file_diff, skill_change};
 
 use crate::{
     api,
@@ -32,7 +24,7 @@ use crate::{
     ui::{Icon, IconName, run},
 };
 use blocks::{Source, Transcript};
-use composer::Composer;
+use composer::message_box::Composer;
 use data::ChatData;
 use leptos::prelude::*;
 

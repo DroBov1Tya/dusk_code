@@ -1,12 +1,12 @@
 //! Settings: every page of the desktop app, each a view over the same core settings.
 
-use super::Setting;
+use crate::pages::settings::Setting;
 use crate::{state::state, ui::Switch};
 use dusk_protocol::config::SettingRow;
 use dusk_protocol::{client::Switch as Flag, config::Settings};
 use leptos::prelude::*;
 
-use super::flip;
+use crate::pages::settings::flip;
 
 #[component]
 pub fn Notifications(

@@ -31,7 +31,7 @@ pub fn PlanStrip(id: String, chat: Chat) -> impl IntoView {
             move |(c, team)| {
                 counts.set(Some(c));
                 if let Some(team) = team {
-                    chat.update(|chat| chat.team_answer(team, super::data::now_ms()));
+                    chat.update(|chat| chat.team_answer(team, crate::chat::data::now_ms()));
                 }
             },
         );
@@ -52,7 +52,7 @@ pub fn PlanStrip(id: String, chat: Chat) -> impl IntoView {
     // While the plan is written, its label carries the light.
     let planning = Memo::new(move |_| {
         chat.with(|c| {
-            c.work(super::data::now_ms())
+            c.work(crate::chat::data::now_ms())
                 .is_some_and(|work| work.kind == WorkKind::Planning)
         })
     });

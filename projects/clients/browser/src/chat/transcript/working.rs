@@ -9,10 +9,8 @@
 //! height from the first frame, so nothing around it moves when the kind changes. All of
 //! it stands still when the system asks for less motion.
 
-use super::{
-    data::{ChatData, now_ms},
-    spark::Spark,
-};
+use super::spark::Spark;
+use crate::chat::data::{ChatData, now_ms};
 use crate::state::Chat;
 use dusk_protocol::thread::{Work, WorkKind, duration_words};
 use leptos::prelude::*;
@@ -124,7 +122,7 @@ pub fn Working(chat: Chat) -> impl IntoView {
         // The label may quote a command; there is no room for an eye here.
         current.with(|r| {
             r.as_ref()
-                .map(|r| super::keys::masked(&r.work.label))
+                .map(|r| crate::chat::keys::masked(&r.work.label))
                 .unwrap_or_default()
         })
     });

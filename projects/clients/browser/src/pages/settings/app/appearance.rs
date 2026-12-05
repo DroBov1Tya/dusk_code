@@ -11,7 +11,7 @@ use dusk_protocol::{
 };
 use leptos::prelude::*;
 
-use super::{Setting, marks::Marks, number_row};
+use crate::pages::settings::{Setting, marks::Marks, number_row};
 
 #[component]
 pub fn Appearance() -> impl IntoView {
