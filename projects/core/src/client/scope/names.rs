@@ -34,6 +34,7 @@ named! {
     R::Thread(T::Messages { .. }) => "thread.messages",
     R::Thread(T::ArchiveEffect { .. }) => "thread.archive_effect",
     R::Thread(T::Tasks { .. }) => "thread.tasks",
+    R::Thread(T::DeleteTask { .. }) => "thread.delete_task",
     R::Thread(T::SkillChanges { .. }) => "thread.skill_changes",
     R::Thread(T::LocalUnsent { .. }) => "thread.local_unsent",
     R::Thread(T::ResendLocalUnsent { .. }) => "thread.resend_local_unsent",

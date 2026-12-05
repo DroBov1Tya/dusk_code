@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 42,
+  "x-protocol": 43,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -14045,6 +14045,31 @@
           },
           "required": [
             "Tasks"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Deletes a task of the thread's board with its steps; one the team gave out is\nrefused. Every client showing the thread gets its tasks again as\n`ThreadEvent::Tasks`.",
+          "properties": {
+            "DeleteTask": {
+              "properties": {
+                "task_id": {
+                  "type": "string"
+                },
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id",
+                "task_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DeleteTask"
           ],
           "type": "object"
         },

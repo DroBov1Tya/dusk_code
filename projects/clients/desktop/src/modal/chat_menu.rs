@@ -440,26 +440,32 @@ impl Workspace {
         };
         let thread_id = thread_id.clone();
         let id = thread_id.clone();
+        // The chat goes from the window at once; the core stops what runs in it and
+        // erases it meanwhile. A failed delete brings the row back with the list.
+        self.forget_chat(&id, cx);
+        self.drop_modal();
+        // The row fades out first and then leaves the list; the core's answer reads the
+        // list again.
+        self.fading.insert(id.clone());
+        let faded = id.clone();
+        cx.spawn(async move |ws, cx| {
+            cx.background_executor().timer(FADE).await;
+            let _ = ws.update(cx, |ws, cx| {
+                ws.fading.remove(&faded);
+                ws.threads.retain(|thread| thread.id != faded);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
         self.core.call(
             cx,
             move |client| async move { client.threads().delete(&thread_id).await },
-            move |ws, result, cx| match result {
-                Ok(()) => {
-                    ws.forget_chat(&id, cx);
-                    ws.drop_modal();
-                    // The row fades out first; the list is read again after.
-                    ws.fading.insert(id.clone());
-                    cx.spawn(async move |ws, cx| {
-                        cx.background_executor().timer(FADE).await;
-                        let _ = ws.update(cx, |ws, cx| {
-                            ws.fading.remove(&id);
-                            ws.reload_threads(cx);
-                        });
-                    })
-                    .detach();
-                    cx.notify();
+            move |ws, result, cx| {
+                if let Err(error) = result {
+                    ws.fail(error, cx);
                 }
-                Err(error) => ws.fail(error, cx),
+                ws.reload_threads(cx);
             },
         );
     }

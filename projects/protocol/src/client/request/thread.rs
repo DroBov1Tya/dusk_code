@@ -51,6 +51,13 @@ pub enum ThreadRequest {
     Tasks {
         thread_id: String,
     },
+    /// Deletes a task of the thread's board with its steps; one the team gave out is
+    /// refused. Every client showing the thread gets its tasks again as
+    /// `ThreadEvent::Tasks`.
+    DeleteTask {
+        thread_id: String,
+        task_id: String,
+    },
     LocalUnsent {
         thread_id: String,
     },

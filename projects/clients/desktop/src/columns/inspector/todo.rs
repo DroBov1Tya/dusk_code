@@ -6,13 +6,17 @@ use crate::ui::press::Press;
 use std::time::Duration;
 
 use gpui_kit::{
-    component::{ActiveTheme, Colorize, IconName},
+    component::{
+        ActiveTheme, Colorize, IconName,
+        button::{Button, ButtonVariants},
+    },
     prelude::FluentBuilder,
     *,
 };
 
 use dusk_protocol::thread::{Task, TaskItem};
 
+use crate::ui::controls::{Fit, Height};
 use crate::ui::looping::Loop;
 use crate::{ui::widgets, workspace::Workspace};
 
@@ -89,9 +93,10 @@ fn finished(task: &Task) -> bool {
     task.done || (!task.items.is_empty() && task.items.iter().all(|item| item.done))
 }
 
-fn card(task: &Task, cx: &App) -> Div {
+fn card(task: &Task, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
     let (accent, muted, track) = (theme.primary, theme.muted_foreground, theme.border);
+    let (success, card_bg) = (theme.success, theme.muted);
     let done = task.items.iter().filter(|item| item.done).count();
     let all = task.items.len();
     let finished = finished(task);
@@ -100,18 +105,39 @@ fn card(task: &Task, cx: &App) -> Div {
     } else {
         done as f32 / all as f32
     };
-    let fill = if finished { theme.success } else { accent };
+    let fill = if finished { success } else { accent };
     let mut list = div().flex().flex_col();
     for (index, item) in task.items.iter().enumerate() {
         list = list.child(row(item, index + 1 == all, cx));
     }
+    let group = SharedString::from(format!("todo-card-{}", task.task_id));
+    let doomed = task.task_id.clone();
+    // Shown on hover over the count, so a card at rest stays as it was.
+    let delete = div()
+        .absolute()
+        .top_1()
+        .right_1()
+        .rounded_md()
+        .bg(card_bg)
+        .invisible()
+        .group_hover(group.clone(), |corner| corner.visible())
+        .child(
+            Button::new(SharedString::from(format!("todo-delete-{doomed}")))
+                .fit_square(Height::Compact)
+                .ghost()
+                .icon(IconName::Close)
+                .tooltip("Delete task")
+                .on_click(cx.listener(move |ws, _, _, cx| ws.delete_task(&doomed, cx))),
+        );
     div()
+        .group(group)
+        .relative()
         .flex()
         .flex_col()
         .gap_2()
         .p_3()
         .rounded_lg()
-        .bg(theme.muted)
+        .bg(card_bg)
         // A task that is over steps back for the ones still open.
         .when(finished, |card| card.opacity(0.72))
         .child(
@@ -152,6 +178,7 @@ fn card(task: &Task, cx: &App) -> Div {
             )
         })
         .when(all > 0, |card| card.child(list))
+        .child(delete)
 }
 
 /// One item: its marker on the line, then its words. Done reads struck and quiet; the
@@ -233,4 +260,23 @@ fn row(item: &TaskItem, last: bool, cx: &App) -> Div {
                 })
                 .child(item.description.clone()),
         )
+}
+
+impl Workspace {
+    /// Deletes a task of the shown chat; the core sends the board again to every client.
+    fn delete_task(&mut self, task_id: &str, cx: &mut Context<Self>) {
+        let Some(thread_id) = self.shown.clone() else {
+            return;
+        };
+        let task_id = task_id.to_owned();
+        self.core.call(
+            cx,
+            move |client| async move { client.threads().delete_task(&thread_id, &task_id).await },
+            |ws, result, cx| {
+                if let Err(error) = result {
+                    ws.fail(error, cx);
+                }
+            },
+        );
+    }
 }
