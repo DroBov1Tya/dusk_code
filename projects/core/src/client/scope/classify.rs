@@ -133,6 +133,7 @@ fn thread(request: &Thread) -> Access<'_> {
         | Thread::Rename { thread_id, .. }
         | Thread::Pin { thread_id, .. }
         | Thread::ClearAgents { thread_id, .. }
+        | Thread::DeleteTask { thread_id, .. }
         | Thread::DismissProposal { thread_id, .. } => of(Area::ThreadWrite, thread_id),
         Thread::Approve { thread_id, .. } => of(Area::ThreadApprove, thread_id),
         Thread::RunCommand { thread_id, .. } | Thread::StopRun { thread_id, .. } => {

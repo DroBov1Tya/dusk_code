@@ -141,6 +141,14 @@ impl Server {
             ThreadRequest::Tasks { thread_id } => {
                 Response::Tasks(runtime.thread_tasks(&thread_id).await?)
             }
+            ThreadRequest::DeleteTask { thread_id, task_id } => {
+                let state = runtime.state_of(&thread_id).await;
+                state.delete_task(&thread_id, &task_id).await?;
+                let tasks = state.thread_tasks(&thread_id).await?;
+                let event = Box::new(ThreadEvent::Tasks(tasks));
+                publish(&self.subscribers, Event::Thread { thread_id, event });
+                Response::Done
+            }
             ThreadRequest::LocalUnsent { thread_id } => {
                 Response::LocalUnsent(runtime.local_unsent(&thread_id).await?)
             }
@@ -327,10 +335,22 @@ impl Server {
         })
     }
 
-    /// Deletes the chat `thread_id` and the folders it made.
+    /// Deletes the chat `thread_id` and the folders it made, ending everything that runs
+    /// in it first: its turn, its agents and team, its background jobs and the commands
+    /// the user runs from it. All of them are told to stop at once, and only their stop
+    /// is waited for, so nothing writes to what is being erased.
     async fn erase(&mut self, thread_id: &str) -> Result<()> {
-        // Its turn ends first, so nothing writes to what is being erased.
-        self.close(thread_id).await;
+        let runtime = Arc::clone(&self.runtime);
+        let (stopped, ()) = tokio::join!(runtime.stop_deleted(thread_id), self.close(thread_id));
+        let threads = stopped.unwrap_or_else(|error| {
+            warn!("cannot stop everything of a chat being deleted: {error:#}");
+            vec![thread_id.to_owned()]
+        });
+        self.user_runs.stop_threads(&threads);
+        // An agent's thread a client keeps open ends with its chat.
+        for thread in &threads {
+            self.close(thread).await;
+        }
         let (state, paths) = self.runtime.places_of(thread_id).await;
         for folder in state.delete_thread(thread_id).await? {
             // Only plain names under the workspace root are taken.

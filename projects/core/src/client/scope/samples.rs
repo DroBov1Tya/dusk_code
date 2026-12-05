@@ -68,6 +68,10 @@ fn threads() -> Vec<T> {
         T::Messages { thread_id: id() },
         T::ArchiveEffect { thread_id: id() },
         T::Tasks { thread_id: id() },
+        T::DeleteTask {
+            thread_id: id(),
+            task_id: word(),
+        },
         T::SkillChanges { thread_id: id() },
         T::LocalUnsent { thread_id: id() },
         T::ResendLocalUnsent {

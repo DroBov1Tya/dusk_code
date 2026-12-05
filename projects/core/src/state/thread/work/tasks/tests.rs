@@ -109,3 +109,22 @@ async fn a_whole_id_wins_over_ids_that_end_with_it() {
     let both = state.complete("mine", "wxyz").await.unwrap_err();
     assert!(both.to_string().contains("more than one"), "{both}");
 }
+
+#[tokio::test]
+async fn the_user_deletes_a_task_of_this_thread_only() {
+    let state = temp_state("tasks_delete").await;
+    state.create_thread("mine", "test").await.unwrap();
+    state.create_thread("other", "test").await.unwrap();
+    let steps = vec!["read".to_owned()];
+    let task = state.add_task("mine", "port it", &steps).await.unwrap();
+    let kept = state.add_task("mine", "test it", &[]).await.unwrap();
+
+    assert!(state.delete_task("other", &task.task_id).await.is_err());
+    let step = state.delete_task("mine", &task.items[0].item_id).await;
+    assert!(step.unwrap_err().to_string().contains("step"));
+
+    state.delete_task("mine", &task.task_id).await.unwrap();
+    let left = state.thread_tasks("mine").await.unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].task_id, kept.task_id);
+}

@@ -244,6 +244,61 @@ impl State {
         self.task(&task_id).await
     }
 
+    /// Deletes a task of the thread with its steps, as the user asks; `task` may be the
+    /// end of its ID. A task the team gave out is refused: its member or its review is
+    /// still on it. Tasks that waited for it no longer do, and the turns and reviews
+    /// that named it keep their own rows.
+    pub async fn delete_task(&self, thread_id: &str, task: &str) -> Result<()> {
+        let Found::Task(task_id) = self.find(thread_id, task).await? else {
+            bail!("{task} is a step, not a task");
+        };
+        let mut transaction = self.begin().await.context("begin task delete")?;
+        let given_out: bool = sqlx::query_scalar(
+            "SELECT status NOT IN ('open', 'done') OR owner_thread_id IS NOT NULL
+             FROM tasks WHERE task_id = ?",
+        )
+        .bind(&task_id)
+        .fetch_one(&mut *transaction)
+        .await
+        .context("read the task")?;
+        ensure!(
+            !given_out,
+            "the team is working on this task; stop the team to delete it"
+        );
+        sqlx::query(
+            "UPDATE tasks SET depends_on = (
+                 SELECT json_group_array(d.value) FROM json_each(tasks.depends_on) d
+                 WHERE d.value != ?1)
+             WHERE EXISTS (SELECT 1 FROM json_each(tasks.depends_on) WHERE value = ?1)",
+        )
+        .bind(&task_id)
+        .execute(&mut *transaction)
+        .await
+        .context("free the tasks that waited for it")?;
+        sqlx::query("UPDATE tasks SET review_of = NULL WHERE review_of = ?")
+            .bind(&task_id)
+            .execute(&mut *transaction)
+            .await
+            .context("unlink its reviews")?;
+        sqlx::query("UPDATE turns SET task_id = NULL WHERE task_id = ?")
+            .bind(&task_id)
+            .execute(&mut *transaction)
+            .await
+            .context("unlink its turns")?;
+        sqlx::query("DELETE FROM task_items WHERE task_id = ?")
+            .bind(&task_id)
+            .execute(&mut *transaction)
+            .await
+            .context("delete its steps")?;
+        sqlx::query("DELETE FROM tasks WHERE task_id = ?")
+            .bind(&task_id)
+            .execute(&mut *transaction)
+            .await
+            .context("delete the task")?;
+        transaction.commit().await.context("commit task delete")?;
+        Ok(())
+    }
+
     /// Every task of the thread with its steps, oldest first.
     pub async fn thread_tasks(&self, thread_id: &str) -> Result<Vec<Task>> {
         let rows = sqlx::query(select_tasks!(

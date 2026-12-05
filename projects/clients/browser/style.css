@@ -289,7 +289,7 @@ button.key-eye .glyph { width: 14px; height: 14px; }
 @keyframes sun-grey { 0%, 15% { color: var(--bad); } }
 .agent-context { font-size: var(--fs-meta); }
 .agent-state { font-size: var(--fs-meta); color: var(--muted); } .agent-state.live { color: var(--accent); } .agent-state.bad { color: var(--bad); }
-.task { margin-bottom: 10px; } .task.done .task-name, li.done { text-decoration: line-through; color: var(--muted); }
+.task { margin-bottom: 10px; } .task-head { display: flex; align-items: flex-start; gap: 6px; } .task-head .task-name { flex: 1; min-width: 0; } .task.done .task-name, li.done { text-decoration: line-through; color: var(--muted); }
 .pulls { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-small); }
 .pulls li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pull-state { padding: 0 6px; border-radius: var(--r-sm); font-size: var(--fs-meta); flex: none; }

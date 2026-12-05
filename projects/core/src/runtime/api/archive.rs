@@ -37,6 +37,13 @@ impl Runtime {
         stop_chats(&self.launcher, chats).await
     }
 
+    /// Stops what runs in the chat about to be deleted and under it: its team, its
+    /// agents' turns and every background job (see `stop_work`). Answers with the chat
+    /// and every thread under it.
+    pub async fn stop_deleted(&self, chat: &str) -> Result<Vec<String>> {
+        stop_work(self.of(chat).await, &[chat.to_owned()]).await
+    }
+
     /// Brings the chat back. What reached it while it was archived, such as the last
     /// words of a job that outlived its stop, is cleared first: a restored chat starts
     /// nothing by itself.
@@ -131,11 +138,22 @@ async fn effect(launcher: &Launcher, chats: &[String]) -> Result<ArchiveEffect> 
     Ok(found)
 }
 
-/// Ends the chats' teams at once, cancels the turns of the chats and their agents, stops
-/// their jobs, then clears what waits for any of them (`State::park_pending`): the
-/// stopped jobs' and agents' last words would start a turn the moment the chat is back.
-/// The chats are marked archived already, so nothing new starts meanwhile.
+/// Stops what runs in `chats` (see `stop_work`), then clears what waits for any of them
+/// (`State::park_pending`): the stopped jobs' and agents' last words would start a turn
+/// the moment the chat is back. The chats are marked archived already, so nothing new
+/// starts meanwhile.
 async fn stop_chats(launcher: &Launcher, chats: &[String]) -> Result<()> {
+    let threads = stop_work(launcher, chats).await?;
+    let kept = launcher.state.park_pending(&threads).await?;
+    if kept > 0 {
+        tracing::info!("{kept} message(s) the user queued are kept unsent in archived chats");
+    }
+    Ok(())
+}
+
+/// Ends the chats' teams at once, cancels the turns of the chats and their agents, and
+/// stops their jobs. Answers with the chats and every thread under them.
+async fn stop_work(launcher: &Launcher, chats: &[String]) -> Result<Vec<String>> {
     let state = &launcher.state;
     let mut threads = Vec::new();
     for chat in chats {
@@ -152,11 +170,7 @@ async fn stop_chats(launcher: &Launcher, chats: &[String]) -> Result<()> {
         }
     }
     launcher.jobs.stop_owned(&threads).await;
-    let kept = state.park_pending(&threads).await?;
-    if kept > 0 {
-        tracing::info!("{kept} message(s) the user queued are kept unsent in archived chats");
-    }
-    Ok(())
+    Ok(threads)
 }
 
 #[cfg(test)]
@@ -231,6 +245,39 @@ mod tests {
         assert!(runtime.unarchive_thread("chat").await.unwrap());
         assert!(state.threads_with_pending().await.unwrap().is_empty());
         assert!(!runtime.thread_archived("chat").await.unwrap());
+    }
+
+    /// A chat being deleted ends its jobs and its agent's at once, before its records go,
+    /// and its agent's thread is named for the caller to close.
+    #[tokio::test]
+    async fn a_deleted_chat_stops_every_job_under_it() {
+        let runtime = runtime("delete_jobs").await;
+        let state = runtime.state();
+        state.create_thread("chat", "test").await.unwrap();
+        state
+            .create_agent_thread("agent", "chat", "general", "agent")
+            .await
+            .unwrap();
+        let env = CommandEnv::default();
+        let jobs = &runtime.launcher.jobs;
+        for owner in ["chat", "agent"] {
+            let launch = Launch {
+                cwd: Path::new("."),
+                confinement: None,
+                env: &env,
+            };
+            jobs.start(owner, "Wait", "sleep 30", launch, 60, None)
+                .await
+                .unwrap();
+        }
+        let started = std::time::Instant::now();
+        let mut threads = runtime.stop_deleted("chat").await.unwrap();
+        threads.sort();
+        assert_eq!(threads, ["agent", "chat"]);
+        assert_eq!(jobs.count_owned(&threads).await, 0);
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+        state.delete_thread("chat").await.unwrap();
+        assert!(state.load_thread("agent").await.unwrap().is_none());
     }
 
     /// An agent's thread is never archived alone, and asking stops nothing of it.
