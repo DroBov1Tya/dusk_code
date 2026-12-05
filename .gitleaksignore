@@ -25,3 +25,4 @@ d59429f25943a070cd6bb300f50a07ad144d85f9:projects/web/tests/browser.rs:generic-a
 0b9df8ca015080b4da6219e3fda6d0b5873016b2:projects/protocol/src/text/keys/tests.rs:generic-api-key:64
 # A made-up OpenAI-shaped key in the Compact masking test; later commits build it from parts.
 9a9eafbd72141b0e569afcc418f485cb4beab700:projects/clients/compact/tests/dusk-chat.test.mjs:generic-api-key:85
+fea99c3d6ac8b29fd22a0d3d544d53db61ea5237:projects/clients/freehand/tests/dusk-chat.test.mjs:generic-api-key:85
