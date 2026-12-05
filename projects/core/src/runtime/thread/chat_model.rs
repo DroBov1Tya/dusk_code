@@ -129,15 +129,25 @@ impl Launcher {
                     input_limit: learned.input_limit(&launcher.config.current()),
                     effort: own.effort_in(&launcher.config.current()),
                 });
+                launcher.report_tokens(&thread_id, &mailbox).await;
             }
         });
     }
 
-    /// Tells every running thread the model it answers on, and wakes the ones that can
-    /// answer: a thread that had none may have one now.
+    /// Tells every running thread the model it answers on, and how full its context is
+    /// in that model's window, and wakes the ones that can answer: a thread that had none
+    /// may have one now.
     pub(crate) async fn announce_models(&self) {
         let config = self.config.current();
-        for mailbox in self.mailboxes.lock().await.values() {
+        // Counting reads the store, which no one may wait on while holding the mailboxes.
+        let running: Vec<(String, Mailbox)> = self
+            .mailboxes
+            .lock()
+            .await
+            .iter()
+            .map(|(thread_id, mailbox)| (thread_id.clone(), mailbox.clone()))
+            .collect();
+        for (thread_id, mailbox) in running {
             let model = &mailbox.context.model;
             let Some(choice) = model.current() else {
                 continue;
@@ -147,7 +157,27 @@ impl Launcher {
                 input_limit: choice.input_limit(&config),
                 effort: model.effort_in(&config),
             });
+            self.report_tokens(&thread_id, &mailbox).await;
             mailbox.send(Input::Sent);
+        }
+    }
+
+    /// The `Tokens` event of a running thread, counted as its own runner counts it.
+    pub(crate) async fn tokens_event(
+        &self,
+        thread_id: &str,
+        mailbox: &Mailbox,
+    ) -> Result<ThreadEvent> {
+        let (tokens, limit) = mailbox.context.count(&self.state, thread_id).await?;
+        Ok(ThreadEvent::Tokens { tokens, limit })
+    }
+
+    /// Tells a running thread's clients how full its context is after its window changed;
+    /// a failure is logged, as the runner's own count is.
+    pub(crate) async fn report_tokens(&self, thread_id: &str, mailbox: &Mailbox) {
+        match self.tokens_event(thread_id, mailbox).await {
+            Ok(event) => mailbox.emit(event),
+            Err(error) => warn!("thread {thread_id}: cannot count thread tokens: {error:#}"),
         }
     }
 }

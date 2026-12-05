@@ -489,6 +489,8 @@ impl Agent {
                 };
                 surprised |= self.settle(turn, call, config, ran).await?;
             }
+            // The group's results are in the context now; it is counted once for them.
+            self.report_tokens().await;
         }
         let planned = std::mem::replace(
             &mut *self.pace.lock(),

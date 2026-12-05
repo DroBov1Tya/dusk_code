@@ -20,8 +20,16 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     // apart from each other in every theme, so no two parts look alike whatever the accent.
     let lightness = if theme.is_dark() { 0.66 } else { 0.42 };
     let colors = [0.74, 0.5, 0.4, 0.11, 0.93, 0.6].map(|hue| hsla(hue, 0.6, lightness, 1.));
-    let limit = report.limit.max(1) as f32;
-    let share = |tokens: u64| (tokens as f32 / limit).min(1.);
+    // How full the context is comes from the chat's `Tokens`, as the ring beside the box
+    // reads it; the report only breaks it into parts. Until the chat told any, the
+    // report's own count stands in.
+    let (total, limit) = ws
+        .shown_chat()
+        .and_then(|chat| chat.tokens)
+        .filter(|&(_, limit)| limit > 0)
+        .unwrap_or((report.total, report.limit));
+    let free = limit.saturating_sub(total);
+    let share = |tokens: u64| (tokens as f32 / limit.max(1) as f32).min(1.);
     let mut parts: Vec<_> = report.sections.iter().collect();
     parts.sort_by_key(|section| std::cmp::Reverse(section.tokens));
     let color = |index: usize| colors.get(index).copied().unwrap_or(muted.opacity(0.6));
@@ -70,7 +78,6 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .child(format!("{:.1}%", share(tokens) * 100.)),
             )
     };
-    let used = report.total.min(report.limit);
     let mut column = div()
         .flex()
         .flex_col()
@@ -81,11 +88,11 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_row()
                 .justify_between()
-                .child(format!("{:.0}% used", share(report.total) * 100.))
+                .child(format!("{:.0}% used", share(total) * 100.))
                 .child(div().text_color(muted).child(format!(
                     "{} / {}",
-                    widgets::short(report.total),
-                    widgets::short(report.limit)
+                    widgets::short(total),
+                    widgets::short(limit)
                 ))),
         )
         .child(bar)
@@ -112,7 +119,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             column = column.child(items(section, muted, cx));
         }
     }
-    column.child(row(track, "Free space".to_owned(), report.limit - used))
+    column.child(row(track, "Free space".to_owned(), free))
 }
 
 /// What a part is made of, largest first; skills and MCP tools also say how often
@@ -193,6 +200,11 @@ impl Workspace {
                 }
                 match result {
                     Ok(Answer::Context(report)) => {
+                        // A chat that told no `Tokens` yet takes the report's count, so
+                        // the ring shows what the Overview does; later events stand over it.
+                        if let Some(chat) = ws.chats.get_mut(&asked) {
+                            chat.context_report(&report);
+                        }
                         ws.context = Some(report);
                         cx.notify();
                     }
@@ -203,7 +215,8 @@ impl Workspace {
         );
     }
 
-    /// The shown thread counted its context again: the open Overview follows it.
+    /// The shown thread counted its context again (`Tokens`): the open Overview asks for
+    /// the parts anew; how full it is it already reads from the chat.
     pub fn context_counted(&mut self, thread_id: &str, cx: &mut Context<Self>) {
         if self.overview_open() && self.shown.as_deref() == Some(thread_id) {
             self.load_context(cx);
