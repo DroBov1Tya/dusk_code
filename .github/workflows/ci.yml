@@ -1,14 +1,14 @@
-# The gate for main, beta and stable. A pull request must pass `ci-ok` on an
+# The gate for main and the experimental/** branches. A pull request must pass `ci-ok` on an
 # up-to-date branch (a user-owned repository has no merge queue; merge_group is kept for
 # when it moves to an organization), and a push runs the checks again on the merged result.
 name: ci
 
 on:
   pull_request:
-    branches: [main, beta, stable]
+    branches: [main, 'experimental/**']
   merge_group:
   push:
-    branches: [main, beta, stable]
+    branches: [main, 'experimental/**']
 
 permissions:
   contents: read

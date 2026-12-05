@@ -1,10 +1,10 @@
 # A tag v* builds duskcode for macOS arm64 and Linux amd64/arm64 and publishes a release;
-# the kind comes from the branch that holds the tagged commit: `stable` is a full release,
-# `beta` a pre-release titled "(beta)", anything else (nightlies, tagged on main) a pre-release;
-# the desktop client also ships: as Duskcode.app in a disk image on macOS, and as an AppImage
+# the kind comes from the tag: `vX.Y.Z` is a full release, published as the latest one;
+# a tag with a suffix (`vX.Y.Z-beta.N`, `vX.Y.Z-rc.N`, `vX.Y.Z-nightly...`) is a pre-release.
+# The desktop client also ships: as Duskcode.app in a disk image on macOS, and as an AppImage
 # on Linux amd64 and arm64. Every release carries a CycloneDX SBOM of each shipped program.
-# A full release (tagged on `stable` or `beta`) builds every program. A nightly builds only
-# the programs whose code changed since the previous tag (scripts/release-plan.sh) and says
+# Every release builds every program, except a `-nightly` one, which builds only the
+# programs whose code changed since the previous tag (scripts/release-plan.sh) and says
 # so in its notes. Started by hand, it only builds everything, to check the build before a tag.
 name: release
 
@@ -35,24 +35,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # all history and tags: the branches that hold the commit and the diff since the previous tag
+          fetch-depth: 0 # all history and tags: a nightly diffs against the previous tag
           persist-credentials: false
       - name: Plan
         id: plan
         shell: bash
-        # The kind follows the branch that holds the tagged commit: `stable` is a full
-        # release, `beta` a beta pre-release, any other commit (a nightly on main) a plain
-        # pre-release; a run by hand is `manual`. Only a nightly builds a subset.
+        # The kind follows the tag: no suffix is a full release, `-nightly...` a nightly
+        # pre-release, any other suffix (`-beta.N`, `-rc.N`) a pre-release; a run by hand
+        # is `manual`. Only a nightly builds a subset.
         run: |
           kind=manual
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            git fetch --no-tags origin '+refs/heads/beta:refs/remotes/origin/beta' '+refs/heads/stable:refs/remotes/origin/stable'
-            kind=nightly
-            if git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/stable; then
-              kind=stable
-            elif git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/beta; then
-              kind=beta
-            fi
+            case "$GITHUB_REF_NAME" in
+              v*-nightly*) kind=nightly ;;
+              v*-*) kind=prerelease ;;
+              *) kind=full ;;
+            esac
           fi
           scripts/release-plan.sh "$GITHUB_SHA" "$kind" > "$RUNNER_TEMP/plan.txt"
           { echo "kind=$kind"; cat "$RUNNER_TEMP/plan.txt"; } | tee -a "$GITHUB_OUTPUT"
@@ -84,22 +82,17 @@ jobs:
           PREVIOUS: ${{ needs.plan.outputs.previous }}
           CLI: ${{ needs.plan.outputs.cli }}
           DESKTOP: ${{ needs.plan.outputs.desktop }}
-        # `stable` is a full release ("latest"); `beta` is a pre-release titled "(beta)";
-        # a nightly is a plain pre-release. A tag stays vX.Y.Z so it equals the Cargo
-        # version (checked in the build jobs) and the updater can still order it; the
-        # title, not the tag, says beta. The notes are the version's section of
-        # CHANGELOG.md (never GitHub's generated
-        # notes, which list contributors); a nightly that builds a subset
-        # adds which programs are in it and where the others are.
+        # A full release is published as the latest one; any other is a pre-release. The
+        # tag equals the Cargo version (checked in the build jobs). The notes are the
+        # version's section of CHANGELOG.md (never GitHub's generated notes, which list
+        # contributors), found by the version without its suffix; a nightly that builds a
+        # subset adds which programs are in it and where the others are.
         run: |
           flag=--prerelease
+          if [[ "$KIND" == full ]]; then flag=--latest; fi
           title="$GITHUB_REF_NAME"
-          if [[ "$KIND" == stable ]]; then
-            flag=--latest
-          elif [[ "$KIND" == beta ]]; then
-            title="$GITHUB_REF_NAME (beta)"
-          fi
           version="${GITHUB_REF_NAME#v}"
+          version="${version%%-*}"
           awk -v head="## $version " 'index($0, head) == 1 { on = 1; next } /^## / { on = 0 } on' \
             CHANGELOG.md > notes.md
           notes=(--notes-file notes.md)
