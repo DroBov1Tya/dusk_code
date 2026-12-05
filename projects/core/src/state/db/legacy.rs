@@ -377,7 +377,10 @@ mod tests {
     /// and schema must agree, just as they did in those releases.
     async fn before_goal_verification(state: &State) {
         sqlx::raw_sql(
-            "ALTER TABLE messages DROP COLUMN goal_verdict;
+            "DROP INDEX model_usage_date;
+            ALTER TABLE model_usage DROP COLUMN provider;
+            DELETE FROM _sqlx_migrations WHERE version = 71;
+            ALTER TABLE messages DROP COLUMN goal_verdict;
             DELETE FROM _sqlx_migrations WHERE version = 49;
             ALTER TABLE goals DROP COLUMN started_at;
             ALTER TABLE goals DROP COLUMN reason;
@@ -771,6 +774,12 @@ mod tests {
     async fn a_development_build_past_the_release_is_undone() {
         let path = temp_dir("legacy-unreleased").join("state.db");
         let state = State::open(&path).await.unwrap();
+        let migrations =
+            "SELECT version, description, checksum FROM _sqlx_migrations ORDER BY version";
+        let expected: Vec<(i64, String, Vec<u8>)> = sqlx::query_as(migrations)
+            .fetch_all(&state.pool)
+            .await
+            .unwrap();
         // What that build's migrations 17 to 19 made, recorded with their checksums, in
         // place of the released 17.
         sqlx::raw_sql(
@@ -807,11 +816,13 @@ mod tests {
         }
         state.close().await;
         let state = State::open(&path).await.unwrap();
+        let restored: Vec<(i64, String, Vec<u8>)> = sqlx::query_as(migrations)
+            .fetch_all(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(restored, expected);
         let left: i64 = sqlx::query_scalar(
-            "SELECT (SELECT count(*) FROM _sqlx_migrations
-                     WHERE version >= 17
-                       AND description NOT IN ('thread folders', 'agent phases', 'agent efforts', 'projects', 'thread approvals', 'item usage', 'usage cost', 'project env', 'thread files', 'schedules', 'schedule model', 'thread auto title', 'turn failure', 'turn waits', 'changes', 'result stubs', 'shaped results', 'episodes', 'project graph', 'plan graph', 'teams', 'pinned messages', 'drop project graph', 'chat mode', 'thread owner', 'skill changes', 'query indexes', 'thread unread', 'thread pulls', 'subagent models', 'goal stall', 'goal evaluator', 'goal verdicts', 'team no budget', 'team flow', 'team wind down', 'team resume', 'thread worktrees', 'chat model', 'task retries', 'source plans', 'source plans by writer', 'agent cleared', 'sent sources', 'graph branches', 'task branches', 'pull urls', 'job names', 'team queue', 'archive', 'team live fixes', 'graph view'))
-                  + (SELECT count(*) FROM sqlite_master
+            "SELECT (SELECT count(*) FROM sqlite_master
                      WHERE name IN ('codex_sessions', 'message_attachments'))
                   + (SELECT count(*) FROM pragma_table_info('pending_messages')
                      WHERE name IN ('deferred_until_user', 'joins_running_turn'))",
