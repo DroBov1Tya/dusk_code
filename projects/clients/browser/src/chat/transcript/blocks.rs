@@ -868,7 +868,7 @@ fn ToolStep(tool: Memo<Option<Tool>>) -> impl IntoView {
     view! {
         <details class=state_class>
             <summary>
-                <span class=name_class title=move || described().is_some().then(&phrase)>{title}</span>
+                <span class=name_class title=move || described().is_some().then(phrase)>{title}</span>
                 <span class="muted">{field(|t| masked(&t.detail))}</span>
                 <Show when=move || state.get() == Some(ToolState::Failed)>
                     <span class="tool-failed">"Failed"</span>
