@@ -40,7 +40,7 @@ pub struct Provider {
     inline_tags: bool,
     prices: BTreeMap<String, Price>,
     rate: Option<super::rate::TokenBucket>,
-    account: super::limits::Account,
+    account: super::Account,
 }
 
 enum ProviderAdapter {
@@ -112,7 +112,7 @@ impl Provider {
             rate: settings
                 .requests_per_minute
                 .map(super::rate::TokenBucket::new),
-            account: super::limits::Account::of(settings),
+            account: super::Account::of(settings),
         })
     }
 

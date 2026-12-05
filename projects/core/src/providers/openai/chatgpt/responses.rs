@@ -21,10 +21,10 @@ use serde_json::{Value, json};
 use crate::{
     config::{Effort, ProviderConfig},
     providers::{
+        account::limits::{Account, Headers, PlanUse},
         errors::{
             ProviderError, ProviderErrorKind, UnsupportedPictures, ended_early, unreadable_event,
         },
-        limits::{Account, Headers, PlanUse},
         output::{FinishReason, ModelEvent, Usage},
         registry::Model,
         request::{ChatMessage, ChatRequest, Picture, arguments_text},

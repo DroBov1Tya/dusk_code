@@ -9,7 +9,8 @@ use serde_json::Value;
 
 use crate::config::{BalanceApi, ProviderConfig};
 
-use super::{limits::Account, transport::http, usage};
+use super::super::transport::http;
+use super::{limits::Account, usage};
 
 pub use dusk_protocol::model::Balance;
 

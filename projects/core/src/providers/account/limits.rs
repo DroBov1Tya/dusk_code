@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::config::{ProviderConfig, ProviderKind};
 
-use super::errors::{ProviderError, ProviderErrorKind};
+use super::super::errors::{ProviderError, ProviderErrorKind};
 
 pub use dusk_protocol::model::{
     PlanWindow, RateLimit, RateLimits, WindowAmount, WindowKind, WindowSource,
@@ -109,7 +109,7 @@ impl Account {
         hash.update(settings.base_url.as_bytes());
         hash.update([0]);
         let signed_in = (settings.kind == ProviderKind::ChatGpt)
-            .then(|| super::openai::sign_in::Credential::read(&settings.api_key.0).ok())
+            .then(|| super::super::openai::sign_in::Credential::read(&settings.api_key.0).ok())
             .flatten();
         match signed_in {
             Some(credential) => {
@@ -621,7 +621,7 @@ mod tests {
             });
             let settings = serde_json::json!({
                 "kind": "chatgpt",
-                "base_url": super::super::openai::sign_in::RESOURCE,
+                "base_url": super::super::super::openai::sign_in::RESOURCE,
                 "api_key": record.to_string(),
             });
             Account::of(&serde_json::from_value(settings).unwrap())
