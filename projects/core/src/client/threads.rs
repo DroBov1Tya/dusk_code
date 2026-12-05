@@ -109,6 +109,15 @@ impl Threads<'_> {
         }
     }
 
+    /// Deletes a task of the thread's board with its steps.
+    pub async fn delete_task(&self, thread_id: &str, task_id: &str) -> Result<()> {
+        let request = ThreadRequest::DeleteTask {
+            thread_id: thread_id.to_owned(),
+            task_id: task_id.to_owned(),
+        };
+        self.done(request).await
+    }
+
     /// What the thread's agents changed in skills, oldest first.
     pub async fn skill_changes(&self, thread_id: &str) -> Result<Vec<SkillChange>> {
         let thread_id = thread_id.to_owned();

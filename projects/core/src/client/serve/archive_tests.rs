@@ -125,6 +125,50 @@ async fn an_archived_chat_stops_hides_and_is_deleted_by_the_plain_delete() {
     assert_eq!(listed.len(), 1);
 }
 
+/// Deleting a chat at work ends it there and then: its turn, open in a client, stops
+/// without the wait for it to finish, and the chat goes with its agent's thread.
+#[tokio::test]
+async fn a_chat_at_work_is_deleted_at_once() {
+    let (mut server, cwd) = served("serve_delete_now").await;
+    let state = server.runtime.state();
+    state
+        .create_agent_thread("agent", "chat", "general", "agent")
+        .await
+        .unwrap();
+    let turn = state.start_turn("chat").await.unwrap().unwrap();
+    let call = ToolCall {
+        id: "run".into(),
+        name: "run_command".into(),
+        arguments: serde_json::json!({ "command": "make" }),
+    };
+    let answer = TurnAnswer {
+        content: String::new(),
+        reasoning: None,
+    };
+    state
+        .record_tool_calls(&turn.turn_id, answer, vec![call])
+        .await
+        .unwrap();
+    let resume = ThreadRequest::Resume {
+        thread_id: "chat".into(),
+        cwd,
+    };
+    server.thread(resume).await.unwrap();
+    assert!(server.threads.contains_key("chat"));
+
+    let started = std::time::Instant::now();
+    let delete = ThreadRequest::Delete {
+        thread_id: "chat".into(),
+    };
+    assert_eq!(server.thread(delete).await.unwrap(), Response::Done);
+    assert!(started.elapsed() < std::time::Duration::from_secs(3));
+    assert!(!server.threads.contains_key("chat"));
+    let state = server.runtime.state();
+    assert!(state.load_thread("chat").await.unwrap().is_none());
+    assert!(state.load_thread("agent").await.unwrap().is_none());
+    assert!(state.load_thread("other").await.unwrap().is_some());
+}
+
 /// A core with the project `p` in its own folder and the chats `chat` and `other` in it,
 /// seen by one client with full access.
 async fn served(name: &str) -> (Server, std::path::PathBuf) {

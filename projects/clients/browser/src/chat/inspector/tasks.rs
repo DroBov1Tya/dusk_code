@@ -2,8 +2,9 @@
 //! "Done (N)" as the desktop app has them.
 
 use crate::{
+    api,
     state::state,
-    ui::{Icon, IconName},
+    ui::{Icon, IconName, run},
 };
 use dusk_protocol::thread::Task;
 use leptos::prelude::*;
@@ -11,6 +12,8 @@ use leptos::prelude::*;
 #[component]
 pub fn TasksTab(id: String) -> impl IntoView {
     let app = state();
+    let thread = StoredValue::new(id.clone());
+    let card = move |task| card(thread.get_value(), task);
     let tasks = Signal::derive(move || {
         app.chat(&id)
             .map(|c| c.with(|c| c.tasks.clone()))
@@ -44,10 +47,24 @@ fn finished(task: &Task) -> bool {
     task.done || (!task.items.is_empty() && task.items.iter().all(|item| item.done))
 }
 
-fn card(task: Task) -> impl IntoView {
+/// The core sends the board again once a task is deleted.
+fn card(thread_id: String, task: Task) -> impl IntoView {
+    let task_id = task.task_id.clone();
+    let delete = move |_| {
+        let (thread_id, task_id) = (thread_id.clone(), task_id.clone());
+        run(
+            async move { api::delete_task(&thread_id, &task_id).await },
+            |()| {},
+        );
+    };
     view! {
         <div class="task" class:done=task.done>
-            <div class="task-name">{task.description.clone()}</div>
+            <div class="task-head">
+                <div class="task-name">{task.description.clone()}</div>
+                <button class="icon hover" title="Delete task" aria-label="Delete task" on:click=delete>
+                    <Icon name=IconName::Close />
+                </button>
+            </div>
             <ul>{task.items.iter().map(|item| view! {
                 <li class:done=item.done>{item.description.clone()}</li>
             }).collect_view()}</ul>
