@@ -8,10 +8,7 @@ use std::sync::Once;
 use anyhow::{Context, Result, anyhow};
 use sqlx::{Row, sqlite::SqliteRow};
 
-use super::{
-    State, timestamp_ms,
-    turns::{Turn, decode_turn, read_running_turn, turn_row},
-};
+use super::{State, Turn, decode_turn, read_running_turn, timestamp_ms, turn_row};
 use crate::providers::ProviderErrorKind;
 
 use dusk_protocol::{model::ProviderWaitKind, thread::TurnWait};

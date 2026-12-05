@@ -324,5 +324,4 @@ fn from_row(row: &SqliteRow) -> Result<Episode> {
 }
 
 #[cfg(test)]
-#[path = "episodes_tests.rs"]
 mod tests;

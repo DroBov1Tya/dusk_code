@@ -5,20 +5,30 @@
 //! A step is written ahead: the calls before any tool runs, each result right after its
 //! tool. A call left without a result, by a crash or a failed write, gets a placeholder
 //! when its turn ends, because a model needs one result per call.
+//!
+//! `failure` keeps why a turn failed, `resume` what a restart finds of a running turn,
+//! `waits` a running turn that waits.
 
 use anyhow::{Context, Result, bail, ensure};
 use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
 use uuid::Uuid;
 
+mod failure;
+mod resume;
+mod waits;
+
+pub use failure::{ProviderFailure, TurnFailure};
+pub use resume::{CHECK_NOTE, CUT_OFF, Settle, Unfinished};
+
 use super::{
     Message, State,
-    failure::{TurnFailure, columns},
     messages::{NewMessage, insert_message, read_tokens},
-    resume::LOST,
     timestamp_ms,
-    waits::decode_wait,
 };
 use crate::providers::ToolCall;
+use failure::columns;
+use resume::LOST;
+use waits::decode_wait;
 
 pub use dusk_protocol::thread::{Turn, TurnSpend, TurnStatus};
 

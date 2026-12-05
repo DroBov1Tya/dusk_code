@@ -4,9 +4,10 @@
 use anyhow::{Context, Result, ensure};
 use dusk_protocol::thread::TurnWait;
 
+use super::super::messages;
 use super::{
-    State, messages, timestamp_ms,
-    turns::{Turn, close_call, decode_turn, interrupt, open_calls, read_running_turn, turn_row},
+    State, Turn, close_call, decode_turn, interrupt, open_calls, read_running_turn, timestamp_ms,
+    turn_row,
 };
 use crate::providers::ToolCall;
 

@@ -22,7 +22,7 @@ macro_rules! select_threads {
                 MAX(threads.created_at,
                 COALESCE((SELECT MAX(created_at) FROM messages WHERE thread_id = threads.id), threads.created_at),
                 COALESCE((SELECT MAX(created_at) FROM local_unsent WHERE thread_id = threads.id), threads.created_at)) AS active_at, ",
-            crate::state::thread::pulls::pulls_json!("threads.id"),
+            crate::state::thread::git::pulls::pulls_json!("threads.id"),
             " AS pulls
              FROM threads LEFT JOIN thread_projects ON thread_projects.thread_id = threads.id
                 LEFT JOIN thread_worktrees ON thread_worktrees.thread_id = threads.id ",
@@ -546,7 +546,7 @@ fn decode_thread(row: SqliteRow) -> Result<Thread> {
         temporary: false,
         owner: row.try_get("owner")?,
         unread: row.try_get("unread")?,
-        pulls: super::pulls::decode_list(&row.try_get::<String, _>("pulls")?),
+        pulls: super::git::pulls::decode_list(&row.try_get::<String, _>("pulls")?),
         branch: match row.try_get::<Option<String>, _>("worktree_branch")? {
             Some(branch) => Some(dusk_protocol::project::ThreadBranch {
                 branch,
