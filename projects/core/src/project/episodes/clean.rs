@@ -564,5 +564,5 @@ fn part(text: &str, start: usize, end: usize) -> &str {
 }
 
 #[cfg(test)]
-#[path = "clean_tests.rs"]
+#[path = "tests/clean.rs"]
 pub mod tests;
