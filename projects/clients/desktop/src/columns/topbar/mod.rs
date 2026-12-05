@@ -263,11 +263,16 @@ fn title(ws: &Workspace, muted: Hsla, cx: &App) -> Stateful<Div> {
     let project = ws.selected_project().map(|project| project.name.clone());
     base.when_some(project, |title, project| {
         let project = SharedString::from(project);
-        title
-            .child(widgets::icon(IconName::Folder, muted))
-            .tooltip(move |window, cx| Tooltip::new(project.clone()).build(window, cx))
+        // The project's name on its icon, so the chat's title keeps a tooltip of its own.
+        title.child(
+            div()
+                .id("top-title-project")
+                .flex_none()
+                .child(widgets::icon(IconName::Folder, muted))
+                .tooltip(move |window, cx| Tooltip::new(project.clone()).build(window, cx)),
+        )
     })
-    .child(div().truncate().child(chat))
+    .child(widgets::chat_title("top-title-chat", chat))
     // Said beside the title for as long as the chat is shown: nothing of it is kept.
     .when(ws.temporary_shown(), |title| {
         title.child(widgets::badge("temporary", muted))
