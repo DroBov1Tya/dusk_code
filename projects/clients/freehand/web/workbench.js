@@ -1221,24 +1221,20 @@
       font.setAttribute("aria-label", "Font"); fontSize.setAttribute("aria-label", "Font size");
       language.setAttribute("aria-label", "Language");
       body.append(el("h3", "", tr("Appearance", "外观")));
-      if (desktop?.getInterface) {
-        const selected = await desktop.getInterface();
-        if (!active(body)) return;
+      if (desktop?.setInterface) {
         const options = [["default", tr("Default", "默认")], ["compact", tr("Compact", "紧凑")]];
-        const picker = seg(options, selected, async (choice) => {
-          try { showSelection(await desktop.setInterface(choice)); }
-          catch (error) { toast(error.message); }
+        const picker = seg(options, "compact", async (choice) => {
+          try {
+            if (choice !== "compact") {
+              keepDraft(); saveDrafts();
+              if (!(await window.freehandStorage.flush())) throw new Error(tr("Could not save your draft.", "无法保存草稿。"));
+            }
+            await desktop.setInterface(choice);
+          } catch (error) { toast(error.message); }
         });
-        function showSelection(choice) {
-          options.forEach(([value], i) => {
-            const item = picker.children[i];
-            item.classList.toggle("on", value === choice);
-            item.setAttribute("aria-pressed", String(value === choice));
-          });
-        }
-        showSelection(selected);
-        body.append(card(tr("Interface", "界面"), tr("Choose the workspace to open next time you launch Duskcode.",
-          "选择下次启动 Duskcode 时打开的工作界面。"), picker));
+        options.forEach(([value], i) => picker.children[i].setAttribute("aria-pressed", String(value === "compact")));
+        body.append(card(tr("Interface", "界面"), tr("Switching interfaces restarts Duskcode and stops running turns.",
+          "切换界面会重启 Duskcode 并停止运行中的任务。"), picker));
       }
       body.append(
         card(tr("Theme", "主题"), tr("System follows your computer's light or dark setting",

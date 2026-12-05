@@ -1,7 +1,7 @@
 //! The choice of desktop renderer belongs to the launcher, so both windows can change it.
 use std::{ffi::OsStr, fs, io::ErrorKind, path::PathBuf};
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use gpui_kit::Global;
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +42,52 @@ impl Preference {
         self.selected = choice;
         Ok(())
     }
+
+    /// Write first. A failed save or relaunch leaves the current window usable.
+    pub fn switch(&mut self, current: Interface, choice: Interface) -> Result<bool> {
+        let previous = self.selected;
+        if choice != previous {
+            self.save(choice)?;
+        }
+        if choice == current {
+            return Ok(false);
+        }
+        if let Err(error) = reopen_after_quit() {
+            if choice != previous {
+                self.save(previous)?;
+            }
+            return Err(error);
+        }
+        Ok(true)
+    }
+}
+
+/// Both window toolkits quit normally. Wait for the old process to release the core
+/// and its database before launching the saved mode, without one-shot CLI flags.
+fn reopen_after_quit() -> Result<()> {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let mut helper = Command::new("/bin/sh");
+    helper
+        .args([
+            "-c",
+            r#"while kill -0 "$1" 2>/dev/null; do sleep 0.1; done; shift; exec "$@""#,
+            "dusk-reopen",
+        ])
+        .arg(std::process::id().to_string());
+    if let Some(bundle) = dusk_core::app::running_bundle() {
+        helper.arg("/usr/bin/open").arg(bundle);
+    } else {
+        helper.arg(std::env::current_exe()?);
+    }
+    helper
+        .process_group(0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .context("could not schedule the desktop restart")?;
+    Ok(())
 }
 
 pub fn for_launch<S: AsRef<OsStr>>(

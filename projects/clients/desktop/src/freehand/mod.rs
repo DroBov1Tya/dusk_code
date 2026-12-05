@@ -22,7 +22,7 @@ use tao::{
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
     platform::run_return::EventLoopExtRunReturn,
-    window::{UserAttentionType, WindowBuilder},
+    window::WindowBuilder,
 };
 use tokio::{runtime::Runtime, sync::mpsc};
 use wry::{NewWindowResponse, WebViewBuilder};
@@ -41,7 +41,6 @@ struct Message {
 enum Command {
     Request(Value),
     FileAction(files::FileAction),
-    GetInterface,
     SetInterface(Interface),
     PickFolder,
     OpenExternal(String),
@@ -55,6 +54,8 @@ enum WindowMessage {
     Command(Message),
     Menu(String),
     Reply(Value),
+    #[cfg(target_os = "macos")]
+    TurnFinished(Box<dusk_protocol::thread::ThreadEvent>),
     Terminal(CoreEvent),
 }
 
@@ -200,6 +201,17 @@ fn window(
     let event_proxy = event_loop.create_proxy();
     let forwarding = runtime.spawn(async move {
         while let Some(event) = events.recv().await {
+            #[cfg(target_os = "macos")]
+            if let CoreEvent::Thread { event, .. } = event {
+                if matches!(*event, dusk_protocol::thread::ThreadEvent::TurnFinished(_))
+                    && event_proxy
+                        .send_event(WindowMessage::TurnFinished(event))
+                        .is_err()
+                {
+                    break;
+                }
+                continue;
+            }
             if matches!(
                 event,
                 CoreEvent::Terminal { .. }
@@ -236,6 +248,8 @@ fn window(
         }
     });
 
+    #[cfg(target_os = "macos")]
+    let mut badge = crate::platform::badge::Badge::default();
     event_loop.run_return(|event, _, flow| {
         *flow = ControlFlow::Wait;
         let delivery = match event {
@@ -244,6 +258,16 @@ fn window(
                 ..
             } => {
                 *flow = ControlFlow::Exit;
+                return;
+            }
+            #[cfg(target_os = "macos")]
+            Event::WindowEvent { event: WindowEvent::Focused(true), .. } => {
+                badge.focused();
+                return;
+            }
+            #[cfg(target_os = "macos")]
+            Event::UserEvent(WindowMessage::TurnFinished(turn)) => {
+                badge.hear(&turn);
                 return;
             }
             Event::UserEvent(WindowMessage::Terminal(event)) => json!({ "event": event }),
@@ -311,9 +335,9 @@ fn window(
                         Ok(()) => Value::Null,
                         Err(error) => json!({ "Error": error.to_string() }),
                     },
-                    Command::GetInterface => json!(interface.selected),
-                    Command::SetInterface(choice) => match interface.save(choice) {
-                        Ok(()) => json!(choice),
+                    Command::SetInterface(choice) => match interface.switch(Interface::Compact, choice) {
+                        Ok(true) => { *flow = ControlFlow::Exit; return; }
+                        Ok(false) => json!(choice),
                         Err(error) => json!({ "Error": error.to_string() }),
                     },
                     Command::PickFolder => {
@@ -324,7 +348,8 @@ fn window(
                         Value::Null
                     }
                     Command::Attention => {
-                        window.request_user_attention(Some(UserAttentionType::Informational));
+                        #[cfg(not(target_os = "macos"))]
+                        window.request_user_attention(Some(tao::window::UserAttentionType::Informational));
                         Value::Null
                     }
                     Command::Focus => {

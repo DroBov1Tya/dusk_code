@@ -78,6 +78,11 @@ fn main() -> Result<()> {
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
     let taking_screenshots =
         cfg!(feature = "screenshot") && std::env::var_os("DUSK_SHOTS").is_some();
+    #[cfg(target_os = "macos")]
+    if !taking_screenshots {
+        let status = client.status.borrow();
+        platform::badge::authorize(status.notifications, status.sound_notifications);
+    }
     if interface::for_launch(
         interface.selected,
         std::env::args_os().skip(1),

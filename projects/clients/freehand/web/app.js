@@ -1799,7 +1799,7 @@ function showEvent(ev) {
 // on, the system does; a click on it brings the window up on that session.
 function ended(id, title, body) {
   const away = document.hidden || !document.hasFocus();
-  if (away && desktop && desktop.attention) desktop.attention();
+  if (away && desktop?.platform !== "darwin") desktop?.attention?.();
   if (view.notify !== "system") return;
   if (!away) {                                        // in sight: only one the person is not looking at is said
     if (id !== view.session) {

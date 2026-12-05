@@ -15,17 +15,17 @@
   </defs>
   <rect x="3" y="3" width="250" height="250" rx="57" fill="url(#tile)" stroke="url(#rim)" stroke-width="3"/>
   <g id="crystal" stroke-linejoin="round">
-    <!-- Six outside vertices and a single facet junction retain the original crystal's silhouette. -->
-    <path fill="#6b6ad8" d="M128 32 204 82 204 174 128 224 52 174 52 82Z"/>
-    <path fill="url(#sky)" d="M128 32 128 128 52 82Z"/>
-    <path fill="url(#violet)" d="M128 32 204 82 128 128Z"/>
-    <path fill="url(#indigo)" d="M52 82 128 128 52 174Z"/>
-    <path fill="url(#shade)" d="M204 82 204 174 128 128Z"/>
-    <path fill="url(#base-left)" d="M52 174 128 128 128 224Z"/>
-    <path fill="url(#base-right)" d="M128 128 204 174 128 224Z"/>
-    <path id="facet-light" d="M52 82 128 128 128 32 M128 128 204 82 M128 128 128 224" fill="none" stroke="#e4deff" stroke-opacity=".76" stroke-width="2.7"/>
-    <path d="M52 174 128 128 204 174" fill="none" stroke="#a8a4fb" stroke-width="1.8"/>
-    <path d="M128 32 204 82 204 174 128 224 52 174 52 82Z" fill="none" stroke="#b7b1ff" stroke-opacity=".8" stroke-width="2.1"/>
+    <!-- Six equilateral facets share the centre (128,128) and a circumradius of 96. -->
+    <path fill="#6b6ad8" d="M128 32 211.138 80 211.138 176 128 224 44.862 176 44.862 80Z"/>
+    <path fill="url(#sky)" d="M128 32 128 128 44.862 80Z"/>
+    <path fill="url(#violet)" d="M128 32 211.138 80 128 128Z"/>
+    <path fill="url(#indigo)" d="M44.862 80 128 128 44.862 176Z"/>
+    <path fill="url(#shade)" d="M211.138 80 211.138 176 128 128Z"/>
+    <path fill="url(#base-left)" d="M44.862 176 128 128 128 224Z"/>
+    <path fill="url(#base-right)" d="M128 128 211.138 176 128 224Z"/>
+    <path id="facet-light" d="M44.862 80 128 128 128 32 M128 128 211.138 80 M128 128 128 224" fill="none" stroke="#e4deff" stroke-opacity=".76" stroke-width="2.7"/>
+    <path d="M44.862 176 128 128 211.138 176" fill="none" stroke="#a8a4fb" stroke-width="1.8"/>
+    <path d="M128 32 211.138 80 211.138 176 128 224 44.862 176 44.862 80Z" fill="none" stroke="#b7b1ff" stroke-opacity=".8" stroke-width="2.1"/>
     <circle cx="128" cy="128" r="9" fill="url(#glint)"/>
   </g>
 </svg>
