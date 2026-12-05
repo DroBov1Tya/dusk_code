@@ -14,7 +14,9 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::tools::computer::{Keys, Point, Rect, Window, WindowSnapshot, click::PointerMode};
+use crate::tools::computer::{
+    Keys, Point, Rect, Window, WindowSnapshot, actions::click::PointerMode,
+};
 
 /// Windows looked at at most, so a crowded desktop stays quick to list.
 const MAX_WINDOWS: usize = 64;

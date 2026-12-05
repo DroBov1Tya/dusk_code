@@ -1,15 +1,17 @@
 //! The Workshop for the model: `search_workshop` finds listings in the store the core
 //! reads for every client, and `suggest_from_workshop` shows some of them to the user as a
-//! card in the chat. Neither installs, enables or changes anything: the card's Add opens
+//! card in the chat; `add_workshop_source` proposes a source the user asked for. None of them installs, enables or changes anything: the card's Add opens
 //! the Workshop's own install, with its confirmation, and only the user's click does.
 //! The card's rows are the store's listings, found by the ids the model gave; nothing
 //! the model wrote but the heading reaches the card.
 
+mod add_source;
 mod search;
 mod suggest;
 #[cfg(test)]
 mod tests;
 
+pub use add_source::AddWorkshopSource;
 pub use search::SearchWorkshop;
 pub use suggest::SuggestFromWorkshop;
 
