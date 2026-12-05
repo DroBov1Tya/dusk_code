@@ -23,3 +23,7 @@ d59429f25943a070cd6bb300f50a07ad144d85f9:projects/web/tests/browser.rs:generic-a
 224c4bf37840641f9be71bd7b0cb11fecbe82791:projects/core/src/project/episodes/clean_tests.rs:generic-api-key:575
 0b9df8ca015080b4da6219e3fda6d0b5873016b2:projects/protocol/src/text/keys/tests.rs:generic-api-key:60
 0b9df8ca015080b4da6219e3fda6d0b5873016b2:projects/protocol/src/text/keys/tests.rs:generic-api-key:64
+# The fake OpenAI-shaped key in the Compact masking test, as first committed on the contributor's
+# branch and in its squashed copy; both commits live on experimental/compact, which CI also fetches.
+fea99c3d6ac8b29fd22a0d3d544d53db61ea5237:projects/clients/freehand/tests/dusk-chat.test.mjs:generic-api-key:85
+9a9eafbd72141b0e569afcc418f485cb4beab700:projects/clients/compact/tests/dusk-chat.test.mjs:generic-api-key:85
