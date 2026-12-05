@@ -13,7 +13,7 @@ mod turns;
 mod waits;
 
 pub use failure::{ProviderFailure, TurnFailure};
-pub use jobs::{BackgroundJob, JobSummary};
+pub use jobs::{BackgroundJob, JobCall, JobSummary};
 pub use resume::{CHECK_NOTE, CUT_OFF, Settle, Unfinished};
 pub use tasks::{
     BlockedOn, Claim, Duty, LEASE_MS, MAX_ATTEMPTS, MAX_DEPENDENCIES, MAX_FILES, MAX_GOAL,
