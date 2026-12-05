@@ -3,7 +3,7 @@
 What the core does beyond the basic turn, and how to switch it. Switches live in
 `~/.config/duskcode/config.yml`: `limits.*` under `limits:`, tools under `tools:`. A tool
 named in `OFF_UNTIL_SWITCHED_ON` (`projects/core/src/config/file/switches.rs`) is off in
-every mode until `tools:` names it. Defaults are in `projects/core/src/config/sections.rs`.
+every mode until `tools:` names it. Defaults are in `projects/core/src/config/section/sections.rs`.
 
 ## Provider failures and resume
 

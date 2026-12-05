@@ -5,13 +5,10 @@
 //! plain and capped, its pulls only the remote's own. The repository status puts them
 //! beside the work tree, and the tracker keeps it fresh.
 
-mod checked;
 mod gh;
-mod lookup;
-mod pulls;
+mod pull;
 mod remote;
-mod status;
-mod watch;
+mod tracking;
 
 #[cfg(test)]
 mod tests;
@@ -22,6 +19,9 @@ use dusk_protocol::plugin::contract::{ContractError, ErrorKind};
 use serde::Serialize;
 
 use crate::plugins::contract::{Contracts, Served};
+
+use self::pull::{lookup, pulls};
+use self::tracking::{checked, status, watch};
 
 pub use lookup::{Look, read as read_pull};
 pub use pulls::create;

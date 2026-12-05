@@ -1,15 +1,13 @@
 //! The settings in `config.yml`: providers, MCP servers, plugins, what threads record
 //! and which tools and skills are on.
-//! `LiveConfig` keeps the current copy in memory and writes changes back.
+//! `LiveConfig` keeps the current copy in memory and writes changes back. `file` is the
+//! file as a whole, `section` each of its sections.
 
-mod contracts;
 mod file;
 pub mod live;
-mod mcp;
-mod plugins;
-mod providers;
-mod sections;
-mod workshop;
+mod section;
+
+use self::section::{contracts, mcp, plugins, providers, sections, workshop};
 
 pub use contracts::Contracts;
 pub use dusk_protocol::config::{Arbiter, ContextPolicy, UNKNOWN_WINDOW, VersionControl};

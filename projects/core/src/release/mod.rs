@@ -2,14 +2,17 @@
 //! GitHub, their sync into the config folder, installing a newer release for every app
 //! of this machine, looking for one in the background, and telling a start that failed
 //! because another app is newer.
+//!
+//! - `updates` — installing a newer release: the binary (`update`), the desktop app
+//!   (`app_update`), the apps an update covers (`apps`, `both`), the background look
+//!   (`watch`) and a start refused by a newer app (`mismatch`);
+//! - `files` — the files beside the binary: `resources`, checked by `complete`, and the
+//!   ones synced into the rules folder (`shipped`);
+//! - `notes` — what the releases since a version brought.
 
-pub mod app_update;
-pub mod apps;
-pub mod both;
-pub mod complete;
-pub mod mismatch;
+mod files;
 pub mod notes;
-pub mod resources;
-pub mod shipped;
-pub mod update;
-pub mod watch;
+mod updates;
+
+pub use self::files::{complete, resources, shipped};
+pub use self::updates::{app_update, apps, both, mismatch, update, watch};
