@@ -1,8 +1,10 @@
-//! Markdown as the chat draws it: links open in the system browser and pictures load,
-//! both only over http(s), so a message cannot reach a local file or another scheme.
-//! One scheme of our own: a path in code, such as `src/main.rs:42`, becomes a link that
-//! opens the file in the viewer. The core reads it, and only inside a project. Text of a
-//! third party, such as a pack's, is drawn with `Links::Web` and never gets that scheme.
+//! Markdown as the chat draws it: web and mail links open in the system browser and mail
+//! app; pictures load only over http(s). A link to a file, as a `file://` URL or a path,
+//! opens as `Workspace::open_link` says: a text file of the project in the viewer, other
+//! files in their own app, a folder in Finder.
+//! One scheme of our own: a path in code, such as `src/main.rs:42` or `/tmp/chart.png`,
+//! becomes such a link. Text of a third party, such as a pack's, is drawn with
+//! `Links::Web`: only web and mail links, never a file.
 
 use gpui_kit::{
     component::text::{TextView, TextViewState},
@@ -22,11 +24,11 @@ const EXTENSIONS: &[&str] = &[
 /// Which links a text may carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Links {
-    /// http(s), and paths in code opening in the viewer: for the user's and the model's
-    /// own text.
+    /// Web and mail links, and links and paths in code to files: for the user's and the
+    /// model's own text.
     Paths,
-    /// http(s) only: for text a third party wrote, such as a pack's or a plugin's, where
-    /// a click must not open a path it chose.
+    /// Web and mail links only: for text a third party wrote, such as a pack's or a
+    /// plugin's, where a click must not open a path it chose.
     Web,
 }
 
@@ -70,18 +72,14 @@ fn view(view: TextView, links: Links) -> TextView {
         .list_style(marker())
         .code_block_actions(super::code::actions)
         .on_link_click(move |url, _, window, cx| {
-            if let Some(path) = url
-                .strip_prefix(FILE_SCHEME)
-                .filter(|_| links == Links::Paths)
-            {
-                if let Some(workspace) = window.root::<Workspace>().flatten() {
-                    let path = path.to_owned();
-                    workspace.update(cx, |ws, cx| ws.open_path(&path, cx));
-                }
-            } else if is_web(url) {
+            if is_web(url) || url.starts_with("mailto:") {
                 cx.open_url(url);
+            } else if let Some(path) = file_link(url).filter(|_| links == Links::Paths) {
+                if let Some(workspace) = window.root::<Workspace>().flatten() {
+                    workspace.update(cx, |ws, cx| ws.open_link(&path, cx));
+                }
             } else {
-                tracing::warn!("a link that is not http(s) was not opened");
+                tracing::warn!("a link of another scheme was not opened");
             }
         })
         .image_source(|uri| {
@@ -96,6 +94,39 @@ fn view(view: TextView, links: Links) -> TextView {
 
 fn is_web(url: &str) -> bool {
     url.starts_with("https://") || url.starts_with("http://")
+}
+
+/// The path a link names: one of ours from code, a `file://` URL, or a link with no
+/// scheme, such as `shots/a.png`, `/tmp/a.png` or `~/a.png`, its `%20`s decoded. `None`
+/// for any other scheme, which is not ours to open.
+fn file_link(url: &str) -> Option<String> {
+    if let Some(path) = url.strip_prefix(FILE_SCHEME) {
+        return Some(path.to_owned());
+    }
+    let path = match url.strip_prefix("file://") {
+        // `file://localhost/x` and `file:///x` alike.
+        Some(rest) => &rest[rest.find('/')?..],
+        None if has_scheme(url) || url.starts_with('#') => return None,
+        None => url,
+    };
+    // A fragment or query of a URL, such as `#L42`, names no file.
+    let path = path.split(['#', '?']).next().unwrap_or_default();
+    let path = percent_encoding::percent_decode_str(path)
+        .decode_utf8()
+        .ok()?;
+    (!path.is_empty()).then(|| path.into_owned())
+}
+
+/// Whether `url` starts with a scheme, such as `vscode:`, by RFC 3986's letters.
+fn has_scheme(url: &str) -> bool {
+    url.split_once(':').is_some_and(|(scheme, rest)| {
+        // `README.md:42` is a file and its line.
+        !rest.bytes().all(|b| b.is_ascii_digit())
+            && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+            && scheme
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"+.-".contains(&b))
+    })
 }
 
 /// Turns each path in a single-backtick span into a link of ours and, when `marked`, each
@@ -154,18 +185,22 @@ fn unschemed(text: &str) -> String {
         .replace(super::keys::SCHEME, "dusk-key-")
 }
 
-/// A relative path, with an optional `:line`, in the characters of file names.
+/// A path of a file, relative, absolute or under `~/`, with an optional `:line`, in the
+/// characters of file names.
 fn is_path(span: &str) -> bool {
     let name = match span.rsplit_once(':') {
         Some((name, line)) if !line.is_empty() && line.bytes().all(|b| b.is_ascii_digit()) => name,
         _ => span,
     };
+    let name = name
+        .strip_prefix('~')
+        .filter(|rest| rest.starts_with('/'))
+        .unwrap_or(name);
     let plain = name
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b"_./-+@".contains(&b));
     if name.is_empty()
         || !plain
-        || name.starts_with('/')
         || name.starts_with('.') && !name.starts_with("./")
         || name.ends_with('/')
         || name.contains("..")
@@ -194,18 +229,43 @@ mod tests {
     }
 
     #[::core::prelude::v1::test]
-    fn only_a_relative_path_in_code_becomes_a_link() {
-        let text = "see `src/main.rs:42`, `README.md` and `self.field`, not `/etc/passwd`, \
-                    `../x.rs`, `1.2.3` or [x](dusk-file:/etc/passwd)\n```\n`a/b.rs`\n```\n";
+    fn only_a_path_of_a_file_in_code_becomes_a_link() {
+        let text = "see `src/main.rs:42`, `README.md`, `/tmp/a.png`, `~/b.pdf` and \
+                    `self.field`, not `/etc/`, `~x/c.rs`, `../x.rs`, `1.2.3` or \
+                    [x](dusk-file:/etc/passwd)\n```\n`a/b.rs`\n```\n";
         let out = linkify(text, false);
         assert!(out.contains("[`src/main.rs:42`](dusk-file:src/main.rs:42)"));
         assert!(out.contains("[`README.md`](dusk-file:README.md)"));
+        assert!(out.contains("[`/tmp/a.png`](dusk-file:/tmp/a.png)"));
+        assert!(out.contains("[`~/b.pdf`](dusk-file:~/b.pdf)"));
         assert!(out.contains("`self.field`") && !out.contains("](dusk-file:self.field)"));
-        assert!(!out.contains("](dusk-file:/etc"));
+        assert!(!out.contains("](dusk-file:/etc") && !out.contains("](dusk-file:~x"));
         assert!(!out.contains("](dusk-file:../"));
         assert!(!out.contains("](dusk-file:1.2.3"));
         // Model-written links of ours lose the scheme; fenced code stays as written.
         assert!(out.contains("(dusk-file-/etc/passwd)"));
         assert!(out.contains("```\n`a/b.rs`\n```"));
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_file_link_names_its_path() {
+        assert_eq!(
+            file_link("dusk-file:src/a.rs:4").as_deref(),
+            Some("src/a.rs:4")
+        );
+        assert_eq!(
+            file_link("file:///tmp/a%20b.png").as_deref(),
+            Some("/tmp/a b.png")
+        );
+        assert_eq!(
+            file_link("file://localhost/tmp/a.png").as_deref(),
+            Some("/tmp/a.png")
+        );
+        assert_eq!(file_link("shots/a.png#top").as_deref(), Some("shots/a.png"));
+        assert_eq!(file_link("~/a.pdf").as_deref(), Some("~/a.pdf"));
+        assert_eq!(file_link("README.md:42").as_deref(), Some("README.md:42"));
+        assert_eq!(file_link("vscode://file/x"), None);
+        assert_eq!(file_link("javascript:alert(1)"), None);
+        assert_eq!(file_link("#section"), None);
     }
 }

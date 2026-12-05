@@ -34,6 +34,8 @@ alacritty_terminal = { version = "=0.26.0", default-features = false }
 serde.workspace = true
 rodio.workspace = true
 parking_lot.workspace = true
+# Decodes a file link's `%20`s; this version is already in the lockfile.
+percent-encoding = "=2.3.2"
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true

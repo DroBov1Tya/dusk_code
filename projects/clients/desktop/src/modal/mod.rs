@@ -14,7 +14,7 @@ pub mod source;
 mod sphere;
 mod task_card;
 mod team;
-mod viewer;
+pub mod viewer;
 mod whats_new;
 
 use crate::ui::elevation::{Elevation, Level};
