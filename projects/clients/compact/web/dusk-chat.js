@@ -402,7 +402,9 @@
     if (identity && promptNode?.identity === identity) return;
     clearPrompt();
     if (!identity) return;
-    const form = node("form", null, "card dusk-permission");
+    const form = node("form", null, "dusk-prompt");
+    const body = node("div", null, "dusk-prompt-body");
+    const actions = node("div", null, "dusk-prompt-actions");
     const composer = document.getElementById("composer");
     if (!composer) return;
     form.identity = identity;
@@ -411,7 +413,7 @@
     const heading = node("h3", entry ? "Approval required" : question.question);
     const feedback = node("p");
     feedback.setAttribute("role", "status");
-    form.append(heading);
+    body.append(heading);
     function action(label, run) {
       const button = node("button", label, "btn");
       button.type = "button";
@@ -423,7 +425,7 @@
           for (const b of form.querySelectorAll("button")) b.disabled = false;
         }
       };
-      form.append(button);
+      actions.append(button);
     }
     if (entry) {
       const req = entry.request;
@@ -432,11 +434,11 @@
         return type + " — " + Object.entries(data).map(([name, value]) =>
           name + ": " + (typeof value === "string" ? value : JSON.stringify(value))).join("\n");
       };
-      if (entry.agent) form.append(node("p", "Agent " + entry.agent));
-      form.append(node("pre", describe(req.request)));
-      for (const step of req.steps || []) form.append(node("pre", step.number + ". " + describe(step.request)
+      if (entry.agent) body.append(node("p", "Agent " + entry.agent));
+      body.append(node("pre", describe(req.request)));
+      for (const step of req.steps || []) body.append(node("pre", step.number + ". " + describe(step.request)
         + (step.allowed ? "\nAlready allowed" : "")));
-      if (req.diff != null) form.append(node("pre", req.diff));
+      if (req.diff != null) body.append(node("pre", req.diff));
       const decide = async decision => {
         await th("Approve", {thread_id: id, id: req.id, decision}, "Waiting");
         c.approvals.delete(req.id);
@@ -447,18 +449,18 @@
       if (req.session) action("Allow for this session · " + req.session, () => decide("Session"));
     } else {
       const options = question.options.map((option, i) => {
-        const label = node("label", null, "row");
+        const label = node("label", null, "dusk-prompt-option");
         const field = node("input");
         field.type = question.multiple ? "checkbox" : "radio";
         field.name = "dusk-answer";
         field.value = i;
         label.append(field, node("span", option));
-        form.append(label);
+        body.append(label);
         return field;
       });
-      const own = node("input");
+      const own = node("input", null, "dusk-prompt-answer");
       own.placeholder = "Your answer"; own.setAttribute("aria-label", "Your answer");
-      form.append(own);
+      actions.append(own);
       action("Answer", async () => {
         const chosen = options.filter(field => field.checked).map(field => question.options[field.value]);
         if (own.value.trim()) chosen.push(own.value.trim());
@@ -473,7 +475,7 @@
         showPrompt(id);
       });
     }
-    form.append(feedback);
+    form.append(body, actions, feedback);
     composer.before(form);
     promptNode = form;
   }
