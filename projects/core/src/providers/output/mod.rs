@@ -5,8 +5,11 @@
 pub mod inline_tags;
 pub mod text_calls;
 
+use std::collections::HashSet;
+
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
+use uuid::Uuid;
 
 use super::errors::{OutputLimit, ProviderError, ProviderErrorKind};
 use crate::BoxFuture;
@@ -85,11 +88,10 @@ impl ModelOutput {
             FinishReason::Length => return Err(OutputLimit.into()),
             FinishReason::ContentFilter => bail!("model answer was blocked by the content filter"),
         }
-        let calls = self
+        let mut calls = self
             .calls
             .iter()
-            .enumerate()
-            .map(|(index, call)| {
+            .map(|call| {
                 // An empty string is how some servers send "no arguments". Text that is not
                 // JSON is kept as it came: the tool call fails, and the model is told why.
                 let arguments = match call.arguments.trim() {
@@ -97,21 +99,14 @@ impl ModelOutput {
                     json => serde_json::from_str(json)
                         .unwrap_or_else(|_| Value::String(call.arguments.clone())),
                 };
-                // Results are matched to calls by ID, so a missing or repeated one is
-                // replaced; some servers send the same ID for parallel calls.
-                let repeated = self.calls[..index].iter().any(|other| other.id == call.id);
-                let id = if call.id.trim().is_empty() || repeated {
-                    format!("call_{index}")
-                } else {
-                    call.id.clone()
-                };
                 Ok(ToolCall {
-                    id,
+                    id: call.id.clone(),
                     name: call.name.clone(),
                     arguments,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
+        unique_ids(&mut calls, HashSet::new());
         // Some servers end a stream with nothing after a long think; asking again helps.
         // A call written at the end of the reasoning is the step's to read instead.
         if self.text.trim().is_empty()
@@ -129,6 +124,19 @@ impl ModelOutput {
         ensure!(self.size <= MAX_OUTPUT_BYTES, "model answer is too large");
         field(self).push_str(text);
         Ok(())
+    }
+}
+
+/// Results are matched to calls by ID, and a turn's IDs must differ, so a call whose ID
+/// is empty, repeats one before it, or is in `taken` (the IDs the turn used already)
+/// gets a fresh one. Local servers send the same ID for parallel calls, or `call_0`
+/// at every step. The new ID is the one the model, the records and the clients see.
+pub fn unique_ids(calls: &mut [ToolCall], mut taken: HashSet<String>) {
+    for call in calls {
+        if call.id.trim().is_empty() || taken.contains(&call.id) {
+            call.id = format!("call_{}", Uuid::now_v7().simple());
+        }
+        taken.insert(call.id.clone());
     }
 }
 
@@ -187,8 +195,42 @@ mod tests {
             ModelEvent::Finished(FinishReason::ToolCalls),
         ])
         .unwrap();
-        let ids: Vec<&str> = calls.iter().map(|call| call.id.as_str()).collect();
-        assert_eq!(ids, ["same", "call_1", "call_2"]);
+        assert_eq!(calls[0].id, "same");
+        assert_ne!(calls[1].id, "same");
+        assert!(!calls[2].id.trim().is_empty());
+        assert_ne!(calls[1].id, calls[2].id);
+    }
+
+    #[test]
+    fn a_fresh_id_never_meets_one_the_server_sent() {
+        let (_, calls) = assemble(&[
+            call(0, "call_1", "weather"),
+            call(1, "call_1", "weather"),
+            call(2, "call_2", "weather"),
+            ModelEvent::Finished(FinishReason::ToolCalls),
+        ])
+        .unwrap();
+        let ids: HashSet<&str> = calls.iter().map(|call| call.id.as_str()).collect();
+        assert_eq!(ids.len(), 3);
+    }
+
+    #[test]
+    fn ids_the_turn_used_are_replaced() {
+        let mut calls = vec![
+            ToolCall {
+                id: "call_0".into(),
+                name: "read".into(),
+                arguments: json!({}),
+            },
+            ToolCall {
+                id: "new".into(),
+                name: "read".into(),
+                arguments: json!({}),
+            },
+        ];
+        unique_ids(&mut calls, HashSet::from(["call_0".to_owned()]));
+        assert_ne!(calls[0].id, "call_0");
+        assert_eq!(calls[1].id, "new");
     }
 
     #[test]

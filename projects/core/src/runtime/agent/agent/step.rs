@@ -12,7 +12,7 @@ use crate::{
     message::sources::ThreadSources,
     providers::{
         ChatMessage, ChatRequest, ProviderErrorKind, ToolSpec, is_output_limit,
-        is_unsupported_pictures, text_calls,
+        is_unsupported_pictures, text_calls, unique_ids,
     },
     runtime::goal::command as goal,
     state::{
@@ -315,7 +315,13 @@ impl Agent {
                     None => StepEnd::Answered(TurnOutcome::Completed(answer)),
                 });
             }
-            Ok(Ok(calls)) => calls,
+            Ok(Ok(mut calls)) => {
+                // Local servers repeat IDs across steps (`call_0` every time); the turn's
+                // records need each once, so a repeat gets a fresh ID before any use.
+                let taken = self.state.turn_call_ids(&turn.turn_id).await?;
+                unique_ids(&mut calls, taken);
+                calls
+            }
         };
         // The model answered: the waits for it are over, and a later one counts anew.
         if waited {
