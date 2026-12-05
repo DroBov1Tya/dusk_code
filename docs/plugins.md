@@ -736,7 +736,7 @@ read unsigned: its `.sig` is not fetched, and every other check of a list stands
 only, public addresses, no redirects, size and entry caps, format, expiry, names, paths,
 per-file SHA-256). Everything it offers is **Unverified**, even when the official list
 names its address: only a key vouches. What it may bring is held tighter
-(`plugins/store/guard.rs`):
+(`plugins/store/lists/guard.rs`):
 
 - only skills, packs and agents whose files are pinned upstream (a GitHub commit and the
   SHA-256 of every file, UTF-8 text only); never a plugin (a program, or a connector that

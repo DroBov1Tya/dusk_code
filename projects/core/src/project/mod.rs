@@ -1,18 +1,17 @@
 //! Projects: folders the user names. A client sees git and files only inside a saved
 //! project's folder, and only through the paths `inside` lets through.
 
-mod diff;
-mod edit;
 pub mod env;
 pub mod episodes;
-mod files;
+mod folder;
 pub mod forge;
 pub mod git;
 pub mod graph;
 pub mod ledger;
-mod outputs;
 pub mod removal;
 pub mod schedule;
+
+use self::folder::{diff, edit, files, outputs};
 
 use std::path::{Component, Path, PathBuf};
 

@@ -2,17 +2,20 @@
 //! u64 JSON-manifest length, the manifest, then regular-file contents in manifest order.
 //! No executable archive parser or external archiver is involved. Links and special files
 //! are refused rather than followed; saved paths inside file contents are not rewritten.
+//!
+//! An export is written by `export` from what `inventory` takes and the `manifest`;
+//! `restoring` stages, verifies and swaps an archive into place; `lock` holds the locks
+//! around a restore and around `duskcode remove`.
 
 mod export;
 mod files;
 mod inventory;
+mod lock;
 mod manifest;
-mod overlap;
-mod removal_guard;
-mod restore;
-mod restore_guard;
-mod transaction;
-mod verify;
+mod restoring;
+
+use self::lock::{overlap, removal_guard, restore_guard};
+use self::restoring::{restore, transaction, verify};
 
 pub use export::export;
 pub use removal_guard::RemovalGuard;
