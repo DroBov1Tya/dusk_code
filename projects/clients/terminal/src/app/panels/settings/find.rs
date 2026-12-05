@@ -14,8 +14,8 @@ use dusk_protocol::config::{ApprovalPolicy, SearchHit, SettingRow, search};
 /// steps (this app always draws them), and the interface size, code size and interface
 /// font (a terminal's text is the terminal's own).
 pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
-    use super::chat::{AUTO_COMPACT_ROW, COMPACT_AT_ROW, ECONOMY_START, MODE_ROW};
-    use super::page_keys::HIDE_KEYS_ROW;
+    use super::pages::chat::{AUTO_COMPACT_ROW, COMPACT_AT_ROW, ECONOMY_START, MODE_ROW};
+    use super::pages::keys::HIDE_KEYS_ROW;
     use super::view::{
         ARBITER_MODEL_ROW, ARBITER_PROMPT_ROW, BY_NAME_ROW, CONTEXT_ROW, EFFORT_ROW, MODEL_ROW,
         TIER_ROW,

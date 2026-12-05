@@ -1,7 +1,7 @@
 //! The settings view: its rows, selection and the actions a row gives.
 
 use super::editor::{FileEditor, flatten};
-use super::page_keys::HIDE_KEYS_ROW;
+use super::pages::keys::HIDE_KEYS_ROW;
 use super::pages::{LineEdit, PageData, Picker};
 use super::types::{
     AgentRow, EditTarget, FileButton, McpRow, SettingCategory, SettingsHit, SwitchKind,
@@ -262,7 +262,7 @@ impl SettingsView {
         match self.category {
             None => SettingCategory::ALL.len(),
             Some(SettingCategory::Models) => PROVIDERS_ROW + 1,
-            Some(SettingCategory::Chat) => super::chat::CHAT_ROWS,
+            Some(SettingCategory::Chat) => super::pages::chat::CHAT_ROWS,
             Some(SettingCategory::Agents) => LIMIT_ROWS + self.agents.len(),
             Some(SettingCategory::Tools) => self.tools.len(),
             Some(SettingCategory::Personalize) => 5,
@@ -271,7 +271,7 @@ impl SettingsView {
             Some(SettingCategory::Notifications) => 2,
             Some(SettingCategory::Updates) => 2,
             Some(SettingCategory::Access) => ARBITER_PROMPT_ROW + 1,
-            Some(SettingCategory::Advanced) => super::page_keys::ADVANCED_ROWS,
+            Some(SettingCategory::Advanced) => super::pages::keys::ADVANCED_ROWS,
             Some(SettingCategory::VersionControl) => 1,
             Some(SettingCategory::System) => 1,
             Some(SettingCategory::Skills) => self.skills.len(),

@@ -1,6 +1,6 @@
 //! What the keys, the paste and the mouse do in the settings panel.
 
-use super::chat::MODE_ROW;
+use super::pages::chat::MODE_ROW;
 use super::types::{FileButton, HitTarget, McpRow, SettingCategory};
 use super::view::{LIMIT_ROWS, MANUAL_ROW, PAGE, THEME_ROWS, WHEEL};
 use crate::app::panels::{Panel, step};

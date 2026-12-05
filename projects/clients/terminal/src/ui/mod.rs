@@ -6,7 +6,7 @@ mod layout;
 mod loader;
 mod sidebar;
 #[cfg(test)]
-mod sizes_tests;
+mod tests;
 mod text;
 pub mod theme;
 mod thread;
