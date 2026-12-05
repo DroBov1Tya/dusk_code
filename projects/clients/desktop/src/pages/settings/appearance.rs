@@ -8,6 +8,7 @@ use gpui_kit::{
 
 use super::{section, section_hint_color};
 use crate::{
+    interface::{Interface, Preference},
     ui::{
         Type,
         controls::{Fit, Height},
@@ -100,11 +101,65 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         )
         .child(fonts);
     let font_controls = super::marks::mark(ws, SettingRow::InterfaceFont, font_controls, cx);
+    let mut interfaces = div().flex().gap_1();
+    for (choice, label) in [
+        (Interface::Default, "Default"),
+        (Interface::Compact, "Compact"),
+    ] {
+        interfaces = interfaces.child(
+            crate::ui::controls::choice(
+                Button::new(label).compact(),
+                choice == Interface::Default,
+                cx,
+            )
+            .label(label)
+            .on_click(cx.listener(move |ws, _, _, cx| {
+                if choice != Interface::Default {
+                    if ws.unsaved_file(cx) {
+                        return;
+                    }
+                    let has_draft = !ws.composer.read(cx).value().is_empty()
+                        || !ws.attachments.is_empty()
+                        || !ws.pastes.is_empty()
+                        || !ws.fill_composer.is_empty()
+                        || ws.drafts.has_stored_text();
+                    if has_draft
+                        && rfd::MessageDialog::new()
+                            .set_title("Restart Duskcode?")
+                            .set_description(
+                                "Restarting will discard unsent drafts in the native workspace.",
+                            )
+                            .set_buttons(rfd::MessageButtons::OkCancel)
+                            .show()
+                            != rfd::MessageDialogResult::Ok
+                    {
+                        return;
+                    }
+                }
+                match cx
+                    .global_mut::<Preference>()
+                    .switch(Interface::Default, choice)
+                {
+                    Ok(true) => cx.quit(),
+                    Ok(false) => {}
+                    Err(error) => ws.toast(format!("Could not change the interface: {error}"), cx),
+                }
+            })),
+        );
+    }
     let themes = super::marks::mark(ws, SettingRow::Theme, themes, cx).rounded_md();
     div()
         .flex()
         .flex_col()
         .gap_4()
+        .child(
+            section(
+                "Interface",
+                "Switching interfaces restarts Duskcode and stops running turns.",
+                cx,
+            )
+            .child(interfaces),
+        )
         .child(section("Theme", "", cx).child(themes))
         .child(
             section("Atmosphere", "", cx)

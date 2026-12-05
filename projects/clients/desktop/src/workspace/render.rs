@@ -1,13 +1,14 @@
-//! The window drawn: the header, the rail, the side columns sliding on springs, the page
+//! The window drawn: the header, the rail, the sliding side columns, the page
 //! in the middle and what opens over it.
 
-use gpui_kit::{base::spring, component::ActiveTheme, prelude::FluentBuilder, *};
+use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use super::{Center, Workspace};
 use crate::{
     columns::{inspector, rail, sidebar, topbar},
     modal,
     pages::{artifacts, chat, customize, review, schedules, settings, welcome},
+    ui::motion,
 };
 
 impl Workspace {
@@ -69,29 +70,26 @@ impl Render for Workspace {
         let chat_menu = modal::chat_menu(self, window, cx);
         let artifact_menu = artifacts::menu(self, window, cx);
         let audio_menu = chat::audio::menu(self, window, cx);
-        // The side columns slide rather than jump: their widths follow a spring, and a
-        // column is drawn at its full width inside a clipped frame, so its rows do not
-        // reflow while it moves.
-        let motion = cx.theme().motion_tokens().spring_move;
-        let left = spring(
+        // Clip each full-size column so text keeps its line breaks while the edge moves.
+        let left = motion::toward(
             "sidebar-width",
             px(if self.left_hidden || self.quiet {
                 0.
             } else {
                 sidebar::WIDTH
             }),
-            motion,
+            motion::SIDE_PANEL,
             window,
             cx,
         );
-        let right = spring(
+        let right = motion::toward(
             "inspector-width",
             px(if self.side_panel_shown() {
                 inspector::WIDTH
             } else {
                 0.
             }),
-            motion,
+            motion::SIDE_PANEL,
             window,
             cx,
         );
@@ -123,6 +121,13 @@ impl Render for Workspace {
                 .border_l_1()
                 .border_color(theme_border)
         });
+        let center = div().flex_1().min_h_0().child(center);
+        // Chat animates its transcript alone so the composer stays under the caret.
+        let center = if self.center != Center::Chat || welcome::shown(self) {
+            motion::enter(center, self.history.entered_at, window, cx)
+        } else {
+            center
+        };
         let page = div()
             .relative()
             .size_full()
@@ -159,10 +164,7 @@ impl Render for Workspace {
                                     .overflow_hidden()
                                     .flex()
                                     .flex_col()
-                                    .child(crate::ui::motion::switch(
-                                        ("center", self.center as usize),
-                                        div().flex_1().min_h_0().child(center),
-                                    ))
+                                    .child(center)
                                     .children(terminal)
                                     .children(bottom_dock),
                             )

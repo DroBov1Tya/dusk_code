@@ -121,8 +121,15 @@ impl Workspace {
         )
         .detach();
         // A chat shown while the window was in the back is read once it comes forward.
-        cx.observe_window_activation(window, |_, _, cx| cx.notify())
-            .detach();
+        cx.observe_window_activation(window, |_ws, window, cx| {
+            if window.is_window_active() {
+                #[cfg(target_os = "macos")]
+                _ws.dock_badge.focused();
+                crate::platform::motion::refresh(cx);
+            }
+            cx.notify();
+        })
+        .detach();
         // Loops ask for no frames while the window is off screen; it draws again as it
         // comes back, so they take up where the clock is.
         cx.observe_window_visibility(window, |_, visibility, _, cx| {
@@ -210,6 +217,8 @@ impl Workspace {
             expanded: HashSet::new(),
             context: None,
             dock: crate::pages::chat::dock::Dock::new(cx),
+            #[cfg(target_os = "macos")]
+            dock_badge: Default::default(),
             alerts: Default::default(),
             plan: crate::columns::inspector::plan::Plan::new(window, cx),
             providers_page,

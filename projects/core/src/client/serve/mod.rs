@@ -442,6 +442,9 @@ impl Server {
             Request::Voice(request) => self.voice(request).await,
             Request::Terminal(request) => self.terminal(request).await,
             Request::SystemReport => Ok(Response::System(self.runtime.system_report().await?)),
+            Request::UsageReport { since_ms } => Ok(Response::UsageReport(
+                self.runtime.usage_report(since_ms).await?,
+            )),
             Request::Plugin(request) => self.plugin(request).await,
             Request::Clients => Ok(Response::Clients(self.attached())),
             Request::Disconnect { id } => self.disconnect(id).await,

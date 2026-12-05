@@ -101,6 +101,10 @@ pub struct Drafts {
 }
 
 impl Drafts {
+    pub fn has_stored_text(&self) -> bool {
+        self.kept.values().any(|draft| !draft.is_empty())
+    }
+
     /// The identity of the unsent chat currently being composed.
     pub fn generation(&self) -> u64 {
         self.generation

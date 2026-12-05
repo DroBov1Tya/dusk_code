@@ -52,3 +52,22 @@ pub struct ProcessUsage {
     /// Of one core, averaged over the process lifetime on macOS and recently on Linux.
     pub cpu_percent: f32,
 }
+
+/// Recorded calls for one UTC day, provider and model. No conversation identifiers
+/// or content are included in this report across the whole core.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsageBucket {
+    /// Unix milliseconds at the start of the day.
+    pub day_ms: i64,
+    /// Absent on rows recorded before Dusk kept the connection name for each call.
+    pub provider: Option<String>,
+    /// The unmodified model ID, which may itself contain slashes.
+    pub model: String,
+    pub calls: u64,
+    pub prompt_tokens: u64,
+    pub completion_tokens: u64,
+    /// Sum for priced calls, including calls explicitly priced at zero.
+    pub cost_micro_usd: u64,
+    pub unpriced_calls: u64,
+}

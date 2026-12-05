@@ -84,6 +84,8 @@ pub enum Response {
     Archive(Archive),
     /// What archiving a chat or a project would stop.
     ArchiveEffect(ArchiveEffect),
+    GitHistory(crate::project::GitHistory),
+    CommitPatch(crate::project::CommitPatch),
     Git(GitInfo),
     /// What a change of a repository left.
     GitDone(GitOutcome),
@@ -108,6 +110,7 @@ pub enum Response {
     /// What a file is on disk after a write.
     Stamp(FileStamp),
     System(SystemReport),
+    UsageReport(Vec<crate::system::UsageBucket>),
     Answer(Box<Answer>),
     Store(crate::plugin::StoreList),
     StoreUpdates(crate::plugin::UpdateReport),

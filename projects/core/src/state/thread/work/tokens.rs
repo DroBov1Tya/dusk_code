@@ -21,6 +21,7 @@ pub struct ModelCall {
     pub purpose: CallPurpose,
     /// The compaction the call's context started from.
     pub compaction_id: Option<i64>,
+    pub provider: String,
     pub model: String,
     /// The newest message the call sent.
     pub through_sequence: u64,
@@ -50,8 +51,8 @@ impl State {
         sqlx::query(
             "INSERT INTO model_usage (thread_id, turn_id, purpose, compaction_id, model,
                 through_sequence, prompt_tokens, cached_prompt_tokens, completion_tokens,
-                reasoning_tokens, cache_write_tokens, cost_micro_usd, cost_source, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                reasoning_tokens, cache_write_tokens, cost_micro_usd, cost_source, created_at, provider)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&call.thread_id)
         .bind(&call.turn_id)
@@ -75,6 +76,7 @@ impl State {
             CostSource::Prices => "prices",
         }))
         .bind(timestamp)
+        .bind(&call.provider)
         .execute(&self.pool)
         .await
         .context("store model usage")?;
@@ -256,6 +258,7 @@ mod tests {
             turn_id: Some(turn_id.into()),
             purpose: CallPurpose::Answer,
             compaction_id,
+            provider: "test".into(),
             model: "model".into(),
             through_sequence,
         }

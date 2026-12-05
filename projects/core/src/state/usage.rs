@@ -3,6 +3,7 @@
 //! one thread's counts. Counts are written when the use happens and never reset.
 
 use anyhow::{Context, Result, ensure};
+use dusk_protocol::system::UsageBucket;
 use sqlx::Row;
 
 use super::State;
@@ -25,6 +26,38 @@ pub const KIND_MCP_TOOL: &str = "mcp tool";
 const KINDS: [&str; 2] = [KIND_SKILL, KIND_MCP_TOOL];
 
 impl State {
+    /// Model and cost as recorded when each call ran, including title and
+    /// compaction calls. An archived chat's usage still counts.
+    pub async fn usage_buckets(&self, since_ms: i64) -> Result<Vec<UsageBucket>> {
+        let rows = sqlx::query(
+            "SELECT (created_at / 86400000) * 86400000 AS day_ms, provider, model,
+                    COUNT(*) AS calls, SUM(prompt_tokens) AS prompt_tokens,
+                    SUM(completion_tokens) AS completion_tokens,
+                    COALESCE(SUM(cost_micro_usd), 0) AS cost_micro_usd,
+                    COUNT(*) - COUNT(cost_micro_usd) AS unpriced_calls
+             FROM model_usage WHERE created_at >= ?
+             GROUP BY day_ms, provider, model ORDER BY day_ms, provider, model",
+        )
+        .bind(since_ms)
+        .fetch_all(&self.pool)
+        .await
+        .context("read model usage report")?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(UsageBucket {
+                    day_ms: row.try_get("day_ms")?,
+                    provider: row.try_get("provider")?,
+                    model: row.try_get("model")?,
+                    calls: u64::try_from(row.try_get::<i64, _>("calls")?)?,
+                    prompt_tokens: u64::try_from(row.try_get::<i64, _>("prompt_tokens")?)?,
+                    completion_tokens: u64::try_from(row.try_get::<i64, _>("completion_tokens")?)?,
+                    cost_micro_usd: u64::try_from(row.try_get::<i64, _>("cost_micro_usd")?)?,
+                    unpriced_calls: u64::try_from(row.try_get::<i64, _>("unpriced_calls")?)?,
+                })
+            })
+            .collect()
+    }
+
     /// Notes one use of `kind` named `name`, in `thread_id` when there is one.
     pub async fn record_item_use(
         &self,
@@ -99,6 +132,49 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn usage_report_includes_older_sessions_and_counts_missing_prices() {
+        let path = crate::testing::temp_dir("usage_report").join("state.db");
+        let state = State::open(&path).await.unwrap();
+        state.create_thread("saved", "tui").await.unwrap();
+        // Two calls in the old format and one explicitly free call the next day.
+        for (at, provider, cost) in [
+            (1, None, Some(350)),
+            (2, None, None),
+            (86_400_100, Some("local"), Some(0)),
+        ] {
+            sqlx::query(
+                "INSERT INTO model_usage
+              (thread_id, purpose, model, through_sequence, prompt_tokens, cached_prompt_tokens,
+               completion_tokens, reasoning_tokens, created_at, provider, cost_micro_usd)
+               VALUES ('saved', 'answer', 'org/model', 1, 10, 2, 4, 1, ?, ?, ?)",
+            )
+            .bind(at)
+            .bind(provider)
+            .bind(cost)
+            .execute(&state.pool)
+            .await
+            .unwrap();
+        }
+        state.close().await;
+        let reopened = State::open(&path).await.unwrap();
+        let buckets = reopened.usage_buckets(0).await.unwrap();
+        assert_eq!(buckets.len(), 2);
+        let old = &buckets[0];
+        assert_eq!(old.day_ms, 0);
+        assert_eq!(old.provider, None);
+        assert_eq!(old.model, "org/model");
+        assert_eq!(
+            (old.calls, old.unpriced_calls, old.cost_micro_usd),
+            (2, 1, 350)
+        );
+        assert_eq!((old.prompt_tokens, old.completion_tokens), (20, 8));
+        let recent = reopened.usage_buckets(86_400_000).await.unwrap();
+        assert_eq!(recent, buckets[1..]);
+        assert_eq!(recent[0].provider.as_deref(), Some("local"));
+        assert_eq!((recent[0].cost_micro_usd, recent[0].unpriced_calls), (0, 0));
+    }
 
     #[tokio::test]
     async fn the_counts_survive_and_split_by_thread() {

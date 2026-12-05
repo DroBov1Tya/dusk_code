@@ -14,9 +14,11 @@
 //! - `dev`: tools for working on the window, behind their cargo features.
 
 mod columns;
+mod compact;
 mod core;
 #[cfg(feature = "screenshot")]
 mod dev;
+mod interface;
 mod modal;
 mod pages;
 mod platform;
@@ -58,6 +60,7 @@ fn main() -> Result<()> {
     let telemetry =
         app::init_logs(&paths, env!("CARGO_CRATE_NAME"), "gui", app::LogRole::Owner).ok();
     let look_file = paths.config_root().join("gui.json");
+    let interface = interface::Preference::load(paths.config_root().join("desktop-interface.json"));
     let home = paths.workspace_root().to_path_buf();
     let hello = Hello::new(THREAD_SOURCE);
     let runtime = Arc::new(runtime);
@@ -73,6 +76,25 @@ fn main() -> Result<()> {
         }
     };
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
+    let taking_screenshots =
+        cfg!(feature = "screenshot") && std::env::var_os("DUSK_SHOTS").is_some();
+    #[cfg(target_os = "macos")]
+    if !taking_screenshots {
+        let status = client.status.borrow();
+        platform::badge::authorize(status.notifications, status.sound_notifications);
+    }
+    if interface::for_launch(
+        interface.selected,
+        std::env::args_os().skip(1),
+        taking_screenshots,
+    ) == interface::Interface::Compact
+    {
+        let result = compact::run(&runtime, hub, client, interface);
+        if let Some(telemetry) = telemetry {
+            telemetry.shutdown();
+        }
+        return result;
+    }
     let (client, events, status) = core::split(client);
     let shutdown = Arc::clone(&client);
     let quit_runtime = Arc::clone(&runtime);
@@ -84,6 +106,7 @@ fn main() -> Result<()> {
         .with_http_client(Arc::new(http))
         .run(move |cx| {
             gpui_kit::init(cx);
+            cx.set_global(interface);
             workspace::keys::bind(cx);
             platform::icon::set_dock_icon();
             ui::theme::init(look_file, cx);

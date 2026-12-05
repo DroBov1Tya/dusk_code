@@ -1,0 +1,7 @@
+#dusk-login { width: min(24rem, 90vw); }
+#dusk-login form { display: grid; gap: .85rem; padding: 1.4rem; }
+#dusk-login input { padding: .65rem; font: inherit; }
+#dusk-login p:empty { display: none; }
+.dusk-permission { margin: .5rem auto; max-width: min(48rem, 95%); max-height: 40vh; overflow: auto; padding: .8rem; }
+.dusk-permission pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dusk-permission .btn { margin: .35rem .35rem 0 0; }

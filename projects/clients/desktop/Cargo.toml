@@ -15,6 +15,12 @@ path = "src/main.rs"
 screenshot = ["dep:gpui_pre", "dep:gpui_pre_platform"]
 
 [dependencies]
+getrandom.workspace = true
+muda = "=0.22.2"
+open = "5"
+rfd = { version = "=0.18.0", default-features = false, features = ["gtk3"] }
+tao = "=0.38.0"
+wry = "=0.58.2"
 base64.workspace = true
 chrono.workspace = true
 anyhow.workspace = true
@@ -24,7 +30,7 @@ image.workspace = true
 gpui_pre = { package = "gpui-pre", version = "=0.3.11", features = ["test-support"], optional = true }
 gpui_pre_platform = { package = "gpui-pre-platform", version = "=0.3.11", features = ["test-support"], optional = true }
 dusk_core.workspace = true
-dusk_server.workspace = true
+dusk_server = { workspace = true, features = ["compact"] }
 dusk_protocol.workspace = true
 gpui-kit = { version = "=0.9.0", features = ["syntect"] }
 reqwest_client = { package = "gpui-pre-reqwest-client", version = "=0.3.11" }
@@ -41,6 +47,11 @@ tracing.workspace = true
 # The Dock icon for a bare binary and the system's "reduce motion" setting; these versions
 # are already in the lockfile.
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "=0.6.2"
+objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["std", "block2", "UNUserNotificationCenter"] }
 objc2 = "=0.6.5"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSImage", "NSResponder", "NSWorkspace"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSData"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSDockTile", "NSWindow", "NSImage", "NSResponder", "NSWorkspace"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSData", "NSBundle", "NSError", "NSOperation", "block2"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "=0.13.13", default-features = false, features = ["async-io", "settings"] }
