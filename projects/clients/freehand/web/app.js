@@ -2513,8 +2513,7 @@ function modelSource(id) {
   return prefix.split(/[-_.]/)[0] || (id.includes("/") ? id.split("/")[0] : "");
 }
 
-// A model's brand icon before its name: Claude's spark, OpenAI's mark. The server works out which (modelicons.py,
-// from public catalogs, not a list here); names are asked for in one batch and kept for the page's life.
+// Resolve model marks from the bundled catalog in batches and cache the results for this window.
 const modelIcons = new Map();                         // name -> icon ("" for none), once answered
 const iconsWanted = new Set(), iconWaiters = new Set();
 let iconsAsking = false;
@@ -2527,11 +2526,11 @@ function wantIcons(names, redraw) {
   queueMicrotask(async () => {
     const asked = [...iconsWanted];
     iconsWanted.clear();
+    const waiting = [...iconWaiters];
+    iconWaiters.clear();
     const data = await api("/api/model-icons", { models: asked }).catch(() => ({}));
     asked.forEach((n) => modelIcons.set(n, (data.icons && data.icons[n]) || ""));
     iconsAsking = false;
-    const waiting = [...iconWaiters];
-    iconWaiters.clear();
     waiting.forEach((f) => f());
     wantIcons([]);                                    // what was asked for meanwhile
   });

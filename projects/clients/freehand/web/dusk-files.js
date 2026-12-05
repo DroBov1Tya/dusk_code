@@ -7,18 +7,36 @@
       return response.json();
     }).catch(error => { catalog = null; throw error; });
     const data = await catalog;
-    function brand(name) {
-      const family = String(name || "").toLowerCase().replace(/[^a-z0-9-]/g, "").replace(/\d+$/, "");
-      for (const key of [family, family.split("-")[0], family.replace(/-/g,""), family.replace(/ai$/, "")]) {
+    const normalize = value => value.toLowerCase().match(/[a-z0-9]+/g)?.join("-") || "";
+    function brand(value) {
+      if (!value) return "";
+      const word = normalize(value);
+      const keys = [word, word.replace(/\d+$/, ""), word.replace(/-/g, ""), word.split("-")[0], word.replace(/ai$/, "")];
+      for (const key of keys) {
         for (const slug of [key + "-color", key]) if (Object.hasOwn(data.svg, slug)) return slug;
       }
       return "";
     }
     const icons = {};
+    const heads = new Set(data.heads);
     for (const full of names) {
-      const parts = full.toLowerCase().split("/");
-      const name = parts.pop().split(":")[0].replace(/[^a-z0-9]+/g, "-").replace(/-(?:\d{8}|latest|preview)$/, "");
-      const slug = brand(data.family_of[name]) || brand(name) || brand(data.models[name]) || brand(parts.pop());
+      const path = full.split("/");
+      const name = normalize(path.pop().split(":")[0])
+        .replace(/(?:-(?:\d{8}|\d{4}-\d{2}-\d{2}|latest|preview|free|thinking|exp))+$/, "");
+      const words = name.split("-");
+      // A gateway or fine-tune can prefix a catalog ID and append a size or variant.
+      const named = words.map(word => word.replace(/\d+$/, "")).filter(word => heads.has(word));
+      let slug = "";
+      for (let i = 0; i < words.length && !slug; i++) {
+        const suffix = words.slice(i).join("-");
+        if (Object.hasOwn(data.models, suffix) || Object.hasOwn(data.family_of, suffix)) {
+          const family = data.family_of[suffix];
+          slug = brand(family) || brand(words[i]) || brand(data.families[family]) || brand(data.models[suffix]);
+        }
+      }
+      for (const head of named) slug ||= brand(head) || brand(data.families[head]);
+      for (const word of words) slug ||= brand(word);
+      for (const maker of path.reverse()) slug ||= brand(maker);
       if (slug) icons[full] = slug;
     }
     return {icons};
