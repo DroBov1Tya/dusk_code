@@ -1,0 +1,2 @@
+Fixed
+Updates understand pre-release versions such as `0.79.1-beta.1`. The dev channel now offers a pre-release by its tag, and a pre-release build no longer takes every release for a newer one: versions order as semver has them, so `0.79.1-beta.1` is newer than `0.79.0`, older than `0.79.1-beta.2`, and older than `0.79.1` itself. The stable channel still follows full releases only. A pre-release can install its resources, and the packaging scripts take its version.

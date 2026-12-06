@@ -197,11 +197,7 @@ fn seed(resources: &Path, version: &str, staging: &Path) {
         .flatten()
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
-            let key: Vec<u64> = name
-                .split('.')
-                .map(str::parse)
-                .collect::<Result<_, _>>()
-                .ok()?;
+            let key = dusk_protocol::release::tag_version(&format!("v{name}"))?;
             let directory = entry.file_type().ok()?.is_dir();
             (directory && name != version).then_some((key, entry.path()))
         })
