@@ -33,7 +33,9 @@ impl GenerateRequest {
     /// `thinks` is false for a model whose catalogue entry says it cannot think: such a
     /// model refuses a thinking config.
     pub fn new(request: ChatRequest<'_>, signatures: &Signatures, thinks: bool) -> Self {
-        let levels = takes_levels(request.model);
+        // Gemini 3 and later take a thinking level and check thought signatures; the 2.x
+        // models refuse a level and know nothing of the placeholder signature.
+        let levels = dusk_protocol::model::gemini_takes_levels(request.model);
         let (system, contents) = contents(request.messages, signatures, levels);
         let mut config = Map::new();
         if let Some(limit) = request.max_output_tokens {
@@ -59,17 +61,11 @@ impl GenerateRequest {
     }
 }
 
-/// Gemini 3 and later take a thinking level and check thought signatures; the 2.x models
-/// refuse a level and know nothing of the placeholder signature.
-fn takes_levels(model: &str) -> bool {
-    model.starts_with("gemini-") && !model.starts_with("gemini-1") && !model.starts_with("gemini-2")
-}
-
 /// Only `low` and `high` are taken by every model that takes levels, and none of them
 /// turns thinking off; the middle is the model's own default.
 fn level(effort: Effort) -> Option<&'static str> {
     match effort {
-        Effort::Off | Effort::Minimal | Effort::Low => Some("low"),
+        Effort::Off | Effort::Low => Some("low"),
         Effort::Medium => None,
         Effort::High | Effort::Xhigh | Effort::Max | Effort::Ultra => Some("high"),
     }

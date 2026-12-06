@@ -75,6 +75,7 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         | R::EditDiffs
         | R::AnswerTime
         | R::MessageTime
+        | R::ComposerGlow
         | R::InterfaceSize
         | R::CodeSize
         | R::InterfaceFont => {
@@ -214,7 +215,7 @@ mod tests {
             .into_iter()
             .filter(|row| place(*row).is_none())
             .count();
-        assert_eq!(unplaced, 11);
+        assert_eq!(unplaced, 12);
     }
 
     /// `/settings access` opens the approvals, not the web access page whose name only

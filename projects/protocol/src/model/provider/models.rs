@@ -3,13 +3,20 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
-use crate::model::{ProviderErrorKind, RateLimits};
+use crate::{
+    config::ProviderKind,
+    model::{ProviderErrorKind, RateLimits},
+};
 
 /// A configured provider as a check found it: its models, or why it did not answer.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProviderStatus {
     pub name: String,
+    /// The kind of API it speaks, which says what its models take, such as the levels of
+    /// effort; an older core that does not tell it reads as the default.
+    #[serde(default)]
+    pub kind: ProviderKind,
     pub models: Result<Vec<Model>, String>,
     /// What is left on the account; none when the provider does not tell it.
     #[serde(default)]
@@ -51,6 +58,7 @@ impl ProviderStatus {
     pub fn disabled(name: String) -> Self {
         Self {
             name,
+            kind: ProviderKind::default(),
             models: Ok(Vec::new()),
             balance: None,
             limits: None,

@@ -63,7 +63,7 @@ pub fn schema() -> Value {
                     "kind": {"type": "string"},
                     "tier": {"type": "string", "enum": ["strong", "default", "weak"]},
                     "effort": {"type": "string", "enum": [
-                        "off", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]},
+                        "off", "low", "medium", "high", "xhigh", "max", "ultra"]},
                     "isolated": {"type": "boolean"},
                     "in_place": {"type": "string"}
                 },

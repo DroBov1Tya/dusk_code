@@ -255,6 +255,10 @@ impl Workspace {
         if welcome.busy || welcome.page != Some(Page::Model) {
             return;
         }
+        // The form says why under the box.
+        if dusk_protocol::config::is_reserved_name(welcome.name.read(cx).value().trim()) {
+            return;
+        }
         let address = welcome.address.read(cx).value().trim().to_owned();
         if address.is_empty() {
             let said = "Type the server's address first.".into();

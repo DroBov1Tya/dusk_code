@@ -286,6 +286,7 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
         <div class="composer-wrap">
             {panel_open.then(|| view! { <super::panel::Panel /> })}
             <div class="composer"
+                class:glow=move || app.status.with(|s| s.as_ref().is_none_or(|s| s.composer_glow))
                 class:suggesting=move || ghost().is_some() && text.with(String::is_empty)
                 class:taken=move || taken.get()
                 on:animationend=move |_| taken.set(false)>

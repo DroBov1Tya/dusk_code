@@ -148,11 +148,24 @@ impl Choice {
     /// `name` as `provider/model`, and whether the provider listed its models without
     /// that one: a name it does not list is still taken, as providers have unlisted
     /// models, but the user is told.
+    ///
+    /// The pickers keep the name `custom` for their own section, so a model typed under
+    /// it is refused; one a provider itself lists is still chosen, and so is any model of
+    /// a provider an older config already names so.
     pub async fn pick_named(config: &Config, name: &str) -> Result<(Choice, bool)> {
-        Self::by_name(&ProviderRegistry::from_config(config)?, name).await
+        let (choice, unlisted, listed) =
+            Self::by_name(&ProviderRegistry::from_config(config)?, name).await?;
+        ensure!(
+            listed || !dusk_protocol::config::is_reserved_name(&choice.model.id),
+            "{}",
+            dusk_protocol::config::RESERVED_NAME_WARNING
+        );
+        Ok((choice, unlisted))
     }
 
-    async fn by_name(registry: &ProviderRegistry, name: &str) -> Result<(Choice, bool)> {
+    /// The choice, whether the provider listed its models without that one, and whether
+    /// it listed that one.
+    async fn by_name(registry: &ProviderRegistry, name: &str) -> Result<(Choice, bool, bool)> {
         let (provider_name, id) = name
             .split_once('/')
             .with_context(|| format!("{name} is not provider/model"))?;
@@ -167,6 +180,7 @@ impl Choice {
             .unwrap_or_default();
         let listed = catalogue.iter().find(|model| model.id == id).cloned();
         let unlisted = listed.is_none() && !catalogue.is_empty();
+        let is_listed = listed.is_some();
         let model = listed.unwrap_or_else(|| Model {
             id: id.to_owned(),
             context_window: None,
@@ -179,6 +193,7 @@ impl Choice {
                 model,
             },
             unlisted,
+            is_listed,
         ))
     }
 
@@ -566,11 +581,16 @@ pub async fn check_provider(
             Some(dusk_protocol::model::CheckFailure::Unreachable),
         ),
     };
+    let kind = settings
+        .as_ref()
+        .map(|settings| settings.kind)
+        .unwrap_or_default();
     let hidden = settings
         .map(|settings| settings.hidden_models.into_iter().collect())
         .unwrap_or_default();
     ProviderStatus {
         name,
+        kind,
         models,
         balance,
         limits: provider.limits(),
@@ -596,6 +616,7 @@ mod tests {
         let selected = ModelChoice::new(Choice::configured(&config).unwrap().unwrap());
         let status = ProviderStatus {
             name: "fixture".into(),
+            kind: Default::default(),
             models: Ok(vec![Model {
                 id: "model".into(),
                 context_window: None,

@@ -723,7 +723,9 @@ a { text-underline-offset: 3px; }
 .chat-empty { margin-top: clamp(60px, 19vh, 190px); text-align: center; }
 .chat-empty h2 { font-size: 26px; color: var(--fg); letter-spacing: -.035em; font-weight: 500; }
 .chat-empty p { margin: 10px auto; max-width: 320px; font-size: var(--fs-body); line-height: 1.7; }
+.composer { transition: border-color 180ms ease-out, box-shadow 180ms ease-out; }
 .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
+.composer.glow:focus-within { box-shadow: var(--lift), 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent); }
 .composer textarea {
   display: block; min-height: 56px; max-height: min(220px, 27dvh); padding: var(--s1); font-size: 1rem;
 }

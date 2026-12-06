@@ -2656,17 +2656,24 @@
     },
     "Effort": {
       "description": "Reasoning effort. Off is explicit; the provider default omits `reasoning_effort`.",
-      "enum": [
-        "off",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max",
-        "ultra"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "off",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "ultra"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "low",
+          "description": "`minimal` was a level of its own once; a config or a thread that still holds it\nreads as this one.",
+          "type": "string"
+        }
+      ]
     },
     "EpisodeKind": {
       "description": "What an episode the core wrote down is about.",
@@ -7708,6 +7715,11 @@
           },
           "type": "array"
         },
+        "kind": {
+          "$ref": "#/$defs/ProviderKind",
+          "default": "openai_compatible",
+          "description": "The kind of API it speaks, which says what its models take, such as the levels of\neffort; an older core that does not tell it reads as the default."
+        },
         "limits": {
           "anyOf": [
             {
@@ -11708,6 +11720,11 @@
         "chatgpt_model": {
           "default": false,
           "description": "The selected model uses a ChatGPT plan connection.",
+          "type": "boolean"
+        },
+        "composer_glow": {
+          "default": true,
+          "description": "Whether the graphical clients light the message box up while it is written in\n(`appearance.composer_glow`).",
           "type": "boolean"
         },
         "context_policy": {

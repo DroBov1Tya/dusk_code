@@ -96,7 +96,11 @@ fn form(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .gap_4()
         .child(
             labeled("Name", "how the model menu will call it", cx)
-                .child(Input::new(&welcome.name).fit(Height::Form).large()),
+                .child(Input::new(&welcome.name).fit(Height::Form).large())
+                .children(crate::ui::widgets::reserved_name(
+                    dusk_protocol::config::is_reserved_name(welcome.name.read(cx).value().trim()),
+                    cx,
+                )),
         )
         .child(
             labeled("Address", "a server with the OpenAI API", cx)

@@ -10,7 +10,7 @@ mod provider;
 mod spend;
 mod stream;
 
-pub use effort::Effort;
+pub use effort::{Effort, gemini_takes_levels};
 pub use provider::{
     Balance, CallHealth, CheckFailure, Model, ProviderErrorKind, ProviderFailure, ProviderHealth,
     ProviderStatus, ProviderWaitKind, chats_moved_note,

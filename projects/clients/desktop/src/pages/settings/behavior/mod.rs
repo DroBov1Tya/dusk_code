@@ -259,23 +259,32 @@ pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             SettingRow::ModelByName.hint(),
                             div()
                                 .flex()
-                                .items_center()
-                                .gap_2()
+                                .flex_col()
+                                .gap_1()
                                 .child(
                                     div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .child(Input::new(&ws.model_input).fit(Height::Form)),
-                                )
-                                .child(
-                                    Button::new("model-use")
-                                        .fit(Height::Form)
-                                        .outline()
-                                        .label("Use")
-                                        .on_click(
-                                            cx.listener(|ws, _, _, cx| ws.use_typed_model(cx)),
+                                        .flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            div().flex_1().min_w_0().child(
+                                                Input::new(&ws.model_input).fit(Height::Form),
+                                            ),
+                                        )
+                                        .child(
+                                            Button::new("model-use")
+                                                .fit(Height::Form)
+                                                .outline()
+                                                .label("Use")
+                                                .on_click(cx.listener(|ws, _, _, cx| {
+                                                    ws.use_typed_model(cx)
+                                                })),
                                         ),
-                                ),
+                                )
+                                .children(widgets::reserved_name(
+                                    ws.typed_reserved(ws.model_input.read(cx).value().trim()),
+                                    cx,
+                                )),
                             cx,
                         ),
                     ],
@@ -766,6 +775,13 @@ impl Workspace {
             .is_none_or(|(p, m)| p.is_empty() || m.is_empty())
         {
             self.fail(anyhow::anyhow!("write the model as provider/model"), cx);
+            return;
+        }
+        if self.typed_reserved(&name) {
+            self.fail(
+                anyhow::anyhow!(dusk_protocol::config::RESERVED_NAME_WARNING),
+                cx,
+            );
             return;
         }
         self.choose_model(name, cx);
