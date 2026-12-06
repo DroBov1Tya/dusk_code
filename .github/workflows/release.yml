@@ -1,6 +1,8 @@
 # A tag v* builds duskcode for macOS arm64 and Linux amd64/arm64 and publishes a release;
-# the kind comes from the tag: `vX.Y.Z` is a full release, published as the latest one;
-# a tag with a suffix (`vX.Y.Z-beta.N`, `vX.Y.Z-rc.N`, `vX.Y.Z-nightly...`) is a pre-release.
+# the kind comes from the tag and where it sits: `vX.Y.Z` on main is a full release,
+# published as the latest one; `vX.Y.Z` on a commit main does not hold yet (dev) is a
+# pre-release that only the dev channel offers, and so is a tag with a suffix
+# (`vX.Y.Z-beta.N`, `vX.Y.Z-rc.N`, `vX.Y.Z-nightly...`).
 # The desktop client also ships: as Duskcode.app in a disk image on macOS, and as an AppImage
 # on Linux amd64 and arm64. Every release carries a CycloneDX SBOM of each shipped program.
 # Every release builds every program, except a `-nightly` one, which builds only the
@@ -40,16 +42,20 @@ jobs:
       - name: Plan
         id: plan
         shell: bash
-        # The kind follows the tag: no suffix is a full release, `-nightly...` a nightly
-        # pre-release, any other suffix (`-beta.N`, `-rc.N`) a pre-release; a run by hand
-        # is `manual`. Only a nightly builds a subset.
+        # The kind follows the tag: no suffix is a full release when main holds the
+        # commit and a pre-release when it does not (a version cut on dev), `-nightly...`
+        # a nightly pre-release, any other suffix (`-beta.N`, `-rc.N`) a pre-release; a
+        # run by hand is `manual`. Only a nightly builds a subset.
         run: |
           kind=manual
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             case "$GITHUB_REF_NAME" in
               v*-nightly*) kind=nightly ;;
               v*-*) kind=prerelease ;;
-              *) kind=full ;;
+              *)
+                kind=prerelease
+                if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then kind=full; fi
+                ;;
             esac
           fi
           scripts/release-plan.sh "$GITHUB_SHA" "$kind" > "$RUNNER_TEMP/plan.txt"
