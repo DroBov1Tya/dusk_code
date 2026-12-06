@@ -180,49 +180,13 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
         // is none, and it steps aside.
         .when(width >= px(NAV_MIN + 110.), |nav| {
             nav.child(div().flex_1())
-                .child(wordmark(cx))
+                .child(
+                    div()
+                        .text_size(rems(1.02))
+                        .child(widgets::wordmark::wordmark(cx)),
+                )
                 .child(div().w_4())
         })
-}
-
-/// "Dusk" in the theme's identity, with "code" quiet beside it; a theme without one
-/// spells it in sunset colors.
-fn wordmark(cx: &App) -> Div {
-    const DUSK: [(f32, f32, f32); 4] = [
-        (268., 0.72, 0.68),
-        (300., 0.62, 0.66),
-        (338., 0.76, 0.66),
-        (24., 0.92, 0.62),
-    ];
-    let mut name = div()
-        .flex()
-        .flex_row()
-        .text_size(rems(1.02))
-        .font_weight(FontWeight::BOLD);
-    match crate::ui::theme::palette(cx).identity {
-        Some(_) => {
-            name = name.child(
-                div()
-                    .text_color(crate::ui::theme::identity(cx))
-                    .child("Dusk"),
-            )
-        }
-        None => {
-            for (letter, (hue, saturation, lightness)) in "Dusk".chars().zip(DUSK) {
-                name = name.child(
-                    div()
-                        .text_color(hsla(hue / 360., saturation, lightness, 1.))
-                        .child(letter.to_string()),
-                );
-            }
-        }
-    }
-    name.child(
-        div()
-            .font_weight(FontWeight::NORMAL)
-            .text_color(cx.theme().foreground.opacity(0.72))
-            .child("code"),
-    )
 }
 
 /// Where you are: the page, or the chat under a folder icon that names its project on

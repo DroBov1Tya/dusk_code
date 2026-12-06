@@ -447,6 +447,25 @@ impl AppState {
         self.tell("Temporary chat: kept in memory only");
     }
 
+    /// Whether the chat about to start is a temporary one and is the page shown.
+    pub fn temporary_shown(self) -> bool {
+        self.temporary_next.get() && matches!(self.view.get(), View::Chat(None))
+    }
+
+    /// The temporary chat's button: a second press on a temporary chat not started yet
+    /// makes it a chat that is kept; anywhere else it opens a new temporary one. A chat
+    /// already begun stays what it is: the core holds it in memory, apart from the kept.
+    pub fn toggle_temporary_chat(self) {
+        if self.temporary_next.get_untracked()
+            && matches!(self.view.get_untracked(), View::Chat(None))
+        {
+            self.temporary_next.set(false);
+            self.tell("A chat that is kept");
+        } else {
+            self.new_temporary_chat();
+        }
+    }
+
     /// The unsent message of a chat, handed to the box that shows it.
     pub fn take_draft(self, chat: &Option<String>) -> crate::chat::Draft {
         self.drafts
