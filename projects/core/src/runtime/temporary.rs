@@ -14,6 +14,8 @@ use uuid::Uuid;
 use crate::init::create_private_dir;
 
 const PREFIX: &str = "duskcode-temp-";
+/// A folder takes its name only once its lock is held; until then it is made under this.
+const MAKING: &str = "duskcode-making-";
 const ALIVE: &str = "alive.lock";
 /// A folder with no lock file yet may be one another process is still making.
 const BEING_MADE: Duration = Duration::from_secs(60);
@@ -25,19 +27,40 @@ pub struct TemporaryRoot {
 
 impl TemporaryRoot {
     /// Removes the folders dead processes left, then makes this one's.
+    ///
+    /// A sweep takes a mark it can lock for a dead owner's, so the folder must never be
+    /// seen with its mark not yet locked: another start in that moment removed it, and
+    /// this one failed on the missing folder. It is made under a name no sweep reads as
+    /// a temporary folder and renamed once the lock is held; the lock stays with the file.
     pub fn make() -> Result<Self> {
-        let base = std::env::temp_dir();
-        sweep(&base);
-        let path = base.join(format!("{PREFIX}{}", Uuid::now_v7()));
-        create_private_dir(&path)?;
+        Self::make_in(&std::env::temp_dir())
+    }
+
+    fn make_in(base: &Path) -> Result<Self> {
+        sweep(base);
+        let id = Uuid::now_v7();
+        let making = base.join(format!("{MAKING}{id}"));
+        let path = base.join(format!("{PREFIX}{id}"));
+        create_private_dir(&making)?;
         let alive = OpenOptions::new()
             .create_new(true)
             .write(true)
-            .open(path.join(ALIVE))
-            .context("mark the temporary folder as in use")?;
-        alive
-            .try_lock()
-            .context("lock the temporary folder's mark")?;
+            .open(making.join(ALIVE))
+            .context("mark the temporary folder as in use")
+            .and_then(|alive| {
+                alive
+                    .try_lock()
+                    .context("lock the temporary folder's mark")?;
+                fs::rename(&making, &path).context("name the temporary folder")?;
+                Ok(alive)
+            });
+        let alive = match alive {
+            Ok(alive) => alive,
+            Err(error) => {
+                let _ = fs::remove_dir_all(&making);
+                return Err(error);
+            }
+        };
         Ok(Self {
             path,
             _alive: alive,
@@ -78,7 +101,9 @@ fn sweep(base: &Path) {
     };
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if !name.to_string_lossy().starts_with(PREFIX) {
+        let name = name.to_string_lossy();
+        let making = name.starts_with(MAKING);
+        if !making && !name.starts_with(PREFIX) {
             continue;
         }
         let path = entry.path();
@@ -88,13 +113,19 @@ fn sweep(base: &Path) {
         if !metadata.is_dir() {
             continue;
         }
-        let abandoned = match File::open(path.join(ALIVE)) {
-            Ok(alive) => alive.try_lock().is_ok(),
-            Err(_) => metadata
+        let stale = || {
+            metadata
                 .modified()
                 .ok()
                 .and_then(|made| made.elapsed().ok())
-                .is_some_and(|age| age > BEING_MADE),
+                .is_some_and(|age| age > BEING_MADE)
+        };
+        // A folder still being made is judged by its age alone: its mark may exist
+        // and not be locked yet.
+        let abandoned = match File::open(path.join(ALIVE)) {
+            _ if making => stale(),
+            Ok(alive) => alive.try_lock().is_ok(),
+            Err(_) => stale(),
         };
         if abandoned {
             let _ = fs::remove_dir_all(&path);
@@ -117,5 +148,30 @@ mod tests {
         drop(first);
         assert!(!kept.exists());
         drop(second);
+    }
+
+    /// Starts at once sweep each other's folders: none may take one whose mark its
+    /// owner has made and not yet locked. In a folder of its own, so each sweep is short
+    /// and the starts meet often.
+    #[test]
+    fn starts_at_once_never_remove_each_others_folder() {
+        let base = std::env::temp_dir().join(format!("dusk_temporary_{}", Uuid::now_v7()));
+        fs::create_dir(&base).unwrap();
+        let starts: Vec<_> = (0..16)
+            .map(|_| {
+                let base = base.clone();
+                std::thread::spawn(move || {
+                    for _ in 0..200 {
+                        let root = TemporaryRoot::make_in(&base).unwrap();
+                        assert!(root.mark().exists(), "{:?}", root.path);
+                    }
+                })
+            })
+            .collect();
+        let held: Vec<_> = starts.into_iter().map(|start| start.join()).collect();
+        fs::remove_dir_all(&base).unwrap();
+        for start in held {
+            start.unwrap();
+        }
     }
 }
