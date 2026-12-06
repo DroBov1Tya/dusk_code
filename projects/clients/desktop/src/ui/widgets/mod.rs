@@ -5,6 +5,7 @@ pub mod clipboard;
 pub mod controls;
 pub mod phone;
 pub mod usage;
+pub mod wordmark;
 
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};

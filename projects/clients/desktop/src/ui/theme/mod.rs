@@ -236,6 +236,15 @@ pub fn identity(cx: &App) -> Hsla {
     hex(palette.identity.unwrap_or(palette.accent))
 }
 
+/// The colours the name "Dusk" is written in, one for each of `count` letters.
+pub fn sunset(count: usize, cx: &App) -> Vec<Hsla> {
+    palette(cx)
+        .sunset(count)
+        .into_iter()
+        .map(|color| hex(&color.hex()))
+        .collect()
+}
+
 /// The band over the message box and its tab.
 pub fn band(cx: &App) -> Hsla {
     hex(palette(cx).band)

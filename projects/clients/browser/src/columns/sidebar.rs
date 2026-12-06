@@ -86,14 +86,23 @@ pub fn Sidebar() -> impl IntoView {
             .filter(|t| t.project.as_ref().is_none_or(|dir| !dirs.contains(dir)))
             .collect::<Vec<_>>()
     };
+    let temporary = Signal::derive(move || app.temporary_shown());
+    let archive = Signal::derive(move || matches!(app.view.get(), View::Archive));
     view! {
         <aside class="sidebar">
-            <button class="new-chat" on:click=move |_| app.new_chat(app.project.get_untracked())>
-                <Icon name=IconName::Plus />"New chat"
-            </button>
-            <button class="temporary-chat" title="Kept in memory only; gone when duskcode stops" on:click=move |_| app.new_temporary_chat()>
-                <Icon name=IconName::Temporary />"Temporary chat"
-            </button>
+            <div class="sidebar-head">
+                <button class="new-chat" on:click=move |_| app.new_chat(app.project.get_untracked())>
+                    <Icon name=IconName::Plus />"New chat"
+                </button>
+                <button class="icon" class:active=temporary aria-pressed=move || temporary.get().to_string()
+                    title="Temporary chat: kept in memory only; gone when duskcode stops" aria-label="Temporary chat" on:click=move |_| app.toggle_temporary_chat()>
+                    <Icon name=IconName::Temporary filled=temporary />
+                </button>
+                <button class="icon" class:active=archive aria-current=move || archive.get().then_some("page")
+                    title="Archive" aria-label="Archive" on:click=move |_| app.show(View::Archive)>
+                    <Icon name=IconName::Archive filled=archive />
+                </button>
+            </div>
             <div class="search-field">
                 <Icon name=IconName::Search />
                 <input
@@ -140,7 +149,6 @@ pub fn Sidebar() -> impl IntoView {
                     <NavButton label="Scheduled tasks" target=View::Schedules />
                     <NavButton label="Customize" target=View::Customize(Tab::Agents) />
                     <NavButton label="Artifacts" target=View::Artifacts />
-                    <NavButton label="Archive" target=View::Archive />
                     <NavButton label="Settings" target=View::Settings(Page::Appearance) />
                 </div>
                 <button class="nav-item" on:click=move |_| leptos::task::spawn_local(async {
@@ -216,7 +224,7 @@ fn project_group(
                 </button>
                 <button class="icon" title="Edit project" aria-label="Edit project"
                     on:click=move |_| editing.set(Some(Some(edit_project.clone())))>
-                    <Icon name=IconName::Ellipsis />
+                    <Icon name=IconName::Pencil />
                 </button>
             </div>
             <Show when=shown>

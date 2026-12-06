@@ -277,6 +277,21 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The temporary chat's button: a second press on a temporary chat not started yet
+    /// makes it a chat that is kept; anywhere else it opens a new temporary one. A chat
+    /// already begun stays what it is: the core holds a temporary chat in memory, apart
+    /// from the kept ones.
+    pub fn toggle_temporary_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.center == Center::Chat && self.shown.is_none() && self.temporary_next {
+            self.temporary_next = false;
+            self.composer
+                .update(cx, |composer, cx| composer.focus(window, cx));
+            cx.notify();
+        } else {
+            self.new_temporary_chat(window, cx);
+        }
+    }
+
     /// Whether the shown chat, or the one about to start, is a temporary one.
     pub fn temporary_shown(&self) -> bool {
         match &self.shown {

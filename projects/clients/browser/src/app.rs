@@ -82,7 +82,7 @@ fn SignIn(note: Option<String>, auth: RwSignal<Auth>) -> impl IntoView {
     };
     view! {
         <div class="signin">
-            <h1>"duskcode"</h1>
+            <h1><crate::ui::Wordmark /></h1>
             <p>"Paste the token this run of duskcode printed, or open the address it showed."</p>
             <input
                 type="password"
