@@ -5,8 +5,8 @@ use anyhow::{Result, bail};
 use dusk_protocol::{
     client::{PluginRequest, Request, Response},
     plugin::{
-        Contents, FilePreview, Kind, Listing, Order, Probe, Review, SourceRow, StoreList,
-        StoreRequest, UiEvent, UpdateReport,
+        Contents, FilePreview, Kind, Listing, Order, PressContext, Pressed, Probe, Review,
+        SourceRow, StoreList, StoreRequest, UiEvent, UpdateReport,
     },
 };
 
@@ -53,6 +53,26 @@ impl Plugins<'_> {
             event,
         };
         self.0.done(Request::Plugin(request)).await
+    }
+
+    /// Presses a plugin's button; answers once its action is done, which for a program
+    /// is when it ended, with what is left for the client to do.
+    pub async fn press(
+        &self,
+        plugin: &str,
+        button: &str,
+        context: PressContext,
+    ) -> Result<Pressed> {
+        let request = PluginRequest::Press {
+            plugin: plugin.to_owned(),
+            button: button.to_owned(),
+            context,
+        };
+        match self.0.call(Request::Plugin(request)).await? {
+            Response::Pressed(pressed) => Ok(pressed),
+            Response::Error(error) => bail!(error),
+            other => bail!("unexpected answer: {other:?}"),
+        }
     }
 }
 

@@ -462,6 +462,7 @@ pub fn local(paths: &Paths, record: &Record, here: &Here) -> Vec<Listing> {
                 permissions.extend(crate::plugins::interface::consent(&interface.needs));
             }
             permissions.extend(manifest.permissions.lines());
+            permissions.extend(manifest.button_consent());
             Some(Listing {
                 name,
                 connectors,

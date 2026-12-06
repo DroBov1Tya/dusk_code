@@ -8,7 +8,8 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use dusk_protocol::plugin::{
-    Client, Opens, Os, Permissions, Place, ProjectAccess, Provides, allows, runs_here,
+    ButtonPlace, Client, MAX_TEXT, Opens, Os, Permissions, Place, ProjectAccess, Provides, allows,
+    runs_here,
 };
 use serde::Deserialize;
 
@@ -64,6 +65,54 @@ pub struct Manifest {
     pub provides: Option<Provides>,
     /// A program that opens its own window as a whole desktop interface.
     pub interface: Option<Interface>,
+    /// Buttons it adds to the window, each with one action.
+    #[serde(default)]
+    pub buttons: Vec<ButtonConfig>,
+}
+
+/// A button in one of the window's places and what a press of it does.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ButtonConfig {
+    /// `[a-z0-9-]`, unique among the plugin's buttons.
+    pub id: String,
+    pub title: String,
+    /// A longer line shown on hover.
+    pub tooltip: Option<String>,
+    /// An SVG file in the plugin's folder.
+    pub icon: Option<String>,
+    pub place: ButtonPlace,
+    pub action: ButtonAction,
+    /// Seconds a `run` action may take.
+    #[serde(default = "default_press_timeout")]
+    pub timeout: u64,
+    /// Narrows the plugin's platforms; all of them when empty.
+    #[serde(default)]
+    pub platforms: Vec<Os>,
+    /// The icon's text, once checked.
+    #[serde(skip)]
+    pub svg: Option<String>,
+}
+
+/// What a press does: exactly one of these.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ButtonAction {
+    /// Runs a program of the plugin, confined like its others. `{project}`, `{thread}`
+    /// and `{file}` in a word are replaced by the press's context.
+    Run(Vec<String>),
+    /// Opens one of the plugin's own parts.
+    Open(String),
+    /// Sends a text, such as a slash command, to the open chat.
+    Prompt(String),
+    /// Opens an `http` or `https` link in the user's browser.
+    Url(String),
+}
+
+impl ButtonConfig {
+    pub fn offered_here(&self) -> bool {
+        runs_here(&self.platforms)
+    }
 }
 
 /// The interface process and the parts it draws.
@@ -134,6 +183,10 @@ fn default_timeout() -> u64 {
     10
 }
 
+fn default_press_timeout() -> u64 {
+    30
+}
+
 impl Manifest {
     /// Reads `plugin.yml` in `folder`, whose name the plugin must carry.
     pub fn load(folder: &Path) -> Result<Self> {
@@ -176,7 +229,24 @@ impl Manifest {
         if let Some(ui) = &mut manifest.ui {
             check_ui(ui, folder, &manifest.platforms)?;
         }
+        check_buttons(&mut manifest, folder)?;
         Ok(manifest)
+    }
+
+    fn runs(&self) -> impl Iterator<Item = &Vec<String>> {
+        self.buttons
+            .iter()
+            .filter_map(|button| match &button.action {
+                ButtonAction::Run(command) => Some(command),
+                _ => None,
+            })
+    }
+
+    /// The consent line of its buttons: the places it adds them to, each once.
+    pub fn button_consent(&self) -> Option<String> {
+        let places: BTreeSet<ButtonPlace> = self.buttons.iter().map(|b| b.place).collect();
+        let names: Vec<&str> = places.into_iter().map(ButtonPlace::label).collect();
+        (!names.is_empty()).then(|| format!("add buttons to: {}", names.join(", ")))
     }
 
     /// The names of its keys, the settings that are secrets.
@@ -189,8 +259,8 @@ impl Manifest {
         runs_here(&self.platforms)
     }
 
-    /// The command lines of its own programs, its platform, panel, contract, interface
-    /// and hooks, sorted and each once, as the store lists them.
+    /// The command lines of its own programs, its platform, panel, contract, interface,
+    /// hooks and buttons, sorted and each once, as the store lists them.
     pub fn programs(&self) -> Vec<String> {
         let lines = self
             .platform
@@ -200,6 +270,7 @@ impl Manifest {
             .chain(self.provides.iter().map(|provides| &provides.command))
             .chain(self.interface.iter().map(|interface| &interface.command))
             .chain(self.hooks.iter().map(|hook| &hook.command))
+            .chain(self.runs())
             .map(|command| command.join(" "));
         lines.collect::<BTreeSet<_>>().into_iter().collect()
     }
@@ -212,6 +283,7 @@ impl Manifest {
             || self.ui.is_some()
             || self.provides.is_some()
             || self.interface.is_some()
+            || self.runs().next().is_some()
     }
 }
 
@@ -237,6 +309,10 @@ fn check_provides(manifest: &Manifest) -> Result<()> {
             && manifest.ui.is_none()
             && manifest.interface.is_none(),
         "a plugin that provides a contract cannot also have mcp, hooks, a platform, ui or an interface (yet)"
+    );
+    ensure!(
+        manifest.buttons.is_empty(),
+        "a plugin that provides a contract cannot also have buttons (yet)"
     );
     if let Some(name) = provides.unknown.keys().next() {
         anyhow::bail!("this duskcode does not know the contract `{name}`; update duskcode");
@@ -364,6 +440,91 @@ fn check_ui(ui: &mut Ui, folder: &Path, platforms: &[Os]) -> Result<()> {
     Ok(())
 }
 
+const MAX_TOOLTIP: usize = 200;
+const MAX_URL: usize = 2000;
+
+fn check_buttons(manifest: &mut Manifest, folder: &Path) -> Result<()> {
+    let parts: BTreeSet<&str> = manifest
+        .ui
+        .iter()
+        .flat_map(|ui| ui.parts.iter().map(|part| part.id.as_str()))
+        .collect();
+    let mut ids = BTreeSet::new();
+    for button in &mut manifest.buttons {
+        let id = &button.id;
+        ensure!(
+            is_part_id(id),
+            "a button's id is 1 to 40 of a-z, 0-9 and -: {id}"
+        );
+        ensure!(ids.insert(id.clone()), "the button {id} is named twice");
+        ensure!(
+            is_line(&button.title, MAX_TITLE),
+            "the button {id} needs a title of one line, up to {MAX_TITLE} characters"
+        );
+        if let Some(tooltip) = &button.tooltip {
+            ensure!(
+                is_line(tooltip, MAX_TOOLTIP),
+                "the tooltip of button {id} is one line of up to {MAX_TOOLTIP} characters"
+            );
+        }
+        if let Some(os) = button
+            .platforms
+            .iter()
+            .find(|os| !allows(&manifest.platforms, os))
+        {
+            anyhow::bail!(
+                "the button {id} is for {}, which the plugin is not",
+                os.name()
+            );
+        }
+        match &button.action {
+            ButtonAction::Run(command) => {
+                ensure!(
+                    !command.is_empty() && command.iter().all(|word| !word.is_empty()),
+                    "the button {id} runs a command with no empty word"
+                );
+                ensure!(
+                    (1..=600).contains(&button.timeout),
+                    "the timeout of button {id} is 1 to 600 seconds"
+                );
+            }
+            ButtonAction::Open(part) => ensure!(
+                parts.contains(part.as_str()),
+                "the button {id} opens {part}, which is not a part of the plugin's ui"
+            ),
+            ButtonAction::Prompt(text) => ensure!(
+                !text.trim().is_empty()
+                    && text.chars().count() <= MAX_TEXT
+                    && !text.chars().any(|c| c.is_control() && c != '\n'),
+                "the prompt of button {id} is text of up to {MAX_TEXT} characters"
+            ),
+            ButtonAction::Url(url) => ensure!(
+                is_web_link(url),
+                "the button {id} opens an http or https link of up to {MAX_URL} characters"
+            ),
+        }
+        if let Some(path) = &button.icon {
+            let svg =
+                icon::load(folder, path).with_context(|| format!("the icon of button {id}"))?;
+            button.svg = Some(svg);
+        }
+    }
+    Ok(())
+}
+
+/// One line of 1 to `most` characters that draws: no control characters.
+fn is_line(text: &str, most: usize) -> bool {
+    !text.trim().is_empty() && text.chars().count() <= most && !text.chars().any(char::is_control)
+}
+
+/// An `http` or `https` address with a host, and nothing a browser would not take as one.
+fn is_web_link(url: &str) -> bool {
+    url.len() <= MAX_URL
+        && !url.chars().any(|c| c.is_control() || c.is_whitespace())
+        && reqwest::Url::parse(url)
+            .is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https") && parsed.has_host())
+}
+
 fn is_part_id(id: &str) -> bool {
     (1..=40).contains(&id.len())
         && id
@@ -431,6 +592,124 @@ mod tests {
         ] {
             let files = [("icon.svg", ICON), ("bad.svg", "<svg><script/></svg>")];
             assert!(load(&yaml, &files).is_err(), "{why}");
+        }
+    }
+
+    #[test]
+    fn buttons_load_with_their_actions() {
+        let yaml = format!(
+            "{}buttons:\n  \
+             - {{id: run, title: Run, icon: icon.svg, place: composer, action: {{run: [./go, '{{project}}']}}, timeout: 60}}\n  \
+             - {{id: panel, title: Panel, tooltip: Open it, place: header, action: {{open: sim}}}}\n  \
+             - {{id: ask, title: Ask, place: chat_menu, action: {{prompt: /review}}}}\n  \
+             - {{id: docs, title: Docs, place: rail, action: {{url: 'https://example.com/docs'}}}}\n",
+            ui("    - {id: sim, title: Simulator, place: header, opens: window}\n")
+        );
+        let manifest = load(&yaml, &[("icon.svg", ICON)]).unwrap();
+        let buttons = &manifest.buttons;
+        assert_eq!(
+            buttons[0].action,
+            ButtonAction::Run(vec!["./go".into(), "{project}".into()])
+        );
+        assert_eq!(buttons[0].svg.as_deref(), Some(ICON));
+        assert_eq!((buttons[0].timeout, buttons[1].timeout), (60, 30));
+        assert_eq!(buttons[2].action, ButtonAction::Prompt("/review".into()));
+        assert!(manifest.programs().contains(&"./go {project}".to_owned()));
+        assert_eq!(
+            manifest.button_consent().as_deref(),
+            Some("add buttons to: the header, the rail, the message box, the chat's menu")
+        );
+        // A button that runs a program makes the plugin one that runs programs.
+        let only =
+            "buttons:\n  - {id: a, title: A, place: rail, action: {url: 'https://example.com'}}\n";
+        assert!(!load(only, &[]).unwrap().runs_programs());
+        let runs = "buttons:\n  - {id: a, title: A, place: rail, action: {run: [./a]}}\n";
+        assert!(load(runs, &[]).unwrap().runs_programs());
+    }
+
+    #[test]
+    fn a_wrong_button_refuses_the_manifest() {
+        let button = |text: &str| format!("buttons:\n  - {{{text}}}\n");
+        let ok = "id: a, title: A, place: rail";
+        for (yaml, why) in [
+            (button(ok), "no action"),
+            (
+                button(&format!("{ok}, action: {{run: []}}")),
+                "empty command",
+            ),
+            (
+                button(&format!("{ok}, action: {{run: [./a, '']}}")),
+                "empty word",
+            ),
+            (
+                button(&format!("{ok}, action: {{run: [./a]}}, timeout: 0")),
+                "timeout",
+            ),
+            (
+                button(&format!("{ok}, action: {{open: none}}")),
+                "no such part",
+            ),
+            (
+                button(&format!("{ok}, action: {{prompt: ' '}}")),
+                "empty prompt",
+            ),
+            (
+                button(&format!("{ok}, action: {{url: 'file:///etc/passwd'}}")),
+                "file link",
+            ),
+            (
+                button(&format!("{ok}, action: {{url: 'javascript:alert(1)'}}")),
+                "script link",
+            ),
+            (
+                button(&format!("{ok}, action: {{url: 'https://a.test/ b'}}")),
+                "space in link",
+            ),
+            (
+                button(&format!(
+                    "{ok}, action: {{url: 'https://a.test', run: [./a]}}"
+                )),
+                "two actions",
+            ),
+            (
+                button(&format!("{ok}, action: {{shell: ls}}")),
+                "unknown action",
+            ),
+            (
+                button("id: A, title: A, place: rail, action: {prompt: hi}"),
+                "id",
+            ),
+            (
+                button("id: a, title: \"A\\nB\", place: rail, action: {prompt: hi}"),
+                "title",
+            ),
+            (
+                button("id: a, title: A, place: sidebar, action: {prompt: hi}"),
+                "place",
+            ),
+            (
+                button(&format!("{ok}, action: {{prompt: hi}}, icon: ../icon.svg")),
+                "icon outside",
+            ),
+            (
+                button(&format!("{ok}, action: {{prompt: hi}}, color: red")),
+                "unknown field",
+            ),
+            (
+                format!(
+                    "buttons:\n  - {{{ok}, action: {{prompt: hi}}}}\n  - {{{ok}, action: {{prompt: ho}}}}\n"
+                ),
+                "same id",
+            ),
+            (
+                format!(
+                    "provides:\n  command: [./p]\n  forge: {{versions: [1], hosts: [github.com]}}\n{}",
+                    button(&format!("{ok}, action: {{prompt: hi}}"))
+                ),
+                "a contract plugin",
+            ),
+        ] {
+            assert!(load(&yaml, &[("icon.svg", ICON)]).is_err(), "{why}");
         }
     }
 

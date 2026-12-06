@@ -8,6 +8,7 @@
 //!   `catalog` (finding plugins and applying those that are on) and `install` (their
 //!   skills and agents in the config folder);
 //! - `hooks` — programs run on thread events;
+//! - `buttons` — buttons in the window's places, and what a press of one does;
 //! - `platform` — programs that bring the user in from elsewhere;
 //! - `ui` — programs that draw parts of the window;
 //! - `interface` — programs that open a whole desktop interface of their own;
@@ -18,6 +19,7 @@
 //! - `store` — installing plugins from the signed store.
 
 pub mod broker;
+pub mod buttons;
 pub mod contract;
 pub mod hooks;
 mod installed;
@@ -32,6 +34,7 @@ pub use self::installed::{catalog, manifest};
 pub use self::process::isolation;
 use self::process::lines;
 
+pub use buttons::Buttons;
 pub use catalog::{PluginInfo, Plugins};
 pub use hooks::Hooks;
 pub use isolation::Isolation;

@@ -78,7 +78,8 @@ pub fn classify(request: &Request) -> Access<'_> {
             Plugin::Open { .. }
             | Plugin::Redetect { .. }
             | Plugin::Close { .. }
-            | Plugin::Event { .. },
+            | Plugin::Event { .. }
+            | Plugin::Press { .. },
         ) => apart(Area::PluginParts),
         Request::Store(
             Store::List { .. }

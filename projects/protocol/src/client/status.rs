@@ -85,6 +85,9 @@ pub struct Status {
     /// The parts switched-on plugins add to the window.
     #[serde(default)]
     pub plugin_parts: std::sync::Arc<Vec<crate::plugin::Part>>,
+    /// The buttons switched-on plugins add to the window.
+    #[serde(default)]
+    pub plugin_buttons: std::sync::Arc<Vec<crate::plugin::Button>>,
     /// The rate limits of the current model's account, when its provider reports them.
     #[serde(default)]
     pub limits: Option<crate::model::RateLimits>,

@@ -23,6 +23,11 @@ impl Runtime {
         self.plugins.ui().parts()
     }
 
+    /// The buttons plugins that are on add to the window, and the way to press one.
+    pub fn plugin_buttons(&self) -> Arc<crate::plugins::Buttons> {
+        Arc::clone(self.plugins.buttons())
+    }
+
     /// The user's terminals, which the server opens for clients and the agent reaches.
     pub fn terminals(&self) -> Arc<crate::terminal::Terminals> {
         Arc::clone(&self.launcher.terminals)

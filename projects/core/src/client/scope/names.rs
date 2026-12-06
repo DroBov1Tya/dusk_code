@@ -233,6 +233,7 @@ named! {
     R::Plugin(Pl::Redetect { .. }) => "plugin.redetect",
     R::Plugin(Pl::Close { .. }) => "plugin.close",
     R::Plugin(Pl::Event { .. }) => "plugin.event",
+    R::Plugin(Pl::Press { .. }) => "plugin.press",
     R::Store(St::List { .. }) => "store.list",
     R::Store(St::Install { .. }) => "store.install",
     R::Store(St::Review { .. }) => "store.review",

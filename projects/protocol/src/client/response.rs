@@ -112,6 +112,8 @@ pub enum Response {
     System(SystemReport),
     UsageReport(Vec<crate::system::UsageBucket>),
     Answer(Box<Answer>),
+    /// The answer to `PluginRequest::Press`.
+    Pressed(crate::plugin::Pressed),
     Store(crate::plugin::StoreList),
     StoreUpdates(crate::plugin::UpdateReport),
     /// The files of a store listing.

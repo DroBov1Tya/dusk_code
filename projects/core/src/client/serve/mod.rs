@@ -37,7 +37,7 @@ use crate::{
 };
 use anyhow::{Result, anyhow};
 use dusk_protocol::client::{
-    Busy, Event, ProjectRequest, Request, Response, Status, ThreadRequest,
+    Busy, Event, PluginRequest, ProjectRequest, Request, Response, Status, ThreadRequest,
 };
 use dusk_protocol::thread::Turn;
 use dusk_protocol::tools::Question;
@@ -296,6 +296,9 @@ impl Server {
                             }
                             Request::Store(request) => {
                                 self.store(request, self.error_view(client, area), reply)
+                            }
+                            Request::Plugin(PluginRequest::Press { plugin, button, context }) => {
+                                self.press(plugin, button, context, self.error_view(client, area), reply)
                             }
                             Request::Project(ProjectRequest::Repository { id, request }) => {
                                 self.repository(id, request, self.error_view(client, area), reply)

@@ -47,6 +47,7 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         updated_builtin: runtime.updated_builtin().to_vec(),
         chatgpt: runtime.chatgpt(),
         plugin_parts: runtime.plugin_parts(),
+        plugin_buttons: runtime.plugin_buttons().offered(),
         limits: provider.and_then(|settings| crate::providers::Account::of(settings).limits()),
         provider_health: runtime.provider_health(),
         chatgpt_model: provider
@@ -85,6 +86,7 @@ pub fn blank_status() -> Status {
         chatgpt: dusk_protocol::client::ChatGpt::SignedOut,
         chatgpt_model: false,
         plugin_parts: Arc::default(),
+        plugin_buttons: Arc::default(),
         limits: None,
         provider_health: Vec::new(),
         artifacts_dir: PathBuf::new(),
