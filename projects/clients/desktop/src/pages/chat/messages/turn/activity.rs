@@ -9,10 +9,7 @@ use gpui_kit::{
     *,
 };
 
-use super::super::{
-    ACTIVITY, Texts,
-    step::{background_button, step},
-};
+use super::super::{ACTIVITY, Texts, step::step};
 use crate::{
     pages::chat::{keys, links, transcript::Item},
     ui::{
@@ -32,30 +29,28 @@ pub fn turn_activity(
     cx: &mut Context<Workspace>,
 ) -> Div {
     let open = ws.unfolded.contains(&(shown.to_owned(), start | ACTIVITY));
-    let mut latest = None;
-    let mut running = None;
-    for (index, item) in items.iter().enumerate().rev() {
-        if let Item::Tool(tool) = item {
-            if latest.is_none() {
-                latest = Some(tool);
-            }
-            if running.is_none() && tool.state == ToolState::Running && tool.name == "run_command" {
-                running = Some((start + index, tool));
-            }
-        }
-        if latest.is_some() && running.is_some() {
-            break;
-        }
-    }
+    let ended = matches!(span, Some((_, Some(_))));
+    let working = ws.chats.get(shown).filter(|chat| chat.working && !ended);
+    // The group the turn works in now is its last: its heading is the working row's one
+    // line, the mark of the kind of work and what the model said it does. Folded, that
+    // line is all it shows, so nothing under it is laid out anew with every step.
+    let live = working
+        .filter(|chat| start + items.len() == chat.items.len())
+        .and_then(|chat| Some((chat, chat.work(dusk_protocol::system::now_ms())?)));
+    let latest = items.iter().rev().find_map(|item| match item {
+        Item::Tool(tool) => Some(tool),
+        _ => None,
+    });
     // A finished turn says how long it took; one under way, what it does now: what the
     // model said its latest step does, else the step's phrase.
-    let title = match span {
-        Some((began, Some(ended))) => {
+    let title = match (span, &live) {
+        (Some((began, Some(ended))), _) => {
             format!(
                 "Worked for {}",
                 crate::pages::chat::timing::duration(ended - began)
             )
         }
+        (_, Some((_, work))) => crate::pages::chat::activity::said(work).to_owned(),
         _ => latest
             .map_or("Thinking", |tool| {
                 tool.description
@@ -75,6 +70,14 @@ pub fn turn_activity(
     .flex_1()
     .aria_label(format!("Turn activity, {title}"))
     .child(disclosure_icon(open, step_muted(cx)))
+    .children(live.as_ref().map(|(chat, work)| {
+        crate::pages::chat::activity::mark_swapping(
+            &format!("heading-mark-{start}"),
+            work,
+            &chat.swaps,
+            cx,
+        )
+    }))
     .child(
         div()
             .min_w_0()
@@ -82,22 +85,27 @@ pub fn turn_activity(
             .text_color(cx.theme().foreground)
             // The phrase of a turn under way changes with its steps: one takes the
             // other's place in a short swap, as the working row's words do.
-            .child(match ws.chats.get(shown).filter(|chat| chat.working) {
-                Some(chat) if !matches!(span, Some((_, Some(_)))) => {
-                    crate::pages::chat::activity::phrase_swapping(
-                        SharedString::from(format!("heading-{start}")),
-                        title.into(),
-                        &chat.swaps,
-                        cx,
-                    )
-                    .into_any_element()
-                }
+            .child(match (&live, working) {
+                (Some((chat, work)), _) => crate::pages::chat::activity::words_swapping(
+                    &format!("heading-words-{start}"),
+                    work,
+                    &chat.swaps,
+                    cx,
+                ),
+                (None, Some(chat)) => crate::pages::chat::activity::phrase_swapping(
+                    SharedString::from(format!("heading-{start}")),
+                    title.into(),
+                    &chat.swaps,
+                    cx,
+                )
+                .into_any_element(),
                 _ => title.into_any_element(),
             }),
     )
-    // A step of it runs: the heading carries the step's live mark.
+    // An earlier group of the turn whose step still runs carries the step's live mark.
     .children(
-        (ws.chats.get(shown).is_some_and(|chat| chat.working)
+        (live.is_none()
+            && working.is_some()
             && items
                 .iter()
                 .any(|item| matches!(item, Item::Tool(tool) if tool.state == ToolState::Running)))
@@ -117,14 +125,10 @@ pub fn turn_activity(
             .child(format!("\u{00B7}  {text}"))
     }))
     .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, start | ACTIVITY, cx)));
-    let mut row = div().flex().items_center().gap_2().child(header);
-    if !open && let Some((index, tool)) = running {
-        row = row.child(background_button(shown, index, tool, cx));
-    }
-    let mut block = div().flex().flex_col().gap_1().child(row);
+    let mut block = div().flex().flex_col().gap_1().child(header);
     // A change to a file or a skill stays in sight when the turn is folded; open, its
-    // step shows it.
-    if !open {
+    // step shows it. While the turn works in this group, they wait for it to end.
+    if !open && live.is_none() {
         for item in items {
             if let Item::Tool(tool) = item {
                 block = block.children(super::super::file_diff::rows(ws, shown, &tool.call_id, cx));
