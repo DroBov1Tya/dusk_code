@@ -421,6 +421,8 @@ pub struct Workspace {
     pub list_chat: Option<String>,
     /// The parsed words of that chat's rows, so a row scrolled back comes at its height.
     pub texts: crate::pages::chat::messages::Texts,
+    /// The rows above the reader already drawn out of sight, so they scroll in made.
+    pub warm: crate::pages::chat::messages::Warm,
     /// A row changed height, as when folded: measure every row again.
     pub measure_again: bool,
     /// Proposed sessions whose whole brief is shown, by chat and call.
