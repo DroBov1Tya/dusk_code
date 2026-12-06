@@ -435,7 +435,9 @@ projects, Git and the project graph, and never a terminal, file writes or the MC
 - Only the desktop app starts a window: a press is answered `Pressed::Window`, and the
   terminal says the button opens in the desktop app. The app calls
   `dusk_server::interface::start_window` with the plugin, the button and the press's
-  context.
+  context. To work on a window without the app, `cargo run -p dusk_server --example
+  window -- <plugin> <button> <data directory> [project folder]` opens it over a core of
+  its own in that directory.
 
 The Workshop's `project-graph` plugin is built this way: a rail button, a window, and the
 requests below.
