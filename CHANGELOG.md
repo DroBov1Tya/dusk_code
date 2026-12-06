@@ -6,6 +6,46 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.79.2 - 2026-12-06
+
+### Added
+
+- Desktop and browser: each of your own messages shows when it was sent, in the computer's
+  local time, beside its buttons under the pointer: `14:32`, or `Dec 5, 14:32` for another
+  day. Settings, Appearance, "Show my message time on hover" (`appearance.message_time`)
+  switches it off; it is on by default.
+
+### Changed
+
+- The desktop composer's model button opens one menu: favourite models on top (star a model to keep it there), then the models by provider in sections that fold, a `custom` section at the bottom for a model typed by name, and under them an effort slider from low to max that marks only the levels the model's provider takes. Models and providers carry their maker's mark, in the menu and under the composer. The carets beside the access, the mode and the model are gone. The `minimal` effort is no longer offered; a config or a chat that holds it reads as `low`. `custom` is a reserved name: a new provider or a typed model may not take it, and every client says so in its form; a provider already named `custom` keeps working. The composer's glow on focus fades in and out, and Settings → Appearance can turn it off (`appearance.composer_glow`, on by default).
+
+- A team's plan takes detailed tasks: a task's text, its acceptance and its brief may each
+  be 10000 characters long, where they were held to 600, 600 and 1200. Settings, Limits,
+  "Plan text limit, characters" (`limits.plan_text_chars`, 1000 to 50000) changes it, and
+  the refusal the lead reads for a longer text names the limit as it stands.
+
+- The sidebar's head holds its icons: the Archive moved up from the foot to stand beside the temporary chat, and both light in a rounded square under the pointer and stay lit, filled, while on. A second press of the temporary chat's button before the first message makes the chat a kept one again. A project is edited through a pencil instead of three dots. The name "Duskcode" is drawn the same everywhere it stands as a name (the header, the setup assistant, What's new, the browser's sign-in), with "Dusk" in a sunset of amber, rose and iris that is darkened on light themes.
+
+- Desktop and browser: a finished turn's "Worked for …" line now stands under the answer,
+  at the end of its row of actions, and stays in sight. A click opens the turn's steps
+  right under that row. While a turn runs its line stays above, as before; a turn that ends
+  without an answer keeps it there.
+
+### Fixed
+
+- Desktop: a subagent's chat window scrolls up while the agent works. Read near its end,
+  it used to take the reader back to the newest line on every redraw. It follows the end
+  only while it is read at the end, and a round button goes back there, as in the chat.
+  The window now keeps one height instead of growing with the chat.
+
+- The live line of a running turn says only what kind of step the model opened last and still runs, in fixed words with that kind's mark: Thinking, Answering, Reading, Editing, Searching, Running a command, Browsing the web, Using the screen, Working with agents, Updating the plan, and Working for a tool it does not know. The model's own words (a call's description, the title of its reasoning, a file's path from a call still being written) no longer stand there in any client, nor on the heading of a running turn or an agent's line in the agents window; a call's description stays on its step's own row. On the desktop this gives the running turn's row back its look of a row that unfolds: the description had taken the place of its heading. A call the model is still writing, such as a file that takes minutes, now has its step's row from its first piece in every client, where before nothing stood in the chat for it until it was written to the end.
+
+  Desktop: a sent message with a list, a quote or a table no longer runs under the row after it. Its bubble took its width from its words, a list's rows were given their height with the words on one line, and so the message was drawn taller than its place in the chat: the live line of the running turn stood over its last lines. Such a message now takes the full width of a sent message.
+
+- Desktop: the message history beside the composer belongs to the open chat. A new chat, or
+  one still being opened, no longer shows the previous chat's entries as dead "Message"
+  rows, and the button to the newest message no longer stays over a new chat.
+
 ## 0.79.1 - 2026-12-06
 
 ### Added

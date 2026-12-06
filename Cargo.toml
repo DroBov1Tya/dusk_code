@@ -12,7 +12,7 @@ members = [
 default-members = ["projects/clients/terminal"]
 
 [workspace.package]
-version = "0.79.1"
+version = "0.79.2-beta.1"
 edition = "2024"
 publish = false
 license = "MIT"
@@ -55,7 +55,6 @@ sha2 = "0.11"
 # Already in the tree under hkdf; signs the handshake of the open API.
 hmac = "0.13"
 async-trait = "0.1"
-teloxide = { version = "0.17", default-features = false, features = ["macros", "rustls", "throttle"] }
 opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33", default-features = false, features = ["http-proto", "reqwest-blocking-client", "trace"] }
