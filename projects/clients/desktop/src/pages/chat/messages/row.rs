@@ -117,10 +117,19 @@ impl Workspace {
                                     })),
                             );
                         }
+                        // A bubble hugs its words, so its width comes from them. The rows
+                        // of a markdown list, quote or table are sized that way with their
+                        // words on one line, and wrap only afterwards: the bubble was then
+                        // drawn taller than the room the list gave its row, and the row
+                        // after it (the live line of the turn) stood over its last lines.
+                        // Such a message takes the full width instead, which is definite.
+                        let shown_text = user_text(text);
+                        let wide = wraps_late(&shown_text);
                         let row = div()
                             .id(group.clone())
                             .group(group)
                             .max_w_full()
+                            .when(wide, |row| row.w_full())
                             .flex()
                             .flex_col()
                             .items_end()
@@ -129,13 +138,14 @@ impl Workspace {
                                 row.child(super::answered(&key, answered, cx))
                             })
                             .when(
-                                answered.is_empty() && !user_text(text).trim().is_empty(),
+                                answered.is_empty() && !shown_text.trim().is_empty(),
                                 |row| {
                                     row.child(
                                         // The user's words carry a breath of the accent, so the
                                         // two sides of the chat part at a glance without glare.
                                         div()
                                             .max_w_full()
+                                            .when(wide, |bubble| bubble.w_full())
                                             .px_4()
                                             .py_2()
                                             .rounded_xl()
@@ -146,7 +156,7 @@ impl Workspace {
                                             .child(self.texts.message(
                                                 SharedString::from(format!("user-{key}")),
                                                 at,
-                                                &user_text(text),
+                                                &shown_text,
                                                 cx,
                                             )),
                                     )
@@ -361,6 +371,20 @@ impl Workspace {
 /// The air between the end of one turn and the message that opens the next.
 const TURN_GAP: f32 = crate::ui::size::GAP_XXL;
 
+/// Whether the markdown of `text` has a block whose rows find their height only once
+/// their width is set: a list, a quote or a table. Told by how a line starts.
+fn wraps_late(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line = line.trim_start();
+        let numbered = line
+            .trim_start_matches(|c: char| c.is_ascii_digit())
+            .strip_prefix(['.', ')'])
+            .is_some_and(|rest| rest.starts_with(' ') && rest.len() < line.len() - 1);
+        let bullet = ["- ", "* ", "+ "].iter().any(|mark| line.starts_with(mark));
+        numbered || bullet || line.starts_with('>') || line.starts_with('|')
+    })
+}
+
 /// A sent message as the user wrote it, each paste and kept file as a short label.
 fn user_text(text: &str) -> String {
     use dusk_protocol::thread::{Part, split};
@@ -487,5 +511,33 @@ impl Workspace {
             },
         );
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wraps_late;
+
+    #[test]
+    fn a_message_with_a_list_a_quote_or_a_table_takes_the_full_width() {
+        for text in [
+            "Do this:\n1. Call the tool\n2. Read the files",
+            "12) one item that is long enough to wrap in the bubble",
+            "Notes\n  - nested\n  * other\n  + more",
+            "> quoted",
+            "| a | b |\n|---|---|",
+        ] {
+            assert!(wraps_late(text), "{text}");
+        }
+        for text in [
+            "A plain sentence.",
+            "Two lines\nof plain words",
+            "Version 1.2 is out, and 3.14 too",
+            ". a dot first",
+            "-dash without a space, *star*, 2024.",
+            "",
+        ] {
+            assert!(!wraps_late(text), "{text}");
+        }
     }
 }

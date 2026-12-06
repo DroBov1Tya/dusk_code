@@ -523,7 +523,7 @@ fn tasks(now: i64) -> Vec<Task> {
     ]
 }
 
-/// `fake=retry|unreachable|busy-threads|limits-high|agent-tree`: states that need a live
+/// `fake=retry|unreachable|busy-threads|limits-high|agent-tree|long-prompt`: states that need a live
 /// provider, a running turn or a broken config to come by.
 pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     use dusk_protocol::{
@@ -600,6 +600,18 @@ pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             });
             if let Some(chat) = ws.chats.get_mut(&shown) {
                 chat.tokens = Some((113_000, 128_000));
+            }
+        }
+        // A sent message taller than the window, then a turn that thinks under it: the
+        // live line stands after the message, never over it.
+        "long-prompt" => {
+            if let Some(chat) = ws.chats.get_mut(&shown) {
+                let prompt = include_str!("../../../../../../resources/internal/GRAPH.md");
+                chat.add_user(prompt.to_owned(), Some(900), now_ms());
+                chat.apply(ThreadEvent::TurnStarted(turn(&shown, None)));
+                chat.apply(ThreadEvent::Model(
+                    dusk_protocol::model::ModelEvent::Reasoning("Let me look.".into()),
+                ));
             }
         }
         // A tree of agents with levels, links both ways, and what could not be read.
