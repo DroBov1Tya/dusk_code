@@ -1,8 +1,8 @@
 //! The look: dusk, after the sun has set. The chrome is ink and three greys of text,
 //! with two accents from the evening sky: amber, the last light at the horizon, where
-//! something needs the eye (work going on, the choice under the cursor), and a dark
-//! violet above it for names and headings. Green and red only
-//! say done and failed. Colour beyond that is kept for the moments that are content:
+//! something needs the eye (the choice under the cursor), and iris above it for who
+//! speaks: names, headings, an agent at work. Green and red only say done and failed.
+//! The colours are the catalogue's Dusk Dark, so the three clients wear one theme. Colour beyond that is kept for the moments that are content:
 //! the agents' figures, code, the context gauge and the idle screen. Main text keeps
 //! the terminal's own colour, so light and dark terminals both read well.
 //!
@@ -22,34 +22,35 @@ use ratatui::{
 };
 
 /// The rail and status bar, the deepest surface.
-pub const DEEP: Color = Color::Rgb(17, 20, 27);
+pub const DEEP: Color = Color::Rgb(19, 19, 31);
 /// Behind the message box and windows.
-pub const SURFACE: Color = Color::Rgb(22, 26, 35);
+pub const SURFACE: Color = Color::Rgb(33, 33, 51);
 /// A step up: the browsed entry, a message card, buttons, queued messages.
-pub const RAISED: Color = Color::Rgb(30, 35, 46);
+pub const RAISED: Color = Color::Rgb(43, 43, 63);
 /// Borders and separators, quiet hairlines.
-pub const HAIRLINE: Color = Color::Rgb(46, 52, 66);
+pub const HAIRLINE: Color = Color::Rgb(66, 64, 74);
 /// Text marked with the mouse.
-pub const SELECTED: Color = Color::Rgb(48, 58, 80);
+pub const SELECTED: Color = Color::Rgb(89, 69, 63);
 
 /// The three roles of text: what is read, what explains it, and what is said in passing.
-pub const TEXT: Color = Color::Rgb(230, 232, 238);
-pub const TEXT_SOFT: Color = Color::Rgb(163, 169, 184);
-pub const TEXT_MUTED: Color = Color::Rgb(122, 130, 150);
+pub const TEXT: Color = Color::Rgb(229, 219, 205);
+pub const TEXT_SOFT: Color = Color::Rgb(185, 177, 168);
+pub const TEXT_MUTED: Color = Color::Rgb(151, 152, 171);
 
 /// The accent: the last light at the horizon, for what needs the eye now.
-pub const ACCENT: Color = Color::Rgb(232, 168, 90);
-/// The sky above it: names and headings, the modes that are not MAIN.
-pub const DUSK: Color = Color::Rgb(128, 108, 204);
+pub const ACCENT: Color = Color::Rgb(238, 172, 113);
+/// The sky above it, Dusk's own iris: names and headings, an agent at work, the modes
+/// that are not MAIN.
+pub const DUSK: Color = Color::Rgb(160, 144, 227);
 /// Done and failed, toned to sit with the ink.
-pub const POSITIVE: Color = Color::Rgb(76, 195, 138);
-pub const NEGATIVE: Color = Color::Rgb(229, 72, 77);
+pub const POSITIVE: Color = Color::Rgb(130, 204, 176);
+pub const NEGATIVE: Color = Color::Rgb(219, 123, 131);
 /// The Workshop's Verified tier, a sky blue beside the amber of Official.
-pub const INFO: Color = Color::Rgb(110, 168, 236);
-/// A label that warns: the Dark palette's yellow, lighter than the accent's amber.
-pub const WARNING: Color = Color::Rgb(224, 176, 80);
-/// The lines of a fenced block.
-pub const CODE: Color = Color::Rgb(206, 196, 240);
+pub const INFO: Color = Color::Rgb(156, 183, 230);
+/// A label that warns: straw, lighter and greener than the accent's amber.
+pub const WARNING: Color = Color::Rgb(223, 215, 141);
+/// The lines of a fenced block: the palette's bright blue, apart from `INFO`.
+pub const CODE: Color = Color::Rgb(175, 202, 250);
 
 // Glyphs, written as escapes to keep the sources ASCII.
 pub const SUN_GLYPH: &str = "\u{25D2}";
@@ -136,10 +137,10 @@ pub fn no_color() -> bool {
 /// runs from 0 to 1.
 pub fn dusk(at: f64) -> Color {
     const STOPS: [(f64, (u8, u8, u8)); 4] = [
-        (0.0, (122, 130, 150)),
-        (0.5, (163, 169, 184)),
-        (0.8, (232, 168, 90)),
-        (1.0, (229, 72, 77)),
+        (0.0, (151, 152, 171)),
+        (0.5, (185, 177, 168)),
+        (0.8, (238, 172, 113)),
+        (1.0, (219, 123, 131)),
     ];
     let at = at.clamp(0.0, 1.0);
     let upper = STOPS
@@ -181,8 +182,8 @@ pub fn rgb(value: &str) -> Color {
     Color::Rgb(color.r, color.g, color.b)
 }
 
-/// The theme's colour for each of `ROLES`. The names and headings take the theme's own
-/// magenta, the colour beside its accent; code its colour of names; hairlines and the marked text are its text
+/// The theme's colour for each of `ROLES`. The names and headings take the theme's
+/// identity, or its own magenta, the colour beside its accent; code its colour of names; hairlines and the marked text are its text
 /// mixed into its page, as each theme leaves them open.
 fn roles(theme: &Theme) -> [Color; 15] {
     let page = Theme::rgb(theme.background);
@@ -200,7 +201,7 @@ fn roles(theme: &Theme) -> [Color; 15] {
         rgb(theme.secondary),
         rgb(theme.muted),
         rgb(theme.accent),
-        rgb(theme.terminal[5]),
+        rgb(theme.identity.unwrap_or(theme.terminal[5])),
         rgb(theme.success),
         rgb(theme.danger),
         rgb(theme.info),

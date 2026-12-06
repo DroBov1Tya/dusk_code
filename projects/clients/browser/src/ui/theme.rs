@@ -30,8 +30,9 @@ pub fn legacy() -> Option<&'static str> {
     theme::legacy(&saved()?).filter(|id| *id != theme::DEFAULT)
 }
 
-/// The stylesheet's variables and the colour of the theme each one takes.
-fn variables(theme: &Theme) -> [(&'static str, &'static str); 13] {
+/// The stylesheet's variables and the colour of the theme each one takes; a theme without
+/// an identity of its own names its agents in its accent.
+fn variables(theme: &Theme) -> [(&'static str, &'static str); 14] {
     [
         ("--bg", theme.background),
         ("--panel", theme.panel),
@@ -42,6 +43,7 @@ fn variables(theme: &Theme) -> [(&'static str, &'static str); 13] {
         ("--muted", theme.muted),
         ("--accent", theme.accent),
         ("--on-accent", theme.on_accent),
+        ("--identity", theme.identity.unwrap_or(theme.accent)),
         ("--good", theme.success),
         ("--warn", theme.warning),
         ("--bad", theme.danger),

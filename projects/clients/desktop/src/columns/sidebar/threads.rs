@@ -126,8 +126,8 @@ pub fn chat_row(
         );
     let prefix = "chat";
     let fading = ws.fading.contains(&thread.id);
-    // A chat whose agent works turns a small ring; the others rest on a dot, lit in the
-    // accent, without motion, while something in it is unread. All stand in a box of one
+    // A chat whose agent works turns a small ring in the identity; the others rest on a
+    // dot, lit in the accent, without motion, while something in it is unread. All stand in a box of one
     // size, so the titles keep one left edge.
     let mark = div()
         .size(px(MARK))
@@ -139,7 +139,7 @@ pub fn chat_row(
         mark.child(
             Icon::new(IconName::LoaderCircle)
                 .size(px(MARK))
-                .text_color(accent)
+                .text_color(crate::ui::theme::identity(cx))
                 .looping(std::time::Duration::from_millis(900), |icon, delta| {
                     icon.rotate(percentage(delta))
                 }),
