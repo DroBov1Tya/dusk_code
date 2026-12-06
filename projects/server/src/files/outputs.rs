@@ -19,8 +19,11 @@ pub async fn read_picture(hub: &Arc<Hub>, path: &str) -> Option<(Vec<u8>, &'stat
     kind.starts_with("image/").then_some((bytes, kind))
 }
 
-#[cfg(feature = "compact")]
-/// The desktop document viewer only accepts PDFs within the same roots as pictures.
+/// The PDF at `path`, within the same roots as pictures.
+#[allow(
+    dead_code,
+    reason = "the `pdf` host line of interface plugins reads documents with it"
+)]
 pub async fn read_pdf(hub: &Arc<Hub>, path: &str) -> Option<Vec<u8>> {
     let bytes = read_output(hub, path).await?;
     bytes.starts_with(b"%PDF-").then_some(bytes)
