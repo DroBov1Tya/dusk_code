@@ -69,7 +69,7 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
                                 marks::focus().set(None);
                                 app.show(View::Settings(p));
                             }>
-                            <Icon name=icon />{p.label()}
+                            <Icon name=icon filled=Signal::derive(move || p == page) />{p.label()}
                         </button>
                     }).collect_view()}
                 })}

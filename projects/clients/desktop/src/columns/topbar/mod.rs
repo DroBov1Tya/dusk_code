@@ -7,7 +7,7 @@ mod sky;
 
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, Icon, IconName,
+        ActiveTheme, Disableable, Icon, IconName, IconNamed,
         button::{Button, ButtonVariants},
         tooltip::Tooltip,
     },
@@ -120,11 +120,7 @@ fn tool_of(
         Part::Plugins => crate::plugins::place::header(ws, cx)?,
         Part::SidePanel if ws.side_panel_allowed() => tool(
             "top-panel",
-            if ws.right_hidden || ws.quiet {
-                IconName::PanelRightOpen
-            } else {
-                IconName::PanelRightClose
-            },
+            crate::ui::icons::filled(IconName::PanelRight.path(), !(ws.right_hidden || ws.quiet)),
             "Show or hide the side panel",
         )
         .on_click(cx.listener(|ws, _, _, cx| ws.toggle_side_panel(cx)))
@@ -165,11 +161,7 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
         .child(
             tool(
                 "top-sidebar",
-                if ws.left_hidden || ws.quiet {
-                    IconName::PanelLeftOpen
-                } else {
-                    IconName::PanelLeftClose
-                },
+                crate::ui::icons::filled(IconName::PanelLeft.path(), !(ws.left_hidden || ws.quiet)),
                 "Show or hide the chats",
             )
             .on_click(cx.listener(|ws, _, _, cx| ws.toggle_sidebar(cx))),

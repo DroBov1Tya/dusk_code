@@ -27,7 +27,7 @@ pub use workshop::Repositories;
 use crate::ui::elevation::{Elevation, Level};
 use gpui_kit::{
     component::{
-        ActiveTheme, Colorize, Icon, IconName,
+        ActiveTheme, Colorize, Icon, IconName, IconNamed,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -160,15 +160,15 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .filter_map(|page| Some((page, glyph(page)?)));
         list = list.children(listed.map(|(page, icon)| {
             let label = page.label();
-            widgets::row(label, ws.settings_page == page, cx)
+            let shown = ws.settings_page == page;
+            let path = match icon {
+                Glyph::Kit(name) => name.path(),
+                Glyph::Own(path) => path.into(),
+            };
+            let color = if shown { cx.theme().foreground } else { muted };
+            widgets::row(label, shown, cx)
                 .h(px(36.))
-                .child(match icon {
-                    Glyph::Kit(name) => widgets::icon(name, muted),
-                    Glyph::Own(path) => Icon::default()
-                        .path(path)
-                        .size(px(crate::ui::size::ICON))
-                        .text_color(muted),
-                })
+                .child(widgets::icon(icons::filled(path, shown), color))
                 .child(div().flex_1().child(label))
                 .when(
                     page == SettingsPage::Updates && ws.status.available_update.is_some(),
