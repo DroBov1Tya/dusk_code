@@ -441,6 +441,7 @@ pub(crate) mod tests {
             idle_screen_minutes: 0,
             theme: String::new(),
             edit_diffs: false,
+            answer_time: true,
             auto_compact_at: None,
             notifications: false,
             sound_notifications: false,

@@ -52,6 +52,10 @@ pub struct Status {
     /// (`appearance.edit_diffs`); the terminal client always does.
     #[serde(default)]
     pub edit_diffs: bool,
+    /// Whether the graphical clients show, under the pointer, when a turn's final answer
+    /// was received (`appearance.answer_time`).
+    #[serde(default = "crate::config::yes")]
+    pub answer_time: bool,
     /// The share of the input limit, in percent, at which the core compacts a chat's
     /// context on its own; none while auto-compaction is off.
     #[serde(default = "auto_compact_at")]

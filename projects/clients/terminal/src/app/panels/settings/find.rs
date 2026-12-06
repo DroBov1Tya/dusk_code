@@ -72,6 +72,7 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         | R::Fireflies
         | R::ReduceMotion
         | R::EditDiffs
+        | R::AnswerTime
         | R::InterfaceSize
         | R::CodeSize
         | R::InterfaceFont => {

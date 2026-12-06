@@ -540,6 +540,7 @@ fn assistant_view(
     };
     // The answer being written has a soft caret at its growing end.
     let writing = writing(source, id);
+    let received = received(source, id);
     view! {
         <div class="msg assistant" class:writing=writing>
             <Show when=move || thinking.get() && !reasoning.with(String::is_empty)>
@@ -556,9 +557,24 @@ fn assistant_view(
                     <Icon name=IconName::Play />"Listen"
                 </button>
                 {fork}
+                {move || received.get().map(|time| view! { <span class="msg-time">{time}</span> })}
             </div>
         </div>
     }
+}
+
+/// When the answer `id` was received, in local time, when it is its turn's final answer
+/// and the setting shows it.
+fn received(source: Source, id: u64) -> Signal<Option<String>> {
+    let status = state().status;
+    Signal::derive(move || {
+        if !status.with(|s| s.as_ref().is_some_and(|s| s.answer_time)) {
+            return None;
+        }
+        source
+            .with(|c| c.index_of(id).and_then(|at| c.answered_at(at)))
+            .map(crate::ui::clock)
+    })
 }
 
 /// Whether the answer `id` is the one being written now.
