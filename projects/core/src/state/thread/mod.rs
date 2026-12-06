@@ -17,7 +17,8 @@ mod work;
 
 pub use conversation::{
     CallEnd, Compaction, Delivery, Ended, LocalUnsent, Message, MessageRole, NewStub,
-    PendingMessage, ShapedResult, Source, Stub, UndoPoint, calls_of, estimate_tokens, saved_tokens,
+    PendingMessage, ShapedResult, Source, Stub, UndoPoint, calls_of, estimate_bytes,
+    estimate_tokens, saved_tokens,
 };
 pub use git::ThreadWorktree;
 pub use git::slim_pull;

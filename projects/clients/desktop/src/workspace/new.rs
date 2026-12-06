@@ -237,6 +237,8 @@ impl Workspace {
             compact_slider,
             context_open: HashSet::new(),
             context_load: Default::default(),
+            context_asked_at: None,
+            context_due: false,
             team_page: Default::default(),
             graph,
             overview: Default::default(),

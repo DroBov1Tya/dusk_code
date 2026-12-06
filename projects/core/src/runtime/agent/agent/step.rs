@@ -50,6 +50,8 @@ impl Agent {
         let stub_results = config.limits().sends_stubs();
         let mut conversation = Loaded::take(loaded, self, stub_results).await?;
         self.put_away_old_results(&mut conversation, &config).await;
+        // Counted before the sources are attached, as `ContextSource::count` counts it.
+        self.report_request(&conversation).await;
         // Messages that joined between steps are answered by this turn, not a next one.
         let newest_user = conversation
             .messages

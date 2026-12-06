@@ -184,6 +184,7 @@ impl Workspace {
             return;
         }
         self.context_load = ContextLoad::Loading;
+        self.context_asked_at = Some(std::time::Instant::now());
         let asked = thread_id.clone();
         self.core.call(
             cx,
@@ -216,10 +217,31 @@ impl Workspace {
     }
 
     /// The shown thread counted its context again (`Tokens`): the open Overview asks for
-    /// the parts anew; how full it is it already reads from the chat.
+    /// the parts anew, at most once every `RECOUNT`; how full it is it reads from the
+    /// chat, live. A running call tells its count every second, and the parts change
+    /// slowly, so asking each time would only load the core. The last count of a burst
+    /// is asked for once the spacing is over, so the parts settle on it.
     pub fn context_counted(&mut self, thread_id: &str, cx: &mut Context<Self>) {
-        if self.overview_open() && self.shown.as_deref() == Some(thread_id) {
-            self.load_context(cx);
+        if !self.overview_open() || self.shown.as_deref() != Some(thread_id) || self.context_due {
+            return;
         }
+        let since = self.context_asked_at.map_or(RECOUNT, |at| at.elapsed());
+        let Some(wait) = RECOUNT.checked_sub(since).filter(|wait| !wait.is_zero()) else {
+            return self.load_context(cx);
+        };
+        self.context_due = true;
+        cx.spawn(async move |ws, cx| {
+            cx.background_executor().timer(wait).await;
+            let _ = ws.update(cx, |ws, cx| {
+                ws.context_due = false;
+                if ws.overview_open() {
+                    ws.load_context(cx);
+                }
+            });
+        })
+        .detach();
     }
 }
+
+/// The least time between two asks for the context's parts while a chat counts.
+const RECOUNT: std::time::Duration = std::time::Duration::from_secs(3);
