@@ -123,6 +123,29 @@ impl Core {
         self.runtime.spawn(work(Arc::clone(&self.client)));
     }
 
+    /// Like `call`, for a `done` that needs the window, such as one that sends a message.
+    pub fn call_in<V, T, F, Fut>(
+        &self,
+        window: &Window,
+        cx: &mut Context<V>,
+        call: F,
+        done: impl FnOnce(&mut V, Result<T>, &mut Window, &mut Context<V>) + 'static,
+    ) where
+        V: 'static,
+        T: Send + 'static,
+        F: FnOnce(Arc<Client>) -> Fut + Send + 'static,
+        Fut: Future<Output = Result<T>> + Send + 'static,
+    {
+        let task = self.runtime.spawn(call(Arc::clone(&self.client)));
+        cx.spawn_in(window, async move |view, cx| {
+            let result = task
+                .await
+                .unwrap_or_else(|error| Err(anyhow::anyhow!("the call failed: {error}")));
+            let _ = view.update_in(cx, |view, window, cx| done(view, result, window, cx));
+        })
+        .detach();
+    }
+
     /// Runs `call` against the core, then `done` on the view with its result.
     pub fn call<V, T, F, Fut>(
         &self,
