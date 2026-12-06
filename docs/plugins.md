@@ -565,7 +565,7 @@ One JSON value per line, UTF-8, both ways, as on the shared-core socket.
    "scope": "interface"}}`, or `{"Refused": {"code": "Version", "reason": "...",
    "core": {...}}}` and closes the pipes. A protocol outside `oldest..=protocol` of
    `core` is refused with `Version`, the same text the socket gives ("the core speaks 39
-   to 44, this client 38; update the client"). A program of an older protocol inside
+   to 45, this client 38; update the client"). A program of an older protocol inside
    the range is let in: its frames are still read. A name outside the rule is refused
    with `BadName`; a first line that is not a hello closes the pipes with no answer.
 3. Then the program sends request frames, `{"id": 1, "request": {...}}` (`RequestFrame`),
@@ -669,10 +669,10 @@ loop. Any language works: it is JSON lines on stdin and stdout.
 2. **The hello.** The first line the program writes, then it reads one line back:
 
    ```json
-   {"protocol": 44, "client": "hello-interface"}
+   {"protocol": 45, "client": "hello-interface"}
    ```
    ```json
-   {"Welcome": {"core": {"protocol": 44, "oldest": 39, "version": "0.80.0", "owner": "Gui", "busy": {...}}, "client_id": 3, "scope": "interface"}}
+   {"Welcome": {"core": {"protocol": 45, "oldest": 39, "version": "0.80.0", "owner": "Gui", "busy": {...}}, "client_id": 3, "scope": "interface"}}
    ```
 
    On `Refused`, write the reason to stderr and exit with a status that is not 0: the

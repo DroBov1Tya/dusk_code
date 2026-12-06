@@ -17,7 +17,7 @@ use std::{
 use serde_json::{Value, json};
 
 /// The `PROTOCOL_VERSION` this program was written against.
-const PROTOCOL: u64 = 44;
+const PROTOCOL: u64 = 45;
 
 fn main() {
     let mut arguments = std::env::args().skip(1);
