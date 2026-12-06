@@ -71,7 +71,7 @@ fn compute_script_sources() -> String {
     sources.join(" ")
 }
 
-pub(crate) fn content_type(path: &str) -> &'static str {
+fn content_type(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or_default() {
         "html" => "text/html; charset=utf-8",
         "js" => "text/javascript; charset=utf-8",

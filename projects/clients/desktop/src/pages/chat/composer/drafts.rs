@@ -117,12 +117,6 @@ pub struct Drafts {
 }
 
 impl Drafts {
-    /// Asked before switching to Compact, which restarts the app.
-    #[cfg(feature = "compact")]
-    pub fn has_stored_text(&self) -> bool {
-        self.kept.values().any(|draft| !draft.is_empty())
-    }
-
     /// The identity of the unsent chat currently being composed.
     pub fn generation(&self) -> u64 {
         self.generation

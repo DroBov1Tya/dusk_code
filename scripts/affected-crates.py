@@ -31,8 +31,6 @@ EXTRA = {
     "CHANGELOG.md": "dusk_core",
     "projects/clients/desktop/src/dev/media/": "dusk_core",
     "docs/api/": "dusk_protocol",
-    # The Compact web files are embedded by the server and tested with it.
-    "projects/clients/compact/": "dusk_server",
 }
 
 # Files the web job builds with besides the packages.
