@@ -8,6 +8,7 @@ mod content;
 mod contents;
 mod credit;
 mod guard;
+mod interface;
 mod picture;
 mod release;
 mod repositories;

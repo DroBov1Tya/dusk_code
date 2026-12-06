@@ -82,8 +82,9 @@ pub struct Listing {
     /// For a pack: the skills it holds.
     #[serde(default)]
     pub skills: Vec<String>,
-    /// Who made it, one plain line; empty when the list gives none. For a Community
-    /// listing it is the mirror's claim, not checked by anyone.
+    /// Who made it, one plain line; several authors are named in it separated by `, `,
+    /// the first the one the tier is earned by. Empty when the list gives none. For a
+    /// Community listing it is the mirror's claim, not checked by anyone.
     #[serde(default)]
     pub author: String,
     /// An SPDX expression; empty when the list gives none.
@@ -120,6 +121,10 @@ pub struct Listing {
     /// entry in `connectors` says what it runs or reaches and whether it is added here.
     #[serde(default)]
     pub server: Option<ServerSpec>,
+    /// For a plugin that brings a desktop interface: its title. What the interface may
+    /// do is in `permissions`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interface: Option<String>,
 }
 
 impl Listing {

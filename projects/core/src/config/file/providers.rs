@@ -63,19 +63,13 @@ impl Config {
     }
 
     /// Switches a plugin on with what it was allowed, or off.
-    pub fn set_plugin_enabled(
-        &mut self,
-        name: &str,
-        allowed: Option<(
-            dusk_protocol::plugin::Permissions,
-            Option<dusk_protocol::plugin::Provides>,
-        )>,
-    ) {
+    pub fn set_plugin_enabled(&mut self, name: &str, allowed: Option<crate::config::Allowed>) {
         let plugin = self.plugins.entry(name.to_owned()).or_default();
         plugin.enabled = allowed.is_some();
-        let (permissions, provides) = allowed.unzip();
-        plugin.allowed = permissions;
-        plugin.allowed_provides = provides.flatten();
+        let allowed = allowed.unwrap_or_default();
+        plugin.allowed = plugin.enabled.then_some(allowed.permissions);
+        plugin.allowed_provides = allowed.provides;
+        plugin.allowed_needs = allowed.needs;
     }
 
     /// Whether contract programs of plugins are asked at all.

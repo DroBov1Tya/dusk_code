@@ -48,6 +48,11 @@ hooks:                     # programs run on thread events
 
 platform:                  # a program the core keeps running, such as a chat bot
   command: [./bot]
+
+interface:                 # a whole desktop interface; see "Interfaces"
+  command: [./bin/compact]
+  title: Compact
+  needs: [terminal, file_write, mcp_config]
 ```
 
 On a system not in `platforms` the plugin is listed but cannot be switched on, and the
@@ -323,6 +328,137 @@ for line in sys.stdin:
     elif message["type"] == "event" and message["widget"] == "hi":
         send({"type": "notice", "text": "Hi!"})
 ```
+
+## Interfaces
+
+A plugin can bring a whole desktop interface: a program that opens and owns its own
+window, menus and folder picker, and speaks the protocol to the core as a client of its
+own. Only the desktop app starts one, in place of its own window or beside it. Compact,
+the Workshop's `compact` plugin, is one.
+
+```yaml
+name: compact
+version: 1.0.0
+description: A compact desktop workbench for Dusk Code.
+platforms: [macos]
+clients: [gui]
+interface:
+  command: [./bin/compact]  # the program; ./ is the plugin's folder
+  title: Compact            # shown in Settings → Appearance → Interface
+  needs: [terminal, file_write, mcp_config]
+```
+
+Rules, checked when `plugin.yml` is read; a plugin that breaks one shows the error in
+`/plugins` and cannot be switched on:
+
+- `command` is required and has no empty word; `title` is one line of 1 to 40
+  characters, not padded, without control characters or bidi overrides.
+- `needs` is any of `terminal`, `file_write` and `mcp_config`, each at most once;
+  none when left out.
+- A plugin with `interface:` cannot also have `provides`, a `platform` or `ui`
+  ("an interface plugin cannot also have provides, a platform or ui (yet)"); `mcp`,
+  `hooks`, skills, agents and providers are allowed.
+- `clients` is empty or names `gui`.
+
+The plugins list marks such a plugin with the part `interface` and carries its title as
+`PluginInfo.interface`; Settings lists every plugin with one as a choice.
+
+### What the user agrees to
+
+Switching it on agrees to these lines, the window first, then each need:
+
+| Line | For |
+| --- | --- |
+| open its own window as a Dusk Code interface, where it acts as you: it reads and writes your chats, settings, projects and Git | every interface |
+| run commands in your own shell, outside its sandbox: with this it is fully trusted | `terminal` |
+| write files in your projects | `file_write` |
+| read and change the text of your MCP servers, keys included | `mcp_config` |
+
+The needs agreed to are kept as `allowed_needs` under the plugin in `config.yml`. An
+update that brings an interface, or a need not agreed to, stays off until it is switched
+on again, as one that asks for more permissions does.
+
+### Scope
+
+The program is attached with `Scope::interface(needs)`: every request a signed-in
+browser may make (threads, settings, catalog, projects and Git, commands, system and
+usage reports, voice, store reading, updates), plus `Terminal`, `FileWrite` and
+`McpConfig` for each need. It is never given `Shutdown`, the client list, switching
+plugins on, plugin parts or store installs. A request outside the scope is answered
+with an error, as for any client.
+
+### Starting it
+
+The desktop app asks the core for the plugin's `InterfaceSpec` (`Runtime::plugin_interface`):
+its title, the command with `./` resolved, the confinement every program of the plugin
+runs under, and the needs, sorted. It is refused, with the reason, when the plugin is not
+here, brings no interface, is off, is not made for this system or has a problem.
+
+The program runs confined like every program of the plugin (see "Permissions and
+isolation"): its own folder, `DUSKCODE_PLUGIN_DATA` for what it keeps (drafts, layout),
+the config folder hidden, no network but through its broker. stdin and stdout are pipes
+to the desktop app; stderr goes to the debug log, capped; it runs in its own process
+group and is killed when the app ends. The core never restarts it by itself.
+
+### The wire
+
+One JSON value per line, UTF-8, both ways, as on the shared-core socket.
+
+1. The program's first line is its hello, within 5 seconds and at most 4 KiB:
+
+   ```json
+   {"protocol": 44, "client": "compact"}
+   ```
+
+   `protocol` is the `PROTOCOL_VERSION` it was built against; `client` is 1 to 40 of
+   `A-Z a-z 0-9 space . _ -`. No `auth` and no `nonce`: the pipe is the proof.
+2. The app answers with one greeting, `{"Welcome": {"core": {...}, "client_id": 7,
+   "scope": "interface"}}`, or `{"Refused": {"code": "Version", "reason": "...",
+   "core": {...}}}` and closes the pipes. A protocol outside `oldest..=protocol` of
+   `core` is refused with `Version`, the same text the socket gives.
+3. Then the program sends request frames, `{"id": 1, "request": {...}}` (`RequestFrame`),
+   and gets server frames (`ServerFrame`): `{"Response": {"id": 1, "response": {...}}}`,
+   `{"Event": {...}}` and `{"Status": {...}}`, the status first and after each change.
+   Requests are at most 1 MiB (32 MiB for a recording or a picture); at most 32 are
+   worked on at once, and one more is answered "too many requests at once". A line that
+   is not a request ends the connection. A program that does not read for 15 seconds
+   is let go.
+
+Besides frames the program may send host lines, for what its sandbox keeps from it:
+
+```json
+{"host": {"id": 7, "op": "picture", "path": "/Users/me/p/shot.png"}}
+```
+
+answered with `{"host_reply": {"id": 7, "ok": ...}}` or `{"host_reply": {"id": 7,
+"error": "..."}}`. `id` is the program's own, apart from request ids.
+
+| `op` | Fields | `ok` |
+| --- | --- | --- |
+| `card` | `id`, `part` | the card's bytes, base64, as `/api/card` gives them |
+| `picture` | `path` | the picture's bytes, base64, as `/api/output` gives them |
+| `pdf` | `path` | the PDF's bytes, base64, same roots and caps as pictures |
+| `open_link` | `url` | `true`; `http` and `https` only, opened in the user's browser |
+| `reveal` | `path` | `true`; a regular file inside a saved project, shown in the file manager |
+| `edit` | `path`, `editor` | `true`; a text file inside a saved project, opened in the editor |
+| `use` | `interface`: `native` or a plugin's name | `true`; saves the choice, then the program exits |
+
+An unknown `op` is answered `{"error": "unsupported"}`. The same roots, sizes and checks
+apply as to the browser's routes; nothing here reads outside them.
+
+### Ending and falling back
+
+- The program exits 0 (the user closed its window or quit): the app quits, as when the
+  native window closes.
+- After `use native` the program exits and the app opens its native window in the same
+  process.
+- The plugin is missing, off, not for this system, refuses or fails the hello, cannot be
+  started, or exits non-zero or by a signal: the app opens its native window with one
+  line, "<title> could not start: <reason>; showing the native window", and keeps the
+  saved choice, so the next launch tries again. The exit status and the last lines of
+  stderr go to the debug log.
+- Uninstalling or switching off the plugin while it runs stops its program like any
+  other of its programs; the app then falls back as above.
 
 ## Contracts
 
@@ -684,7 +820,7 @@ can only lower it, never raise it:
 | Tier | Where it comes from |
 | --- | --- |
 | Official | the official list, signed by the key built in, for the work of duskcode's maintainers |
-| Verified | the official list for somebody else's work (`badge: verified`, or an `author` who is not a maintainer), or a mirror you added whose address and key the official list names under `verified` |
+| Verified | the official list for somebody else's work (`badge: verified`, or an `author` whose first name is not a maintainer's), or a mirror you added whose address and key the official list names under `verified` |
 | Community | any other mirror you added |
 | Unverified | a source you added without a key: nobody signed its list, whatever any list says |
 | Local | a plugin in the plugins folder that no source installed; no key vouches for it |
@@ -815,8 +951,9 @@ Format 2 (format 1, the same without the new fields and `verified`, is still rea
                "key": "..."}]}
 ```
 
-- `kind` is `plugin`, `skill`, `pack` (with `skills: [names]`) or `agent`. An entry of a
-  kind this duskcode does not know is left out alone.
+- `kind` is `plugin`, `skill`, `pack` (with `skills: [names]`), `agent`, `connector`
+  (or `release-connector`, see Connectors) or, in format 3, `interface` (below). An
+  entry of a kind this duskcode does not know is left out alone.
 - A skill, pack or agent is plain files, so it has one package with `"os": "any",
   "arch": "any"`; a plugin runs programs, so a plugin package for `any` is refused.
 - `category` and `tags` (up to 8) are `a-z`, `0-9` and `-`.
@@ -849,6 +986,12 @@ Format 3 adds who made each entry, and every entry must give all of it:
 
 - `author` and `license` (SPDX) are one plain line of at most 64 characters, without
   control characters or bidi overrides; `source` is an https address of at most 200.
+- Several authors share `author`, separated by commas, such as `"Duskcode, fuad00"`;
+  no name between the commas may be empty. The first one earns the tier: the entry is
+  Official when it is a maintainer (`Duskcode`, `duskcode` or `DroBov1Tya`), whoever
+  follows. Clients show the whole line, "by Duskcode, fuad00". It stays one string so a
+  duskcode that reads a single name still reads the list (it shows the line and makes
+  the entry Verified); an `authors` field would refuse the whole list there.
   The listing carries `source` as `origin`, since `source` names the source there.
 - `categories` are 1 to 3 different ones of `coding`, `review`, `testing`, `security`,
   `research`, `writing`, `data`, `devops`, `design`, `productivity`, `devices`,
@@ -870,8 +1013,9 @@ exactly the same or the package is refused:
 ```
 
 - `mcp`: up to 16 servers, each a program it starts (`command`, `args`) or an `https`
-  address, as in its manifest. `programs`: the command lines of its platform, panel and
-  hooks, up to 8, sorted. `skills`: the folders under its `skills/`.
+  address, as in its manifest. `programs`: the command lines of its platform, panel,
+  contract, interface and hooks, joined by spaces, up to 8, sorted, each once.
+  `skills`: the folders under its `skills/`.
 - Each program and server is a line of what the user agrees to, before the permission
   lines, so an install that was not agreed to with them is refused and nothing of the
   plugin is placed or started. An update that adds one is left for the user, as one that
@@ -881,6 +1025,35 @@ exactly the same or the package is refused:
   is on, or "Yours is used" when a connector of the user's `config.yml` has that name. A
   plugin's servers are among the connectors only while it is on and go with it; a
   connector the user configured is never replaced.
+
+A format 3 plugin that brings a desktop interface is listed with `"kind": "interface"`
+and an `interface` object, and is otherwise a plugin entry:
+
+```json
+  "kind": "interface",
+  "programs": ["./bin/compact"],
+  "interface": {"title": "Compact", "needs": ["terminal", "file_write", "mcp_config"]}
+```
+
+- `interface` has exactly `title` (the manifest's, one line of 1 to 40 characters) and
+  `needs` (the manifest's, each of `terminal`, `file_write`, `mcp_config` once; any
+  order; `[]` or left out for none). Its command is among `programs`.
+- `kind: interface` and `interface` go together: an `interface` object on any other kind,
+  or `kind: interface` without one, refuses the list. Only a format 3 list may have it.
+- The core reads it as a plugin (`Listing.kind` is `plugin`, `Listing.interface` its
+  title) and shows the interface's lines after the program and server lines, before the
+  permission lines. The package's `plugin.yml` must name the same title and needs, or it
+  is refused; an update with a need more is left for the user.
+- A duskcode of 0.79.0 or older does not know the kind and leaves the entry out, reading the
+  rest of the list.
+
+What the Workshop's `catalog.yml` and `repo.py` must write for it: `kind: interface`,
+the `interface` object copied from the package's `plugin.yml` (title and needs), the
+interface's command line in `programs`, and for several authors one `author` line joined
+with `", "` with the owner first (a `catalog.yml` may keep them as a list, such as
+`authors: [Duskcode, fuad00]`, as long as the index gets the joined line);
+`check-index.py` checks the same rules as above, and that the joined line is at most 64
+characters.
 
 An unknown field anywhere refuses the list. `index.json.sig` beside it holds the base64
 of the signature of the file's exact bytes. `DUSKCODE_STORE_URL` points duskcode at

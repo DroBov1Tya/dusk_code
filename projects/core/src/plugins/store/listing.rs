@@ -121,6 +121,10 @@ pub fn listing(
             _ => entry.source.clone(),
         },
         upstream: entry.upstream.as_ref().map(super::upstream::Upstream::line),
+        interface: entry
+            .interface
+            .as_ref()
+            .map(|interface| interface.title.clone()),
         ..base
     }
 }
@@ -356,9 +360,19 @@ pub fn guard_names(listings: &mut [Listing], taken: &BTreeMap<String, BTreeSet<S
 /// lowercase one stays for lists signed before it.
 const OWNERS: [&str; 3] = ["Duskcode", "duskcode", "DroBov1Tya"];
 
-/// Whether `author` is one of the official Workshop's maintainers.
+/// The names in an author line, such as "Duskcode, fuad00": several authors share the
+/// one line separated by commas, so a duskcode that reads one name still reads the list
+/// and shows them all.
+pub fn authors(line: &str) -> impl Iterator<Item = &str> {
+    line.split(',').map(str::trim)
+}
+
+/// Whether the first name of `author` is one of the official Workshop's maintainers: the
+/// work is theirs, whoever else made it with them.
 pub(super) fn by_owner(author: &str) -> bool {
-    OWNERS.contains(&author)
+    authors(author)
+        .next()
+        .is_some_and(|first| OWNERS.contains(&first))
 }
 
 /// How far `entry` is trusted: its source's tier, lowered to Verified for an entry of the
@@ -444,6 +458,9 @@ pub fn local(paths: &Paths, record: &Record, here: &Here) -> Vec<Listing> {
             let servers = super::servers(&manifest);
             let connectors = here.connectors(&name, true, &servers);
             let mut permissions = super::index::brings(&programs, &servers);
+            if let Some(interface) = &manifest.interface {
+                permissions.extend(crate::plugins::interface::consent(&interface.needs));
+            }
             permissions.extend(manifest.permissions.lines());
             Some(Listing {
                 name,
@@ -458,6 +475,7 @@ pub fn local(paths: &Paths, record: &Record, here: &Here) -> Vec<Listing> {
                 tier: Tier::Local,
                 source: LOCAL_SOURCE.to_owned(),
                 kind: Kind::Plugin,
+                interface: manifest.interface.map(|interface| interface.title),
                 ..Listing::default()
             })
         })
