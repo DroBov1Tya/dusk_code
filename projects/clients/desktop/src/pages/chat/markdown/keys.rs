@@ -111,7 +111,7 @@ fn toggle(text: SharedString, n: usize, window: &mut Window, cx: &mut App) {
 
 /// Draws the window's views again: a kept view is drawn anew only when told so.
 fn redraw(window: &mut Window, cx: &mut App) {
-    if let Some(workspace) = window.root::<Workspace>().flatten() {
+    if let Some(workspace) = Workspace::of(window, cx) {
         workspace.update(cx, |_, cx| cx.notify());
     }
     cx.refresh_windows();

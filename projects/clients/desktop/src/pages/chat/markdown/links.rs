@@ -1,7 +1,7 @@
-//! Markdown as the chat draws it: web and mail links open in the system browser and mail
-//! app; pictures load only over http(s). A link to a file, as a `file://` URL or a path,
-//! opens as `Workspace::open_link` says: a text file of the project in the viewer, other
-//! files in their own app, a folder in Finder.
+//! Markdown as the chat draws it: a click on a web or mail link opens the system browser
+//! or mail app; pictures load only over http(s). A click on a link to a file, as a
+//! `file://` URL or a path, shows it in Finder, and Cmd+click opens it as
+//! `Workspace::open_link` says.
 //! One scheme of our own: a path in code, such as `src/main.rs:42` or `/tmp/chart.png`,
 //! becomes such a link. Text of a third party, such as a pack's, is drawn with
 //! `Links::Web`: only web and mail links, never a file.
@@ -71,15 +71,22 @@ fn view(view: TextView, links: Links) -> TextView {
     view.selectable(true)
         .list_style(marker())
         .code_block_actions(super::code::actions)
-        .on_link_click(move |url, _, window, cx| {
-            if is_web(url) || url.starts_with("mailto:") {
-                cx.open_url(url);
-            } else if let Some(path) = file_link(url).filter(|_| links == Links::Paths) {
-                if let Some(workspace) = window.root::<Workspace>().flatten() {
-                    workspace.update(cx, |ws, cx| ws.open_link(&path, cx));
-                }
-            } else {
-                tracing::warn!("a link of another scheme was not opened");
+        // The view calls this on a button's release with nothing selected, so a drag that
+        // selects text opens nothing.
+        .on_link_click(move |url, event, window, cx| {
+            if !primary(event) {
+                return;
+            }
+            match route(url, links) {
+                Route::Web => cx.open_url(url),
+                Route::File(path) => match Workspace::of(window, cx) {
+                    // Cmd opens it as before: a text file of the project in the viewer.
+                    Some(workspace) => workspace.update(cx, |ws, cx| {
+                        ws.open_link(&path, event.modifiers().platform, cx)
+                    }),
+                    None => tracing::warn!("a file link was clicked outside the workspace"),
+                },
+                Route::None => tracing::warn!("a link of another scheme was not opened"),
             }
         })
         .image_source(|uri| {
@@ -90,6 +97,37 @@ fn view(view: TextView, links: Links) -> TextView {
                 ImageSource::from(SharedUri::from(""))
             }
         })
+}
+
+/// What a click on a link does.
+#[derive(Debug, PartialEq, Eq)]
+enum Route {
+    /// Opens in the default browser or mail app.
+    Web,
+    /// Shows the file in Finder, or with Cmd opens it.
+    File(String),
+    /// A scheme not ours to open, or a path in a third party's text.
+    None,
+}
+
+fn route(url: &str, links: Links) -> Route {
+    if is_web(url) || url.starts_with("mailto:") {
+        Route::Web
+    } else if let Some(path) = file_link(url).filter(|_| links == Links::Paths) {
+        Route::File(path)
+    } else {
+        Route::None
+    }
+}
+
+/// A left click, or Return on a focused link: the view hands right and middle clicks
+/// too, and a right click must not open what it points at.
+fn primary(event: &ClickEvent) -> bool {
+    match event {
+        ClickEvent::Mouse(click) => click.up.button == MouseButton::Left,
+        ClickEvent::Keyboard(_) => true,
+        ClickEvent::Touch(touch) => !touch.long_press,
+    }
 }
 
 fn is_web(url: &str) -> bool {
@@ -245,6 +283,24 @@ mod tests {
         // Model-written links of ours lose the scheme; fenced code stays as written.
         assert!(out.contains("(dusk-file-/etc/passwd)"));
         assert!(out.contains("```\n`a/b.rs`\n```"));
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_click_opens_the_web_and_shows_a_file() {
+        assert_eq!(route("https://example.com/a", Links::Paths), Route::Web);
+        assert_eq!(route("http://example.com", Links::Web), Route::Web);
+        assert_eq!(route("mailto:a@b.c", Links::Paths), Route::Web);
+        assert_eq!(
+            route("dusk-file:src/a.rs:4", Links::Paths),
+            Route::File("src/a.rs:4".into())
+        );
+        assert_eq!(
+            route("file:///tmp/dir", Links::Paths),
+            Route::File("/tmp/dir".into())
+        );
+        // A third party's text opens no path, and no other scheme opens at all.
+        assert_eq!(route("file:///etc/passwd", Links::Web), Route::None);
+        assert_eq!(route("vscode://file/x", Links::Paths), Route::None);
     }
 
     #[::core::prelude::v1::test]
