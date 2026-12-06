@@ -152,6 +152,27 @@ impl Agent {
         Ok(())
     }
 
+    /// The provider named a window below the one taken for `choice`: the model is taken
+    /// at it from now on, so compaction makes the context fit, and a chat shows it.
+    pub(super) fn learn_window(&self, choice: &Choice, window: u64) {
+        let Some(learned) = self.model.learn_window(choice, window) else {
+            return;
+        };
+        let config = self.config.current();
+        info!(
+            "thread {}: {} refused the request as past a window of {window} tokens",
+            self.thread_id,
+            learned.name()
+        );
+        if self.depth == 0 {
+            self.emit(ThreadEvent::ModelSelected {
+                name: learned.name(),
+                input_limit: learned.input_limit(&config),
+                effort: self.model.effort_in(&config),
+            });
+        }
+    }
+
     /// A subagent's model that already refused the reasoning effort is asked without it.
     /// A chat keeps the level the user set, and its failure says why.
     fn drops_effort(&self, model: &str) -> bool {

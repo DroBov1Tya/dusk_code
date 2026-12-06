@@ -4,17 +4,17 @@ use std::{collections::BTreeMap, time::Duration};
 
 use anyhow::{Result, bail, ensure};
 use reqwest::{
-    Client, RequestBuilder, Url,
+    Client, RequestBuilder, StatusCode, Url,
     header::{ACCEPT, AUTHORIZATION, HeaderValue},
 };
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
     config::{Effort, ProviderConfig, ProviderKind},
     providers::{
         account::limits::{Account, Headers},
-        errors::{RefusedEffort, UnsupportedEffort, UnsupportedPictures},
+        errors::{ProviderErrorKind, RefusedEffort, UnsupportedEffort, UnsupportedPictures},
         registry::Model,
         request::{ChatMessage, ChatRequest},
         transport::http,
@@ -48,16 +48,46 @@ struct ModelCatalogue {
 #[derive(Deserialize)]
 struct ModelEntry {
     id: String,
-    /// Named differently by LiteLLM, OpenRouter and others; OpenAI omits it.
-    #[serde(alias = "context_length", alias = "context_window")]
-    max_input_tokens: Option<u64>,
-    #[serde(default, deserialize_with = "positive_output_limit")]
-    max_output_tokens: Option<u64>,
+    /// The sizes, read by `window` and `output`: servers name them differently, send
+    /// several of them, or send them as text, and none of that may lose the catalogue.
+    #[serde(flatten)]
+    fields: serde_json::Map<String, Value>,
 }
 
-fn positive_output_limit<'de, D: Deserializer<'de>>(value: D) -> Result<Option<u64>, D::Error> {
-    let value = Value::deserialize(value)?;
-    Ok(value.as_u64().filter(|tokens| *tokens > 0))
+/// Where servers put a model's window, the input limit first: LiteLLM, OpenRouter,
+/// Together and Moonshot (`context_length`), Groq (`context_window`), Mistral and LM
+/// Studio's own API (`max_context_length`), vLLM (`max_model_len`). OpenAI omits it.
+const WINDOW_FIELDS: [&str; 5] = [
+    "max_input_tokens",
+    "context_length",
+    "context_window",
+    "max_context_length",
+    "max_model_len",
+];
+
+impl ModelEntry {
+    fn window(&self) -> Option<u64> {
+        WINDOW_FIELDS.iter().find_map(|name| self.tokens(name))
+    }
+
+    fn output(&self) -> Option<u64> {
+        self.tokens("max_output_tokens")
+    }
+
+    fn tokens(&self, name: &str) -> Option<u64> {
+        let value = self.fields.get(name)?;
+        let tokens = match value {
+            Value::String(text) => text.trim().parse().ok(),
+            // Some send `131072.0`.
+            value => value.as_u64().or_else(|| {
+                value
+                    .as_f64()
+                    .filter(|n| n.fract() == 0.0 && *n >= 1.0)
+                    .map(|n| n as u64)
+            }),
+        };
+        tokens.filter(|tokens| *tokens > 0)
+    }
 }
 
 impl OpenAiCompatible {
@@ -103,7 +133,8 @@ impl OpenAiCompatible {
         let mut models = BTreeMap::new();
         for model in catalogue.data {
             http::check_model_id(&model.id)?;
-            models.insert(model.id, (model.max_input_tokens, model.max_output_tokens));
+            let sizes = (model.window(), model.output());
+            models.insert(model.id, sizes);
         }
         Ok(http::models(models))
     }
@@ -133,7 +164,10 @@ impl OpenAiCompatible {
             if matches!(status.as_u16(), 402 | 429) {
                 bail!(self.account.explain(failure));
             }
-            if failure.kind.is_retryable() {
+            // A 400 whose words say the context is past the window is that, pictures or not.
+            let past_window = failure.kind == ProviderErrorKind::TooLong
+                && status != StatusCode::PAYLOAD_TOO_LARGE;
+            if failure.kind.is_retryable() || past_window {
                 bail!(failure);
             }
             if has_pictures && matches!(status.as_u16(), 400 | 413 | 415 | 422) {
@@ -216,11 +250,50 @@ mod tests {
         ]}"#,
         )
         .unwrap();
-        assert_eq!(catalogue.data[0].max_output_tokens, Some(262144));
+        assert_eq!(catalogue.data[0].output(), Some(262144));
         assert!(
             catalogue.data[1..]
                 .iter()
-                .all(|model| model.max_output_tokens.is_none())
+                .all(|model| model.output().is_none())
+        );
+    }
+
+    /// Model lists as each server sends them, cut to the fields that matter.
+    #[test]
+    fn catalogue_reads_the_window_wherever_a_server_puts_it() {
+        let catalogue: ModelCatalogue = serde_json::from_str(
+            r#"{"data":[
+            {"id":"gpt-4.1","object":"model","created":1744316542,"owned_by":"system"},
+            {"id":"google/gemini-2.5-pro","context_length":1048576,
+             "top_provider":{"context_length":1048576,"max_completion_tokens":65536}},
+            {"id":"llama-3.3-70b-versatile","object":"model","context_window":131072},
+            {"id":"Qwen/Qwen3-Coder-30B","object":"model","max_model_len":65536},
+            {"id":"mistral-large-latest","max_context_length":131072},
+            {"id":"both","max_input_tokens":272000,"context_length":400000},
+            {"id":"text","context_length":"200000"},
+            {"id":"float","context_length":131072.0},
+            {"id":"nothing","context_length":null}
+        ]}"#,
+        )
+        .unwrap();
+        let windows: Vec<_> = catalogue
+            .data
+            .iter()
+            .map(|model| (model.id.as_str(), model.window()))
+            .collect();
+        assert_eq!(
+            windows,
+            [
+                ("gpt-4.1", None),
+                ("google/gemini-2.5-pro", Some(1_048_576)),
+                ("llama-3.3-70b-versatile", Some(131_072)),
+                ("Qwen/Qwen3-Coder-30B", Some(65_536)),
+                ("mistral-large-latest", Some(131_072)),
+                ("both", Some(272_000)),
+                ("text", Some(200_000)),
+                ("float", Some(131_072)),
+                ("nothing", None),
+            ]
         );
     }
 }
