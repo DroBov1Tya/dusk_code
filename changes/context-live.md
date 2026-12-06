@@ -1,2 +1,0 @@
-Changed
-The context ring beside the message box and the Overview's context follow a running turn live. The request is counted when it is sent, a streaming answer adds its estimated size about once a second until the provider's count replaces it, and a running turn tells the figure again at least every 5 seconds, so a long tool run or a wait no longer leaves it stale. In the browser the ring now runs to a new value instead of jumping, and the desktop Overview asks for the context's parts at most once every 3 seconds while the headline figure stays live.

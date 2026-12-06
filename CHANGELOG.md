@@ -6,6 +6,103 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.79.1 - 2026-12-06
+
+### Added
+
+- Desktop and browser: the final answer of a turn shows when it was received, in the
+  computer's local time, beside its buttons under the pointer: `14:32`, or `Dec 5, 14:32`
+  for another day. Settings, Appearance, "Show answer time on hover"
+  (`appearance.answer_time`) switches it off; it is on by default.
+
+- Desktop: the first run is a setup assistant of six short pages, each with one decision and
+  each skippable: a model, how much freedom the agent has, what it may use, and the
+  permissions of your system. Freedom is one choice of three presets (Ask first, Balanced,
+  Full trust), each saying exactly which settings it sets, with Customize for the settings one
+  by one; Full trust is a choice like the others. A new Permissions page (Settings, under
+  Safety, and the fifth page of the setup) lists Screen Recording, Accessibility, Microphone,
+  Notifications and Files and Folders with what each is for, whether it is granted, a button
+  that shows the system's prompt or opens the right pane of System Settings, and a test where
+  one is cheap (a thumbnail of a screenshot, a second of the microphone, a notice). The list
+  checks itself while it is open, marks as needed only what you switched on, and never holds
+  you up; "Run setup again" is on the same page. A screen tool or a dictation that fails for
+  a missing permission now says so with an "Open Permissions" button. The protocol is 45: with
+  interface plugins and plugin buttons it gained the permissions report and its requests,
+  and the presets, for the other clients to use.
+
+- The desktop app can open with a plugin's interface in place of its own window. Settings →
+  Appearance → Interface shows the chosen one and opens a searchable list of them (Native
+  first, then each interface plugin with its authors, tier and what it asks for; type to
+  filter, Up and Down move, Enter picks); the app menu's "Switch Interface..." opens the
+  same list. Choosing a plugin starts the app again in it, "Open now" starts it beside the
+  native window. With a plugin's interface the app shows no window or Dock icon of its
+  own, answers the interface's `open_link`, `reveal`, `edit` and `use` host lines, and
+  opens the native window with one line when the interface cannot start or ends badly;
+  starting the app again while it runs so opens the native window on the list.
+  `--native` and `--interface <name>` choose for one launch (`--workbench` is
+  `--interface compact` for one more release). The choice is kept in
+  `desktop-interface.json`; what 0.79.0 saved there still counts, so a Compact user lands
+  in the `compact` plugin once it is installed.
+
+- Interface plugins: a plugin can bring a whole desktop interface with `interface:` in its
+  `plugin.yml` (a command, a title, and the needs `terminal`, `file_write`, `mcp_config`).
+  Switching it on agrees to a line for its window and one per need; an update with a need
+  more stays off until switched on again. The Workshop lists such a plugin as
+  `kind: interface`, which older apps leave out. A listing may name several authors in its
+  author line, such as "Duskcode, fuad00"; it is Official when the first is a maintainer,
+  and the card shows them all.
+
+- Interface plugins can be started: the server starts a plugin's interface program
+  confined, lets it in by its hello (protocols 39 to 45, refused with the versions
+  otherwise), attaches it with the interface scope and carries the protocol over its
+  stdin and stdout, with the caps of the shared-core socket. Its host lines `card`,
+  `picture` and `pdf` are answered with the checks of the browser's routes; `open_link`,
+  `reveal`, `edit` and `use` are handed to the app that started it. `docs/plugins.md` has
+  a walkthrough, "Write an interface plugin", with an example plugin in the repository
+  and a runner, `cargo run -p dusk_server --example interface -- <plugin>`.
+- Switching on an interface plugin also agrees to the line "reach any address on the
+  internet from its window": a web view loads through a system service outside the
+  plugin's sandbox, so its network rules do not hold for what the window loads. On Linux
+  an interface program is told where the display is.
+
+- Plugins can add their own buttons to the window. A `buttons:` list in `plugin.yml` puts a button in the header, the rail, beside the message box or in a chat's menu, and a press runs one of the plugin's programs with the current project and chat, opens one of its panels, sends a prompt or slash command to the chat, or opens a link. The desktop app draws them with pins and a menu for the rest; the terminal has `/buttons` and `/button plugin/id`. See "Buttons" in docs/plugins.md.
+
+### Changed
+
+- The context ring beside the message box and the Overview's context follow a running turn live. The request is counted when it is sent, a streaming answer adds its estimated size about once a second until the provider's count replaces it, and a running turn tells the figure again at least every 5 seconds, so a long tool run or a wait no longer leaves it stale. In the browser the ring now runs to a new value instead of jumping, and the desktop Overview asks for the context's parts at most once every 3 seconds while the headline figure stays live.
+
+- A browser may now read a project's Git history and a commit's patch, stash and pop, add and
+  remove remotes, delete a merged branch, and read the usage report: these are ordinary
+  project and report requests, no longer held for the Compact window. The core has a scope for
+  desktop interfaces brought by plugins: what a browser may do, plus the terminal, file
+  writing or MCP config text for each need the user agreed to.
+
+- Desktop: while Settings is open, its pages and search stand in the sidebar in place of the chats, and the page uses the freed width. The Home button at the top of that sidebar, or Escape, goes back to the chats and the last page shown. With the sidebar hidden, the page still draws its own menu.
+
+- Desktop and web: the icons are Phosphor's Regular weight (MIT) in place of Lucide's, one 1.5 px stroke with round caps and joins at every size, and what is chosen or on (the shown place in the rail, the open settings page, the inspector's tab, the open side panels, the Archive, the Plugins menu, quiet mode) draws the same icon filled, beside its highlight.
+
+- The default Dusk Dark theme is now "embers at dusk" in the desktop app, the web page and the terminal alike: an indigo evening sky a little lighter than before, warm paper-white text, and an amber accent for what you act on (buttons, focus, selection, links). A muted iris marks who speaks: the Dusk name, agent names and the mark of an agent at work; on the web page the caret of an answer being written fades from amber into iris. Warnings are a greener straw so they no longer look like a button, red and green are further apart for colour-blind eyes, and every text colour reads at WCAG AA or better on every surface, including the terminal's two that fell short.
+
+### Fixed
+
+- Desktop: scrolling up a long chat no longer stalls on each long answer it reaches. The rows above the reader are parsed, highlighted and laid out once in idle frames before they scroll in, so the worst frame drops from about 33 ms to about 13 ms.
+
+- Desktop: a plain click on a link in the chat works again. A web or mail link opens in the
+  default browser or mail app; a file, in backticks or as a link, and a file attached in the
+  composer are shown in Finder, selected in their folder (Cmd+click still opens a project's
+  text file in the viewer). Before, a click on a file did nothing, and a right click opened
+  a link.
+
+- A model whose provider does not list its context window, such as OpenAI's gpt-4.1 (1M) or the GPT-5 family (272k), no longer falls back to 128k and compacts too early: the window of known model families is used, and a size set in the settings still wins over it. Window sizes are read from more model lists (vLLM, Mistral, LM Studio, numbers sent as text), and a model list that names a size twice is no longer lost whole. A request a provider refuses as past the model's window with a plain 400 (OpenAI, Anthropic, Gemini, llama.cpp) now compacts and retries instead of failing the turn, and the window it names is taken for that model from then on. A model chosen while its provider was slow to list models gets its window once the list comes.
+
+- Updates understand pre-release versions such as `0.79.1-beta.1`. The dev channel now offers a pre-release by its tag, and a pre-release build no longer takes every release for a newer one: versions order as semver has them, so `0.79.1-beta.1` is newer than `0.79.0`, older than `0.79.1-beta.2`, and older than `0.79.1` itself. The stable channel still follows full releases only. A pre-release can install its resources, and the packaging scripts take its version.
+
+- Desktop: a running turn shows one live line instead of two. The heading of the group the turn works in now carries the working row's mark, the model's words for what it does, time, tokens and step, and unfolds its steps; the words are cut first so the time and step stay in sight. The steps and the To background button of a running command show only when the turn is unfolded, where the button no longer blinks as the words change. Before any step, after an answer's text, and in a subagent's window while its step runs, there is still only one line.
+
+### Removed
+
+- The Compact desktop interface leaves the Dusk Code repository: it is moving to the Workshop as the official `compact` interface plugin by fuad00 and Duskcode, and the desktop app opens its native window until that plugin is installed. The desktop app no longer links a WebView (wry, tao, muda, rfd) and the `compact` cargo features are gone; `~/.config/duskcode/compact-ui.sqlite3` is no longer read and can be deleted.
+
 ## 0.79.0 - 2026-12-05
 
 ### Added
