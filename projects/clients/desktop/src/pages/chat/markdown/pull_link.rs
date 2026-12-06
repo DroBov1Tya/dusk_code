@@ -146,7 +146,7 @@ impl MarkdownPlugin for PullLink {
         if !links.looked.contains_key(&number) {
             cx.default_global::<PullLinks>().looked.insert(number, None);
             window.defer(cx, move |window, cx| {
-                if let Some(ws) = window.root::<Workspace>().flatten() {
+                if let Some(ws) = Workspace::of(window, cx) {
                     ws.update(cx, |ws, cx| ws.look_up_pull(number, cx));
                 }
             });

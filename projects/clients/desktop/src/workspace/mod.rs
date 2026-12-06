@@ -442,6 +442,13 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    /// The workspace of a window. The window's root is the kit's `Root`, which holds the
+    /// workspace as its view, so `window.root::<Workspace>()` never finds it.
+    pub fn of(window: &Window, cx: &App) -> Option<Entity<Workspace>> {
+        let root = window.root::<gpui_kit::base::Root>().flatten()?;
+        root.read(cx).view().clone().downcast::<Workspace>().ok()
+    }
+
     /// Shows an error until it is dismissed; also kept in the log.
     pub fn fail(&mut self, error: anyhow::Error, cx: &mut Context<Self>) {
         tracing::warn!("{error:#}");
