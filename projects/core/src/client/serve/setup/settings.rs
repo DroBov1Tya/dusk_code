@@ -51,6 +51,11 @@ impl Server {
                 let saved = runtime.config().current().limits().team_at_once;
                 return Ok(Response::Number(saved as u64));
             }
+            SettingsRequest::PlanTextChars(chars) => {
+                runtime.set_plan_text_chars(chars)?;
+                let saved = runtime.config().current().limits().plan_text_chars;
+                return Ok(Response::Number(saved as u64));
+            }
             SettingsRequest::ResumeWithinSeconds(seconds) => {
                 runtime.set_resume_within_seconds(seconds)?;
                 let saved = runtime.config().current().limits().resume_within_seconds;

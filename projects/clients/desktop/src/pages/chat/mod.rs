@@ -156,13 +156,27 @@ pub fn render(
 /// A round button over the composer while the chat is scrolled up: one click goes
 /// to the newest message and follows the chat again.
 fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
-    const SHOWN_PAST: f32 = 240.;
     // The list keeps the last chat's rows while a new chat or one being opened is shown.
     if !ws.list_is_shown_chat() {
         return None;
     }
-    let max = ws.list.max_offset_for_scrollbar().y;
-    let scrolled = -ws.list.scroll_px_offset_for_scrollbar().y;
+    to_end_button(
+        "to-bottom",
+        &ws.list,
+        cx.listener(|ws, _, _, cx| ws.glide_to_end(cx)),
+    )
+}
+
+/// The round button at the foot of a list that is read well above its end, and nothing
+/// while it is read near it. The chat's transcript and a subagent's chat share it.
+pub fn to_end_button(
+    id: &'static str,
+    list: &ListState,
+    to_end: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Option<Div> {
+    const SHOWN_PAST: f32 = 240.;
+    let max = list.max_offset_for_scrollbar().y;
+    let scrolled = -list.scroll_px_offset_for_scrollbar().y;
     if max - scrolled < px(SHOWN_PAST) {
         return None;
     }
@@ -175,11 +189,11 @@ fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
             .flex()
             .justify_center()
             .child(
-                Button::new("to-bottom")
+                Button::new(id)
                     .rounded(gpui_kit::component::button::ButtonRounded::Size(px(999.)))
                     .icon(IconName::ArrowDown)
                     .tooltip("To the newest message")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.glide_to_end(cx))),
+                    .on_click(to_end),
             ),
     )
 }

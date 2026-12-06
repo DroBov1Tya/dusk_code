@@ -240,6 +240,7 @@ fn settings() -> Vec<S> {
         S::MemoryChars(1),
         S::WorkHistoryChars(1),
         S::TeamAtOnce(1),
+        S::PlanTextChars(1),
         S::ResumeWithinSeconds(60),
         S::DropKeepTurns(1),
         S::TracesEndpoint(Some(word())),

@@ -13,9 +13,7 @@ use super::{
     State,
     error::PlanError,
     graph::{Tx, load, locate, root_of, settle_blocks},
-    plan::{
-        MAX_DESCRIPTION, MAX_NOTE, MAX_RESULT, MAX_ROLE, PlanStatus, PlanTask, WaitsOn, capped,
-    },
+    plan::{MAX_NOTE, MAX_PLAN_TEXT, MAX_RESULT, MAX_ROLE, PlanStatus, PlanTask, WaitsOn, capped},
     timestamp_ms,
 };
 
@@ -206,7 +204,7 @@ async fn insert(
     now: i64,
 ) -> Result<String, PlanError> {
     capped("the role", duty.role, MAX_ROLE)?;
-    let description: String = duty.description.chars().take(MAX_DESCRIPTION).collect();
+    let description: String = duty.description.chars().take(MAX_PLAN_TEXT).collect();
     let task_id = Uuid::now_v7().to_string();
     sqlx::query(
         "INSERT INTO tasks (task_id, thread_id, description, depends_on, role, duty, review_of,

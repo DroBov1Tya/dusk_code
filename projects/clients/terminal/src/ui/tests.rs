@@ -245,6 +245,7 @@ fn with(panel: Panel) -> App {
 fn providers() -> Vec<ProviderStatus> {
     vec![ProviderStatus {
         name: "openai".into(),
+        kind: Default::default(),
         models: Ok(vec![
             Model {
                 id: "gpt-large".into(),

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 47,
+  "x-protocol": 48,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -2671,17 +2671,24 @@
     },
     "Effort": {
       "description": "Reasoning effort. Off is explicit; the provider default omits `reasoning_effort`.",
-      "enum": [
-        "off",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max",
-        "ultra"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "off",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "ultra"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "low",
+          "description": "`minimal` was a level of its own once; a config or a thread that still holds it\nreads as this one.",
+          "type": "string"
+        }
+      ]
     },
     "EpisodeKind": {
       "description": "What an episode the core wrote down is about.",
@@ -8060,6 +8067,11 @@
           },
           "type": "array"
         },
+        "kind": {
+          "$ref": "#/$defs/ProviderKind",
+          "default": "openai_compatible",
+          "description": "The kind of API it speaks, which says what its models take, such as the levels of\neffort; an older core that does not tell it reads as the default."
+        },
         "limits": {
           "anyOf": [
             {
@@ -10835,6 +10847,13 @@
           "description": "Whether clients notify at all; the bell is the TUI's notification. A copy of\n`Status.notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
         },
+        "plan_text_chars": {
+          "default": 10000,
+          "description": "Characters a task's text, its acceptance or its brief may take in a team's plan,\nwithin `bounds::MIN_PLAN_TEXT_CHARS` and `bounds::MAX_PLAN_TEXT_CHARS`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "record_changes": {
           "default": true,
           "description": "Whether the files a command changes in the project are recorded, with their diffs.",
@@ -11086,6 +11105,21 @@
           },
           "required": [
             "TeamAtOnce"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Characters a task's text, its acceptance or its brief may take in a team's plan\n(`limits.plan_text_chars`). Answers with the number saved, after the bounds.",
+          "properties": {
+            "PlanTextChars": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "PlanTextChars"
           ],
           "type": "object"
         },
@@ -12072,6 +12106,11 @@
           "description": "The selected model uses a ChatGPT plan connection.",
           "type": "boolean"
         },
+        "composer_glow": {
+          "default": true,
+          "description": "Whether the graphical clients light the message box up while it is written in\n(`appearance.composer_glow`).",
+          "type": "boolean"
+        },
         "context_policy": {
           "anyOf": [
             {
@@ -12154,6 +12193,11 @@
           "type": "array"
         },
         "mcp_starting": {
+          "type": "boolean"
+        },
+        "message_time": {
+          "default": true,
+          "description": "Whether the graphical clients show, under the pointer, when each of the user's\nmessages was sent (`appearance.message_time`).",
           "type": "boolean"
         },
         "mode": {

@@ -63,7 +63,7 @@
 //! - `fake=models`: the chatgpt provider with seven models and one in use, for the model
 //!   menu; `fake=sentpicture`: a user's message with a picture thumbnail under it;
 //!   `viewer=picture`: the same picture large over the window;
-//! - `picker=model|mode|access|effort|more|new` (`new` the models list of Settings > LLM), `attach`, `menu=chat|path|delete|rename|run`:
+//! - `picker=model|custom|mode|access|new` (`custom` the models with their `custom` section unfolded, `new` the models list of Settings > LLM), `attach`, `menu=chat|path|delete|rename|run`:
 //!   open a menu or window of the chat;
 //! - `hover=X,Y`: move the pointer to a point of the window; `down=X,Y`, `move=X,Y`,
 //!   `up=X,Y`: press the left button there, move with it held, let it go, as a click
@@ -546,18 +546,18 @@ fn act(
                 let chosen = ws.status.model_tiers.get(tier).chosen.clone();
                 ws.toggle_models_list(Picker::Tier(tier), chosen.as_deref(), window, cx);
             } else {
-                ws.picker = Some(match value {
-                    "mode" => Picker::Mode,
-                    "access" => Picker::Access,
-                    "effort" => Picker::Effort,
-                    "more" => Picker::MoreModels,
-                    _ => Picker::Model,
-                });
-                // As a click opens it: the provider in use unfolded and the search has the
-                // keys, so `key=` steps type into it.
-                if ws.picker == Some(Picker::MoreModels) {
-                    ws.picker = Some(Picker::Model);
-                    ws.open_submenu(Picker::MoreModels, window, cx);
+                ws.picker = None;
+                ws.picker_closed = None;
+                match value {
+                    "mode" => ws.picker = Some(Picker::Mode),
+                    "access" => ws.picker = Some(Picker::Access),
+                    // As a click opens it: the provider in use unfolded and the search
+                    // has the keys, so `key=` steps type into it. `custom` unfolds the
+                    // section at the list's end too.
+                    other => {
+                        ws.custom_open = other == "custom";
+                        ws.toggle_models(window, cx);
+                    }
                 }
             }
             cx.notify();
@@ -910,6 +910,7 @@ fn act(
                 .into_iter()
                 .map(|name| ProviderStatus {
                     name: name.into(),
+                    kind: Default::default(),
                     models: Ok(Vec::new()),
                     balance: None,
                     limits: None,
@@ -920,8 +921,8 @@ fn act(
                 .collect();
             cx.notify();
         }
-        // The chatgpt provider with a list of models and one in use, to look at the model
-        // menu: the menu alone shows only the model in use; `picker=more` opens the rest.
+        // The chatgpt provider with a list of models and one in use at medium effort, to
+        // look at the model menu (`picker=model`).
         "fake" if value == "models" => {
             use dusk_protocol::model::{Model, ProviderStatus};
             let model = |id: &str| Model {
@@ -959,6 +960,7 @@ fn act(
             ws.providers = vec![
                 ProviderStatus {
                     name: "chatgpt".into(),
+                    kind: dusk_protocol::config::ProviderKind::ChatGpt,
                     models: Ok(names.into_iter().map(model).collect()),
                     balance: None,
                     limits: None,
@@ -968,6 +970,7 @@ fn act(
                 },
                 ProviderStatus {
                     name: "openrouter".into(),
+                    kind: Default::default(),
                     models: Ok(routed.into_iter().map(model).collect()),
                     balance: None,
                     limits: None,
@@ -977,6 +980,7 @@ fn act(
                 },
             ];
             ws.status.model = Some("chatgpt/gpt-6.1-sol".into());
+            ws.status.effort = Some(dusk_protocol::model::Effort::Medium);
             cx.notify();
         }
         // Two providers with models and the subagent tiers in each state: strong chosen,
@@ -986,6 +990,7 @@ fn act(
             use dusk_protocol::model::{Model, ProviderStatus};
             let provider = |name: &str, ids: &[&str]| ProviderStatus {
                 name: name.into(),
+                kind: Default::default(),
                 models: Ok(ids
                     .iter()
                     .map(|id| Model {
@@ -1127,6 +1132,7 @@ fn act(
             };
             let provider = |name: &str, balance: &str, limits: RateLimits| ProviderStatus {
                 name: name.into(),
+                kind: Default::default(),
                 models: Ok(vec![Model {
                     id: "zai-org/glm-5".into(),
                     context_window: Some(200_000),
@@ -1887,7 +1893,7 @@ fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
 }
 
 /// `fake=agentchat-N`: a subagent of the shown chat at work, whose chat holds N steps,
-/// each after a thought and a short answer, with code, paths and a long thought unfolded:
+/// each after a thought and a short answer, with code and paths, and long wrapped lines last:
 /// the window to scroll fast and to time with `frames=`.
 fn long_agent_chat(ws: &mut Workspace, count: &str, cx: &mut Context<Workspace>) {
     use crate::pages::chat::transcript::{Item, Log};
@@ -1953,6 +1959,22 @@ fn long_agent_chat(ws: &mut Workspace, count: &str, cx: &mut Context<Workspace>)
             0,
         );
     }
+    // Long lines that wrap, as a stack trace does: the row a reader scrolls up inside.
+    let trace: Vec<String> = (0..60)
+        .map(|line| {
+            format!(
+                "{line}: 0x108f15734 Builtins_CEntry_Return1_ArgvOnStack_NoBuiltinExit \
+                 [/opt/homebrew/Cellar/node/25.9.0_2/lib/libnode.141.dylib] frame {line} of the trace"
+            )
+        })
+        .collect();
+    inner.push(
+        Item::Assistant {
+            text: trace.join("\n\n"),
+            reasoning: String::new(),
+        },
+        0,
+    );
     inner.working = true;
     chat.agent_chats.insert(agent.clone(), inner);
     ws.modal = Some(Modal::AgentChat {

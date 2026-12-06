@@ -32,6 +32,7 @@ pub enum SettingRow {
     AgentsAtOnce,
     Teams,
     TeamAtOnce,
+    PlanText,
     ModelTimeout,
     Attempts,
     WaitForProvider,
@@ -50,6 +51,8 @@ pub enum SettingRow {
     ReduceMotion,
     EditDiffs,
     AnswerTime,
+    MessageTime,
+    ComposerGlow,
     InterfaceSize,
     CodeSize,
     InterfaceFont,
@@ -64,7 +67,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 53] = [
+    pub const ALL: [Self; 56] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -90,6 +93,7 @@ impl SettingRow {
         Self::AgentsAtOnce,
         Self::Teams,
         Self::TeamAtOnce,
+        Self::PlanText,
         Self::ModelTimeout,
         Self::Attempts,
         Self::WaitForProvider,
@@ -108,6 +112,8 @@ impl SettingRow {
         Self::ReduceMotion,
         Self::EditDiffs,
         Self::AnswerTime,
+        Self::MessageTime,
+        Self::ComposerGlow,
         Self::InterfaceSize,
         Self::CodeSize,
         Self::InterfaceFont,
@@ -145,6 +151,7 @@ impl SettingRow {
             Self::AgentsAtOnce
             | Self::Teams
             | Self::TeamAtOnce
+            | Self::PlanText
             | Self::ModelTimeout
             | Self::Attempts
             | Self::WaitForProvider
@@ -163,6 +170,8 @@ impl SettingRow {
             | Self::ReduceMotion
             | Self::EditDiffs
             | Self::AnswerTime
+            | Self::MessageTime
+            | Self::ComposerGlow
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => P::Appearance,
@@ -202,6 +211,7 @@ impl SettingRow {
             Self::AgentsAtOnce => "Agents at work at once",
             Self::Teams => "Teams",
             Self::TeamAtOnce => "Team members at once",
+            Self::PlanText => "Plan text limit, characters",
             Self::ModelTimeout => "Model timeout, seconds",
             Self::Attempts => "Tries per call",
             Self::WaitForProvider => "Wait for the provider",
@@ -220,6 +230,8 @@ impl SettingRow {
             Self::ReduceMotion => "Reduce motion",
             Self::EditDiffs => "Show edits as diffs in chat",
             Self::AnswerTime => "Show answer time on hover",
+            Self::MessageTime => "Show my message time on hover",
+            Self::ComposerGlow => "Composer glow on focus",
             Self::InterfaceSize => "Interface size",
             Self::CodeSize => "Code size",
             Self::InterfaceFont => "Interface font",
@@ -284,6 +296,9 @@ impl SettingRow {
             Self::TeamAtOnce => {
                 "Members of one team at work together, never more than the agents above"
             }
+            Self::PlanText => {
+                "The longest a task's text, its acceptance or its brief may be in a team's plan"
+            }
             Self::ModelTimeout => "How long a silent model call waits before it is given up on",
             Self::Attempts => "Tries of one model call that wrote nothing, the first included",
             Self::WaitForProvider => {
@@ -319,6 +334,10 @@ impl SettingRow {
             Self::AnswerTime => {
                 "The local time a turn's final answer was received, beside its buttons"
             }
+            Self::MessageTime => {
+                "The local time each of your messages was sent, beside its buttons"
+            }
+            Self::ComposerGlow => "A soft light around the message box while it is written in",
             Self::InterfaceSize => "Text in every column",
             Self::CodeSize => "Commands, paths and code",
             Self::InterfaceFont => "The font of the interface",
@@ -360,6 +379,7 @@ impl SettingRow {
             Self::OtherDevices => "network lan phone remote",
             Self::AgentsAtOnce => "concurrent agents subagents parallel",
             Self::Teams | Self::TeamAtOnce => "team members concurrent parallel",
+            Self::PlanText => "plan task brief acceptance length size",
             Self::ModelTimeout => "timeout seconds",
             Self::Attempts => "retries retry attempts",
             Self::WaitForProvider => "wait quota rate limit retry",
@@ -374,6 +394,8 @@ impl SettingRow {
             Self::ReduceMotion => "motion animation",
             Self::EditDiffs => "diff edit changes",
             Self::AnswerTime => "time clock timestamp answer received",
+            Self::MessageTime => "time clock timestamp message sent",
+            Self::ComposerGlow => "glow light halo shadow focus composer message box",
             Self::HideKeys => "mask api key token secret eye",
             Self::InterfaceSize | Self::CodeSize => "font size zoom text",
             Self::InterfaceFont => "font typeface",
@@ -411,6 +433,7 @@ impl SettingRow {
             Self::AgentsAtOnce => "limits.max_agents_at_work",
             Self::Teams => "limits.plan_graph",
             Self::TeamAtOnce => "limits.team_at_once",
+            Self::PlanText => "limits.plan_text_chars",
             Self::ModelTimeout => "limits.model_timeout_seconds",
             Self::Attempts => "limits.max_attempts",
             Self::WaitForProvider => "limits.wait_for_provider",
@@ -425,6 +448,8 @@ impl SettingRow {
             Self::IdleMinutes => "appearance.idle_screen_minutes",
             Self::EditDiffs => "appearance.edit_diffs",
             Self::AnswerTime => "appearance.answer_time",
+            Self::MessageTime => "appearance.message_time",
+            Self::ComposerGlow => "appearance.composer_glow",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",
             Self::DevBuilds => "update_channel",

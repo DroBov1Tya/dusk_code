@@ -223,6 +223,19 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
             *span = chat.span(turn);
             *spent = chat.boundary_spend.get(turn).copied().flatten();
         }
+        // A finished turn reads answer first: the last group of its steps goes under the
+        // answer that follows it, whose row of tools carries its heading (`foot_of`). A
+        // turn that ends on steps keeps the group where it is, a row of its own.
+        let group = rows[first_row..]
+            .iter()
+            .rposition(|row| matches!(row, Row::Activity { .. }))
+            .map(|ix| first_row + ix);
+        if let Some(group) = group
+            && matches!(chat.span(turn), Some((_, Some(_))))
+            && matches!(rows.get(group + 1), Some(Row::Item(at)) if matches!(chat.items[*at], Item::Assistant { .. }))
+        {
+            rows.swap(group, group + 1);
+        }
         start = end;
     }
     // The group the turn works in, when nothing follows it, says what the turn does on
@@ -242,6 +255,17 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
         }
     }
     rows
+}
+
+/// The group of a finished turn that stands under the answer at row `ix`: the row after
+/// it, when that holds what came before the answer.
+pub(crate) fn foot_of(rows: &[Row], ix: usize) -> Option<Row> {
+    let Row::Item(at) = *rows.get(ix)? else {
+        return None;
+    };
+    rows.get(ix + 1)
+        .copied()
+        .filter(|next| matches!(*next, Row::Activity { start, .. } if start <= at))
 }
 
 fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
@@ -506,6 +530,49 @@ mod tests {
         assert!(chat.items[*start..*end].iter().any(
             |item| matches!(item, Item::Tool(tool) if tool.call_id == "w" && tool.description.is_none())
         ));
+    }
+
+    #[test]
+    fn a_finished_turns_group_goes_under_its_answer() {
+        use super::foot_of;
+        let answer_to = |id: &str| Message {
+            tool_call_id: Some(id.into()),
+            ..message(MessageRole::Tool, "ok", Vec::new())
+        };
+        let chat = Transcript::from_history(&[
+            message(MessageRole::User, "go", Vec::new()),
+            message(MessageRole::Assistant, "", vec![call("a")]),
+            answer_to("a"),
+            message(MessageRole::Assistant, "Now the rest.", vec![call("b")]),
+            answer_to("b"),
+            message(MessageRole::Assistant, "Done.", Vec::new()),
+            // A turn that ends on a step keeps its group at its end, a row of its own.
+            message(MessageRole::User, "again", Vec::new()),
+            message(MessageRole::Assistant, "Looking.", vec![call("c")]),
+            answer_to("c"),
+        ]);
+        let rows = transcript_rows(&chat);
+        // The group the turn ended on, which says how long it worked, stands under the
+        // answer; the earlier one stays above the words that followed it.
+        let [
+            Row::Item(_),
+            Row::Activity { span: None, .. },
+            Row::Item(_),
+            Row::Item(answer),
+            Row::Activity {
+                span: Some((_, Some(_))),
+                ..
+            },
+            Row::Item(_),
+            Row::Item(_),
+            Row::Activity { .. },
+        ] = rows.as_slice()
+        else {
+            panic!("the answer comes first: {:?}", layout(&chat));
+        };
+        assert!(matches!(&chat.items[*answer], Item::Assistant { text, .. } if text == "Done."));
+        assert!(foot_of(&rows, 3) == Some(rows[4]));
+        assert!((0..rows.len()).all(|ix| ix == 3 || foot_of(&rows, ix).is_none()));
     }
 
     #[test]
@@ -904,6 +971,77 @@ mod tests {
         assert!(list_state.is_following_tail());
         assert_eq!(list_state.logical_scroll_top().item_ix, 1);
         assert_eq!(list_state.logical_scroll_top().offset_in_item, px(1500.));
+    }
+
+    /// A row of wrapped content, read from inside while it grows, as a long output does
+    /// in a subagent's chat. A list sized by its rows (`ListSizingBehavior::Infer`)
+    /// measures them once more with no width, where nothing wraps: the short row looks
+    /// read to its end and the list follows the tail again. Given its size, it stays.
+    #[cfg(feature = "screenshot")]
+    #[gpui_pre::test]
+    fn a_reader_inside_a_wrapped_row_stays_while_it_is_measured_again(
+        cx: &mut gpui_pre::TestAppContext,
+    ) {
+        use gpui::{
+            AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, list,
+            point, size,
+        };
+        let cx = cx.add_empty_window();
+        struct View {
+            list: ListState,
+            infer: bool,
+        }
+        impl Render for View {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                // Sixty squares of 100 in a width of 300: twenty lines, or one unwrapped.
+                let rows = list(self.list.clone(), move |_, _, _| {
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_wrap()
+                        .children((0..60).map(|_| div().size(px(100.))))
+                        .into_any_element()
+                });
+                let rows = match self.infer {
+                    true => rows
+                        .with_sizing_behavior(gpui::ListSizingBehavior::Infer)
+                        .flex_1()
+                        .min_h_0(),
+                    false => rows.size_full(),
+                };
+                div().size_full().flex().flex_col().child(rows)
+            }
+        }
+        let rows = [Row::Item(0), Row::Item(1)];
+        for infer in [false, true] {
+            let list_state = ListState::new(2, ListAlignment::Top, px(0.));
+            let view = cx.update(|_, cx| {
+                cx.new(|_| View {
+                    list: list_state.clone(),
+                    infer,
+                })
+            });
+            let draw = |cx: &mut gpui::VisualTestContext| {
+                cx.draw(point(px(0.), px(0.)), size(px(300.), px(400.)), |_, _| {
+                    view.clone().into_any_element()
+                });
+            };
+            list_state.set_follow_mode(FollowMode::Tail);
+            draw(cx);
+            list_state.scroll_to(ListOffset {
+                item_ix: 1,
+                offset_in_item: px(1200.),
+            });
+            draw(cx);
+            for _ in 0..3 {
+                sync_list(&list_state, &rows, &rows, Some(1), &mut false);
+                draw(cx);
+            }
+            // Should the list sized by its rows keep the place one day, this says so.
+            assert_eq!(list_state.is_following_tail(), infer);
+            let top = list_state.logical_scroll_top().offset_in_item;
+            assert_eq!(top == px(1200.), !infer);
+        }
     }
 
     #[test]

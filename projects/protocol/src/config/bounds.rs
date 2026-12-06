@@ -78,6 +78,11 @@ pub const MAX_AUTO_COMPACT_PERCENT: u64 = 80;
 pub const MIN_TEAM_AT_ONCE: u32 = 1;
 pub const MAX_TEAM_AT_ONCE: u32 = 8;
 pub const DEFAULT_TEAM_AT_ONCE: u32 = 3;
+/// Characters a task's text, its acceptance or its brief may take in a team's plan
+/// (`limits.plan_text_chars`). The top is what the store's columns take.
+pub const MIN_PLAN_TEXT_CHARS: u32 = 1_000;
+pub const MAX_PLAN_TEXT_CHARS: u32 = 50_000;
+pub const DEFAULT_PLAN_TEXT_CHARS: u32 = 10_000;
 /// A gate is a check such as a build and its tests; the top is a command's own longest.
 pub const MIN_TEAM_GATE_SECONDS: u64 = 10;
 pub const MAX_TEAM_GATE_SECONDS: u64 = 600;

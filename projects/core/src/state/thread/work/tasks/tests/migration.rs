@@ -231,8 +231,9 @@ async fn the_new_columns_refuse_what_their_checks_forbid() {
         "role = ''",
         "role = printf('%.*c', 129, 'x')",
         "phase = printf('%.*c', 33, 'x')",
-        "acceptance = printf('%.*c', 601, 'x')",
-        "brief = printf('%.*c', 1201, 'x')",
+        // Widened by migration 0072 to the top of `limits.plan_text_chars`.
+        "acceptance = printf('%.*c', 50001, 'x')",
+        "brief = printf('%.*c', 50001, 'x')",
         "note = printf('%.*c', 601, 'x')",
         "gate = '{'",
         "checkpoint = 'abc'",
@@ -246,6 +247,13 @@ async fn the_new_columns_refuse_what_their_checks_forbid() {
             .await;
         assert!(written.is_err(), "{bad}");
     }
+    sqlx::raw_sql(
+        "UPDATE tasks SET acceptance = printf('%.*c', 50000, 'x'),
+                          brief = printf('%.*c', 50000, 'x')",
+    )
+    .execute(&state.pool)
+    .await
+    .unwrap();
     let turn = sqlx::raw_sql(
         "INSERT INTO turns (turn_id, thread_id, last_sequence, status, started_at, finished_at,
                             task_id) VALUES ('t', 'lead', 1, 'interrupted', 1, 1, 'no such task')",

@@ -10,7 +10,7 @@ use crate::{
     modal::Modal,
     pages::settings::SettingsPage,
     ui::Type,
-    workspace::{Center, Picker, Right, Workspace},
+    workspace::{Center, Right, Workspace},
 };
 
 /// The commands this window has a place for; the rest are the TUI's panels so far.
@@ -130,11 +130,15 @@ impl Workspace {
             Command::Model {
                 name: Some(name), ..
             } => self.choose_model(name, cx),
-            Command::Model { name: None, .. } => self.open_picker(Picker::Model, cx),
             Command::Effort {
                 level: Some(level), ..
             } => self.choose_effort(&level, cx),
-            Command::Effort { level: None, .. } => self.open_picker(Picker::Effort, cx),
+            // The models' menu, whatever was open; the effort stands at its foot.
+            Command::Model { name: None, .. } | Command::Effort { level: None, .. } => {
+                self.picker = None;
+                self.picker_closed = None;
+                self.toggle_models(window, cx);
+            }
             Command::Settings => self.open_settings(cx),
             // The server describes the shown chat's project in the background.
             Command::Graph { argument, .. } => {
@@ -196,12 +200,5 @@ impl Workspace {
         }
         cx.notify();
         true
-    }
-
-    /// Opens a menu of the model bar, whatever was open.
-    fn open_picker(&mut self, picker: Picker, cx: &mut Context<Self>) {
-        self.picker = None;
-        self.picker_closed = None;
-        self.toggle_picker(picker, cx);
     }
 }

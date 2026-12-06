@@ -1396,3 +1396,20 @@ fn text_another_tool_returned_is_never_a_proposal_card() {
         live.items
     );
 }
+
+#[test]
+fn a_users_message_says_when_it_was_sent_and_one_without_a_time_does_not() {
+    let at = |role, created_at| Message {
+        created_at,
+        ..message(role, "words")
+    };
+    let chat = Chat::from_history(&[
+        at(MessageRole::User, 1_765_000_000_000),
+        at(MessageRole::Assistant, 1_765_000_005_000),
+        at(MessageRole::User, 0),
+    ]);
+    assert_eq!(chat.sent_at(0), Some(1_765_000_000_000));
+    assert_eq!(chat.sent_at(1), None);
+    assert_eq!(chat.sent_at(2), None);
+    assert_eq!(chat.sent_at(3), None);
+}

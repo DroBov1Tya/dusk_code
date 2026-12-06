@@ -21,7 +21,7 @@ use crate::{
     ui::{
         Type,
         controls::{Fit, Height},
-        widgets::{card, labeled},
+        widgets::{card, labeled, reserved_name},
     },
     workspace::Workspace,
 };
@@ -218,7 +218,11 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         })
         .child(
             labeled("Provider name", "optional; it shows in the model menu", cx)
-                .child(Input::new(&page.name).fit(Height::Form).large()),
+                .child(Input::new(&page.name).fit(Height::Form).large())
+                .children(reserved_name(
+                    dusk_protocol::config::is_reserved_name(page.name.read(cx).value().trim()),
+                    cx,
+                )),
         )
         // The known providers have one address; only a custom server needs one typed.
         .when(page.kind == ProviderKind::OpenAiCompatible, |form| {
@@ -324,6 +328,13 @@ impl Workspace {
         let kind = page.kind;
         let name =
             Some(page.name.read(cx).value().trim().to_owned()).filter(|name| !name.is_empty());
+        // The form says why under the box; what was typed stays to be changed.
+        if name
+            .as_deref()
+            .is_some_and(dusk_protocol::config::is_reserved_name)
+        {
+            return;
+        }
         let url = page.url.read(cx).value().trim().to_owned();
         let key = Some(page.key.read(cx).value().to_string()).filter(|key| !key.is_empty());
         for field in [&page.name, &page.url, &page.key] {

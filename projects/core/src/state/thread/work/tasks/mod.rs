@@ -36,8 +36,8 @@ pub use files::{TaskFiles, overlaps};
 pub(super) use graph::{plan_of, root_of};
 pub use plan::{
     BlockedOn, LEASE_MS, MAX_ATTEMPTS, MAX_DEPENDENCIES, MAX_FILES, MAX_GOAL, MAX_NOTE,
-    MAX_OPEN_TASKS, MAX_RESULT, MAX_REWORKS, MAX_TASKS_AN_ADD, NewTask, PlanStatus, PlanTask,
-    TaskEdit, WaitsOn,
+    MAX_OPEN_TASKS, MAX_PLAN_TEXT, MAX_RESULT, MAX_REWORKS, MAX_TASKS_AN_ADD, NewTask, PlanStatus,
+    PlanTask, TaskEdit, WaitsOn,
 };
 use plan::{decode, select_tasks};
 pub use queue::{QUEUE_TRIES, QueueStep, SentBack, queued};

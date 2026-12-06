@@ -6,9 +6,10 @@ use dusk_protocol::{
     config::{
         SettingRow, Settings,
         bounds::{
-            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MODEL_TIMEOUT_SECONDS, MAX_RESUME_WITHIN_SECONDS,
-            MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_MODEL_TIMEOUT_SECONDS,
-            MIN_RESUME_WITHIN_SECONDS, MIN_TEAM_AT_ONCE,
+            MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_MODEL_TIMEOUT_SECONDS, MAX_PLAN_TEXT_CHARS,
+            MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK, MIN_ATTEMPTS,
+            MIN_MODEL_TIMEOUT_SECONDS, MIN_PLAN_TEXT_CHARS, MIN_RESUME_WITHIN_SECONDS,
+            MIN_TEAM_AT_ONCE,
         },
     },
 };
@@ -43,6 +44,14 @@ pub(in crate::pages::settings) fn groups(
                 u64::from(settings.team_at_once),
                 bounds(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE),
                 Limit::TeamAtOnce,
+                cx,
+            )),
+            setting(ws, SettingRow::PlanText, cx).child(stepper(
+                ws,
+                "plan-text",
+                u64::from(settings.plan_text_chars),
+                bounds(MIN_PLAN_TEXT_CHARS, MAX_PLAN_TEXT_CHARS),
+                Limit::PlanText,
                 cx,
             )),
         ],

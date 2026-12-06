@@ -235,6 +235,9 @@ pub struct Limits {
     /// Members of one team that work at once; never above `max_agents_at_work`.
     #[serde(default = "default_team_at_once")]
     pub team_at_once: usize,
+    /// Characters a task's text, its acceptance or its brief may take in a team's plan.
+    #[serde(default = "default_plan_text_chars")]
+    pub plan_text_chars: usize,
     /// Older configs set a team's budget; teams have none now, so these are read and dropped.
     #[serde(default, skip_serializing)]
     team_max_steps: Option<u64>,
@@ -318,6 +321,7 @@ impl Default for Limits {
             peer_messages: None,
             procedures: None,
             team_at_once: default_team_at_once(),
+            plan_text_chars: default_plan_text_chars(),
             team_max_steps: None,
             team_max_tokens: None,
             team_max_minutes: None,
@@ -461,6 +465,10 @@ fn default_compact_tail_tokens() -> u64 {
 
 fn default_team_at_once() -> usize {
     dusk_protocol::config::bounds::DEFAULT_TEAM_AT_ONCE as usize
+}
+
+fn default_plan_text_chars() -> usize {
+    dusk_protocol::config::bounds::DEFAULT_PLAN_TEXT_CHARS as usize
 }
 
 fn default_team_gate_seconds() -> u64 {
@@ -627,6 +635,13 @@ pub struct Appearance {
     /// was received.
     #[serde(default = "yes")]
     pub answer_time: bool,
+    /// Whether the graphical clients show, under the pointer, when each of the user's
+    /// messages was sent.
+    #[serde(default = "yes")]
+    pub message_time: bool,
+    /// Whether the graphical clients light the message box up while it is written in.
+    #[serde(default = "yes")]
+    pub composer_glow: bool,
 }
 
 impl Default for Appearance {
@@ -636,6 +651,8 @@ impl Default for Appearance {
             theme: default_theme(),
             edit_diffs: false,
             answer_time: true,
+            message_time: true,
+            composer_glow: true,
         }
     }
 }

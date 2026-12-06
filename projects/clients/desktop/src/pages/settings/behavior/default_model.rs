@@ -1,5 +1,5 @@
 //! What new chats start with, on the LLM page: the model, picked from the list the chat's
-//! More models shows (hidden models left out, with its search), and the effort. A chat
+//! own menu shows (hidden models left out, with its search), and the effort. A chat
 //! keeps its own once it has one; the message box changes that. The subagent tiers pick
 //! theirs from the same list (`models_list`).
 
@@ -46,7 +46,7 @@ pub fn picker(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 }
 
 /// The models list of Settings under the button that opened it, when `picker` is the one
-/// open: the list of the chat's More models, with its search, picking `current` for
+/// open: the list of the chat's own menu, with its search, picking `current` for
 /// `picker` (new chats, or a subagent tier). `top` is a row above the providers.
 pub fn models_list(
     ws: &Workspace,
@@ -60,7 +60,7 @@ pub fn models_list(
     }
     let list = div()
         .occlude()
-        .child(all_models(ws, current, top, 420., 344., true, cx))
+        .child(all_models(ws, current, top, 420., 344., cx))
         .on_mouse_down_out(cx.listener(|ws, _, window, cx| {
             ws.picker = None;
             ws.picker_closed = Some(std::time::Instant::now());

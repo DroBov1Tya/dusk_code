@@ -259,23 +259,32 @@ pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             SettingRow::ModelByName.hint(),
                             div()
                                 .flex()
-                                .items_center()
-                                .gap_2()
+                                .flex_col()
+                                .gap_1()
                                 .child(
                                     div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .child(Input::new(&ws.model_input).fit(Height::Form)),
-                                )
-                                .child(
-                                    Button::new("model-use")
-                                        .fit(Height::Form)
-                                        .outline()
-                                        .label("Use")
-                                        .on_click(
-                                            cx.listener(|ws, _, _, cx| ws.use_typed_model(cx)),
+                                        .flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            div().flex_1().min_w_0().child(
+                                                Input::new(&ws.model_input).fit(Height::Form),
+                                            ),
+                                        )
+                                        .child(
+                                            Button::new("model-use")
+                                                .fit(Height::Form)
+                                                .outline()
+                                                .label("Use")
+                                                .on_click(cx.listener(|ws, _, _, cx| {
+                                                    ws.use_typed_model(cx)
+                                                })),
                                         ),
-                                ),
+                                )
+                                .children(widgets::reserved_name(
+                                    ws.typed_reserved(ws.model_input.read(cx).value().trim()),
+                                    cx,
+                                )),
                             cx,
                         ),
                     ],
@@ -373,6 +382,7 @@ pub enum Limit {
     Timeout,
     Attempts,
     TeamAtOnce,
+    PlanText,
     /// Kept in seconds, shown and typed in minutes.
     ResumeMinutes,
     IdleMinutes,
@@ -387,9 +397,18 @@ impl Limit {
             Self::Timeout => "The model timeout",
             Self::Attempts => "Tries per call",
             Self::TeamAtOnce => "Team members at once",
+            Self::PlanText => "The plan text limit",
             Self::ResumeMinutes => "Resume within",
             Self::IdleMinutes => "The mist",
             Self::DropKeepTurns => "Turns kept whole",
+        }
+    }
+
+    /// What the minus and the plus change the number by.
+    fn step(self) -> u64 {
+        match self {
+            Self::PlanText => 1_000,
+            _ => 1,
         }
     }
 }
@@ -403,9 +422,10 @@ pub(super) fn stepper(
     limit: Limit,
     cx: &mut Context<Workspace>,
 ) -> Div {
-    let less =
-        cx.listener(move |ws, _, _, cx| ws.set_limit(limit, value.saturating_sub(1).max(min), cx));
-    let more = cx.listener(move |ws, _, _, cx| ws.set_limit(limit, (value + 1).min(max), cx));
+    let step = limit.step();
+    let less = cx
+        .listener(move |ws, _, _, cx| ws.set_limit(limit, value.saturating_sub(step).max(min), cx));
+    let more = cx.listener(move |ws, _, _, cx| ws.set_limit(limit, (value + step).min(max), cx));
     let middle = if ws.limit_edit.limit == Some((limit, (min, max))) {
         div()
             .w(px(64.))
@@ -716,6 +736,7 @@ impl Workspace {
                     Limit::Timeout => settings.model_timeout(value as u32).await,
                     Limit::Attempts => settings.max_attempts(value as u32).await,
                     Limit::TeamAtOnce => settings.team_at_once(value as u32).await.map(drop),
+                    Limit::PlanText => settings.plan_text_chars(value as u32).await.map(drop),
                     Limit::ResumeMinutes => settings
                         .resume_within_seconds(value as u32 * 60)
                         .await
@@ -754,6 +775,13 @@ impl Workspace {
             .is_none_or(|(p, m)| p.is_empty() || m.is_empty())
         {
             self.fail(anyhow::anyhow!("write the model as provider/model"), cx);
+            return;
+        }
+        if self.typed_reserved(&name) {
+            self.fail(
+                anyhow::anyhow!(dusk_protocol::config::RESERVED_NAME_WARNING),
+                cx,
+            );
             return;
         }
         self.choose_model(name, cx);

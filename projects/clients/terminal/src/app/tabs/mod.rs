@@ -442,6 +442,8 @@ pub(crate) mod tests {
             theme: String::new(),
             edit_diffs: false,
             answer_time: true,
+            message_time: true,
+            composer_glow: true,
             auto_compact_at: None,
             notifications: false,
             sound_notifications: false,

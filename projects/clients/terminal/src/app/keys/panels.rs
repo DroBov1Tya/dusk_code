@@ -87,6 +87,9 @@ impl App {
                         if base_url.is_empty() {
                             form.error = Some("Provider URL is required".into());
                             form.selected = 1;
+                        } else if dusk_protocol::config::is_reserved_name(&form.fields[0].text) {
+                            form.error = Some(dusk_protocol::config::RESERVED_NAME_WARNING.into());
+                            form.selected = 0;
                         } else if preset.needs_key() && form.fields[2].is_empty() {
                             form.error = Some("This provider needs an API key".into());
                             form.selected = 2;
@@ -740,6 +743,7 @@ mod tests {
         };
         let provider = ProviderStatus {
             name: "or".into(),
+            kind: Default::default(),
             models: Ok(vec![model("qwen-max"), model("qwen-coder"), model("glm")]),
             balance: None,
             limits: None,
