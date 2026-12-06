@@ -92,6 +92,34 @@ fn only_the_owners_work_in_the_official_list_is_official() {
     }
 }
 
+/// Several authors share the one line; the first one earns the tier, and a duskcode that
+/// reads one name still reads the list and shows them all.
+#[test]
+fn several_authors_are_official_when_the_first_is_an_owner() {
+    let entries = [
+        entry("together", &credit("Duskcode, fuad00", "official")),
+        entry("theirs-first", &credit("fuad00, Duskcode", "official")),
+        entry("spaced", &credit("DroBov1Tya ,someone", "official")),
+    ]
+    .join(", ");
+    let official = source(Tier::Official, &entries);
+    let tiers: Vec<Tier> = official
+        .index
+        .plugins
+        .iter()
+        .map(|item| listing::tier(&official, item))
+        .collect();
+    assert_eq!(tiers, [Tier::Official, Tier::Verified, Tier::Official]);
+    assert_eq!(
+        listing::authors("Duskcode, fuad00").collect::<Vec<_>>(),
+        ["Duskcode", "fuad00"]
+    );
+    for bad in ["Duskcode,", "Duskcode, , fuad00", ",fuad00"] {
+        let json = list(3, &entry("hello", &credit(bad, "official")));
+        assert!(read(&json).is_err(), "{bad}");
+    }
+}
+
 #[test]
 fn an_install_is_checked_against_the_entrys_own_tier() {
     let official = source(

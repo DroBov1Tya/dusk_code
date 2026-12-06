@@ -508,6 +508,20 @@ fn asks_more(folder: &Path, entry: &Entry) -> Result<bool> {
     {
         return Ok(true);
     }
+    // A window of its own, or a need the interface here does not have, is more.
+    if let Some(wanted) = &entry.interface {
+        let had = manifest
+            .interface
+            .as_ref()
+            .map(|interface| interface.needs.clone());
+        match had {
+            None => return Ok(true),
+            Some(had) if wanted.needs.iter().any(|need| !had.contains(need)) => {
+                return Ok(true);
+            }
+            Some(_) => {}
+        }
+    }
     let had: Vec<&str> = manifest
         .providers
         .values()
@@ -572,6 +586,17 @@ fn check_manifest(folder: &Path, entry: &Entry) -> Result<()> {
     ensure!(
         manifest.platforms == entry.platforms && manifest.clients == entry.clients,
         "the package names other systems or clients than the list"
+    );
+    ensure!(
+        manifest
+            .interface
+            .as_ref()
+            .map(|interface| (interface.title.as_str(), interface.sorted_needs()))
+            == entry
+                .interface
+                .as_ref()
+                .map(|interface| (interface.title.as_str(), interface.sorted_needs())),
+        "the package brings another interface than the list shows"
     );
     let mut providers: Vec<&str> = manifest
         .providers

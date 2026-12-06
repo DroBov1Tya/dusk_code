@@ -12,7 +12,11 @@ use dusk_protocol::plugin::{
 };
 use serde::Deserialize;
 
-use super::super::{broker::Origin, ui::icon};
+use super::super::{
+    broker::Origin,
+    interface::{self, Interface},
+    ui::icon,
+};
 use crate::config::{McpServerConfig, ProviderConfig};
 
 pub const MANIFEST_FILE: &str = "plugin.yml";
@@ -58,6 +62,8 @@ pub struct Manifest {
     pub ui: Option<Ui>,
     /// The contracts its program serves, such as pull requests and CI for some hosts.
     pub provides: Option<Provides>,
+    /// A program that opens its own window as a whole desktop interface.
+    pub interface: Option<Interface>,
 }
 
 /// The interface process and the parts it draws.
@@ -147,6 +153,14 @@ impl Manifest {
             "invalid plugin name {}",
             manifest.name
         );
+        if let Some(wanted) = &manifest.interface {
+            let others = interface::Others {
+                provides: manifest.provides.is_some(),
+                platform: manifest.platform.is_some(),
+                ui: manifest.ui.is_some(),
+            };
+            interface::check(wanted, &manifest.clients, others)?;
+        }
         check_provides(&manifest)?;
         check_permissions(&manifest.permissions, &manifest.settings)?;
         for hook in &manifest.hooks {
@@ -175,8 +189,8 @@ impl Manifest {
         runs_here(&self.platforms)
     }
 
-    /// The command lines of its own programs, its platform, panel and hooks, sorted and
-    /// each once, as the store lists them.
+    /// The command lines of its own programs, its platform, panel, contract, interface
+    /// and hooks, sorted and each once, as the store lists them.
     pub fn programs(&self) -> Vec<String> {
         let lines = self
             .platform
@@ -184,6 +198,7 @@ impl Manifest {
             .map(|platform| &platform.command)
             .chain(self.ui.iter().map(|ui| &ui.command))
             .chain(self.provides.iter().map(|provides| &provides.command))
+            .chain(self.interface.iter().map(|interface| &interface.command))
             .chain(self.hooks.iter().map(|hook| &hook.command))
             .map(|command| command.join(" "));
         lines.collect::<BTreeSet<_>>().into_iter().collect()
@@ -196,6 +211,7 @@ impl Manifest {
             || self.platform.is_some()
             || self.ui.is_some()
             || self.provides.is_some()
+            || self.interface.is_some()
     }
 }
 
@@ -218,8 +234,9 @@ fn check_provides(manifest: &Manifest) -> Result<()> {
         manifest.mcp.is_empty()
             && manifest.hooks.is_empty()
             && manifest.platform.is_none()
-            && manifest.ui.is_none(),
-        "a plugin that provides a contract cannot also have mcp, hooks, a platform or ui (yet)"
+            && manifest.ui.is_none()
+            && manifest.interface.is_none(),
+        "a plugin that provides a contract cannot also have mcp, hooks, a platform, ui or an interface (yet)"
     );
     if let Some(name) = provides.unknown.keys().next() {
         anyhow::bail!("this duskcode does not know the contract `{name}`; update duskcode");

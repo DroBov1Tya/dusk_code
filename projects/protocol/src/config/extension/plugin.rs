@@ -32,6 +32,10 @@ pub struct PluginInfo {
     /// not the routed one: the client offers "Use for {host}" for each.
     #[serde(default)]
     pub choose: Vec<String>,
+    /// The title of the desktop interface it brings, when it brings one; the desktop app
+    /// lists it as a choice in Settings → Appearance → Interface.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interface: Option<String>,
     /// Why it cannot load, when it cannot.
     pub problem: Option<String>,
 }

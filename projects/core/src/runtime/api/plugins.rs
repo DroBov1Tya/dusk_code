@@ -33,6 +33,14 @@ impl Runtime {
         std::sync::Arc::clone(self.plugins.ui())
     }
 
+    /// What the desktop app needs to start `plugin`'s interface, or why it cannot.
+    pub fn plugin_interface(
+        &self,
+        plugin: &str,
+    ) -> Result<crate::plugins::interface::InterfaceSpec> {
+        self.plugins.interface(plugin)
+    }
+
     pub async fn scan_plugins(&self) -> Result<()> {
         let plugins = Arc::clone(&self.plugins);
         tokio::task::spawn_blocking(move || plugins.scan()).await?;
