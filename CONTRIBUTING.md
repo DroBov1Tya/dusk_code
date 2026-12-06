@@ -22,7 +22,7 @@ what you ran and what it showed, and what you did not check.
    `fmt`, `clippy` and `test`.
 3. Add `changes/<topic>.md`: the first line is `Added`, `Changed`, `Fixed`, `Removed` or
    `Security`, the rest is the entry. Run `python3 scripts/changelog.py check`.
-4. Open a pull request to `main` and fill in the template.
+4. Open a pull request to `dev` and fill in the template.
 5. The `ci-ok` check must pass before the change can merge. CI builds and tests only the
    crates the change touches and the crates that depend on them
    (`scripts/affected-crates.py`; a docs-only change builds none, a change to `Cargo.lock`
@@ -71,19 +71,21 @@ in `resources/`.
 
 ## Branches and releases
 
-- `main` is the trunk. It is protected and takes changes only through a pull request that
-  passes the `ci` workflow's `ci-ok` check on an up-to-date branch (GitHub's merge queue is
-  not available for a user-owned repository, so required `ci-ok` with "require branches to
-  be up to date" stands in for it). A long-lived `experimental/<topic>` branch may take pull
-  requests too; CI runs on it as on `main`.
-- A change lives on a short branch named for its topic, merged soon. Agents work in their
-  own git worktrees. Unfinished work lands in `main` behind a switch that is off, not on a
-  long-lived branch.
+- `dev` is where development happens: every change is a pull request to `dev` that passes
+  the `ci` workflow's `ci-ok` check. Pre-releases are tagged on `dev`.
+- `main` holds what was released. It is protected and takes `dev` through a pull request
+  only before a full release (GitHub's merge queue is not available for a user-owned
+  repository, so required `ci-ok` with "require branches to be up to date" stands in for it).
+  A long-lived `experimental/<topic>` branch may take pull requests too; CI runs on it as on
+  `dev`.
+- A change lives on a short branch off `dev` named for its topic, merged soon. Agents work in
+  their own git worktrees. Unfinished work lands in `dev` behind a switch that is off, not on
+  a long-lived branch.
 - Each change adds a fragment `changes/<topic>.md`: the first line is the section (`Added`,
   `Changed`, `Fixed`, `Removed`, `Security`), the rest is the entry. Parallel branches then
   never conflict in `CHANGELOG.md`; `scripts/changelog.py release X.Y.Z` folds them in.
-- A release is a tag, on `main` or on an `experimental/` branch, and the tag alone decides its
-  kind: `vX.Y.Z` is a full release, built in full and published as the latest one;
+- A release is a tag, and the tag alone decides its kind: a full release is tagged on `main`
+  after `dev` is merged into it, a pre-release on `dev` (or an `experimental/` branch): `vX.Y.Z` is a full release, built in full and published as the latest one;
   `vX.Y.Z-beta.N` or `vX.Y.Z-rc.N` is a pre-release, built in full; `vX.Y.Z-nightly...` is
   a nightly pre-release that builds only the programs changed since the previous tag. The
   tag equals the Cargo version, suffix included.
