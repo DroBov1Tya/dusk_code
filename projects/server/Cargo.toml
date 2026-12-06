@@ -5,6 +5,14 @@ edition.workspace = true
 publish.workspace = true
 license.workspace = true
 
+# The example interface plugin of `docs/plugins.md`, which `tests/interface.rs` runs.
+[[bin]]
+name = "hello-interface"
+path = "tests/fixtures/hello-interface/main.rs"
+test = false
+doc = false
+bench = false
+
 [dependencies]
 anyhow.workspace = true
 axum.workspace = true

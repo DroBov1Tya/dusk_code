@@ -291,6 +291,12 @@ impl Agent {
                     .cloned();
                 let too_long =
                     failed.is_some_and(|failure| failure.kind == ProviderErrorKind::TooLong);
+                if too_long
+                    && let Some(window) = failed
+                        .and_then(|failure| crate::providers::refused_window(&failure.message))
+                {
+                    self.learn_window(&choice, window);
+                }
                 let failure = TurnFailure {
                     error: format!("{error:#}"),
                     provider,

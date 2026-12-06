@@ -110,11 +110,13 @@ fn a_wrong_interface_refuses_the_manifest() {
 #[test]
 fn the_window_and_each_need_are_a_line_to_agree_to() {
     let lines = super::consent(&[Need::McpConfig, Need::Terminal]);
-    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines.len(), 4, "{lines:?}");
     assert!(lines[0].starts_with("open its own window as a Dusk Code interface"));
-    assert!(lines[1].contains("your own shell") && lines[1].contains("fully trusted"));
-    assert!(lines[2].contains("MCP servers, keys included"));
-    assert_eq!(super::consent(&[]).len(), 1);
+    // A web view is not held to the plugin's network rules: said to every user.
+    assert!(lines[1].starts_with("reach any address on the internet from its window"));
+    assert!(lines[2].contains("your own shell") && lines[2].contains("fully trusted"));
+    assert!(lines[3].contains("MCP servers, keys included"));
+    assert_eq!(super::consent(&[]).len(), 2);
 }
 
 /// An update that brings an interface, or one with a need more, stays off until the user
@@ -184,7 +186,7 @@ fn the_desktop_app_gets_an_interface_only_while_it_is_on() {
         row.permissions[0].starts_with("open its own window"),
         "{row:?}"
     );
-    assert_eq!(row.permissions.len(), 4, "{row:?}");
+    assert_eq!(row.permissions.len(), 5, "{row:?}");
     let refused = off.interface("compact").unwrap_err();
     assert!(format!("{refused:#}").contains("is off"), "{refused:#}");
     assert!(off.interface("other").is_err());

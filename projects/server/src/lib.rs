@@ -7,6 +7,8 @@
 //! - `files`: the bundle embedded in the binary, and the pictures and sounds of chats;
 //! - `stream`: the frame pump the WebSocket and the local JSON lines share;
 //! - `bridge`: one WebSocket stream per attached browser;
+//! - `interface`: a plugin's desktop interface: its program started confined, attached
+//!   over its pipes with the interface scope, and the host lines it may send;
 //! - `local`: the core shared by the apps of one user: its run folder, lock and key, the
 //!   socket it is served on with its handshake, the JSON lines transport of the local API
 //!   and the rules for a core of another version;
@@ -16,6 +18,8 @@ mod auth;
 mod bridge;
 mod files;
 mod guard;
+#[cfg(unix)]
+pub mod interface;
 pub mod local;
 mod server;
 mod stream;

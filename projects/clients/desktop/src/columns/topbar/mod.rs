@@ -7,7 +7,7 @@ mod sky;
 
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, Icon, IconName,
+        ActiveTheme, Disableable, Icon, IconName, IconNamed,
         button::{Button, ButtonVariants},
         tooltip::Tooltip,
     },
@@ -120,11 +120,7 @@ fn tool_of(
         Part::Plugins => crate::plugins::place::header(ws, cx)?,
         Part::SidePanel if ws.side_panel_allowed() => tool(
             "top-panel",
-            if ws.right_hidden || ws.quiet {
-                IconName::PanelRightOpen
-            } else {
-                IconName::PanelRightClose
-            },
+            crate::ui::icons::filled(IconName::PanelRight.path(), !(ws.right_hidden || ws.quiet)),
             "Show or hide the side panel",
         )
         .on_click(cx.listener(|ws, _, _, cx| ws.toggle_side_panel(cx)))
@@ -165,11 +161,7 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
         .child(
             tool(
                 "top-sidebar",
-                if ws.left_hidden || ws.quiet {
-                    IconName::PanelLeftOpen
-                } else {
-                    IconName::PanelLeftClose
-                },
+                crate::ui::icons::filled(IconName::PanelLeft.path(), !(ws.left_hidden || ws.quiet)),
                 "Show or hide the chats",
             )
             .on_click(cx.listener(|ws, _, _, cx| ws.toggle_sidebar(cx))),
@@ -193,7 +185,8 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
         })
 }
 
-/// "Dusk" in sunset colors, with "code" quiet beside it.
+/// "Dusk" in the theme's identity, with "code" quiet beside it; a theme without one
+/// spells it in sunset colors.
 fn wordmark(cx: &App) -> Div {
     const DUSK: [(f32, f32, f32); 4] = [
         (268., 0.72, 0.68),
@@ -206,12 +199,23 @@ fn wordmark(cx: &App) -> Div {
         .flex_row()
         .text_size(rems(1.02))
         .font_weight(FontWeight::BOLD);
-    for (letter, (hue, saturation, lightness)) in "Dusk".chars().zip(DUSK) {
-        name = name.child(
-            div()
-                .text_color(hsla(hue / 360., saturation, lightness, 1.))
-                .child(letter.to_string()),
-        );
+    match crate::ui::theme::palette(cx).identity {
+        Some(_) => {
+            name = name.child(
+                div()
+                    .text_color(crate::ui::theme::identity(cx))
+                    .child("Dusk"),
+            )
+        }
+        None => {
+            for (letter, (hue, saturation, lightness)) in "Dusk".chars().zip(DUSK) {
+                name = name.child(
+                    div()
+                        .text_color(hsla(hue / 360., saturation, lightness, 1.))
+                        .child(letter.to_string()),
+                );
+            }
+        }
     }
     name.child(
         div()

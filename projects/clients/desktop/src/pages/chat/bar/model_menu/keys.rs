@@ -131,10 +131,17 @@ impl Workspace {
                 // Nothing open: Escape leaves the box for the window, from where Tab walks
                 // the rows.
                 if !self.close_top(window, cx) {
-                    if self.focus.is_focused(window) {
+                    // In Settings, an Escape that leaves no box goes back to the chats.
+                    let boxed = window.focused(cx).is_some_and(|focus| focus != self.focus);
+                    if boxed {
+                        window.focus(&self.focus, cx);
+                    } else if self.center == Center::Settings {
+                        self.leave_settings(cx);
+                    } else if self.focus.is_focused(window) {
                         return;
+                    } else {
+                        window.focus(&self.focus, cx);
                     }
-                    window.focus(&self.focus, cx);
                 }
             }
             // The welcome's pages turn sideways, unless a box has the arrows.

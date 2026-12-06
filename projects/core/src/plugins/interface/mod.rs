@@ -100,12 +100,20 @@ pub fn name(need: Need) -> &'static str {
     }
 }
 
-/// What the user agrees to by switching it on, one line each: the window, then each need
-/// in sorted order.
+/// What the user agrees to by switching it on, one line each: the window, the network a
+/// window brings, then each need in sorted order.
+///
+/// The network line is there because a web view loads through a service of the system
+/// that runs outside the plugin's sandbox (on macOS `com.apple.WebKit.Networking`), and
+/// closing that service breaks the web view: the plugin's network rules do not hold for
+/// what its window loads.
 pub fn consent(needs: &[Need]) -> Vec<String> {
     let mut lines = vec![
         "open its own window as a Dusk Code interface, where it acts as you: it reads and \
          writes your chats, settings, projects and Git"
+            .to_owned(),
+        "reach any address on the internet from its window: the system cannot hold a web \
+         view to the plugin's network rules"
             .to_owned(),
     ];
     let needs: BTreeSet<Need> = needs.iter().copied().collect();

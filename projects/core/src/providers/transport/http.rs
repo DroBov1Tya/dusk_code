@@ -74,6 +74,18 @@ fn names_the_model(body: &Value) -> bool {
         || provider_words(body).is_some_and(|words| words.to_ascii_lowercase().contains("model"))
 }
 
+/// Whether a refusal's code, type or words say the request is past the model's window.
+fn says_too_large(body: &Value) -> bool {
+    let said = ["/error/code", "/error/type", "/code", "/type"]
+        .iter()
+        .filter_map(|at| body.pointer(at)?.as_str())
+        .map(str::to_owned)
+        .chain(provider_words(body))
+        .collect::<Vec<_>>()
+        .join(" ");
+    crate::providers::windows::says_too_large(&said)
+}
+
 /// What a failed status says, given its body: the kind and the headline. A refusal that
 /// names the model is the model's, whatever the status calls it.
 pub fn classify(
@@ -82,6 +94,11 @@ pub fn classify(
     body: Option<&Value>,
 ) -> (ProviderErrorKind, String) {
     let about_model = matches!(status.as_u16(), 403 | 404) && body.is_some_and(names_the_model);
+    // Most APIs refuse a request past the window with a plain 400; its words say so, and
+    // compaction can then make it fit.
+    if matches!(status.as_u16(), 400 | 422) && body.is_some_and(says_too_large) {
+        return (ProviderErrorKind::TooLong, refused(what, status));
+    }
     match about_model {
         true => (
             ProviderErrorKind::Refused,
@@ -519,6 +536,23 @@ mod tests {
             classify("completion", status(400), None).0,
             ProviderErrorKind::Refused
         );
+        // A request past the window is too long, however the provider words it.
+        for body in [
+            serde_json::json!({ "error": { "code": "context_length_exceeded",
+                "message": "Your input exceeds the context window of this model." } }),
+            serde_json::json!({ "type": "error", "error": { "type": "invalid_request_error",
+                "message": "prompt is too long: 215000 tokens > 200000 maximum" } }),
+            serde_json::json!({ "error": { "code": 400, "status": "INVALID_ARGUMENT",
+                "message": "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576)." } }),
+            serde_json::json!({ "error": { "code": 400, "type": "exceed_context_size_error",
+                "message": "the request exceeds the available context size (8192 tokens)" } }),
+        ] {
+            assert_eq!(
+                classify("completion", status(400), Some(&body)).0,
+                ProviderErrorKind::TooLong,
+                "{body}"
+            );
+        }
 
         // A key the provider echoes is never shown, and a long message is cut.
         let echoed = serde_json::json!({ "error": { "message":

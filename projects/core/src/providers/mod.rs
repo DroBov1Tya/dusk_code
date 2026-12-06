@@ -6,7 +6,8 @@
 //! `transport` and turns what comes back into the events of `output`; `errors` names the
 //! failures the agent tells apart, `account` remembers the rate limits an answer reports
 //! and reads what an account has left from its own endpoints (`balance`, `usage`),
-//! `health` whether each provider's calls are answered.
+//! `health` whether each provider's calls are answered, `windows` the context windows a
+//! catalogue leaves out.
 
 mod account;
 mod anthropic;
@@ -20,6 +21,7 @@ mod rate;
 mod registry;
 mod request;
 pub(crate) mod transport;
+mod windows;
 
 pub use account::{Account, balance, usage};
 #[cfg(test)]
@@ -37,3 +39,4 @@ pub use output::{ModelEvent, ModelOutput, ToolCall, Usage, text_calls, unique_id
 pub use registry::{Model, ModelProvider, Provider, ProviderRegistry, validate_provider};
 pub use request::{ChatMessage, ChatRequest, Picture, ToolSpec};
 pub use transport::http::is_loopback;
+pub use windows::{known_window, refused_window};

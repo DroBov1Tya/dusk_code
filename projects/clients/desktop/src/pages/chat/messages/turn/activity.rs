@@ -19,6 +19,7 @@ use crate::{
     workspace::Workspace,
 };
 
+#[allow(clippy::too_many_arguments)]
 pub fn turn_activity(
     ws: &Workspace,
     shown: &str,
@@ -26,17 +27,21 @@ pub fn turn_activity(
     items: &[Item],
     span: Option<crate::pages::chat::timing::Span>,
     spend: Option<(String, bool)>,
+    live: bool,
     cx: &mut Context<Workspace>,
 ) -> Div {
     let open = ws.unfolded.contains(&(shown.to_owned(), start | ACTIVITY));
     let ended = matches!(span, Some((_, Some(_))));
     let working = ws.chats.get(shown).filter(|chat| chat.working && !ended);
-    // The group the turn works in now is its last: its heading is the working row's one
-    // line, the mark of the kind of work and what the model said it does. Folded, that
-    // line is all it shows, so nothing under it is laid out anew with every step.
-    let live = working
-        .filter(|chat| start + items.len() == chat.items.len())
-        .and_then(|chat| Some((chat, chat.work(dusk_protocol::system::now_ms())?)));
+    // The group the turn works in now, when it is the last row, is the working row: one
+    // line of the mark, what the model said it does, the clock and the step. Folded,
+    // that line is all it shows, so nothing under it is laid out anew with every step.
+    let live = working.filter(|_| live).and_then(|chat| {
+        Some((
+            chat,
+            super::working_row::status(chat, dusk_protocol::system::now_ms())?,
+        ))
+    });
     let latest = items.iter().rev().find_map(|item| match item {
         Item::Tool(tool) => Some(tool),
         _ => None,
@@ -50,7 +55,7 @@ pub fn turn_activity(
                 crate::pages::chat::timing::duration(ended - began)
             )
         }
-        (_, Some((_, work))) => crate::pages::chat::activity::said(work).to_owned(),
+        (_, Some((_, status))) => crate::pages::chat::activity::said(&status.work).to_owned(),
         _ => latest
             .map_or("Thinking", |tool| {
                 tool.description
@@ -69,39 +74,35 @@ pub fn turn_activity(
     )
     .flex_1()
     .aria_label(format!("Turn activity, {title}"))
-    .child(disclosure_icon(open, step_muted(cx)))
-    .children(live.as_ref().map(|(chat, work)| {
-        crate::pages::chat::activity::mark_swapping(
-            &format!("heading-mark-{start}"),
-            work,
-            &chat.swaps,
-            cx,
-        )
-    }))
-    .child(
-        div()
-            .min_w_0()
-            .truncate()
-            .text_color(cx.theme().foreground)
-            // The phrase of a turn under way changes with its steps: one takes the
-            // other's place in a short swap, as the working row's words do.
-            .child(match (&live, working) {
-                (Some((chat, work)), _) => crate::pages::chat::activity::words_swapping(
-                    &format!("heading-words-{start}"),
-                    work,
-                    &chat.swaps,
-                    cx,
-                ),
-                (None, Some(chat)) => crate::pages::chat::activity::phrase_swapping(
-                    SharedString::from(format!("heading-{start}")),
-                    title.into(),
-                    &chat.swaps,
-                    cx,
-                )
-                .into_any_element(),
-                _ => title.into_any_element(),
-            }),
-    )
+    .child(disclosure_icon(open, step_muted(cx)));
+    let header = match &live {
+        Some((chat, status)) => header
+            .child(crate::pages::chat::activity::mark_swapping(
+                super::working_row::PLACE,
+                &status.work,
+                &chat.swaps,
+                cx,
+            ))
+            .child(super::working_row::line(status, chat, cx).text_color(cx.theme().foreground)),
+        None => header.child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_color(cx.theme().foreground)
+                // The phrase of a turn under way changes with its steps: one takes the
+                // other's place in a short swap, as the working row's words do.
+                .child(match working {
+                    Some(chat) => crate::pages::chat::activity::phrase_swapping(
+                        SharedString::from(format!("heading-{start}")),
+                        title.into(),
+                        &chat.swaps,
+                        cx,
+                    )
+                    .into_any_element(),
+                    None => title.into_any_element(),
+                }),
+        ),
+    }
     // An earlier group of the turn whose step still runs carries the step's live mark.
     .children(
         (live.is_none()

@@ -52,6 +52,7 @@ impl Workspace {
                 end,
                 span,
                 spent,
+                live,
             } => {
                 let dear = spent
                     .zip(chat.mean_turn_cost())
@@ -64,6 +65,7 @@ impl Workspace {
                     &chat.items[start..end],
                     span,
                     spend,
+                    live,
                     cx,
                 )
                 .into_any_element()

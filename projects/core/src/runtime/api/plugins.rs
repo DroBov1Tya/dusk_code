@@ -41,6 +41,12 @@ impl Runtime {
         self.plugins.interface(plugin)
     }
 
+    /// The plugins as found, for the hub: it answers the desktop app about an interface
+    /// without a round trip through the core's task.
+    pub(crate) fn installed_plugins(&self) -> Arc<crate::plugins::Plugins> {
+        Arc::clone(&self.plugins)
+    }
+
     pub async fn scan_plugins(&self) -> Result<()> {
         let plugins = Arc::clone(&self.plugins);
         tokio::task::spawn_blocking(move || plugins.scan()).await?;

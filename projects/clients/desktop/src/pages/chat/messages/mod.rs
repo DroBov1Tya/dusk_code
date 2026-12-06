@@ -60,6 +60,9 @@ pub enum Row {
         span: Option<super::timing::Span>,
         /// What it spent, as tokens and micro-dollars, when that was seen.
         spent: Option<(u64, u64)>,
+        /// The group the turn works in now, last in the list: its heading is the
+        /// working row, so there is no other.
+        live: bool,
     },
     Working,
 }
@@ -187,9 +190,21 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
         }
         start = end;
     }
-    // Agents below the chat may work on after its own turn: the row stays for them.
+    // The group the turn works in, when nothing follows it, says what the turn does on
+    // its own heading, as one line. Before any step, after an answer's text, and for
+    // agents that work on after the chat's own turn, the working row stands alone.
     if chat.work(dusk_protocol::system::now_ms()).is_some() {
-        rows.push(Row::Working);
+        match rows.last_mut() {
+            Some(Row::Activity {
+                end, span, live, ..
+            }) if chat.working
+                && *end == chat.items.len()
+                && !matches!(span, Some((_, Some(_)))) =>
+            {
+                *live = true
+            }
+            _ => rows.push(Row::Working),
+        }
     }
     rows
 }
@@ -202,6 +217,7 @@ fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
             end,
             span: None,
             spent: None,
+            live: false,
         });
     } else {
         for (offset, item) in group.iter().enumerate() {
@@ -388,6 +404,41 @@ mod tests {
     }
 
     #[test]
+    fn the_live_group_is_the_working_row_and_earlier_ones_are_not() {
+        let mut chat = Transcript::default();
+        chat.working = true;
+        let tail = |chat: &Transcript| {
+            transcript_rows(chat)
+                .iter()
+                .rev()
+                .take(2)
+                .map(|row| match *row {
+                    Row::Activity { live, .. } => {
+                        if live {
+                            "live"
+                        } else {
+                            "group"
+                        }
+                    }
+                    Row::Item(_) => "item",
+                    Row::Working => "working",
+                })
+                .collect::<Vec<_>>()
+        };
+        // Before any step there is no group: the working row stands alone.
+        assert_eq!(tail(&chat), ["working"]);
+        chat.apply(ThreadEvent::ToolStarted(call("a")));
+        assert_eq!(tail(&chat), ["live"]);
+        // Text after the group: the group is earlier, the working row comes back.
+        chat.apply(ThreadEvent::Model(ModelEvent::Text("intermediate".into())));
+        assert_eq!(tail(&chat), ["working", "item"]);
+        chat.apply(ThreadEvent::ToolStarted(call("b")));
+        assert_eq!(tail(&chat), ["live", "item"]);
+        chat.apply(ThreadEvent::Idle);
+        assert_eq!(tail(&chat), ["group", "item"]);
+    }
+
+    #[test]
     fn one_retry_row_is_replaced_and_goes_when_the_call_answers() {
         let retrying = |attempt| ThreadEvent::Retrying {
             attempt,
@@ -457,6 +508,7 @@ mod tests {
                 end: 1,
                 span: None,
                 spent: None,
+                live: false,
             },
             Row::Item(0),
         ];

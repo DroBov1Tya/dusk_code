@@ -314,6 +314,8 @@ pub struct Workspace {
     /// The search at the top of More models; while it holds text, every provider with a
     /// match is unfolded.
     pub models_search: Entity<InputState>,
+    /// The list the interface is chosen from, and the one opened beside this window.
+    pub interface: crate::interface::picker::Picking,
     /// Pictures of the user's messages, by thread and source name, as the core gave them.
     pub sent_pictures: HashMap<(String, String), chat::messages::SentPicture>,
     /// The last click or key, for the mist that rises when the window is left alone.
@@ -448,6 +450,13 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    /// The workspace of a window. The window's root is the kit's `Root`, which holds the
+    /// workspace as its view, so `window.root::<Workspace>()` never finds it.
+    pub fn of(window: &Window, cx: &App) -> Option<Entity<Workspace>> {
+        let root = window.root::<gpui_kit::base::Root>().flatten()?;
+        root.read(cx).view().clone().downcast::<Workspace>().ok()
+    }
+
     /// Shows an error until it is dismissed; also kept in the log.
     pub fn fail(&mut self, error: anyhow::Error, cx: &mut Context<Self>) {
         tracing::warn!("{error:#}");
