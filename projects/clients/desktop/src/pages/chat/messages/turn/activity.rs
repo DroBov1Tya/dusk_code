@@ -34,8 +34,9 @@ pub fn turn_activity(
     let ended = matches!(span, Some((_, Some(_))));
     let working = ws.chats.get(shown).filter(|chat| chat.working && !ended);
     // The group the turn works in now, when it is the last row, is the working row: one
-    // line of the mark, what the model said it does, the clock and the step. Folded,
-    // that line is all it shows, so nothing under it is laid out anew with every step.
+    // line of the kind's mark and its fixed words, the clock and the step, on the row
+    // that unfolds the group's steps. Folded, that line is all it shows, so nothing
+    // under it is laid out anew with every step.
     let live = working.filter(|_| live).and_then(|chat| {
         Some((
             chat,
@@ -46,8 +47,9 @@ pub fn turn_activity(
         Item::Tool(tool) => Some(tool),
         _ => None,
     });
-    // A finished turn says how long it took; one under way, what it does now: what the
-    // model said its latest step does, else the step's phrase.
+    // A finished turn says how long it took; one under way, what it does now: the
+    // kind's words on the live line, else its latest step's phrase. Never the model's
+    // own words for a step: those are on the step's row, inside.
     let title = match (span, &live) {
         (Some((began, Some(ended))), _) => {
             format!(
@@ -55,14 +57,8 @@ pub fn turn_activity(
                 crate::pages::chat::timing::duration(ended - began)
             )
         }
-        (_, Some((_, status))) => crate::pages::chat::activity::said(&status.work).to_owned(),
-        _ => latest
-            .map_or("Thinking", |tool| {
-                tool.description
-                    .as_deref()
-                    .unwrap_or_else(|| dusk_protocol::tools::phrase(&tool.name, &tool.call_id))
-            })
-            .to_owned(),
+        (_, Some((_, status))) => status.work.label.clone(),
+        _ => heading_phrase(latest).to_owned(),
     };
     let id = shown.to_owned();
     let foot_id = id.clone();
@@ -207,6 +203,14 @@ pub fn turn_activity(
         }
     }
     block
+}
+
+/// What the heading of a group of a turn under way says when it is not the live line:
+/// the phrase of its latest step's tool, "Thinking" before any step.
+fn heading_phrase(latest: Option<&dusk_protocol::thread::Tool>) -> &'static str {
+    latest.map_or("Thinking", |tool| {
+        dusk_protocol::tools::phrase(&tool.name, &tool.call_id)
+    })
 }
 
 pub fn notice(key: &str, body: Div, text: &str, cx: &App) -> Div {
@@ -456,5 +460,34 @@ impl Workspace {
         self.measure_again = true;
         self.agent_list.measure_again = true;
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dusk_protocol::{
+        model::ToolCall,
+        thread::{Tool, ToolState},
+    };
+
+    use super::heading_phrase;
+
+    #[test]
+    fn a_heading_says_the_tools_phrase_and_never_the_calls_description() {
+        assert_eq!(heading_phrase(None), "Thinking");
+        let call = ToolCall {
+            id: "a".into(),
+            name: "run_command".into(),
+            arguments: serde_json::json!({
+                "command": "cargo test",
+                "description": "Run the cache tests",
+            }),
+        };
+        let tool = Tool::new(&call, ToolState::Running);
+        assert_eq!(tool.description.as_deref(), Some("Run the cache tests"));
+        assert_eq!(
+            heading_phrase(Some(&tool)),
+            dusk_protocol::tools::phrase("run_command", "a")
+        );
     }
 }

@@ -2,42 +2,27 @@
 //! works. `LiveTurn` keeps the few signals the events carry; `activity` turns them into a
 //! kind and its words. The clients draw the kinds each in their own way, and none of them
 //! chooses the kind itself.
+//!
+//! The words and the look come from what the model opened last and that still runs: a
+//! thought, the answer's text, a tool call by its tool's name. `LIVE_KINDS` is the one
+//! table of them. Nothing the model wrote is shown there: not a call's `description`,
+//! not its arguments, not a line of its reasoning.
 
 use crate::model::ModelEvent;
 use crate::thread::{Retry, RetryRow, ThreadEvent, TurnWait, retry_row};
-use crate::tools::{
-    DESCRIPTION, call_description, is_agent_tool, is_edit_tool, phrase, reasoning_title,
-    streamed_path, streamed_string, tidy_description,
-};
+use crate::tools::is_agent_tool;
 
 /// After this long without a word from the core, a thinking turn counts as stalled.
 pub const STALLED_AFTER_MS: i64 = 30_000;
 
 /// The tool that writes the plan.
 const PLAN_TOOL: &str = "tasks";
-/// How much of a streaming edit call is kept to find its path: the path comes first.
-const DRAFT_BYTES: usize = 2048;
-/// The end of a path the row names; a longer one keeps its file's name.
-const PATH_CHARS: usize = 48;
-/// How much of a reasoning line is kept to find a title in; a title is short.
-const THOUGHT_LINE_BYTES: usize = 512;
 
-/// A call of an edit tool the model is still writing: its place among the step's calls,
-/// its arguments so far, and the file they name and what it does once those are known.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct Draft {
-    index: u32,
-    arguments: String,
-    path: Option<String>,
-    description: Option<String>,
-}
-
-/// A tool call that runs: its ID, its tool, and what it does in the model's words.
+/// A tool call that runs: its ID and its tool.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Running {
     id: String,
     name: String,
-    description: Option<String>,
 }
 
 /// The kinds of work a client tells apart. Each has a look of its own; `Writing` and
@@ -63,19 +48,132 @@ pub enum WorkKind {
     Held,
 }
 
+/// What the model opened last and that still runs, and the states a turn stands in
+/// around it. Each has one line in `LIVE_KINDS`: its words and its look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveKind {
+    /// Reasoning, or nothing yet.
+    Thinking,
+    /// The answer's text is streaming.
+    Answering,
+    /// A file, the history, a skill or the memory is read.
+    Reading,
+    /// A file is written or edited.
+    Editing,
+    /// The project or the Workshop is searched.
+    Searching,
+    /// A command runs in the shell.
+    Command,
+    /// A page is fetched or the web is searched.
+    Web,
+    /// The screen is looked at or worked: a screenshot, a click, typing.
+    Screen,
+    /// Another agent is asked or told.
+    Agent,
+    /// The plan is written or changed.
+    Planning,
+    /// Any other tool, a connector's among them, and one this client does not know.
+    Tool,
+    /// A request for approval is open.
+    Approval,
+    /// A question to the user is open.
+    Question,
+    /// The context is being summarized.
+    Compacting,
+}
+
+/// The one table of the live line: each kind's words and the look it is drawn in. A
+/// client draws a look in its own way (`WorkKind`) and writes the words as they are.
+/// The counted lines (agents at work, a provider's wait, a call tried again, a decision
+/// of a set time) are made by the program from numbers and are not kinds of a step.
+pub const LIVE_KINDS: [(LiveKind, &str, WorkKind); 14] = [
+    (LiveKind::Thinking, "Thinking", WorkKind::Thinking),
+    (LiveKind::Answering, "Answering", WorkKind::Writing),
+    (LiveKind::Reading, "Reading", WorkKind::Steps),
+    (LiveKind::Editing, "Editing", WorkKind::Steps),
+    (LiveKind::Searching, "Searching", WorkKind::Steps),
+    (LiveKind::Command, "Running a command", WorkKind::Steps),
+    (LiveKind::Web, "Browsing the web", WorkKind::Steps),
+    (LiveKind::Screen, "Using the screen", WorkKind::Steps),
+    (LiveKind::Agent, "Working with agents", WorkKind::Steps),
+    (LiveKind::Planning, "Updating the plan", WorkKind::Planning),
+    (LiveKind::Tool, "Working", WorkKind::Steps),
+    (
+        LiveKind::Approval,
+        "Waiting for your approval",
+        WorkKind::WaitingForUser,
+    ),
+    (
+        LiveKind::Question,
+        "Waiting for your answer",
+        WorkKind::WaitingForUser,
+    ),
+    (
+        LiveKind::Compacting,
+        "Compacting the context",
+        WorkKind::Compacting,
+    ),
+];
+
+impl LiveKind {
+    /// The kind of a call of `tool`, by the tool's name alone. A connector's tool
+    /// (`server__tool`) and a name not listed here are `Tool`: nothing is guessed from
+    /// a name someone else chose.
+    pub fn of_tool(tool: &str) -> LiveKind {
+        if is_agent_tool(tool) {
+            return Self::Agent;
+        }
+        match tool {
+            PLAN_TOOL => Self::Planning,
+            "read_file" | "read_history" | "load_skill" | "recall" => Self::Reading,
+            "edit_file" | "write_file" | "plan_edit" => Self::Editing,
+            "search_files" | "search_workshop" => Self::Searching,
+            "run_command" | "terminal" | "jobs" => Self::Command,
+            "fetch" | "web_fetch" | "web_search" | "navigate" | "browse" => Self::Web,
+            "screenshot" | "screen" | "click" | "type_text" | "press_keys" | "scroll"
+            | "window_session" | "computer_actions" => Self::Screen,
+            _ => Self::Tool,
+        }
+    }
+
+    fn line(self) -> (&'static str, WorkKind) {
+        LIVE_KINDS
+            .iter()
+            .find(|(kind, ..)| *kind == self)
+            .map_or(("Working", WorkKind::Steps), |(_, label, look)| {
+                (*label, *look)
+            })
+    }
+
+    /// The words of the kind on the live line.
+    pub fn label(self) -> &'static str {
+        self.line().0
+    }
+
+    /// The look the kind is drawn in.
+    pub fn look(self) -> WorkKind {
+        self.line().1
+    }
+
+    fn work(self) -> Option<Work> {
+        let (label, kind) = self.line();
+        Some(Work {
+            kind,
+            label: label.to_owned(),
+            stalled: false,
+        })
+    }
+}
+
 /// What the indicator shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Work {
     pub kind: WorkKind,
-    /// The words beside the mark, such as "Thinking" or "Running a command".
+    /// The words beside the mark, such as "Thinking" or "Running a command": a kind's
+    /// own from `LIVE_KINDS`, or a counted line the program made. Never the model's.
     pub label: String,
     /// Nothing came for `STALLED_AFTER_MS` while the model was to speak.
     pub stalled: bool,
-    /// What the work is concretely, in the model's words: the running call's
-    /// `description` ("Find where sessions are created"), or while it thinks the title of
-    /// its latest reasoning section. One masked line; `None` when the model said nothing,
-    /// and then `label` alone says it.
-    pub description: Option<String>,
 }
 
 /// What the model streamed last, since the last step.
@@ -85,8 +183,8 @@ enum Stream {
     Nothing,
     Reasoning,
     Text,
-    /// A tool call is being written; true when it is the plan's.
-    Call(bool),
+    /// A tool call is being written: its kind, by its tool's name.
+    Call(LiveKind),
 }
 
 /// The live signals of one thread. Feed it every event of the thread with `apply`.
@@ -100,12 +198,6 @@ pub struct LiveTurn {
     /// The tools that run, oldest first.
     tools: Vec<Running>,
     stream: Stream,
-    /// The reasoning line streaming now, to find a section title in.
-    thought_line: String,
-    /// The title of the latest reasoning section since the model last did anything else.
-    thought: Option<String>,
-    /// The file edit the model is writing the call of, until the call starts.
-    draft: Option<Draft>,
     approvals: Vec<u64>,
     questions: u32,
     /// The agents of this burst by thread, and whether each is at work.
@@ -152,8 +244,6 @@ impl LiveTurn {
                 self.waiting = turn.waiting;
                 self.tools.clear();
                 self.stream = Stream::Nothing;
-                self.forget_thought();
-                self.draft = None;
                 self.questions = 0;
             }
             ThreadEvent::TurnRunning(turn) | ThreadEvent::TurnWaiting(turn) => {
@@ -167,50 +257,18 @@ impl LiveTurn {
                 self.retry = None;
                 self.tools.clear();
                 self.stream = Stream::Nothing;
-                self.forget_thought();
-                self.draft = None;
             }
-            ThreadEvent::Model(ModelEvent::Reasoning(delta)) => {
-                self.stream = Stream::Reasoning;
-                self.think(delta);
-            }
-            ThreadEvent::Model(ModelEvent::Text(_)) => {
-                self.stream = Stream::Text;
-                self.forget_thought();
-            }
-            ThreadEvent::Model(ModelEvent::ToolCall { index, name, .. }) => {
-                self.stream = Stream::Call(name == PLAN_TOOL);
-                self.forget_thought();
-                self.draft = is_edit_tool(name).then(|| Draft {
-                    index: *index,
-                    ..Draft::default()
-                });
-            }
-            ThreadEvent::Model(ModelEvent::ToolArguments { index, fragment }) => {
-                if let Some(draft) = &mut self.draft
-                    && draft.index == *index
-                    && (draft.path.is_none() || draft.description.is_none())
-                    && draft.arguments.len() < DRAFT_BYTES
-                {
-                    draft.arguments.push_str(fragment);
-                    if draft.path.is_none() {
-                        draft.path = streamed_path(&draft.arguments);
-                    }
-                    if draft.description.is_none() {
-                        draft.description = streamed_string(&draft.arguments, DESCRIPTION)
-                            .and_then(|text| tidy_description(&text));
-                    }
-                }
+            ThreadEvent::Model(ModelEvent::Reasoning(_)) => self.stream = Stream::Reasoning,
+            ThreadEvent::Model(ModelEvent::Text(_)) => self.stream = Stream::Text,
+            ThreadEvent::Model(ModelEvent::ToolCall { name, .. }) => {
+                self.stream = Stream::Call(LiveKind::of_tool(name));
             }
             ThreadEvent::ToolStarted(call) => {
                 self.tools.push(Running {
                     id: call.id.clone(),
                     name: call.name.clone(),
-                    description: call_description(&call.arguments),
                 });
                 self.stream = Stream::Nothing;
-                self.forget_thought();
-                self.draft = None;
             }
             ThreadEvent::ToolFinished { call_id, .. } => {
                 self.tools.retain(|running| running.id != *call_id);
@@ -257,31 +315,6 @@ impl LiveTurn {
         }
     }
 
-    /// Follows the reasoning: a line that starts bold is the title of a new section.
-    fn think(&mut self, delta: &str) {
-        for c in delta.chars() {
-            if c == '\n' {
-                self.take_title();
-                self.thought_line.clear();
-            } else if self.thought_line.len() < THOUGHT_LINE_BYTES {
-                self.thought_line.push(c);
-            }
-        }
-        self.take_title();
-    }
-
-    fn take_title(&mut self) {
-        if let Some(title) = reasoning_title(&self.thought_line) {
-            self.thought = Some(title);
-        }
-    }
-
-    /// The model moved on from its reasoning: the next thought starts without a title.
-    fn forget_thought(&mut self) {
-        self.thought_line.clear();
-        self.thought = None;
-    }
-
     /// The user answered every question on the client's side; the message is on its way.
     pub fn answered(&mut self) {
         self.questions = 0;
@@ -317,21 +350,19 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
     if !live.running && !live.compacting && live.retry.is_none() && agents.is_none() {
         return None;
     }
-    let described = |kind, label: &str, description: Option<&String>| {
+    let work = |kind, label: &str| {
         Some(Work {
             kind,
             label: label.to_owned(),
             stalled: false,
-            description: description.cloned(),
         })
     };
-    let work = |kind, label: &str| described(kind, label, None);
     // An agent's request waits while the chat's own turn has ended, as a team's does.
     if !live.approvals.is_empty() {
-        return work(WorkKind::WaitingForUser, "Waiting for your approval");
+        return LiveKind::Approval.work();
     }
     if live.running && live.questions > 0 {
-        return work(WorkKind::WaitingForUser, "Waiting for your answer");
+        return LiveKind::Question.work();
     }
     match live.waiting {
         Some(wait @ TurnWait::Decision { .. }) => {
@@ -347,7 +378,7 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
         return work(WorkKind::Held, &retry.line(waited));
     }
     if live.compacting {
-        return work(WorkKind::Compacting, "Compacting the context");
+        return LiveKind::Compacting.work();
     }
     let agents_kind = |(working, started): (u32, u32)| {
         let label = match working {
@@ -359,6 +390,7 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
     if !live.running {
         return agents.and_then(agents_kind);
     }
+    // The call that started last and still runs says what the turn does.
     if let Some(running) = live.tools.last() {
         // The thread only waits for its agents: they are the work.
         if let Some(agents) = agents
@@ -369,42 +401,16 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
         {
             return agents_kind(agents);
         }
-        let description = running.description.as_ref();
-        if running.name == PLAN_TOOL {
-            return described(WorkKind::Planning, "Updating the plan", description);
-        }
-        let label = phrase(&running.name, &running.id);
-        return described(WorkKind::Steps, label, description);
+        return LiveKind::of_tool(&running.name).work();
     }
-    if let (Stream::Call(false), Some(draft)) = (live.stream, &live.draft) {
-        let label = writing(draft.path.as_deref());
-        return described(WorkKind::Steps, &label, draft.description.as_ref());
-    }
+    // Nothing runs: what the model streams now, a call it is still writing among it.
     match live.stream {
-        Stream::Text => work(WorkKind::Writing, "Writing"),
-        Stream::Call(true) => work(WorkKind::Planning, "Updating the plan"),
-        Stream::Nothing | Stream::Reasoning | Stream::Call(false) => Some(Work {
-            kind: WorkKind::Thinking,
-            label: "Thinking".to_owned(),
+        Stream::Text => LiveKind::Answering.work(),
+        Stream::Call(kind) => kind.work(),
+        Stream::Nothing | Stream::Reasoning => Some(Work {
             stalled: now.saturating_sub(live.heard) >= STALLED_AFTER_MS,
-            description: live.thought.clone(),
+            ..LiveKind::Thinking.work()?
         }),
-    }
-}
-
-/// The words for a file edit whose call is still streaming: "Writing src/main.rs".
-/// The path is the model's text: control characters are left out and a long one keeps
-/// its end.
-fn writing(path: Option<&str>) -> String {
-    let Some(path) = path else {
-        return "Writing a file".to_owned();
-    };
-    let plain: Vec<char> = path.chars().filter(|c| !c.is_control()).collect();
-    let skip = plain.len().saturating_sub(PATH_CHARS);
-    let shown: String = plain[skip..].iter().collect();
-    match skip {
-        0 => format!("Writing {shown}"),
-        _ => format!("Writing \u{2026}{shown}"),
     }
 }
 
@@ -512,7 +518,6 @@ mod tests {
                 kind: WorkKind::Thinking,
                 label: "Thinking".into(),
                 stalled: false,
-                description: None,
             })
         );
         let reasoning = live(&[ThreadEvent::Model(ModelEvent::Reasoning("hm".into()))]);
@@ -546,9 +551,8 @@ mod tests {
             activity(&writing, 0),
             Some(Work {
                 kind: WorkKind::Writing,
-                label: "Writing".into(),
+                label: "Answering".into(),
                 stalled: false,
-                description: None,
             })
         );
         // Silence while writing is not flagged: the text itself shows it stopped.
@@ -556,16 +560,73 @@ mod tests {
     }
 
     #[test]
-    fn a_running_tool_is_a_step_named_as_a_person_would() {
+    fn a_running_tool_is_named_by_its_kind() {
         let step = live(&[started("a", "run_command")]);
         let work = activity(&step, 0).unwrap();
         assert_eq!(work.kind, WorkKind::Steps);
-        assert_eq!(work.label, phrase("run_command", "a"));
+        assert_eq!(work.label, "Running a command");
         // Of several at once, the newest names the row; the others still count.
         let mut two = live(&[started("a", "run_command"), started("b", "read_file")]);
-        assert_eq!(activity(&two, 0).unwrap().label, phrase("read_file", "b"));
+        assert_eq!(activity(&two, 0).unwrap().label, "Reading");
         two.apply(&finished("b"), 0);
-        assert_eq!(activity(&two, 0).unwrap().label, phrase("run_command", "a"));
+        assert_eq!(activity(&two, 0).unwrap().label, "Running a command");
+    }
+
+    #[test]
+    fn every_kind_has_one_line_of_fixed_words_and_a_look() {
+        use LiveKind::*;
+        let all = [
+            Thinking, Answering, Reading, Editing, Searching, Command, Web, Screen, Agent,
+            Planning, Tool, Approval, Question, Compacting,
+        ];
+        assert_eq!(all.len(), LIVE_KINDS.len());
+        for kind in all {
+            let lines: Vec<_> = LIVE_KINDS.iter().filter(|line| line.0 == kind).collect();
+            assert_eq!(lines.len(), 1, "{kind:?}");
+            assert_eq!((kind.label(), kind.look()), (lines[0].1, lines[0].2));
+            assert!(!kind.label().is_empty());
+        }
+        let shown = |kind: LiveKind| (kind.label(), kind.look());
+        assert_eq!(shown(Thinking), ("Thinking", WorkKind::Thinking));
+        assert_eq!(shown(Answering), ("Answering", WorkKind::Writing));
+        assert_eq!(shown(Reading), ("Reading", WorkKind::Steps));
+        assert_eq!(shown(Editing), ("Editing", WorkKind::Steps));
+        assert_eq!(shown(Searching), ("Searching", WorkKind::Steps));
+        assert_eq!(shown(Command), ("Running a command", WorkKind::Steps));
+        assert_eq!(shown(Web), ("Browsing the web", WorkKind::Steps));
+        assert_eq!(shown(Screen), ("Using the screen", WorkKind::Steps));
+        assert_eq!(shown(Agent), ("Working with agents", WorkKind::Steps));
+        assert_eq!(shown(Planning), ("Updating the plan", WorkKind::Planning));
+        assert_eq!(shown(Tool), ("Working", WorkKind::Steps));
+    }
+
+    #[test]
+    fn a_tool_is_told_by_its_name_and_an_unknown_one_is_working() {
+        use LiveKind::*;
+        for (tool, kind) in [
+            ("read_file", Reading),
+            ("load_skill", Reading),
+            ("edit_file", Editing),
+            ("write_file", Editing),
+            ("plan_edit", Editing),
+            ("search_files", Searching),
+            ("run_command", Command),
+            ("fetch", Web),
+            ("screenshot", Screen),
+            ("ask_agent", Agent),
+            ("tasks", Planning),
+            ("github__search_code", Tool),
+            ("a_tool_of_next_year", Tool),
+            ("", Tool),
+        ] {
+            assert_eq!(LiveKind::of_tool(tool), kind, "{tool}");
+        }
+        let unknown = live(&[started("a", "a_tool_of_next_year")]);
+        let work = activity(&unknown, 0).unwrap();
+        assert_eq!(
+            (work.kind, work.label.as_str()),
+            (WorkKind::Steps, "Working")
+        );
     }
 
     #[test]
@@ -581,12 +642,11 @@ mod tests {
                 kind: WorkKind::Planning,
                 label: "Updating the plan".into(),
                 stalled: false,
-                description: None,
             })
         );
         let running = live(&[started("p", "tasks")]);
         assert_eq!(kind(&running), Some(WorkKind::Planning));
-        // Another tool's call being written is still thinking.
+        // Another tool's call being written is that tool's kind already.
         let other = live(&[
             text(),
             ThreadEvent::Model(ModelEvent::ToolCall {
@@ -595,11 +655,11 @@ mod tests {
                 name: "read_file".into(),
             }),
         ]);
-        assert_eq!(kind(&other), Some(WorkKind::Thinking));
+        assert_eq!(activity(&other, 0).unwrap().label, "Reading");
     }
 
     #[test]
-    fn a_file_edit_names_its_file_while_its_call_streams() {
+    fn a_call_being_written_is_its_kind_and_shows_none_of_its_arguments() {
         let call = ThreadEvent::Model(ModelEvent::ToolCall {
             index: 0,
             id: "e".into(),
@@ -612,19 +672,20 @@ mod tests {
             })
         };
         let mut drafting = live(&[call, piece("{\"path\": \"src/")]);
-        let work = activity(&drafting, 0).unwrap();
-        assert_eq!(
-            (work.kind, work.label.as_str()),
-            (WorkKind::Steps, "Writing a file")
+        let editing = Some(Work {
+            kind: WorkKind::Steps,
+            label: "Editing".into(),
+            stalled: false,
+        });
+        assert_eq!(activity(&drafting, 0), editing);
+        drafting.apply(
+            &piece("main.rs\", \"description\": \"Say hello\", \"old\": \"fn"),
+            0,
         );
-        drafting.apply(&piece("main.rs\", \"old\": \"fn"), 0);
-        assert_eq!(activity(&drafting, 0).unwrap().label, "Writing src/main.rs");
-        // The call starts: the step's own phrase takes over.
+        assert_eq!(activity(&drafting, 0), editing);
+        // The call starts: the same kind, the same words.
         drafting.apply(&started("e", "edit_file"), 0);
-        assert_eq!(
-            activity(&drafting, 0).unwrap().label,
-            phrase("edit_file", "e")
-        );
+        assert_eq!(activity(&drafting, 0), editing);
     }
 
     #[test]
@@ -645,7 +706,6 @@ mod tests {
                 },
                 label: "2 agents working".into(),
                 stalled: false,
-                description: None,
             })
         );
         live.apply(&of_agent("a", ThreadEvent::Idle), 0);
@@ -746,7 +806,6 @@ mod tests {
                 kind: WorkKind::Compacting,
                 label: "Compacting the context".into(),
                 stalled: false,
-                description: None,
             })
         );
         // The summary streams as text; it is still compacting.
@@ -847,96 +906,57 @@ mod tests {
         assert_eq!(kind(&live), Some(WorkKind::Thinking));
     }
 
-    fn described(id: &str, name: &str, arguments: serde_json::Value) -> ThreadEvent {
-        ThreadEvent::ToolStarted(ToolCall {
-            id: id.into(),
-            name: name.into(),
-            arguments,
-        })
-    }
-
-    fn description(live: &LiveTurn) -> Option<String> {
-        activity(live, 0).and_then(|work| work.description)
-    }
+    /// Everything the model could put on the line: a call's description and arguments,
+    /// and a reasoning section's title.
+    const MODEL_WORDS: [&str; 4] = ["Build it", "make", "Checking the store", "a.rs"];
 
     #[test]
-    fn a_running_call_shows_what_it_does_in_one_masked_line() {
-        let call = described(
-            "a",
-            "run_command",
-            serde_json::json!({
-                "command": "make",
-                "description": "  Build with\n sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789 ",
-            }),
-        );
-        let live = live(&[call]);
-        let work = activity(&live, 0).unwrap();
-        assert_eq!(work.label, phrase("run_command", "a"));
-        let shown = work.description.unwrap();
-        assert!(shown.starts_with("Build with sk-ant-"), "{shown}");
-        assert!(!shown.contains("abcdefghijklmnop"), "{shown}");
-        assert!(!shown.ends_with(' '));
-    }
-
-    #[test]
-    fn a_call_without_a_description_has_only_its_phrase() {
-        let mut live = live(&[
-            described(
-                "a",
-                "run_command",
-                serde_json::json!({"description": "List"}),
-            ),
-            described("b", "read_file", serde_json::json!({"path": "a.rs"})),
-        ]);
-        let work = activity(&live, 0).unwrap();
-        assert_eq!(work.label, phrase("read_file", "b"));
-        assert_eq!(work.description, None);
-        // The newest call ended: the one still running speaks again.
-        live.apply(&finished("b"), 0);
-        assert_eq!(description(&live).as_deref(), Some("List"));
-        live.apply(&finished("a"), 0);
-        assert_eq!(description(&live), None);
-    }
-
-    #[test]
-    fn thinking_shows_the_title_of_its_latest_section() {
+    fn nothing_the_model_wrote_is_ever_on_the_line() {
         let thought = |text: &str| ThreadEvent::Model(ModelEvent::Reasoning(text.into()));
-        let mut live = live(&[thought("**Reading the")]);
-        assert_eq!(description(&live), None);
-        live.apply(&thought(" store**\n\nThe store keeps"), 0);
-        assert_eq!(description(&live).as_deref(), Some("Reading the store"));
-        live.apply(
-            &thought(" **all** of it.\n\n**Planning the fix**\n\nThen"),
-            0,
-        );
-        assert_eq!(description(&live).as_deref(), Some("Planning the fix"));
-        // The model moved on: thinking after the step starts without a title.
-        live.apply(&started("a", "read_file"), 0);
-        live.apply(&finished("a"), 0);
-        assert_eq!(kind(&live), Some(WorkKind::Thinking));
-        assert_eq!(description(&live), None);
-    }
-
-    #[test]
-    fn a_streaming_edit_shows_its_description_once_whole() {
-        let piece = |fragment: &str| {
-            ThreadEvent::Model(ModelEvent::ToolArguments {
-                index: 0,
-                fragment: fragment.into(),
+        let call = |id: &str, name: &str, arguments: serde_json::Value| {
+            ThreadEvent::ToolStarted(ToolCall {
+                id: id.into(),
+                name: name.into(),
+                arguments,
             })
         };
-        let call = ThreadEvent::Model(ModelEvent::ToolCall {
-            index: 0,
-            id: "w".into(),
-            name: "write_file".into(),
-        });
-        let mut live = live(&[
-            call,
-            piece("{\"path\": \"a.rs\", \"description\": \"Add the"),
-        ]);
-        assert_eq!(activity(&live, 0).unwrap().label, "Writing a.rs");
-        assert_eq!(description(&live), None);
-        live.apply(&piece(" parser\", \"content\": \"fn"), 0);
-        assert_eq!(description(&live).as_deref(), Some("Add the parser"));
+        let mut live = live(&[]);
+        let mut labels = Vec::new();
+        for event in [
+            thought("**Checking the store**\n\nThe store keeps"),
+            call(
+                "a",
+                "run_command",
+                serde_json::json!({ "command": "make", "description": "Build it" }),
+            ),
+            call(
+                "b",
+                "read_file",
+                serde_json::json!({ "path": "a.rs", "description": "Build it" }),
+            ),
+            finished("b"),
+            finished("a"),
+            thought("**Checking the store**"),
+            text(),
+        ] {
+            live.apply(&event, 0);
+            let label = activity(&live, 0).unwrap().label;
+            for words in MODEL_WORDS {
+                assert!(!label.contains(words), "{label}");
+            }
+            labels.push(label);
+        }
+        assert_eq!(
+            labels,
+            [
+                "Thinking",
+                "Running a command",
+                "Reading",
+                "Running a command",
+                "Thinking",
+                "Thinking",
+                "Answering"
+            ]
+        );
     }
 }

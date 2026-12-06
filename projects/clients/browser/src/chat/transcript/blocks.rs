@@ -654,13 +654,12 @@ fn heading(chat: &ChatLog, steps: &[(u64, Part)], took: Option<i64>) -> Heading 
         None => tools
             .iter()
             .rev()
-            .map(
-                |tool| match (&tool.description, tool.detail.trim().is_empty()) {
-                    (Some(description), _) => masked(description),
-                    (None, true) => tool.name.clone(),
-                    (None, false) => masked(&tool.detail),
-                },
-            )
+            // The step's command or path, as the program read it; what the model said
+            // the step does is on the step's own row, inside the fold.
+            .map(|tool| match tool.detail.trim().is_empty() {
+                true => tool.name.clone(),
+                false => masked(&tool.detail),
+            })
             .next()
             .unwrap_or_else(|| "Thinking".to_owned()),
     };
