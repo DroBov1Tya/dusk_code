@@ -40,7 +40,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("secondary-shift-p", "Go to the next pinned message"),
     (
         "escape",
-        "Close the menu or window; leave the review or the box",
+        "Close the menu or window; leave the review, Settings or the box",
     ),
 ];
 

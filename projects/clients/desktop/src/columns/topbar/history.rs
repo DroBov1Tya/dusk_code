@@ -52,6 +52,15 @@ impl History {
         !self.forward.is_empty()
     }
 
+    /// The page shown last before the window went to `center`.
+    pub fn last_away_from(&self, center: Center) -> Option<Center> {
+        self.back
+            .iter()
+            .rev()
+            .map(|place| place.center)
+            .find(|shown| *shown != center)
+    }
+
     /// Notes where the window is; a new place ends the way forward.
     fn record(&mut self, place: Place) {
         match self.current.replace(place.clone()) {

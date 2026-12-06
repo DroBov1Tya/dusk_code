@@ -1,4 +1,5 @@
-//! The settings page: a menu of categories on the left, the chosen one on the right.
+//! The settings page: the chosen category, its menu in the sidebar's place while
+//! Settings is open.
 
 pub mod about_me;
 pub mod ai;
@@ -25,13 +26,20 @@ pub use workshop::Repositories;
 
 use crate::ui::elevation::{Elevation, Level};
 use gpui_kit::{
-    component::{ActiveTheme, Colorize, Icon, IconName},
+    component::{
+        ActiveTheme, Colorize, Icon, IconName,
+        button::{Button, ButtonVariants},
+    },
     prelude::FluentBuilder,
     *,
 };
 
 use crate::{
-    ui::{Type, icons, widgets},
+    ui::{
+        Type,
+        controls::{Fit, Height},
+        icons, widgets,
+    },
     workspace::Workspace,
 };
 
@@ -80,39 +88,63 @@ fn listed(ws: &Workspace, page: SettingsPage) -> bool {
     glyph(page).is_some() && (page != SettingsPage::Plugins || crate::plugins::any_settings(ws))
 }
 
-pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
-    ws.token_box.settle(window, cx);
-    ws.repositories.settle(window, cx);
-    ws.settings_find.settle(window, cx);
-    let theme = cx.theme();
-    let (border, muted) = (theme.border, theme.muted_foreground);
-    let menu_width = if window.viewport_size().width < px(1200.) {
-        176.
-    } else {
-        232.
-    };
-    let mut menu = div()
-        .w(px(menu_width))
+/// The settings' own column: the way home, the search, and the pages by group. While
+/// Settings is open it stands in the sidebar's place, as the chats would.
+pub fn sidebar(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
+    div()
+        .w(px(width))
         .h_full()
+        .bg(cx.theme().sidebar)
+        .child(menu(ws, cx))
+}
+
+/// The menu: a Home button over the search, then the pages under their groups.
+fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    let muted = cx.theme().muted_foreground;
+    let home = div()
+        .px_2()
+        .pt_2()
+        .pb_2()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .child(
+            Button::new("settings-home")
+                .ghost()
+                .fit_square(Height::Compact)
+                .icon(Icon::default().path(icons::HOME))
+                .tooltip("Back to chats")
+                .on_click(cx.listener(|ws, _, _, cx| ws.leave_settings(cx))),
+        )
+        .child(
+            div()
+                .body()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("Settings"),
+        );
+    let mut list = div()
+        .id("settings-menu")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
         .flex()
         .flex_col()
         .gap_0p5()
-        .p_2()
-        .pt_4()
-        .border_r_1()
-        .border_color(border);
+        .px_2()
+        .pb_4();
     let (field, found) = find::field(ws, cx);
-    menu = menu.child(field);
+    list = list.child(field);
     let plugins = crate::plugins::any_settings(ws);
     let groups = match found {
         Some(found) => {
-            menu = menu.child(found);
+            list = list.child(found);
             &[][..]
         }
         None => &SettingsGroup::ALL[..],
     };
     for (index, group) in groups.iter().copied().enumerate() {
-        menu = menu.child(
+        list = list.child(
             div()
                 .px_2()
                 .pb_1()
@@ -126,7 +158,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .filter(|page| page.group() == group)
             .filter(|page| *page != SettingsPage::Plugins || plugins)
             .filter_map(|page| Some((page, glyph(page)?)));
-        menu = menu.children(listed.map(|(page, icon)| {
+        list = list.children(listed.map(|(page, icon)| {
             let label = page.label();
             widgets::row(label, ws.settings_page == page, cx)
                 .h(px(36.))
@@ -151,6 +183,29 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 }))
         }));
     }
+    div().size_full().flex().flex_col().child(home).child(list)
+}
+
+pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
+    ws.token_box.settle(window, cx);
+    ws.repositories.settle(window, cx);
+    ws.settings_find.settle(window, cx);
+    // The menu lives in the sidebar; with the sidebar hidden the page draws it itself, so
+    // the pages stay in reach.
+    let inline = (ws.left_hidden || ws.quiet).then(|| {
+        let width = if window.viewport_size().width < px(1200.) {
+            176.
+        } else {
+            232.
+        };
+        div()
+            .w(px(width))
+            .h_full()
+            .flex_none()
+            .border_r_1()
+            .border_color(cx.theme().border)
+            .child(menu(ws, cx))
+    });
     let page = ws.settings_page;
     let reset = marks::page_reset(ws, page, cx);
     let body = match page {
@@ -174,7 +229,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         }
         page => behavior::render(ws, page, cx),
     };
-    div().size_full().flex().flex_row().child(menu).child(
+    div().size_full().flex().flex_row().children(inline).child(
         div()
             .id("settings-page")
             .flex_1()
@@ -209,6 +264,15 @@ impl Workspace {
         ) {
             self.load_page(self.settings_page, cx);
         }
+    }
+
+    /// Back to the chats: the last page shown before Settings, the chats if none.
+    pub fn leave_settings(&mut self, cx: &mut Context<Self>) {
+        self.center = self
+            .history
+            .last_away_from(crate::workspace::Center::Settings)
+            .unwrap_or(crate::workspace::Center::Chat);
+        cx.notify();
     }
 }
 
