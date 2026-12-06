@@ -111,7 +111,7 @@ impl Runtime {
                     store::Placed::Files(kind) => {
                         tracing::info!("{kind:?} {name} {version} installed from {source}");
                         if kind == Kind::Plugin {
-                            self.set_plugin_enabled(&name, true)?;
+                            self.set_plugin_enabled(&name, true).await?;
                         }
                     }
                     store::Placed::Server { config, added } => {
@@ -130,7 +130,7 @@ impl Runtime {
             StoreRequest::Remove { name } => {
                 let kind = store::check_removable(self.paths(), &name)?;
                 if kind == Kind::Plugin {
-                    self.set_plugin_enabled(&name, false)?;
+                    self.set_plugin_enabled(&name, false).await?;
                 }
                 store::remove(self.paths(), &name).await?;
                 tracing::info!("{kind:?} {name} removed");
@@ -309,16 +309,16 @@ impl Runtime {
 
     /// Switches a plugin on, allowing what its manifest asks for now, or off; it applies
     /// at once.
-    pub fn set_plugin_enabled(&self, name: &str, enabled: bool) -> Result<()> {
+    pub async fn set_plugin_enabled(&self, name: &str, enabled: bool) -> Result<()> {
         let allowed = match enabled {
             true => Some(self.plugins.permissions(name)?),
             false => None,
         };
         self.config()
             .update(|config| config.set_plugin_enabled(name, allowed))?;
-        let plugins = Arc::clone(&self.plugins);
-        tokio::task::spawn_blocking(move || plugins.scan());
-        Ok(())
+        // Answered only once the switch has taken: a client that switches a plugin on
+        // and starts its interface with the answer must not find it still off.
+        self.scan_plugins().await
     }
 
     /// Chooses the plugin a contract goes to for one host; applies at once.
