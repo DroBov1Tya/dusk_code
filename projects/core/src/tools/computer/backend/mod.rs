@@ -13,8 +13,8 @@ mod macos;
 mod native_window;
 
 #[cfg(target_os = "linux")]
-pub use linux::Desktop;
+pub use linux::{Desktop, capture_ready, input_ready};
 #[cfg(target_os = "macos")]
-pub use macos::Desktop;
+pub use macos::{Desktop, input_allowed, request_screen_capture, screen_capture_allowed};
 #[cfg(target_os = "macos")]
 pub use native_window::NativeWindow;

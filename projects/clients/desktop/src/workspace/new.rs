@@ -126,6 +126,7 @@ impl Workspace {
                 #[cfg(target_os = "macos")]
                 _ws.dock_badge.focused();
                 crate::platform::motion::refresh(cx);
+                _ws.permissions_on_activation(cx);
             }
             cx.notify();
         })
@@ -309,6 +310,7 @@ impl Workspace {
             measure_again: false,
             briefs_open: Default::default(),
             welcome: crate::pages::welcome::Welcome::new(window, cx),
+            permissions: Default::default(),
         };
         workspace.pump_events(events, cx);
         workspace.pump_status(status, cx);

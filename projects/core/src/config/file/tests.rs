@@ -736,3 +736,46 @@ fn a_file_saved_by_a_newer_version_is_told_as_such() {
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), written);
 }
+
+/// A preset sets its three settings, whatever they were, and leaves the rest of the file
+/// as it found it.
+#[test]
+fn a_preset_sets_exactly_its_settings() {
+    use dusk_protocol::config::{Preset, PresetSettings};
+    let odd = format!(
+        "{PROVIDERS}hide_keys: false\napprovals: arbiter\nnotifications: false\n\
+         limits:\n  record_changes: false\n  max_attempts: 3\ntools:\n  screen: true\n"
+    );
+    let encoded = |config: &Config| serde_saphyr::to_string(config).unwrap();
+    for sandbox in [true, false] {
+        for preset in Preset::ALL {
+            let mut config = parse(&odd).unwrap();
+            let wanted = preset.settings(sandbox);
+            config.apply_preset(wanted);
+            assert_eq!(config.preset_settings(), wanted, "{preset:?}");
+            assert_eq!(
+                Preset::matching(config.preset_settings(), sandbox),
+                Some(preset)
+            );
+            // Put the three back: nothing else may have moved.
+            let mut back = config.clone();
+            back.apply_preset(PresetSettings {
+                approvals: ApprovalPolicy::Arbiter,
+                hide_keys: false,
+                record_changes: false,
+            });
+            assert_eq!(encoded(&back), encoded(&parse(&odd).unwrap()), "{preset:?}");
+            assert!(!config.notifications());
+            assert_eq!(config.limits().max_attempts, 3);
+            assert!(config.tool_enabled("screen"));
+        }
+    }
+    let ask = |sandbox| Preset::AskFirst.settings(sandbox).approvals;
+    assert_eq!(
+        (ask(true), ask(false)),
+        (ApprovalPolicy::Ask, ApprovalPolicy::Ask)
+    );
+    let full = Preset::FullTrust.settings(false);
+    assert_eq!(full.approvals, ApprovalPolicy::FullAccess);
+    assert!(full.hide_keys && full.record_changes);
+}

@@ -302,6 +302,7 @@ impl Workspace {
                 self.load_voice_models(cx);
             }
             SettingsPage::Secrets => self.load_secrets(cx),
+            SettingsPage::Permissions => self.watch_permissions(cx),
             SettingsPage::StoreSources => self.load_repositories(cx),
             _ => {}
         }

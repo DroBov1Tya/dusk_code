@@ -1,6 +1,6 @@
-//! The Access page: one row per approval mode, what the agent does in it without asking
-//! and what it still asks for. A pick is saved at once as the default for new chats, the
-//! setting Safety shows; nothing is picked for the user, so Next alone keeps the default.
+//! The approval modes one by one: a row per mode, what the agent does in it without
+//! asking and what it still asks for. A pick is saved at once as the default for new
+//! chats. The welcome's freedom page lists them under Customize, the settings as they are.
 
 use dusk_protocol::{
     client::Switch as CoreSwitch,
@@ -9,7 +9,6 @@ use dusk_protocol::{
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use crate::{
-    pages::settings::list,
     ui::{
         Type,
         controls::{Mark, mark},
@@ -18,33 +17,8 @@ use crate::{
     workspace::Workspace,
 };
 
-pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    let muted = cx.theme().muted_foreground;
-    let heading = div()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(div().title().child("How much may the agent do on its own?"))
-        .child(
-            div()
-                .body()
-                .text_color(muted)
-                .child("This is the default for new chats."),
-        );
-    div()
-        .flex()
-        .flex_col()
-        .gap_4()
-        .child(heading)
-        .child(list(choices(ws, Place::Welcome, cx), cx))
-        .child(div().small().text_color(muted).child(
-            "Change it any time in Settings, under Safety, or for one chat with the \
-             access button in the message box.",
-        ))
-}
-
-/// Where the modes are picked: the welcome recommends Full access to whoever does not
-/// want to be asked, the settings only warn of it.
+/// Where the modes are picked: the welcome names Full access as the one for whoever does
+/// not want to be asked, the settings mark it.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Place {
     Welcome,

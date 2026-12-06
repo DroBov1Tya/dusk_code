@@ -23,6 +23,8 @@ pub use agents::{AgentState, AskAgent, MessageParent};
 pub use approvals::{ApprovalRequest, Approvals, Decision, Judge, Request, Verdict, WindowAccess};
 #[cfg(target_os = "macos")]
 pub use computer::WindowSession;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub use computer::access as screen_access;
 #[cfg(target_os = "macos")]
 pub use computer::run_overlay_if_asked;
 #[cfg(any(target_os = "macos", target_os = "linux"))]

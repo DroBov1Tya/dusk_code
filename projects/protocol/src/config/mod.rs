@@ -2,6 +2,7 @@
 //! and the profile.
 //!
 //! - `settings`: the settings window, its pages and rows;
+//! - `preset`: the safety settings as one choice;
 //! - `provider`: provider kinds, secrets and model tiers;
 //! - `voice`: speech endpoints and local speech models;
 //! - `extension`: MCP servers and plugins found at runtime;
@@ -13,6 +14,7 @@ mod extension;
 mod memory;
 mod mention;
 mod policy;
+mod preset;
 mod provider;
 mod settings;
 mod version_control;
@@ -23,6 +25,7 @@ pub use extension::{AddedFrom, McpInfo, McpState, McpStatus, McpToolInfo, Plugin
 pub use memory::{Memory, WorkHistory, default_memory_chars, yes};
 pub use mention::{MAX_NAME_CHARS, ME, Profile, ProfileFile, Snippet, find, is_name, is_name_char};
 pub use policy::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, UNKNOWN_WINDOW};
+pub use preset::{Preset, PresetSettings};
 pub use provider::{
     HUGGINGFACE, ModelTier, ModelTiers, ProviderKind, SecretInfo, SecretsInfo, TierState,
     TierStates, is_model_name,

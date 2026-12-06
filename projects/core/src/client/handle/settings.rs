@@ -100,6 +100,11 @@ impl Settings<'_> {
         self.done(SettingsRequest::Switch { switch, on }).await
     }
 
+    /// Sets the whole group of safety settings a preset names.
+    pub async fn preset(&self, preset: dusk_protocol::config::Preset) -> Result<()> {
+        self.done(SettingsRequest::Preset(preset)).await
+    }
+
     /// The version control branch prefix; empty adds none.
     pub async fn branch_prefix(&self, prefix: &str) -> Result<()> {
         self.done(SettingsRequest::BranchPrefix(prefix.to_owned()))
