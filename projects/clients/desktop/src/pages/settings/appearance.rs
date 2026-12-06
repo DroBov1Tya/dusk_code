@@ -106,6 +106,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         .flex_col()
         .gap_4()
         .child(section("Theme", "", cx).child(themes))
+        .child(section("Interface", "", cx).child(interface_row(ws, cx)))
         .child(
             section("Atmosphere", "", cx)
                 .child(type_size(
@@ -205,6 +206,31 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                 ))
                 .child(font_controls),
         )
+}
+
+/// The interface the app opens with: the chosen one on a button that opens the list of
+/// them. It is this app's own choice, not a row of the core's config.
+fn interface_row(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .child(div().body().child("Interface"))
+                .child(
+                    div()
+                        .small()
+                        .text_color(section_hint_color(cx))
+                        .child("The window Dusk Code opens with: its own, or one a plugin brings."),
+                ),
+        )
+        .child(crate::interface::picker::button(ws, cx))
 }
 
 fn theme_row(

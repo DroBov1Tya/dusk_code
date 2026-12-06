@@ -244,6 +244,7 @@ impl Workspace {
             overview: Default::default(),
             models_open: HashSet::new(),
             models_search,
+            interface: crate::interface::picker::Picking::new(window, cx),
             sent_pictures: HashMap::new(),
             last_input: std::time::Instant::now(),
             fog_cleared: None,
