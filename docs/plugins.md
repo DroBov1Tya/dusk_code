@@ -480,12 +480,36 @@ is outside the roots is answered `{"error": "not found"}`; a field that is missi
 not text, "the host line needs the text field path". The same roots, sizes and checks
 apply as to the browser's routes; nothing here reads outside them.
 
+### Choosing it
+
+The desktop app keeps the choice in `desktop-interface.json` in the config folder, as
+`{"interface": "native"}` or `{"interface": "plugin", "name": "compact"}`; the values
+0.79.0 wrote, `"default"` and `"compact"`, read as native and the `compact` plugin.
+
+- Settings → Appearance → Interface shows the chosen one on a button that opens the list:
+  Native first, then every plugin whose interface runs here, with its authors, tier and
+  what it asks for as the store and the plugin say them, under a search (type to filter
+  by title or author, Up and Down move, Enter picks). A plugin that is off is listed
+  with "Switch it on in Plugins". The app menu's "Switch Interface..." opens the same
+  list.
+- Choosing a plugin saves it and starts the app again in it; choosing Native saves it and
+  changes nothing else, since the native window is the one open. "Open now" on a row
+  starts that interface beside the native window, to try it without a restart.
+- With a plugin chosen the app opens no window of its own and, on macOS, has no Dock
+  icon: it keeps the core and answers the interface's host lines. Starting the app again
+  while it runs so (a click on its icon) opens the native window on the list, so an
+  interface that shows nothing usable can always be left.
+- `--native` opens the native window for one launch, `--interface <name>` that plugin's
+  interface (or `native`); `--workbench` means `--interface compact` for one more release.
+  A flag does not change the saved choice.
+
 ### Ending and falling back
 
 - The program exits 0 (the user closed its window or quit): the app quits, as when the
   native window closes.
 - After `use native` the program exits and the app opens its native window in the same
-  process.
+  process. After `use <plugin>`, which is answered with an error when that plugin has no
+  interface to start, the app starts that one in its place.
 - The plugin is missing, off, not for this system, refuses or fails the hello, cannot be
   started, or exits non-zero or by a signal: the app opens its native window with one
   line, "<title> could not start: <reason>; showing the native window", and keeps the

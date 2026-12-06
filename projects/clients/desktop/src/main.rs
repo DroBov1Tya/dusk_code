@@ -10,6 +10,8 @@
 //! - `modal`: what opens over the window: search, a new project, a file viewer, confirmations;
 //! - `plugins`: the parts plugins add: their icons, the menu of them, the docks they open in;
 //! - `ui`: the design system: its scale and pieces, the `widgets` and the `theme`;
+//! - `interface`: which interface shows: the native window or a plugin's, and the list
+//!   it is chosen from;
 //! - `platform`: what the window takes from the machine: the icon and notifications;
 //! - `dev`: tools for working on the window, behind their cargo features.
 
@@ -17,6 +19,7 @@ mod columns;
 mod core;
 #[cfg(feature = "screenshot")]
 mod dev;
+mod interface;
 mod modal;
 mod pages;
 mod platform;
@@ -29,7 +32,6 @@ use std::sync::Arc;
 use anyhow::{Context as _, Result};
 use dusk_core::app::{self, Paths};
 use dusk_protocol::client::Hello;
-use gpui_kit::*;
 
 /// The source the threads this client creates carry.
 pub const THREAD_SOURCE: &str = "gui";
@@ -58,6 +60,13 @@ fn main() -> Result<()> {
     let telemetry =
         app::init_logs(&paths, env!("CARGO_CRATE_NAME"), "gui", app::LogRole::Owner).ok();
     let look_file = paths.config_root().join("gui.json");
+    let preference =
+        interface::Preference::load(paths.config_root().join("desktop-interface.json"));
+    let choice = interface::for_launch(
+        preference.saved.clone(),
+        std::env::args_os().skip(1),
+        cfg!(feature = "screenshot"),
+    );
     let home = paths.workspace_root().to_path_buf();
     let hello = Hello::new(THREAD_SOURCE);
     let runtime = Arc::new(runtime);
@@ -79,53 +88,35 @@ fn main() -> Result<()> {
 
     // Pictures in answers load over HTTPS through this client; see chat::messages.
     let http = reqwest_client::ReqwestClient::user_agent("duskcode-gui")?;
-    gpui_kit::application()
+    let app = gpui_kit::application()
         .with_assets(ui::icons::Assets)
-        .with_http_client(Arc::new(http))
-        .run(move |cx| {
-            gpui_kit::init(cx);
-            workspace::keys::bind(cx);
-            platform::icon::set_dock_icon();
-            ui::theme::init(look_file, cx);
-            let core = core::Core::new(
-                client,
-                Arc::clone(&runtime),
-                Arc::clone(&hub),
-                restore_guard.clone(),
-            );
-            let options = WindowOptions {
-                window_bounds: Some(WindowBounds::centered(size(px(1440.), px(900.)), cx)),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("duskcode".into()),
-                    ..Default::default()
-                }),
-                app_id: Some(platform::icon::APP_ID.to_owned()),
-                ..Default::default()
-            };
-            let opened = gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| workspace::Workspace::new(core, home, events, status, window, cx))
+        .with_http_client(Arc::new(http));
+    // Started again while a plugin's interface stands in the window's place.
+    app.on_reopen(interface::launch::reopened);
+    app.run(move |cx| {
+        gpui_kit::init(cx);
+        workspace::keys::bind(cx);
+        platform::icon::set_dock_icon();
+        ui::theme::init(look_file, cx);
+        cx.set_global(preference);
+        let core = core::Core::new(
+            client,
+            Arc::clone(&runtime),
+            Arc::clone(&hub),
+            restore_guard.clone(),
+        );
+        interface::launch::start(choice, core, home, events, status, cx);
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
+        cx.on_app_quit(move |_| {
+            // Threads end their turns and the core stops before the process does.
+            quit_runtime.block_on(async {
+                let stop = shutdown.shutdown();
+                let _ = tokio::time::timeout(std::time::Duration::from_secs(10), stop).await;
             });
-            match opened {
-                #[cfg(feature = "screenshot")]
-                Ok(handle) => dev::screenshot::run(handle, cx),
-                #[cfg(not(feature = "screenshot"))]
-                Ok(_) => {}
-                Err(error) => {
-                    tracing::error!("cannot open the window: {error:#}");
-                    cx.quit();
-                }
-            }
-            cx.on_window_closed(|cx, _| cx.quit()).detach();
-            cx.on_app_quit(move |_| {
-                // Threads end their turns and the core stops before the process does.
-                quit_runtime.block_on(async {
-                    let stop = shutdown.shutdown();
-                    let _ = tokio::time::timeout(std::time::Duration::from_secs(10), stop).await;
-                });
-                async {}
-            })
-            .detach();
-        });
+            async {}
+        })
+        .detach();
+    });
     if let Some(telemetry) = telemetry {
         telemetry.shutdown();
     }
