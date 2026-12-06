@@ -507,19 +507,6 @@ impl TranscriptView<'_> {
         if !self.app.is_busy() {
             return None;
         }
-        // What the model said it does, when it said it: a call's description or the title
-        // of its reasoning. It changes with each call or section, not every moment.
-        if matches!(self.app.activity, Activity::Thinking | Activity::Tool(_)) {
-            let now = dusk_protocol::system::now_ms();
-            if let Some(said) = self
-                .app
-                .transcript
-                .work(now)
-                .and_then(|work| work.description)
-            {
-                return Some(said);
-            }
-        }
         match &self.app.activity {
             Activity::Idle => None,
             // The pace changes every moment, so it stays in the status line: a new live

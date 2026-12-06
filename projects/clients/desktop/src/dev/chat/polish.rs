@@ -646,7 +646,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
     }
     let steps = chat.items.len();
     let events = match kind {
-        // The title of its latest section says what it thinks about.
+        // A thought with a title: the line says Thinking, whatever the title is.
         "thinking" => vec![ThreadEvent::Model(ModelEvent::Reasoning(
             "**Tracing why the cache misses after a restart**\n\nLet me look.".into(),
         ))],
@@ -656,7 +656,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
              that row is sent back to its top. Keeping the scroll anchor through the measure"
                 .into(),
         ))],
-        // The call of an edit is still streaming: the row names its file.
+        // The call of an edit is still streaming: the row says Editing already.
         "editing" => vec![
             ThreadEvent::Model(ModelEvent::ToolCall {
                 index: 0,

@@ -141,7 +141,6 @@ pub fn member_mark(state: &MemberState, cx: &App) -> Div {
                 kind,
                 label: String::new(),
                 stalled: false,
-                description: None,
             },
             cx,
         ),

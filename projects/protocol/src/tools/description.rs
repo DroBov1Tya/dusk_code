@@ -1,7 +1,7 @@
-//! What a call or a thought is doing, in the model's own words: the `description` a tool
-//! call carries ("Find where sessions are created") and the bold title a reasoning summary
-//! starts a section with. Every client shows the same tidied line, so none of them reads
-//! tool arguments or reasoning itself.
+//! What a call is doing, in the model's own words: the `description` a tool call carries
+//! ("Find where sessions are created"). Every client shows the same tidied line on the
+//! step's own row, so none of them reads tool arguments itself. It is never the words of
+//! the live line: those are the program's (`thread::LIVE_KINDS`).
 
 use crate::text::{clip_chars, is_plain, mask_keys};
 
@@ -29,15 +29,6 @@ pub fn tidy_description(text: &str) -> Option<String> {
         return None;
     }
     Some(clip_chars(&mask_keys(&line), DESCRIPTION_CHARS, "\u{2026}"))
-}
-
-/// The title of a reasoning section when `line` is one: a line that starts with a bold
-/// span, as reasoning summaries head each section ("**Checking the session store**").
-/// `None` until the closing `**` has come.
-pub fn reasoning_title(line: &str) -> Option<String> {
-    let inner = line.trim_start().strip_prefix("**")?;
-    let (title, _) = inner.split_once("**")?;
-    tidy_description(title)
 }
 
 #[cfg(test)]
@@ -68,20 +59,5 @@ mod tests {
         assert_eq!(call_description(&json!({ "description": " \n " })), None);
         assert_eq!(call_description(&json!({ "description": 3 })), None);
         assert_eq!(call_description(&json!("text")), None);
-    }
-
-    #[test]
-    fn a_reasoning_title_is_a_line_that_starts_bold() {
-        assert_eq!(
-            reasoning_title("**Checking the store**").as_deref(),
-            Some("Checking the store")
-        );
-        assert_eq!(
-            reasoning_title("  **Planning** the rest").as_deref(),
-            Some("Planning")
-        );
-        assert_eq!(reasoning_title("**Still comi"), None);
-        assert_eq!(reasoning_title("I think **this** is it"), None);
-        assert_eq!(reasoning_title("****"), None);
     }
 }
