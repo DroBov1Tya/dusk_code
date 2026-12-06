@@ -41,8 +41,9 @@ async fn a_chat_counts_its_context_after_each_model_call_and_tool_result() {
         owed = Some(changed);
     }
     assert_eq!(owed, None, "the last change was not counted");
-    // The start, two model calls, one tool result and the turn's end.
-    assert_eq!(counts, 5);
+    // The start; per step its request, the first streamed delta and the model call; one
+    // tool result; and the turn's end.
+    assert_eq!(counts, 1 + 2 * 3 + 1 + 1);
 }
 
 #[tokio::test]
@@ -79,5 +80,65 @@ async fn switching_a_chat_to_a_larger_window_counts_its_context_in_it() {
     assert!(
         matches!(joined, Some(ThreadEvent::Tokens { limit: 200_000, .. })),
         "{joined:?}"
+    );
+}
+
+/// The ring moves with a long answer: the request is counted when it is sent, and what
+/// streams is added as an estimate about once a second, not once per delta, until the
+/// provider's count replaces it.
+#[tokio::test]
+async fn a_long_answer_is_counted_while_it_streams() {
+    let state = thread_state("context_usage_streaming").await;
+    let config = live_config("context_usage_streaming_config");
+    let mut script = Vec::new();
+    // On the real clock: the store's waits would move a paused one.
+    for at in 0..25 {
+        // Each delta its own, or the answer would read as going round.
+        let delta: &'static str = Box::leak(format!("part {at} of a long answer, ").into());
+        script.push(Step::Text(delta));
+        script.push(Step::Pause(Duration::from_millis(100)));
+    }
+    script.extend([Step::Usage(1_000, 300, 0), Step::Done]);
+    let provider = provider(vec![script]);
+    let (runner, input, mut output) = runner(&state, &provider, &config, model(Some(50_000)));
+    input.send("hello").await.unwrap();
+    drop(input);
+    runner.run().await;
+
+    let events = drain(&mut output).await;
+    let started = events
+        .iter()
+        .position(|event| matches!(event, ThreadEvent::TurnStarted(_)))
+        .expect("no turn");
+    let streams = events
+        .iter()
+        .position(|event| matches!(event, ThreadEvent::Model(ModelEvent::Text(_))))
+        .expect("no answer");
+    let called = events
+        .iter()
+        .position(|event| matches!(event, ThreadEvent::TurnProgress { .. }))
+        .expect("no model call");
+    let context = |event: &ThreadEvent| match event {
+        ThreadEvent::Tokens { tokens, .. } => Some(tokens.context),
+        _ => None,
+    };
+    let sent = events[started..streams].iter().rev().find_map(context);
+    let sent = sent.expect("the request was not counted when it was sent");
+    let streamed: Vec<u64> = events[streams..called].iter().filter_map(context).collect();
+    // About two and a half seconds of deltas, 25 of them: one estimate a second.
+    assert!((2..=4).contains(&streamed.len()), "{streamed:?}");
+    assert!(sent < streamed[0], "the estimate adds to the request");
+    assert!(
+        streamed.windows(2).all(|pair| pair[0] < pair[1]),
+        "{streamed:?}"
+    );
+    let after = events[called..].iter().find_map(|event| match event {
+        ThreadEvent::Tokens { tokens, .. } => Some(*tokens),
+        _ => None,
+    });
+    let after = after.expect("the call was not counted");
+    assert_eq!(
+        after.spent.prompt_tokens, 1_000,
+        "the provider's count stands"
     );
 }

@@ -76,9 +76,12 @@ pub struct Agent {
     pub effort_refused: Mutex<Option<String>>,
     /// The model that refused the loop judge's effort; the judge asks it without one.
     pub judge_effort_refused: Mutex<Option<String>>,
-    /// The token counts last told, which a subagent's running call adds its streamed
-    /// output to (`report_streamed`).
+    /// The token counts last counted, which a running call adds its streamed output to
+    /// (`report_streamed`).
     pub reported_tokens: Mutex<Option<dusk_protocol::thread::ThreadTokens>>,
+    /// The counts last told, estimate included, which a running turn tells again
+    /// (`beat_tokens`).
+    pub told_tokens: Mutex<Option<dusk_protocol::thread::ThreadTokens>>,
     /// Where the turn is: planning, carrying out, or working out a surprise.
     pub pace: Mutex<Pace>,
     /// Calls repeated with the same result, to tell a stuck model.

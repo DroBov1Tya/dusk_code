@@ -385,10 +385,22 @@ impl ContextSource {
     /// The thread's token counts and its limit: the one place a thread's context usage
     /// is counted, so every `Tokens` event, whoever sends it, tells the same figure.
     pub async fn count(&self, state: &State, thread_id: &str) -> Result<(ThreadTokens, u64)> {
-        let specs = self.specs();
         let stub_results = self.config.current().limits().sends_stubs();
-        let mut tokens = state.thread_tokens(thread_id).await?;
         let conversation = Conversation::load(state, thread_id, stub_results).await?;
+        self.count_loaded(state, thread_id, &conversation).await
+    }
+
+    /// `count` over a conversation the caller already loaded as `Conversation::load`
+    /// does, with no sources attached: a step counts the request it is about to send
+    /// without reading the thread twice.
+    pub async fn count_loaded(
+        &self,
+        state: &State,
+        thread_id: &str,
+        conversation: &Conversation,
+    ) -> Result<(ThreadTokens, u64)> {
+        let specs = self.specs();
+        let mut tokens = state.thread_tokens(thread_id).await?;
         tokens.current.tool_specs = spec_tokens(&specs);
         tokens.context = conversation.tokens(&specs);
         Ok((tokens, self.limit()))

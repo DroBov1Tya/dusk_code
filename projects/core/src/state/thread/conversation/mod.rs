@@ -13,7 +13,7 @@ mod undo;
 mod waiting;
 
 pub use compaction::{CallEnd, Compaction, Ended, NewStub, ShapedResult, Stub, saved_tokens};
-pub use messages::{Message, MessageRole, calls_of, estimate_tokens};
+pub use messages::{Message, MessageRole, calls_of, estimate_bytes, estimate_tokens};
 pub use sources::Source;
 pub use undo::UndoPoint;
 pub use waiting::{Delivery, LocalUnsent, PendingMessage};
