@@ -3,13 +3,13 @@
 use std::collections::BTreeSet;
 
 use dusk_protocol::{
-    client::{CatalogRequest, GitRequest, ProjectRequest, Request, SettingsRequest, ThreadRequest},
+    client::{CatalogRequest, ProjectRequest, Request, SettingsRequest, ThreadRequest},
     plugin::StoreRequest,
     tools::Decision,
 };
 
 use super::{
-    Area, Scope, Subject, classify,
+    Area, Need, Scope, Subject, classify,
     names::{NAMES, name},
     samples::{THREAD, samples},
 };
@@ -24,19 +24,6 @@ fn bridge_refused(request: &Request) -> bool {
             | Request::Catalog(
                 CatalogRequest::McpServerText { .. }
                     | CatalogRequest::SaveMcpServer { old: Some(_), .. }
-            )
-            | Request::UsageReport { .. }
-            | Request::Project(
-                ProjectRequest::GitHistory { .. }
-                    | ProjectRequest::CommitPatch { .. }
-                    | ProjectRequest::Repository {
-                        request: GitRequest::Stash
-                            | GitRequest::PopStash
-                            | GitRequest::AddRemote { .. }
-                            | GitRequest::RemoveRemote { .. }
-                            | GitRequest::DeleteMergedBranch { .. },
-                        ..
-                    }
             )
             | Request::Terminal(_)
             | Request::Plugin(_)
@@ -108,7 +95,6 @@ fn every_area() -> &'static [Area] {
         Area::McpConfig,
         Area::Project,
         Area::FileWrite,
-        Area::DesktopWorkbench,
         Area::Command,
         Area::System,
         Area::Voice,
@@ -134,7 +120,6 @@ fn every_area() -> &'static [Area] {
             | Area::Catalog
             | Area::McpConfig
             | Area::Project
-            | Area::DesktopWorkbench
             | Area::FileWrite
             | Area::Command
             | Area::System
@@ -313,14 +298,6 @@ fn a_browser_is_refused_this_list_and_no_more() {
         "plugin.event",
         "plugin.open",
         "plugin.redetect",
-        "project.commit_patch",
-        "project.git_history",
-        "project.repository.add_remote",
-        "project.repository.delete_merged_branch",
-        "project.repository.pop_stash",
-        "project.repository.remove_remote",
-        "project.repository.stash",
-        "usage_report",
         "project.write_file",
         "settings.plugin_enabled.on",
         "shutdown",
@@ -339,6 +316,49 @@ fn a_browser_is_refused_this_list_and_no_more() {
     ];
     assert_eq!(refused, BTreeSet::from(expected));
     assert_eq!(allowed.len(), NAMES.len() - expected.len());
+}
+
+/// An interface plugin with no needs takes exactly what a browser takes; each need adds
+/// exactly its own area; no need opens stopping the core, the clients, switching a
+/// plugin on, plugin parts or installing from the store.
+#[test]
+fn an_interface_takes_the_web_areas_and_each_need_its_own() {
+    let web = permitted(&Scope::web());
+    assert_eq!(permitted(&Scope::interface(&[])), web);
+
+    let area_names = |area: Area| -> BTreeSet<&'static str> {
+        samples()
+            .iter()
+            .filter(|request| classify(request).area == area)
+            .map(name)
+            .collect()
+    };
+    let needs = [
+        (Need::Terminal, Area::Terminal),
+        (Need::FileWrite, Area::FileWrite),
+        (Need::McpConfig, Area::McpConfig),
+    ];
+    for (need, area) in needs {
+        assert!(!area_names(area).is_empty(), "{area:?}");
+        let mut expected = web.clone();
+        expected.extend(area_names(area));
+        assert_eq!(permitted(&Scope::interface(&[need])), expected, "{need:?}");
+    }
+
+    let all = Scope::interface(&[Need::Terminal, Need::FileWrite, Need::McpConfig]);
+    for request in samples() {
+        let area = classify(&request).area;
+        let never = matches!(
+            area,
+            Area::Shutdown
+                | Area::Clients
+                | Area::PluginEnable
+                | Area::PluginParts
+                | Area::StoreInstall
+        );
+        assert_eq!(all.permits(&request), !never, "{}", name(&request));
+    }
+    assert!(all.covers("any") && all.reads_status() && !all.is_full());
 }
 
 #[test]

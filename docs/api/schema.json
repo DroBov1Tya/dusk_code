@@ -848,7 +848,7 @@
           "type": "string"
         },
         "scope": {
-          "description": "What it may do: `full`, `web` or `threads`.",
+          "description": "What it may do: `full`, `web`, `interface` or `threads`.",
           "type": "string"
         },
         "since": {

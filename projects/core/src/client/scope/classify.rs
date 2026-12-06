@@ -97,8 +97,7 @@ pub fn classify(request: &Request) -> Access<'_> {
             | Store::AddSource { .. }
             | Store::RemoveSource { .. },
         ) => apart(Area::StoreInstall),
-        Request::SystemReport => apart(Area::System),
-        Request::UsageReport { .. } => apart(Area::DesktopWorkbench),
+        Request::SystemReport | Request::UsageReport { .. } => apart(Area::System),
         Request::InstallUpdate { .. } => apart(Area::Update),
         Request::Shutdown => apart(Area::Shutdown),
         Request::Clients | Request::Disconnect { .. } => apart(Area::Clients),
@@ -294,13 +293,8 @@ fn catalog(request: &Catalog) -> Area {
 
 fn project(request: &Project) -> Area {
     match request {
-        Project::GitHistory { .. } | Project::CommitPatch { .. } => Area::DesktopWorkbench,
+        Project::GitHistory { .. } | Project::CommitPatch { .. } => Area::Project,
         Project::Repository { request, .. } => match request {
-            Git::Stash
-            | Git::PopStash
-            | Git::AddRemote { .. }
-            | Git::RemoveRemote { .. }
-            | Git::DeleteMergedBranch { .. } => Area::DesktopWorkbench,
             Git::CreateBranch { .. }
             | Git::Stage { .. }
             | Git::StageAll
@@ -313,7 +307,12 @@ fn project(request: &Project) -> Area {
             | Git::RemoveWorktree { .. }
             | Git::Fetch
             | Git::Pull
-            | Git::Push => Area::Project,
+            | Git::Push
+            | Git::Stash
+            | Git::PopStash
+            | Git::AddRemote { .. }
+            | Git::RemoveRemote { .. }
+            | Git::DeleteMergedBranch { .. } => Area::Project,
         },
         Project::WriteFile { .. } => Area::FileWrite,
         Project::List

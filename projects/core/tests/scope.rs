@@ -1,11 +1,11 @@
 //! Client scopes against a real core: what a client bound to some chats can reach, hear
-//! and learn of the others, and what a browser is refused.
+//! and learn of the others, and what a browser and an interface plugin are refused.
 
 use std::path::{Path, PathBuf};
 
 use dusk_core::{
     app::{Paths, start_hub},
-    client::{Area, Client, Hub, Scope},
+    client::{Area, Client, Hub, Need, Scope},
 };
 use dusk_protocol::{
     client::{
@@ -485,6 +485,52 @@ async fn a_browser_is_refused_in_the_core_and_the_core_runs_on() {
     // The full scope may stop the core.
     owner.shutdown().await;
     assert!(web.threads().list().await.is_err());
+}
+
+/// An interface plugin is a browser plus what it needs: never stopping the core or the
+/// clients, and a file write only with that need.
+#[tokio::test]
+async fn an_interface_is_refused_what_it_does_not_need() {
+    let core = core("interface").await;
+    let owner = attach(&core, "owner", Scope::full());
+    let plain = attach(&core, "plain", Scope::interface(&[]));
+    let writer = attach(&core, "writer", Scope::interface(&[Need::FileWrite]));
+    let write = || {
+        Request::Project(ProjectRequest::WriteFile {
+            path: core.folder.join("x"),
+            text: String::new(),
+            seen: None,
+        })
+    };
+
+    for request in [
+        Request::Shutdown,
+        Request::Clients,
+        Request::Disconnect { id: 1 },
+        Request::Store(StoreRequest::UpdateAll),
+        Request::Terminal(TerminalRequest::Host),
+        write(),
+    ] {
+        assert_eq!(
+            plain.request(request).await,
+            Response::Error(REFUSED.to_owned())
+        );
+    }
+    for client in [&plain, &writer] {
+        assert!(matches!(
+            client.request(Request::UsageReport { since_ms: 0 }).await,
+            Response::UsageReport(_)
+        ));
+    }
+    // The need lets the request through to its handler, which has its own checks.
+    assert_ne!(
+        writer.request(write()).await,
+        Response::Error(REFUSED.to_owned())
+    );
+
+    let thread = plain.threads().start(core.folder.clone()).await.unwrap();
+    assert_eq!(owner.threads().list().await.unwrap()[0].id, thread);
+    owner.shutdown().await;
 }
 
 #[tokio::test]

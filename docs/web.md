@@ -44,6 +44,10 @@ dropped. Deny by default, in one place:
 - `Scope::full()` takes everything: the terminal, the desktop app, the evals runner.
   `Scope::web()` is a list of areas: every thread, and all but the areas named under
   "Security model".
+- `Scope::interface(needs)` is for a desktop interface a plugin brings: the areas of
+  `Scope::web()`, plus the terminal, file writing or MCP config text for each need the user
+  agreed to (`Need::{Terminal, FileWrite, McpConfig}`). No need opens shutdown, the client
+  list, switching a plugin on, plugin parts or installing from the store.
 - `Scope::threads(ids, areas)` is bound to those chats and the agent threads below them, so a
   shared chat shows what its subagents do. It takes only requests about its threads, whatever
   its areas: no settings, files, projects, plugins, MCP, terminal, new chats or shutdown, and
