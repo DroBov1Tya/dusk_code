@@ -178,11 +178,9 @@ pub fn validate(root: &Path, version: Option<&str>) -> Result<()> {
 /// Publishes a complete immutable snapshot with one directory rename. An existing
 /// snapshot must be identical; never replace files another running binary uses.
 pub fn install_snapshot(source: &Path, version: &str) -> Result<PathBuf> {
+    // It names a folder: numbers, and a pre-release's suffix of plain characters.
     ensure!(
-        !version.is_empty()
-            && version
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || byte == b'.'),
+        dusk_protocol::release::tag_version(&format!("v{version}")).is_some(),
         "invalid resource version"
     );
     validate(source, Some(version))?;

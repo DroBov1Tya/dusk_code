@@ -1,0 +1,2 @@
+Fixed
+Desktop: a running turn shows one live line instead of two. The heading of the group the turn works in now carries the working row's mark, the model's words for what it does, time, tokens and step, and unfolds its steps; the words are cut first so the time and step stay in sight. The steps and the To background button of a running command show only when the turn is unfolded, where the button no longer blinks as the words change. Before any step, after an answer's text, and in a subagent's window while its step runs, there is still only one line.

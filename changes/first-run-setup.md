@@ -10,6 +10,6 @@ that shows the system's prompt or opens the right pane of System Settings, and a
 one is cheap (a thumbnail of a screenshot, a second of the microphone, a notice). The list
 checks itself while it is open, marks as needed only what you switched on, and never holds
 you up; "Run setup again" is on the same page. A screen tool or a dictation that fails for
-a missing permission now says so with an "Open Permissions" button. The protocol is 45: it
-gained the permissions report and its requests, and the presets, for the other clients to
-use.
+a missing permission now says so with an "Open Permissions" button. The protocol is 45: with
+interface plugins and plugin buttons it gained the permissions report and its requests,
+and the presets, for the other clients to use.

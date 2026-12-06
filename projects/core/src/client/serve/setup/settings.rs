@@ -116,7 +116,7 @@ impl Server {
             SettingsRequest::DeleteSecret { name } => runtime.delete_secret(&name).await?,
             SettingsRequest::Voice(voice) => runtime.set_voice(voice)?,
             SettingsRequest::PluginEnabled { name, enabled } => {
-                runtime.set_plugin_enabled(&name, enabled)?;
+                runtime.set_plugin_enabled(&name, enabled).await?;
             }
             SettingsRequest::SetContractPlugin {
                 contract,

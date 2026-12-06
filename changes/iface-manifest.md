@@ -5,4 +5,4 @@ Added
   more stays off until switched on again. The Workshop lists such a plugin as
   `kind: interface`, which older apps leave out. A listing may name several authors in its
   author line, such as "Duskcode, fuad00"; it is Official when the first is a maintainer,
-  and the card shows them all. The protocol is 44.
+  and the card shows them all.

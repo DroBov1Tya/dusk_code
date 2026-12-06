@@ -91,9 +91,10 @@ pub async fn start(hub: &Arc<Hub>, plugin: &str, owner: OwnerKind) -> Result<Run
     let admitted = match hello::admit(hub, &mut pipe, &spec.needs, owner).await {
         Ok(admitted) => admitted,
         Err(error) => {
-            // Its pipes close and its group is killed; why it failed is in its stderr.
+            // Its pipes close, and it has a moment to read why it was refused and say so
+            // in its stderr before its group is killed: killed at once, it never read it.
             drop(pipe);
-            program.stop().await;
+            program.exited().await;
             return Err(error).with_context(|| format!("the program of {plugin} was not let in"));
         }
     };

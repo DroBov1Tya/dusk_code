@@ -88,14 +88,16 @@ package="$work/duskcode-$target"
 resources="$package/resources"
 binary_version="$("$package/duskcode" --version)"
 binary_version="${binary_version#duskcode }"
-printf '%s\n' "$binary_version" | LC_ALL=C grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
+# A pre-release carries a suffix: 0.79.1-beta.1.
+printf '%s\n' "$binary_version" | LC_ALL=C grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]*[0-9A-Za-z])?$' \
   || fail "invalid binary version"
 [ "$tag" = "v$binary_version" ] || fail "binary does not match the $tag release"
 ok "duskcode $binary_version runs here"
 # 0.65.1 is the first resource-aware release. Historical binary-only archives,
 # including the stable 0.60.0, remain installable; newer packages must fail closed.
-major="${binary_version%%.*}"
-minor_patch="${binary_version#*.}"
+numbers="${binary_version%%-*}"
+major="${numbers%%.*}"
+minor_patch="${numbers#*.}"
 minor="${minor_patch%%.*}"
 patch="${minor_patch#*.}"
 resource_aware=false

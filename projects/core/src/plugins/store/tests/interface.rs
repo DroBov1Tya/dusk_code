@@ -43,7 +43,9 @@ fn an_interface_entry_is_read_as_a_plugin_and_listed_with_its_lines() {
     let consent = entry.consent(Tier::Official);
     assert!(consent[0].contains("./bin/compact"), "{consent:?}");
     assert!(consent[1].starts_with("open its own window"), "{consent:?}");
-    assert_eq!(consent.len(), 5, "{consent:?}");
+    assert!(consent[2].starts_with("reach any address"), "{consent:?}");
+    // Its programs, the window, what the window reaches, and the three needs.
+    assert_eq!(consent.len(), 6, "{consent:?}");
 
     let (fetched, _) = settle(
         Some(Ok(("https://o.example.com/index.json".into(), index))),

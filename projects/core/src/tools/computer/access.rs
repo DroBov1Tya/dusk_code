@@ -36,15 +36,15 @@ pub fn input() -> Ready {
     Ready { allowed, detail }
 }
 
-/// Shows the system's own prompt for pictures of the screen, where it has one.
+/// Shows the system's own prompt for pictures of the screen. Only macOS has one.
+#[cfg(target_os = "macos")]
 pub fn ask_screen() {
-    #[cfg(target_os = "macos")]
     backend::request_screen_capture();
 }
 
-/// Shows the system's own prompt for input in other apps, where it has one.
+/// Shows the system's own prompt for input in other apps. Only macOS has one.
+#[cfg(target_os = "macos")]
 pub fn ask_input() {
-    #[cfg(target_os = "macos")]
     backend::input_allowed(true);
 }
 
