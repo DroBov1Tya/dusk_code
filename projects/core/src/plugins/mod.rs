@@ -10,6 +10,7 @@
 //! - `hooks` — programs run on thread events;
 //! - `platform` — programs that bring the user in from elsewhere;
 //! - `ui` — programs that draw parts of the window;
+//! - `interface` — programs that open a whole desktop interface of their own;
 //! - `process` — a plugin's programs as they run: `isolation` (how every program is
 //!   confined) and `lines` (reading a program's lines with a hard cap);
 //! - `broker` — a plugin's only way to the network, which holds its keys;
@@ -20,6 +21,7 @@ pub mod broker;
 pub mod contract;
 pub mod hooks;
 mod installed;
+pub mod interface;
 pub mod platform;
 mod process;
 pub mod store;

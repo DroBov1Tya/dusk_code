@@ -98,8 +98,12 @@ const WEB: &[Area] = &[
 ];
 
 /// What an interface plugin may ask beyond what a browser may: each one the user agreed to
-/// when switching the plugin on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// when switching the plugin on. Written in `plugin.yml` and the store's list as
+/// `terminal`, `file_write` and `mcp_config`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum Need {
     /// The user's own shell, outside the plugin's sandbox.
     Terminal,

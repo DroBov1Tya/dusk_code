@@ -13,6 +13,10 @@
 //! where the MCP server is or which pinned package starts it. A duskcode before it leaves
 //! such an entry out, as any kind it does not know. One that runs a program from a pinned
 //! GitHub release is listed as `kind: release-connector` and read as a connector.
+//!
+//! A plugin that brings a desktop interface (format 3) is listed as `kind: interface`,
+//! with `interface` naming its title and needs, and read as a plugin: a duskcode before it
+//! leaves the entry out instead of refusing the list over a field it does not know.
 
 use anyhow::{Context, Result, bail, ensure};
 use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
@@ -59,6 +63,8 @@ pub const ANY: &str = "any";
 const SYSTEMS: [&str; 4] = [ANY, "macos", "linux", "windows"];
 /// The kind a connector running a release's program is listed under; see `read_entry`.
 pub const RELEASE_CONNECTOR: &str = "release-connector";
+/// The kind a plugin bringing a desktop interface is listed under; see `read_entry`.
+pub const INTERFACE: &str = "interface";
 
 /// The list as written; entries are read one by one, so an entry of a kind this
 /// duskcode does not know is left out instead of failing the whole list.
@@ -154,6 +160,8 @@ pub struct Entry {
     pub upstream: Option<super::super::upstream::Upstream>,
     /// A connector: its MCP server, instead of `downloads`.
     pub server: Option<super::super::connector::Spec>,
+    /// Format 3, a plugin listed as `kind: interface`: the interface it brings.
+    pub interface: Option<Interface>,
     /// The list's format, which says what its manifest is checked against.
     #[serde(skip)]
     pub format: u32,
@@ -184,6 +192,25 @@ impl Server {
             (None, Some(url)) => url.clone(),
             (None, None) => String::new(),
         }
+    }
+}
+
+/// The desktop interface a plugin brings, as its manifest must say it; its command is
+/// among `programs`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Interface {
+    pub title: String,
+    #[serde(default)]
+    pub needs: Vec<crate::client::Need>,
+}
+
+impl Interface {
+    /// Its needs sorted, as they are compared and shown.
+    pub fn sorted_needs(&self) -> Vec<crate::client::Need> {
+        let mut needs = self.needs.clone();
+        needs.sort_unstable();
+        needs
     }
 }
 
@@ -316,10 +343,18 @@ pub fn parse(json: &[u8], now: DateTime<Utc>) -> Result<Index> {
 /// duskcode before it refuses the whole list over a `connector` whose server names a
 /// `release`, while it leaves an unknown kind out. It is read as a connector that must
 /// name one, and a plain `connector` must not, so the two cannot drift apart.
+///
+/// A plugin that brings a desktop interface is listed as `interface` for the same reason,
+/// and read as a plugin that must name its `interface`, which a plain plugin must not.
 fn read_entry(mut value: serde_json::Value) -> Result<Option<Entry>> {
-    let release = value.get("kind").and_then(|kind| kind.as_str()) == Some(RELEASE_CONNECTOR);
+    let kind = value.get("kind").and_then(|kind| kind.as_str());
+    let release = kind == Some(RELEASE_CONNECTOR);
+    let interface = kind == Some(INTERFACE);
     if release {
         value["kind"] = serde_json::Value::from("connector");
+    }
+    if interface {
+        value["kind"] = serde_json::Value::from("plugin");
     }
     if let Some(kind) = value.get("kind") {
         let Some(text) = kind.as_str() else {
@@ -348,6 +383,11 @@ fn read_entry(mut value: serde_json::Value) -> Result<Option<Entry>> {
             entry.name
         );
     }
+    ensure!(
+        entry.interface.is_some() == interface,
+        "the list's entry {}: a plugin brings an interface only as `kind: {INTERFACE}`, and one of that kind always does",
+        entry.name
+    );
     Ok(Some(entry))
 }
 
@@ -448,6 +488,9 @@ fn check(entry: &Entry, format: u32) -> Result<()> {
         "only a plugin brings MCP servers or programs"
     );
     check_brings(entry)?;
+    if let Some(interface) = &entry.interface {
+        check_interface(interface)?;
+    }
     ensure!(
         entry.skills.len() <= MAX_PACK_SKILLS
             && entry
@@ -550,12 +593,31 @@ fn check_brings(entry: &Entry) -> Result<()> {
     Ok(())
 }
 
+/// An interface's title and needs, as `plugin.yml` must have them.
+fn check_interface(interface: &Interface) -> Result<()> {
+    ensure!(
+        crate::plugins::interface::is_title(&interface.title),
+        "the interface's title is not one plain line of up to {} characters",
+        crate::plugins::interface::MAX_TITLE
+    );
+    let needs: std::collections::BTreeSet<_> = interface.needs.iter().collect();
+    ensure!(
+        needs.len() == interface.needs.len(),
+        "the interface names a need twice"
+    );
+    Ok(())
+}
+
 /// Format 3's fields: all given, each one plain line, the categories from the fixed list.
 fn check_credit(entry: &Entry) -> Result<()> {
     let author = entry.author.as_deref().context("no author")?;
     ensure!(
         is_line(author, MAX_CREDIT),
         "the author is not one plain line of up to {MAX_CREDIT} characters"
+    );
+    ensure!(
+        super::super::listing::authors(author).all(|name| !name.is_empty()),
+        "the author names an empty name between its commas"
     );
     let license = entry.license.as_deref().context("no license")?;
     ensure!(
@@ -701,6 +763,9 @@ impl Entry {
             return lines;
         }
         let mut lines = brings(&self.programs, &self.mcp);
+        if let Some(interface) = &self.interface {
+            lines.extend(crate::plugins::interface::consent(&interface.needs));
+        }
         lines.extend(self.permissions.lines());
         for url in &self.providers {
             lines.push(format!("send your chats to {url} when you pick its model"));
@@ -781,6 +846,7 @@ impl Entry {
             && self.source.is_none()
             && self.categories.is_empty()
             && self.badge.is_none()
+            && self.interface.is_none()
     }
 }
 
