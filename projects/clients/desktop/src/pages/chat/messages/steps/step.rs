@@ -237,9 +237,11 @@ pub fn step(
     .child(disclosure_icon(open, muted))
     .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, index | STEP, cx)));
     let mut row = div().flex().items_center().gap_2().child(button);
-    // A long command can go on in the background while the agent works on.
+    // A long command can go on in the background while the agent works on. The button
+    // stands at the row's end, outside the words that change, and is known by its call:
+    // a new description or label never moves it or draws it anew.
     if tool.state == ToolState::Running && tool.name == "run_command" {
-        row = row.child(background_button(shown, index, tool, cx));
+        row = row.child(div().flex_none().child(background_button(shown, tool, cx)));
     }
     let mut line = div().flex().flex_col().child(row);
     line = line.children(super::file_diff::rows(ws, shown, &tool.call_id, cx));
@@ -313,22 +315,20 @@ pub fn step(
     line
 }
 
-pub fn background_button(
-    shown: &str,
-    index: usize,
-    tool: &Tool,
-    cx: &mut Context<Workspace>,
-) -> Button {
+fn background_button(shown: &str, tool: &Tool, cx: &mut Context<Workspace>) -> Button {
     let (thread_id, call_id) = (shown.to_owned(), tool.call_id.clone());
-    Button::new(SharedString::from(format!("background-{shown}-{index}")))
-        .ghost()
-        .small()
-        .label("To background")
-        .tooltip("The agent goes on; the result comes when it ends")
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            cx.stop_propagation();
-            ws.send_to_background(&thread_id, &call_id, cx);
-        }))
+    Button::new(SharedString::from(format!(
+        "to-background-{shown}-{}",
+        tool.call_id
+    )))
+    .ghost()
+    .small()
+    .label("To background")
+    .tooltip("The agent goes on; the result comes when it ends")
+    .on_click(cx.listener(move |ws, _, _, cx| {
+        cx.stop_propagation();
+        ws.send_to_background(&thread_id, &call_id, cx);
+    }))
 }
 
 impl Workspace {

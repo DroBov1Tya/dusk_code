@@ -6,7 +6,8 @@
 //! cards and notes beside them; `sent_picture` the pictures a user's message carries;
 //! `block` what the model showed with `show`; `working_row` the last row while a turn runs;
 //! `texts` the parsed words of the rows, kept while the chat is shown; `run_card` a team
-//! or subagents the chat started, where it started them.
+//! or subagents the chat started, where it started them; `warm` the rows above the reader
+//! drawn once out of sight before they scroll in.
 
 mod block;
 mod command;
@@ -18,6 +19,7 @@ mod run_card;
 mod steps;
 mod texts;
 mod turn;
+mod warm;
 
 use pictures::{picture, sent_picture};
 use steps::{file_diff, skill_change, step};
@@ -33,6 +35,7 @@ pub use sent_picture::SentPicture;
 pub use skill_change::SkillRow;
 pub use step::{run, steps};
 pub use texts::{Texts, row_of};
+pub use warm::Warm;
 
 use gpui_kit::*;
 
@@ -47,7 +50,7 @@ pub(crate) const SKILL: usize = 1 << 43;
 pub(crate) const FILE: usize = 1 << 44;
 
 /// One row of the list: a visible item, a turn disclosure, or the working figure.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Row {
     Item(usize),
     Activity {
@@ -128,12 +131,18 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     }
     ws.rows = rows;
     ws.rows_key = Some(key);
-    list(
-        ws.list.clone(),
-        cx.processor(|ws, ix: usize, _window, cx| ws.transcript_row(ix, cx)),
-    )
-    .size_full()
-    .into_any_element()
+    div()
+        .relative()
+        .size_full()
+        .child(
+            list(
+                ws.list.clone(),
+                cx.processor(|ws, ix: usize, _window, cx| ws.transcript_row(ix, cx)),
+            )
+            .size_full(),
+        )
+        .child(warm::element(cx))
+        .into_any_element()
 }
 
 fn transcript_rows(chat: &Transcript) -> Vec<Row> {
@@ -227,6 +236,11 @@ fn sync(
     }
     // Rows kept from the last frame are the rows the list has.
     let previous = if fresh { ws.rows.as_slice() } else { rows };
+    // Rows only added at the end leave the ones above as they were drawn; any other
+    // change, as going back to a message, may put other words under the same row.
+    if !rows.starts_with(&previous[..previous.len().saturating_sub(1)]) {
+        ws.warm = Warm::default();
+    }
     sync_list(
         &ws.list,
         previous,

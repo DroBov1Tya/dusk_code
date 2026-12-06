@@ -15,8 +15,6 @@ projects/
     terminal/        `duskcode`
     desktop/         `duskcode-gui`
     browser/         the web page, built to wasm and embedded by the server
-    compact/         the optional Compact desktop interface: a web page and its node tests,
-                     served by the server's `compact` feature into the desktop's WebView
   evals/             tasks that measure the engine, and their runner
 ```
 
@@ -249,7 +247,6 @@ voice/  (15)
   local/  (7)
 ```
 
-
 ### clients/desktop
 
 ```
@@ -261,7 +258,6 @@ columns/  (36)
   sidebar/  (6)
   terminal/  (4)
   topbar/  (3)
-compact/  (3)
 dev/  (16)
   chat/  (7)
   graph/  (2)
@@ -317,16 +313,13 @@ auth/  (4)
 files/  (4)
 local/  (9)
   version/  (2)
-server/  (2)
-  compact/  (1)
 ```
 
 The library the terminal and desktop clients link to serve browsers; it has no binary of its own and the
 built bundle is embedded in each of them. `auth` (token, sessions, limit), `files` (`assets`:
 the bundle embedded from `clients/browser/dist`; `cards`, `outputs`: pictures and sounds), `guard`
 (host, origin, security headers), `bridge` (one WebSocket per browser), `server` (routes,
-start, stop; `server/compact`, behind the `compact` feature, is the desktop's private listener for
-Compact and its UI store). Everything else is the core's.
+start, stop). Everything else is the core's.
 
 ### clients/browser
 

@@ -1,0 +1,2 @@
+Removed
+The Compact desktop interface leaves the Dusk Code repository: it is moving to the Workshop as the official `compact` plugin by fuad00 and Duskcode, and the desktop app opens its native window until that plugin is installed. Interface plugins are coming: a plugin will be able to bring a whole desktop interface. The desktop app no longer links a WebView (wry, tao, muda, rfd) and the `compact` cargo features are gone; `~/.config/duskcode/compact-ui.sqlite3` and `desktop-interface.json` are no longer read and can be deleted.

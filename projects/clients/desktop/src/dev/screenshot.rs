@@ -265,9 +265,12 @@ pub fn run(opened: (AnyWindowHandle, Entity<Workspace>), cx: &mut App) {
                     took.sort();
                     if let (Some(first), Some(last)) = (took.first(), took.last()) {
                         let mean = took.iter().sum::<Duration>() / took.len() as u32;
+                        // Frames past 8 ms miss a 120 Hz screen's refresh.
+                        let slow = took.iter().filter(|took| took.as_millis() >= 8).count();
                         eprintln!(
-                            "frames {value}: mean {mean:.2?}, median {:.2?}, min {first:.2?}, max {last:.2?}",
-                            took[took.len() / 2]
+                            "frames {value}: mean {mean:.2?}, median {:.2?}, p95 {:.2?}, min {first:.2?}, max {last:.2?}, {slow} over 8 ms",
+                            took[took.len() / 2],
+                            took[took.len() * 95 / 100]
                         );
                     }
                 }
