@@ -84,9 +84,13 @@ in `resources/`.
 - Each change adds a fragment `changes/<topic>.md`: the first line is the section (`Added`,
   `Changed`, `Fixed`, `Removed`, `Security`), the rest is the entry. Parallel branches then
   never conflict in `CHANGELOG.md`; `scripts/changelog.py release X.Y.Z` folds them in.
-- A release is a tag, and the tag alone decides its kind: a full release is tagged on `main`
-  after `dev` is merged into it, a pre-release on `dev` (or an `experimental/` branch): `vX.Y.Z` is a full release, built in full and published as the latest one;
-  `vX.Y.Z-beta.N` or `vX.Y.Z-rc.N` is a pre-release, built in full; `vX.Y.Z-nightly...` is
+- A release is a tag, and the tag and its commit decide its kind: a full release is tagged
+  on `main` after `dev` is merged into it, a pre-release on `dev` (or an `experimental/`
+  branch). `vX.Y.Z` on a commit of `main` is a full release, built in full and published
+  as the latest one; `vX.Y.Z` on a commit `main` does not hold yet is a pre-release,
+  which only the dev channel offers; `vX.Y.Z-beta.N` or `vX.Y.Z-rc.N` is a pre-release,
+  built in full (a duskcode up to 0.79.0 cannot update itself to a suffixed version, so
+  the first pre-release after it has none); `vX.Y.Z-nightly...` is
   a nightly pre-release that builds only the programs changed since the previous tag. The
   tag equals the Cargo version, suffix included.
 
