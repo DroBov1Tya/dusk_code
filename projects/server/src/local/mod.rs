@@ -12,9 +12,9 @@
 #[cfg(unix)]
 mod files;
 #[cfg(unix)]
-mod handshake;
+pub(crate) mod handshake;
 #[cfg(unix)]
-mod lines;
+pub(crate) mod lines;
 #[cfg(unix)]
 mod listen;
 #[cfg(unix)]

@@ -1,0 +1,8 @@
+# The smallest interface plugin: see docs/plugins.md, "Write an interface plugin".
+name: hello-interface
+version: 0.1.0
+description: Says hello to the core, lists the chats and exits.
+clients: [gui]
+interface:
+  command: [./bin/hello-interface]
+  title: Hello
