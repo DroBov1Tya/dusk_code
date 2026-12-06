@@ -34,6 +34,9 @@ pub use terminal::Terminal;
 pub use threads::Threads;
 pub use work::Work;
 
+/// What the server is handed to start a plugin's desktop interface, and how it runs.
+pub use crate::plugins::{Isolation, interface::InterfaceSpec};
+
 /// How the web server reads a card by its id, by the core's own rule.
 pub use crate::state::artifacts::ArtifactStore;
 

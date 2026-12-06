@@ -290,7 +290,7 @@ impl Plugins {
                         plugin: name.clone(),
                         title: wanted.title.clone(),
                         command: resolve(&wanted.command, &folder),
-                        isolation: isolation.clone(),
+                        isolation: isolation.for_interface(),
                         needs: wanted.sorted_needs(),
                     };
                     desktops.insert(name.clone(), spec);
