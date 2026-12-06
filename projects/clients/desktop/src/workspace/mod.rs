@@ -379,8 +379,8 @@ pub struct Workspace {
     pub placeholder_shown: String,
     /// When Tab last took a suggestion in, for the box's flare.
     pub suggestion_taken: Option<std::time::Instant>,
-    /// The shown chat's sent messages, by transcript row, for the navigator.
-    /// The rows of the user's sent messages: their row and their item.
+    /// The sent messages of the chat `rows_key` names, by transcript row and item. Read
+    /// through `sent_messages`, which gives none while another chat or none is shown.
     pub sent_rows: Vec<(usize, usize)>,
     /// What `rows` were built from: the chat, its shape and whether a turn ran.
     pub rows_key: Option<(String, u64, bool)>,
