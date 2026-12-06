@@ -110,6 +110,7 @@ pub enum Response {
     /// What a file is on disk after a write.
     Stamp(FileStamp),
     System(SystemReport),
+    Permissions(crate::system::PermissionsReport),
     UsageReport(Vec<crate::system::UsageBucket>),
     Answer(Box<Answer>),
     Store(crate::plugin::StoreList),

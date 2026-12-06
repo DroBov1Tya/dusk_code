@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow, bail};
 use dusk_protocol::{
     catalog::NodeText,
     client::{Answer, Command, Event, Request, Response, Status},
-    system::SystemReport,
+    system::{PermissionKind, PermissionsReport, PermissionsRequest, SystemReport},
     thread::ContextReport,
 };
 use tokio::{
@@ -129,6 +129,24 @@ impl Client {
             other => Err(anyhow!(
                 "the command answered {other:?}, not a context report"
             )),
+        }
+    }
+
+    /// What the operating system lets the app do; `Ask` and `OpenSettings` answer with
+    /// the list read again.
+    pub async fn permissions(&self, request: PermissionsRequest) -> Result<PermissionsReport> {
+        match self.call(Request::Permissions(request)).await? {
+            Response::Permissions(report) => Ok(report),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// A small PNG of the main display: the proof that screenshots work.
+    pub async fn test_screen_recording(&self) -> Result<Vec<u8>> {
+        let test = PermissionsRequest::Test(PermissionKind::ScreenRecording);
+        match self.call(Request::Permissions(test)).await? {
+            Response::Picture(png) => Ok(png),
+            other => Err(unexpected(other)),
         }
     }
 

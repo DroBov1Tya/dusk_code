@@ -9,6 +9,7 @@ use dusk_protocol::{
     config::{ContextPolicy, Profile, ProviderKind, VoiceSettings},
     plugin::{StoreRequest as St, UiEvent},
     project::{Repeat, ScheduleDraft},
+    system::{PermissionKind as Kind, PermissionsRequest as Pe},
     tools::Decision,
 };
 
@@ -253,6 +254,7 @@ fn settings() -> Vec<S> {
             on: true,
         },
         S::BranchPrefix(word()),
+        S::Preset(dusk_protocol::config::Preset::Balanced),
         S::Arbiter(Default::default()),
         S::ModelTier {
             tier: dusk_protocol::config::ModelTier::Weak,
@@ -527,6 +529,10 @@ fn rest() -> Vec<R> {
     let part = |request: fn(String, String) -> Pl| R::Plugin(request(word(), word()));
     vec![
         R::SystemReport,
+        R::Permissions(Pe::Report),
+        R::Permissions(Pe::Ask(Kind::Microphone)),
+        R::Permissions(Pe::OpenSettings(Kind::Microphone)),
+        R::Permissions(Pe::Test(Kind::ScreenRecording)),
         R::UsageReport { since_ms: 0 },
         R::Voice(V::Transcribe { audio: Vec::new() }),
         R::Voice(V::Speak { text: word() }),

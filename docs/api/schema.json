@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 44,
+  "x-protocol": 45,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -5663,6 +5663,180 @@
       ],
       "type": "object"
     },
+    "Permission": {
+      "description": "One row of the permissions list.",
+      "properties": {
+        "can_request": {
+          "description": "Whether `PermissionsRequest::Ask` does anything here: shows the system's prompt or\nopens its settings at the right place.",
+          "type": "boolean"
+        },
+        "can_test": {
+          "default": false,
+          "description": "Whether `PermissionsRequest::Test` tries it for real.",
+          "type": "boolean"
+        },
+        "detail": {
+          "description": "What else there is to say: the program that is missing, the folder that is closed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "has_settings": {
+          "default": false,
+          "description": "Whether the system's settings have a place for it that `OpenSettings` opens.",
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/PermissionKind"
+        },
+        "needed_for": {
+          "description": "What the app does with it, in one line.",
+          "type": "string"
+        },
+        "restart_may_be_needed": {
+          "default": false,
+          "description": "Whether the app may have to start again before a grant made in the system's\nsettings shows here.",
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/PermissionStatus"
+        }
+      },
+      "required": [
+        "kind",
+        "needed_for",
+        "status",
+        "can_request"
+      ],
+      "type": "object"
+    },
+    "PermissionKind": {
+      "description": "A thing the system guards.",
+      "oneOf": [
+        {
+          "const": "screen_recording",
+          "description": "Pictures of the screen, for the `screen` tools' screenshots.",
+          "type": "string"
+        },
+        {
+          "const": "accessibility",
+          "description": "Clicks and keys in other apps.",
+          "type": "string"
+        },
+        {
+          "const": "microphone",
+          "description": "Dictation.",
+          "type": "string"
+        },
+        {
+          "const": "notifications",
+          "description": "Notices that a chat finished or waits.",
+          "type": "string"
+        },
+        {
+          "const": "files",
+          "description": "The folders of saved projects the system keeps closed until allowed.",
+          "type": "string"
+        }
+      ]
+    },
+    "PermissionStatus": {
+      "description": "What the system says about one permission.",
+      "oneOf": [
+        {
+          "enum": [
+            "granted"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "denied",
+          "description": "Refused, or switched off in the system's settings.",
+          "type": "string"
+        },
+        {
+          "const": "not_determined",
+          "description": "Never asked: asking shows the system's own prompt.",
+          "type": "string"
+        },
+        {
+          "const": "not_needed",
+          "description": "Nothing switched on uses it, and the system has not granted it.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "The system has no way to tell; a test is the only answer.",
+          "type": "string"
+        }
+      ]
+    },
+    "PermissionsReport": {
+      "description": "Every permission the app can need on this system.",
+      "properties": {
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/Permission"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "permissions"
+      ],
+      "type": "object"
+    },
+    "PermissionsRequest": {
+      "description": "What a client asks about the permissions. All but `Test` answer with the report read\nafresh.",
+      "oneOf": [
+        {
+          "enum": [
+            "Report"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Shows the system's prompt where it has one to show; otherwise opens its settings\nat this permission.",
+          "properties": {
+            "Ask": {
+              "$ref": "#/$defs/PermissionKind"
+            }
+          },
+          "required": [
+            "Ask"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Opens the system's settings at this permission.",
+          "properties": {
+            "OpenSettings": {
+              "$ref": "#/$defs/PermissionKind"
+            }
+          },
+          "required": [
+            "OpenSettings"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Tries the permission for real. Screen Recording answers with a small PNG of the\nmain display (`Response::Picture`); the others are refused, a client tests them.",
+          "properties": {
+            "Test": {
+              "$ref": "#/$defs/PermissionKind"
+            }
+          },
+          "required": [
+            "Test"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Picks": {
       "description": "Indices into `StoreList::listings`, at most `PICKS` each, best first; a listing\nwithout the date sorted on is left out. Nothing is picked by stars: a mirror writes\nits own count, so a shelf of them would rank whoever wrote the biggest number.",
       "properties": {
@@ -6157,6 +6331,15 @@
           "type": "object"
         }
       ]
+    },
+    "Preset": {
+      "description": "One choice for the whole group, from the least the agent does alone to the most.",
+      "enum": [
+        "ask_first",
+        "balanced",
+        "full_trust"
+      ],
+      "type": "string"
     },
     "Probe": {
       "description": "The answer to `StoreRequest::Probe`.",
@@ -8068,6 +8251,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "What the operating system lets the app do, and asking it for more.",
+          "properties": {
+            "Permissions": {
+              "$ref": "#/$defs/PermissionsRequest"
+            }
+          },
+          "required": [
+            "Permissions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Daily model usage from calls recorded at or after this Unix millisecond.",
           "properties": {
             "UsageReport": {
@@ -9326,6 +9522,18 @@
         {
           "additionalProperties": false,
           "properties": {
+            "Permissions": {
+              "$ref": "#/$defs/PermissionsReport"
+            }
+          },
+          "required": [
+            "Permissions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "UsageReport": {
               "items": {
                 "$ref": "#/$defs/UsageBucket"
@@ -10407,6 +10615,19 @@
           },
           "required": [
             "BranchPrefix"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sets the whole group of safety settings a preset names, in one save. Balanced\ntakes Sandbox where this system confines commands and Auto where it cannot.",
+          "properties": {
+            "Preset": {
+              "$ref": "#/$defs/Preset"
+            }
+          },
+          "required": [
+            "Preset"
           ],
           "type": "object"
         },

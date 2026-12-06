@@ -258,8 +258,9 @@ pub fn check(code: i32, action: bool) -> Result<()> {
              sent. Try a keyboard shortcut, or physical_input if it is offered"
         ),
         -25211 => bail!(
-            "duskcode needs Accessibility permission: System Settings > Privacy & Security > \
-             Accessibility, switch on the app duskcode runs in; nothing was pressed"
+            "{}: System Settings > Privacy & Security > Accessibility, switch on duskcode \
+             or the app it runs in; nothing was pressed",
+            dusk_protocol::system::PermissionKind::Accessibility.missing()
         ),
         -25212 => bail!("there is no accessible control at this point"),
         _ => bail!("macOS Accessibility failed with error {code}; no mouse event was sent"),

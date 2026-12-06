@@ -12,6 +12,12 @@ use crate::{
 use anyhow::Result;
 
 pub use dusk_protocol::system::SystemReport;
+use dusk_protocol::system::{PermissionKind, PermissionsReport};
+
+/// The long side of the picture a Screen Recording test answers with: enough to see it
+/// is the screen, too small to read.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+const PERMISSION_TEST_EDGE: u32 = 480;
 
 use std::path::{Path, PathBuf};
 
@@ -80,6 +86,72 @@ impl Runtime {
             threads,
             messages,
         })
+    }
+
+    /// What is switched on that a permission of the system stands behind.
+    async fn permission_needs(&self) -> Result<crate::platform::permissions::Needs> {
+        let config = self.config().current();
+        let screen = self.tool_kinds()?.into_iter().any(|(name, kind, _)| {
+            kind == crate::tools::ToolKind::Computer
+                && config.mode_tool_enabled(config.mode(), &name, kind)
+        });
+        let projects = self.launcher.state.shown_projects().await?;
+        Ok(crate::platform::permissions::Needs {
+            screen,
+            microphone: config.voice().stt.is_some(),
+            notifications: config.notifications(),
+            folders: projects.into_iter().map(|project| project.dir).collect(),
+        })
+    }
+
+    /// What the operating system lets the app do, read now. The system's calls block, the
+    /// notification center for up to a second, so they run off the async threads.
+    pub async fn permissions_report(&self) -> Result<PermissionsReport> {
+        use crate::platform::permissions;
+        let needs = self.permission_needs().await?;
+        Ok(
+            tokio::task::spawn_blocking(move || permissions::report(permissions::system(), &needs))
+                .await?,
+        )
+    }
+
+    /// Asks the system for a permission, by its prompt or its settings, and reads the
+    /// list again.
+    pub async fn ask_permission(&self, kind: PermissionKind) -> Result<PermissionsReport> {
+        use crate::platform::permissions;
+        tokio::task::spawn_blocking(move || permissions::ask(permissions::system(), kind))
+            .await??;
+        self.permissions_report().await
+    }
+
+    /// Opens the system's settings at a permission and reads the list again.
+    pub async fn open_permission_settings(
+        &self,
+        kind: PermissionKind,
+    ) -> Result<PermissionsReport> {
+        use crate::platform::permissions;
+        tokio::task::spawn_blocking(move || {
+            permissions::open_settings(permissions::system(), kind)
+        })
+        .await??;
+        self.permissions_report().await
+    }
+
+    /// Tries a permission for real: Screen Recording gives a small PNG of the main
+    /// display. The others are tested where they are used, in the client.
+    pub async fn test_permission(&self, kind: PermissionKind) -> Result<Vec<u8>> {
+        anyhow::ensure!(
+            kind == PermissionKind::ScreenRecording,
+            "{} is tested in the app that uses it",
+            kind.title()
+        );
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        return tokio::task::spawn_blocking(|| {
+            crate::tools::screen_access::thumbnail(PERMISSION_TEST_EDGE)
+        })
+        .await?;
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        anyhow::bail!("this system has no screenshots")
     }
 
     /// Empties the log files and deletes the ones set aside; answers with the bytes freed.

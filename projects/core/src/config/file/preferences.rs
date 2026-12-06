@@ -191,6 +191,22 @@ impl Config {
         self.limits.skill_nudges = on;
     }
 
+    /// Sets the group of safety settings a preset names, each of them and nothing else.
+    pub fn apply_preset(&mut self, settings: dusk_protocol::config::PresetSettings) {
+        self.set_approvals(settings.approvals);
+        self.set_hide_keys(settings.hide_keys);
+        self.set_record_changes(settings.record_changes);
+    }
+
+    /// The group as it stands, for a client to tell which preset it is, if any.
+    pub fn preset_settings(&self) -> dusk_protocol::config::PresetSettings {
+        dusk_protocol::config::PresetSettings {
+            approvals: self.approvals(),
+            hide_keys: self.hide_keys(),
+            record_changes: self.limits.record_changes,
+        }
+    }
+
     pub fn set_record_changes(&mut self, on: bool) {
         self.limits.record_changes = on;
     }

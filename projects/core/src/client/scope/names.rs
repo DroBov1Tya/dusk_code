@@ -9,6 +9,7 @@ use dusk_protocol::{
         ThreadRequest as T, VoiceRequest as V, WorkRequest as W,
     },
     plugin::StoreRequest as St,
+    system::PermissionsRequest as Pe,
 };
 
 macro_rules! named {
@@ -101,6 +102,7 @@ named! {
     R::Settings(S::Config { .. }) => "settings.config",
     R::Settings(S::Switch { .. }) => "settings.switch",
     R::Settings(S::BranchPrefix(_)) => "settings.branch_prefix",
+    R::Settings(S::Preset(_)) => "settings.preset",
     R::Settings(S::Arbiter(_)) => "settings.arbiter",
     R::Settings(S::ModelTier { .. }) => "settings.model_tier",
     R::Settings(S::NextMode) => "settings.next_mode",
@@ -217,6 +219,10 @@ named! {
     R::Command(Cmd::Jobs { thread_id: Some(_) }) => "command.jobs.thread",
     R::Command(Cmd::Jobs { thread_id: None }) => "command.jobs",
     R::SystemReport => "system_report",
+    R::Permissions(Pe::Report) => "permissions.report",
+    R::Permissions(Pe::Ask(_)) => "permissions.ask",
+    R::Permissions(Pe::OpenSettings(_)) => "permissions.open_settings",
+    R::Permissions(Pe::Test(_)) => "permissions.test",
     R::UsageReport { .. } => "usage_report",
     R::Voice(V::Transcribe { .. }) => "voice.transcribe",
     R::Voice(V::Speak { .. }) => "voice.speak",
