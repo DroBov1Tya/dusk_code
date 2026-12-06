@@ -4,6 +4,7 @@ pub mod about_me;
 pub mod ai;
 mod appearance;
 mod behavior;
+pub mod permissions;
 mod search;
 pub use behavior::LimitEdit;
 pub use find::SettingsFind;
@@ -54,6 +55,7 @@ fn glyph(page: SettingsPage) -> Option<Glyph> {
         SettingsPage::Plugins => Glyph::Own(icons::PUZZLE),
         SettingsPage::Voice => Glyph::Own("icons/mic.svg"),
         SettingsPage::Approvals => Glyph::Own(icons::SHIELD),
+        SettingsPage::Permissions => Glyph::Own(icons::SHIELD_CHECK),
         SettingsPage::WebAccess => Glyph::Kit(IconName::Globe),
         SettingsPage::Secrets => Glyph::Own(icons::KEY),
         SettingsPage::Limits => Glyph::Own(icons::GAUGE),
@@ -164,6 +166,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         SettingsPage::Keyboard => shortcuts::page(cx),
         SettingsPage::Updates | SettingsPage::Usage => system::render(ws, page, cx),
         SettingsPage::Secrets => secrets::render(ws, cx),
+        SettingsPage::Permissions => permissions::page(ws, cx),
         SettingsPage::StoreSources => workshop::render(ws, cx),
         SettingsPage::Plugins => crate::plugins::settings_page(ws, cx),
         // Auto's arbiter means nothing under another mode, so it shows only under Auto.
@@ -205,7 +208,7 @@ impl Workspace {
         self.load_settings(cx);
         if matches!(
             self.settings_page,
-            SettingsPage::Models | SettingsPage::Voice
+            SettingsPage::Models | SettingsPage::Voice | SettingsPage::Permissions
         ) {
             self.load_page(self.settings_page, cx);
         }

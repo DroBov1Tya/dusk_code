@@ -209,6 +209,19 @@ pub const SHIELD: &str = "icons/dusk/shield.svg";
 pub const KEY: &str = "icons/dusk/key-round.svg";
 pub const GAUGE: &str = "icons/dusk/gauge.svg";
 pub const STORE: &str = "icons/dusk/store.svg";
+/// The Permissions page and its rows: a shield with a check, a display, a pointer.
+pub const SHIELD_CHECK: &str = "icons/dusk/shield-check.svg";
+pub const MONITOR: &str = "icons/dusk/monitor.svg";
+pub const POINTER: &str = "icons/dusk/mouse-pointer.svg";
+const SHIELD_CHECK_SVG: &[u8] = lucide!(
+    r#"<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>"#
+);
+const MONITOR_SVG: &[u8] = lucide!(
+    r#"<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>"#
+);
+const POINTER_SVG: &[u8] = lucide!(
+    r#"<path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>"#
+);
 const SHIELD_SVG: &[u8] = lucide!(
     r#"<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>"#
 );
@@ -264,6 +277,9 @@ impl AssetSource for Assets {
             LOCK => return Ok(Some(Cow::Borrowed(LOCK_SVG))),
             POWER => return Ok(Some(Cow::Borrowed(POWER_SVG))),
             SHIELD => return Ok(Some(Cow::Borrowed(SHIELD_SVG))),
+            SHIELD_CHECK => return Ok(Some(Cow::Borrowed(SHIELD_CHECK_SVG))),
+            MONITOR => return Ok(Some(Cow::Borrowed(MONITOR_SVG))),
+            POINTER => return Ok(Some(Cow::Borrowed(POINTER_SVG))),
             KEY => return Ok(Some(Cow::Borrowed(KEY_SVG))),
             GAUGE => return Ok(Some(Cow::Borrowed(GAUGE_SVG))),
             STORE => return Ok(Some(Cow::Borrowed(STORE_SVG))),

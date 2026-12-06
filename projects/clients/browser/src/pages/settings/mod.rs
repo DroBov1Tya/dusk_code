@@ -38,6 +38,7 @@ fn icon(page: Page) -> Option<IconName> {
         | Page::Mcp
         | Page::Plugins
         | Page::Voice
+        | Page::Permissions
         | Page::WebAccess
         | Page::StoreSources
         | Page::Keyboard => return None,

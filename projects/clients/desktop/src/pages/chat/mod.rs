@@ -58,6 +58,7 @@ pub fn render(
     // The words can be selected, so the banner goes away from its own button, not from
     // a click anywhere on it, which a drag to select would end with.
     let notice = ws.notice.clone().map(|text| {
+        let permission = dusk_protocol::system::PermissionKind::named_in(&text).is_some();
         div()
             .mx_4()
             .mt_2()
@@ -78,6 +79,13 @@ pub fn render(
                     .py_1()
                     .child(gpui_kit::base::SelectableText::new("notice-text", text)),
             )
+            .when(permission, |notice| {
+                notice.child(
+                    div()
+                        .py_0p5()
+                        .child(open_permissions("notice-permissions", cx)),
+                )
+            })
             .child(
                 Button::new("notice-close")
                     .ghost()
@@ -166,4 +174,17 @@ fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     .on_click(cx.listener(|ws, _, _, cx| ws.glide_to_end(cx))),
             ),
     )
+}
+
+/// The way to the Permissions page, beside an error that names a missing permission.
+pub fn open_permissions(id: impl Into<ElementId>, cx: &mut Context<Workspace>) -> Button {
+    Button::new(id)
+        .outline()
+        .xsmall()
+        .label("Open Permissions")
+        .on_click(cx.listener(|ws, _, _, cx| {
+            cx.stop_propagation();
+            ws.notice = None;
+            ws.open_permissions(cx);
+        }))
 }

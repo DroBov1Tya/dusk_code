@@ -1,6 +1,7 @@
-//! The Tools page: the tools that stay off until the user switches them on, each with
-//! one plain sentence of what it does and what it risks, then how many others are on
-//! already, then the way to Voice and to the Workshop. The switches are the core's own,
+//! The page of what the agent may use: the tools that stay off until the user switches
+//! them on, each with one plain sentence of what it does and what it risks, and the
+//! notices, then how many other tools are on already, then the way to Voice, to web
+//! access and to the Workshop. The switches are the core's own,
 //! the ones Customize shows; the list is the settings' tool list.
 
 use dusk_protocol::{client::Switch as CoreSwitch, config::ToolInfo};
@@ -33,13 +34,11 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().title().child("Tools"))
-        .child(
-            div()
-                .body()
-                .text_color(muted)
-                .child("These stay off until you switch them on."),
-        );
+        .child(div().title().child("What may the agent use?"))
+        .child(div().body().text_color(muted).child(
+            "The screen stays off until you switch it on. The next page checks the \
+             permissions your choices need.",
+        ));
     let page = div().flex().flex_col().gap_4().child(heading);
     let Some(settings) = &ws.settings else {
         return page.child(widgets::muted("Loading...", cx));
@@ -79,6 +78,21 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             )),
         );
     }
+    // Not a tool, but the same kind of choice, and the system asks for it too.
+    rows.push(
+        line(
+            "Notifications",
+            "Tells you when a chat finishes or waits for you while the window is in the back.",
+            cx,
+        )
+        .child(
+            Switch::new("welcome-notifications")
+                .checked(ws.status.notifications)
+                .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                    ws.switch(CoreSwitch::Notifications, *on, cx);
+                })),
+        ),
+    );
     let others = settings
         .tools
         .iter()
@@ -103,6 +117,18 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 cx,
             )
             .on_click(cx.listener(|ws, _, _, cx| ws.open_voice_setup(cx))),
+            link(
+                "welcome-web",
+                "Web access",
+                "Open your chats in a browser, on this machine or your network.",
+                cx,
+            )
+            .on_click(cx.listener(|ws, _, _, cx| {
+                ws.center = Center::Settings;
+                ws.settings_page = crate::pages::settings::SettingsPage::WebAccess;
+                ws.load_settings(cx);
+                cx.notify();
+            })),
             link(
                 "welcome-workshop",
                 "Connectors and plugins",

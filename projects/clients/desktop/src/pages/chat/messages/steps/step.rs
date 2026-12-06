@@ -244,6 +244,20 @@ pub fn step(
         row = row.child(div().flex_none().child(background_button(shown, tool, cx)));
     }
     let mut line = div().flex().flex_col().child(row);
+    // A step that failed for a permission of the system says where it is granted.
+    if tool.state == ToolState::Failed
+        && dusk_protocol::system::PermissionKind::named_in(&tool.output).is_some()
+    {
+        line = line.child(
+            div()
+                .pl_4()
+                .pt_1()
+                .child(crate::pages::chat::open_permissions(
+                    SharedString::from(format!("step-permissions-{shown}-{index}")),
+                    cx,
+                )),
+        );
+    }
     line = line.children(super::file_diff::rows(ws, shown, &tool.call_id, cx));
     line = line.children(super::skill_change::rows(ws, shown, &tool.call_id, cx));
     if open {

@@ -443,6 +443,8 @@ pub struct Workspace {
     pub pins: chat::pins::PinsView,
     /// The first screen while no provider is connected.
     pub welcome: crate::pages::welcome::Welcome,
+    /// What the operating system lets the app do, as the Permissions list shows it.
+    pub permissions: crate::pages::settings::permissions::Permissions,
 }
 
 impl Workspace {
