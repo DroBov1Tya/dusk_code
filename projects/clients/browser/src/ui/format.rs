@@ -15,7 +15,7 @@ pub fn when(seconds: i64) -> String {
 }
 
 /// Milliseconds since the epoch as the local time of day, with the date when that was
-/// another day: when an answer was received.
+/// another day: when an answer was received or a message sent.
 pub fn clock(at: i64) -> String {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",

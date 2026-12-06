@@ -440,13 +440,19 @@ fn item_view(
             </div></div>
         }
         .into_any(),
-        Item::User { text, .. } => view! {
+        Item::User { text, .. } => {
+            let sent = sent(source, id);
+            view! {
             <div class="msg user">
                 <div class="bubble"><Fold text=user_text(&text)><KeyedText text=user_text(&text) /></Fold></div>
-                <div class="msg-actions">{fork_button(id, source, thread.clone())}</div>
+                <div class="msg-actions">
+                    {move || sent.get().map(|time| view! { <span class="msg-time">{time}</span> })}
+                    {fork_button(id, source, thread.clone())}
+                </div>
             </div>
+            }
+            .into_any()
         }
-        .into_any(),
         Item::Job(result) => {
             let title = result.title();
             let class = if result.failed() {
@@ -573,6 +579,19 @@ fn received(source: Source, id: u64) -> Signal<Option<String>> {
         }
         source
             .with(|c| c.index_of(id).and_then(|at| c.answered_at(at)))
+            .map(crate::ui::clock)
+    })
+}
+
+/// When the user's message `id` was sent, in local time, when the setting shows it.
+fn sent(source: Source, id: u64) -> Signal<Option<String>> {
+    let status = state().status;
+    Signal::derive(move || {
+        if !status.with(|s| s.as_ref().is_some_and(|s| s.message_time)) {
+            return None;
+        }
+        source
+            .with(|c| c.index_of(id).and_then(|at| c.sent_at(at)))
             .map(crate::ui::clock)
     })
 }

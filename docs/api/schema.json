@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 46,
+  "x-protocol": 47,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -11770,6 +11770,11 @@
           "type": "array"
         },
         "mcp_starting": {
+          "type": "boolean"
+        },
+        "message_time": {
+          "default": true,
+          "description": "Whether the graphical clients show, under the pointer, when each of the user's\nmessages was sent (`appearance.message_time`).",
           "type": "boolean"
         },
         "mode": {

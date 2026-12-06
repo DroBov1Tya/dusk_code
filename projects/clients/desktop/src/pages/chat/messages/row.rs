@@ -79,12 +79,21 @@ impl Workspace {
                         answered,
                     } => {
                         let group = SharedString::from(format!("user-row-{key}"));
+                        // The message says when it was sent, before its tools.
+                        let sent = chat
+                            .sent_at(at)
+                            .filter(|_| self.status.message_time)
+                            .and_then(crate::pages::chat::timing::received);
                         let mut tools = div()
                             .flex()
                             .flex_row()
+                            .items_center()
                             .gap_1()
                             .invisible()
-                            .group_hover(group.clone(), |tools| tools.visible());
+                            .group_hover(group.clone(), |tools| tools.visible())
+                            .children(
+                                sent.map(|time| div().pr_1().meta().text_color(muted).child(time)),
+                            );
                         // The copy rule (`keys`): the whole message copies its real text,
                         // keys and all; a selection copies a hidden key as its dots.
                         let copied = text.clone();

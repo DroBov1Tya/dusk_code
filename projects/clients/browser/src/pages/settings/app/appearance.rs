@@ -24,6 +24,7 @@ pub fn Appearance() -> impl IntoView {
     });
     let diffs = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.edit_diffs)));
     let answer_time = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.answer_time)));
+    let message_time = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.message_time)));
     let marks = use_context::<Marks>();
     view! {
         <p class="muted">"Every client wears the theme chosen here."</p>
@@ -73,6 +74,18 @@ pub fn Appearance() -> impl IntoView {
                 <Switch on change=move |on: bool| {
                     let value = if on { "true" } else { "false" };
                     run(api::config("appearance.answer_time", value), move |_| {
+                        if let Some(marks) = marks {
+                            marks.reload.run(());
+                        }
+                    });
+                } />
+            </Setting>
+        })}
+        {move || message_time.get().map(|on| view! {
+            <Setting row=SettingRow::MessageTime>
+                <Switch on change=move |on: bool| {
+                    let value = if on { "true" } else { "false" };
+                    run(api::config("appearance.message_time", value), move |_| {
                         if let Some(marks) = marks {
                             marks.reload.run(());
                         }

@@ -201,6 +201,18 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                             })),
                     ),
                     cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::MessageTime,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-message-time")
+                            .checked(ws.status.message_time)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.message_time", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
                 )),
         )
         .child(

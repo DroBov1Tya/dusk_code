@@ -50,6 +50,7 @@ pub enum SettingRow {
     ReduceMotion,
     EditDiffs,
     AnswerTime,
+    MessageTime,
     InterfaceSize,
     CodeSize,
     InterfaceFont,
@@ -64,7 +65,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 53] = [
+    pub const ALL: [Self; 54] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -108,6 +109,7 @@ impl SettingRow {
         Self::ReduceMotion,
         Self::EditDiffs,
         Self::AnswerTime,
+        Self::MessageTime,
         Self::InterfaceSize,
         Self::CodeSize,
         Self::InterfaceFont,
@@ -163,6 +165,7 @@ impl SettingRow {
             | Self::ReduceMotion
             | Self::EditDiffs
             | Self::AnswerTime
+            | Self::MessageTime
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => P::Appearance,
@@ -220,6 +223,7 @@ impl SettingRow {
             Self::ReduceMotion => "Reduce motion",
             Self::EditDiffs => "Show edits as diffs in chat",
             Self::AnswerTime => "Show answer time on hover",
+            Self::MessageTime => "Show my message time on hover",
             Self::InterfaceSize => "Interface size",
             Self::CodeSize => "Code size",
             Self::InterfaceFont => "Interface font",
@@ -319,6 +323,9 @@ impl SettingRow {
             Self::AnswerTime => {
                 "The local time a turn's final answer was received, beside its buttons"
             }
+            Self::MessageTime => {
+                "The local time each of your messages was sent, beside its buttons"
+            }
             Self::InterfaceSize => "Text in every column",
             Self::CodeSize => "Commands, paths and code",
             Self::InterfaceFont => "The font of the interface",
@@ -374,6 +381,7 @@ impl SettingRow {
             Self::ReduceMotion => "motion animation",
             Self::EditDiffs => "diff edit changes",
             Self::AnswerTime => "time clock timestamp answer received",
+            Self::MessageTime => "time clock timestamp message sent",
             Self::HideKeys => "mask api key token secret eye",
             Self::InterfaceSize | Self::CodeSize => "font size zoom text",
             Self::InterfaceFont => "font typeface",
@@ -425,6 +433,7 @@ impl SettingRow {
             Self::IdleMinutes => "appearance.idle_screen_minutes",
             Self::EditDiffs => "appearance.edit_diffs",
             Self::AnswerTime => "appearance.answer_time",
+            Self::MessageTime => "appearance.message_time",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",
             Self::DevBuilds => "update_channel",

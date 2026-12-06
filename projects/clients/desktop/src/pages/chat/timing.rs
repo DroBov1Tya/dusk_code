@@ -6,7 +6,7 @@ pub type Span = (i64, Option<i64>);
 
 pub use dusk_protocol::thread::duration_words as duration;
 
-/// When an answer was received, on this machine's clock: the time of day, with the date
+/// When an answer was received or a message sent, on this machine's clock: the time of day, with the date
 /// when that was another day. Nothing for a time the clock cannot name.
 pub fn received(at: i64) -> Option<String> {
     use chrono::{Local, TimeZone};

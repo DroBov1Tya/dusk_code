@@ -627,6 +627,10 @@ pub struct Appearance {
     /// was received.
     #[serde(default = "yes")]
     pub answer_time: bool,
+    /// Whether the graphical clients show, under the pointer, when each of the user's
+    /// messages was sent.
+    #[serde(default = "yes")]
+    pub message_time: bool,
 }
 
 impl Default for Appearance {
@@ -636,6 +640,7 @@ impl Default for Appearance {
             theme: default_theme(),
             edit_diffs: false,
             answer_time: true,
+            message_time: true,
         }
     }
 }

@@ -385,6 +385,15 @@ impl<L> ChatLog<L> {
         self.boundary_times.get(turn).copied()
     }
 
+    /// When the user's message at `index` was sent, in Unix milliseconds. None for any
+    /// other item, and for a message stored without a time.
+    pub fn sent_at(&self, index: usize) -> Option<i64> {
+        if !matches!(self.items.get(index)?, Item::User { .. }) {
+            return None;
+        }
+        self.at(index).filter(|at| *at > 0)
+    }
+
     /// The stored message the item at `index` shows, for pinning, forking and finding it.
     pub fn message_id(&self, index: usize) -> Option<&str> {
         self.meta.get(index)?.message_id.as_deref()
