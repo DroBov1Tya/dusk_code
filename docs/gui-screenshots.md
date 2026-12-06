@@ -43,6 +43,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `workshop`, `workshop=connectors\|skills\|agents`, `workshop=installed:SHELF`, `workshop=install:NAME\|remove:NAME\|busy:NAME\|failed:NAME\|coming:NAME\|pack:NAME\|open:NAME`, `workshop=offline:`, `workshop=gallery:N\|hero:N\|next:N\|scroll:PX`, `workshop=tier:TIER\|all:TIER`, `workshop=filters:`, `workshop=report` | shows the Workshop of Plugins, or of another shelf of Customize, or a shelf's Installed list; opens its confirmation for a listing, shows a capsule at work or failed, its cover still coming, the store not read again (covers not here drawn offline), a pack's page, a listing's window and its Nth picture, the Nth featured pick, the Official shelf from its Nth capsule, the page scrolled down, a tier filtered or its shelf whole, the filter menu, or what "Update all" did |
 | `fake=diagrams`, `fake=diagram-KIND` | a chat with a diagram of each kind the `draw_diagram` tool draws (flow, architecture, sequence, state, timeline, tree), or of one kind; works without a provider |
 | `fake=approval-diff` | after `fake=chat`: a request to write a file outside the project, with the proposed diff in its card |
+| `fake=chat-long-N` | a chat of N turns (150 when N is not a number), each a question, a thought, five steps with long outputs and an answer with code and a table: to scroll and time with `frames=` |
 | `fake=chat`, `fake=chat-open` | a long chat with folded turns, two edits (their diffs drawn under them only with `appearance.edit_diffs: true` in the throwaway HOME's `config.yml`; off by default), steps of each state, markdown with code and a table, a picture, a notice, an error, tasks and pins; `-open` unfolds the first turn and a step |
 | `fake=todo-short` | after `fake=chat`: its board cut to three open tasks, so the Todo unfolds in place instead of opening as a screen |
 | `fake=activity-thinking\|stalled\|writing\|editing\|planning\|steps\|agents\|waiting\|compacting` | after `fake=chat`: a running turn in each kind of work the working row tells apart (`fake=retry` and `fake=unreachable` show the held one) |
@@ -66,7 +67,7 @@ normal build. `DUSK_SHOTS` is steps separated by `;`:
 | `size=WxH` | resizes the window, as a drag of its edge would |
 | `shot=NAME` | saves `$DUSK_SHOT_DIR/NAME.png`, drawn at the window's scale (2x on a Retina screen) |
 | `fake=agentchat-N` | a subagent of the shown chat at work, whose chat window opens with N steps, each after a thought and an answer (`chat` first) |
-| `frames=N[,X,Y,DY]` | draws N frames back to back, with a wheel turn of DY at a point before each when given, and prints how long they took |
+| `frames=N[,X,Y,DY]` | draws N frames back to back, with a wheel turn of DY at a point before each when given, and prints how long they took (mean, median, p95, min, max, and how many took 8 ms or more: a 120 Hz screen's frame) |
 | `quit` | ends |
 
 Use a throwaway `HOME` with a copy of `config.yml` (mode 0600, folder 0700) and a project row

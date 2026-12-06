@@ -95,6 +95,9 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     if value == "chat-skill" {
         return skill(ws, cx);
     }
+    if let Some(turns) = value.strip_prefix("chat-long-") {
+        return long(ws, turns.parse().unwrap_or(150), cx);
+    }
     let tool = |id: &str, name: &str, detail: &str, state: ToolState| {
         // Some steps say what they do in the model's words, as a live call does.
         let description = match id {
@@ -239,6 +242,80 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             failed: 0,
         },
     ));
+    ws.chats.insert(thread_id.clone(), chat);
+    ws.shown = Some(thread_id);
+    ws.center = Center::Chat;
+    cx.notify();
+}
+
+/// `fake=chat-long-N`: N turns of a working session, each a question, a thought, five steps
+/// with long outputs and an answer with code and a table, to scroll and time with `frames=`.
+fn long(ws: &mut Workspace, turns: usize, cx: &mut Context<Workspace>) {
+    let output: String = (0..120)
+        .map(|line| format!("test cache::case_{line} ... ok\n"))
+        .collect();
+    let code: String = (0..40)
+        .map(|line| {
+            format!("    let value_{line} = cache.get(\"key-{line}\").unwrap_or_default();\n")
+        })
+        .collect();
+    let mut chat = Transcript::default();
+    let mut boundaries = vec![0];
+    for turn in 0..turns {
+        let mut items = vec![
+            Item::User {
+                text: format!("Turn {turn}: make the cache expire entries after `ttl`."),
+                sequence: Some(turn as u64 + 1),
+                answered: Vec::new(),
+            },
+            Item::Assistant {
+                text: String::new(),
+                reasoning: format!("Turn {turn}: a deadline per entry is the smallest change."),
+            },
+        ];
+        for (step, name) in [
+            "read_file",
+            "search_files",
+            "edit_file",
+            "run_command",
+            "run_command",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            items.push(Item::Tool(Tool {
+                call_id: format!("t{turn}-{step}"),
+                name: name.into(),
+                detail: format!("src/cache/part_{turn}_{step}.rs"),
+                description: None,
+                arguments: "{}".into(),
+                output: output.clone(),
+                state: ToolState::Done,
+            }));
+        }
+        let text = match turn % 3 {
+            0 => ANSWER.to_owned(),
+            1 => SECOND.to_owned(),
+            _ => format!(
+                "Turn {turn} reads every key once:\n\n```rust\nfn warm(cache: &mut Cache) {{\n{code}}}\n```\n\nAll 120 tests pass."
+            ),
+        };
+        items.push(Item::Assistant {
+            text,
+            reasoning: String::new(),
+        });
+        chat.extend(items, 0);
+        boundaries.push(chat.items.len());
+    }
+    let now = now_ms();
+    chat.boundary_times = (0..boundaries.len())
+        .map(|at| now - 60_000 * (boundaries.len() - at) as i64)
+        .collect();
+    chat.boundary_spend = vec![Some((48_200, 212_000)); boundaries.len()];
+    chat.activity_boundaries = boundaries;
+    // A home without a provider would show the welcome over the chat.
+    ws.welcome.page = None;
+    let thread_id = ws.shown.clone().unwrap_or_else(|| "shot".to_owned());
     ws.chats.insert(thread_id.clone(), chat);
     ws.shown = Some(thread_id);
     ws.center = Center::Chat;
@@ -702,7 +779,11 @@ pub fn queued(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         "Also cover the empty list in the test",
         "Then rename the helper to load_all",
     ] {
-        ws.queue(shown.clone(), text.into(), Draft::default(), window, cx);
+        let draft = Draft {
+            text: text.into(),
+            ..Draft::default()
+        };
+        ws.queue(shown.clone(), draft, window, cx);
     }
     ws.held_by_core(shown, "Keep the cached config here".into(), window, cx);
 }
