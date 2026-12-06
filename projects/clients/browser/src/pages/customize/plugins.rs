@@ -17,12 +17,22 @@ pub fn Plugins(discover: RwSignal<Option<bool>>) -> impl IntoView {
             fallback=move || super::workshop::nothing_installed(Scope::Plugins, discover)>
             <div class="cards">{move || app.status.get().map(|s| s.plugins).unwrap_or_default().into_iter().map(|plugin| {
                 let toggle = plugin.name.clone();
+                // A browser may not press them (its scope has no plugin parts): they are named.
+                let buttons: Vec<String> = app.status.with_untracked(|status| {
+                    let all = status.iter().flat_map(|status| status.plugin_buttons.iter());
+                    all.filter(|button| button.plugin == plugin.name)
+                        .map(|button| format!("{} ({})", button.title, button.place.label()))
+                        .collect()
+                });
                 view! {
                     <div class="card-tile">
                         <div class="tile-head"><b>{plugin.name.clone()}</b><span class="muted">{plugin.version.clone()}</span></div>
                         <p class="muted">{plugin.description.clone()}</p>
                         {plugin.duskcode_version.as_ref().map(|version| view! {
                             <p class="muted">{format!("Written for Dusk Code {version}")}</p>
+                        })}
+                        {(!buttons.is_empty()).then(|| view! {
+                            <p class="muted">{format!("Buttons in the desktop app: {}", buttons.join(", "))}</p>
                         })}
                         {plugin.problem.clone().map(|p| view! { <p class="bad">{p}</p> })}
                         {plugin.missing_settings.clone().into_iter().map(|m| view! { <p class="bad">{format!("Missing setting: {m}")}</p> }).collect_view()}

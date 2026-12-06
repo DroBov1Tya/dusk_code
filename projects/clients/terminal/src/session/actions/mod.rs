@@ -68,6 +68,9 @@ pub async fn apply(
         }
         Action::Quit => return Ok(Flow::Quit),
         Action::TogglePlugin(name) => settings::toggle_plugin(client, app, name).await,
+        Action::PressButton { plugin, button } => {
+            settings::press_button(client, app, open, terminal, plugin, button).await?
+        }
         Action::SetPluginSecret { plugin, key, value } => {
             settings::set_plugin_secret(client, app, plugin, key, value).await
         }
