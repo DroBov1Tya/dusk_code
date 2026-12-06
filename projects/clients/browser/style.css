@@ -438,8 +438,10 @@ button.icon.round.live { background: var(--bad); color: var(--on-accent); }
 select.chip.quiet { border-color: transparent; background: transparent; }
 select.chip.quiet:hover { background: var(--raised); }
 
-/* The context ring: the share as an arc, its number in the middle. */
-.ring { --share: 0; width: var(--control); height: var(--control); border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--muted);
+/* The context ring: the share as an arc, its number in the middle. The share is a typed
+   property so the arc runs to a new value as the count streams in, rather than jumping. */
+@property --share { syntax: '<number>'; inherits: false; initial-value: 0; }
+.ring { --share: 0; transition: --share .6s ease-out; width: var(--control); height: var(--control); border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--muted);
   background: radial-gradient(closest-side, var(--bg) 76%, transparent 78%), conic-gradient(var(--accent) calc(var(--share) * 1%), color-mix(in srgb, var(--fg) 12%, transparent) 0); }
 .ring.warn { background: radial-gradient(closest-side, var(--bg) 76%, transparent 78%), conic-gradient(var(--warn) calc(var(--share) * 1%), color-mix(in srgb, var(--fg) 12%, transparent) 0); }
 .ring.bad { background: radial-gradient(closest-side, var(--bg) 76%, transparent 78%), conic-gradient(var(--bad) calc(var(--share) * 1%), color-mix(in srgb, var(--fg) 12%, transparent) 0); }

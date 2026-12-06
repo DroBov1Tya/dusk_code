@@ -265,6 +265,10 @@ pub struct Workspace {
     pub expanded: HashSet<String>,
     pub context: Option<ContextReport>,
     pub context_load: crate::columns::inspector::context::ContextLoad,
+    /// When the last report was asked for, and whether a later ask is already waiting
+    /// (`context_counted`).
+    pub context_asked_at: Option<std::time::Instant>,
+    pub context_due: bool,
     /// The Project graph page.
     pub graph: crate::pages::graph::GraphPage,
     /// What the Team page keeps of its own.
