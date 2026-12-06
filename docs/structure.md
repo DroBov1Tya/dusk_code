@@ -311,15 +311,20 @@ workspace/  (7)
 ```
 auth/  (4)
 files/  (4)
+interface/  (6)
 local/  (9)
   version/  (2)
 ```
 
-The library the terminal and desktop clients link to serve browsers; it has no binary of its own and the
+The library the terminal and desktop clients link to serve browsers; it has no binary that is shipped and the
 built bundle is embedded in each of them. `auth` (token, sessions, limit), `files` (`assets`:
 the bundle embedded from `clients/browser/dist`; `cards`, `outputs`: pictures and sounds), `guard`
 (host, origin, security headers), `bridge` (one WebSocket per browser), `server` (routes,
-start, stop). Everything else is the core's.
+start, stop), `interface` (a plugin's desktop interface: `program` starts it confined,
+`hello` lets it in, `pipe` carries its frames over stdin and stdout, `host` answers its
+host lines). Everything else is the core's. Its one binary, `hello-interface`
+(`tests/fixtures/hello-interface`), is the example interface plugin the tests run; it is
+not shipped.
 
 ### clients/browser
 

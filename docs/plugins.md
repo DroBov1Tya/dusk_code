@@ -370,6 +370,7 @@ Switching it on agrees to these lines, the window first, then each need:
 | Line | For |
 | --- | --- |
 | open its own window as a Dusk Code interface, where it acts as you: it reads and writes your chats, settings, projects and Git | every interface |
+| reach any address on the internet from its window: the system cannot hold a web view to the plugin's network rules | every interface |
 | run commands in your own shell, outside its sandbox: with this it is fully trusted | `terminal` |
 | write files in your projects | `file_write` |
 | read and change the text of your MCP servers, keys included | `mcp_config` |
@@ -396,9 +397,31 @@ here, brings no interface, is off, is not made for this system or has a problem.
 
 The program runs confined like every program of the plugin (see "Permissions and
 isolation"): its own folder, `DUSKCODE_PLUGIN_DATA` for what it keeps (drafts, layout),
-the config folder hidden, no network but through its broker. stdin and stdout are pipes
-to the desktop app; stderr goes to the debug log, capped; it runs in its own process
-group and is killed when the app ends. The core never restarts it by itself.
+the config folder hidden, no network of its own but through its broker. stdin and stdout
+are pipes to the desktop app; stderr goes to the debug log (64 KiB of it a run, lines cut
+at 400 bytes); it runs in its own process group, which is killed whole when the app ends
+or stops it. The core never restarts it by itself. A program should exit when its stdin
+ends: that is the app gone or letting it go, and after 3 seconds it is killed.
+
+What the confinement means for a window, as measured with a WebView program (tao and
+wry) under the unchanged rules:
+
+- **macOS.** The window, a page served by the program itself (a custom protocol), the
+  page's messages to the program and the system's file dialog all work; nothing is
+  added to the Seatbelt profile.
+- **The network of a web view is not closed.** WebKit loads through a service of the
+  system (`com.apple.WebKit.Networking`) that runs outside the plugin's sandbox, and
+  closing that service breaks the web view. So what the window loads is not held to
+  `permissions.network`, and every interface plugin carries the line "reach any address
+  on the internet from its window". The program's own sockets stay closed as for any
+  plugin. A page should still load only what the program serves (set a
+  Content-Security-Policy), but that is the plugin's care, not a rule the system keeps.
+- **Linux.** The bare environment has no display, so an interface program, and only it,
+  is also given `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR` and `XAUTHORITY` as the
+  app has them, and `XDG_CACHE_HOME` set to `cache` in its data folder, the only place
+  it may write. The Landlock rules are unchanged. With these a WebKitGTK window was
+  seen to open under X11; Wayland and a session with an X authority file are not yet
+  tried, which is why the first interface plugins are for macOS.
 
 ### The wire
 
@@ -415,14 +438,19 @@ One JSON value per line, UTF-8, both ways, as on the shared-core socket.
 2. The app answers with one greeting, `{"Welcome": {"core": {...}, "client_id": 7,
    "scope": "interface"}}`, or `{"Refused": {"code": "Version", "reason": "...",
    "core": {...}}}` and closes the pipes. A protocol outside `oldest..=protocol` of
-   `core` is refused with `Version`, the same text the socket gives.
+   `core` is refused with `Version`, the same text the socket gives ("the core speaks 39
+   to 44, this client 38; update the client"). A program of an older protocol inside
+   the range is let in: its frames are still read. A name outside the rule is refused
+   with `BadName`; a first line that is not a hello closes the pipes with no answer.
 3. Then the program sends request frames, `{"id": 1, "request": {...}}` (`RequestFrame`),
    and gets server frames (`ServerFrame`): `{"Response": {"id": 1, "response": {...}}}`,
    `{"Event": {...}}` and `{"Status": {...}}`, the status first and after each change.
    Requests are at most 1 MiB (32 MiB for a recording or a picture); at most 32 are
    worked on at once, and one more is answered "too many requests at once". A line that
-   is not a request ends the connection. A program that does not read for 15 seconds
-   is let go.
+   is neither a request nor a host line ends the connection, and so does a line over
+   32 MiB or the plugin being switched off or removed (noticed within 20 seconds): the
+   last line is then `{"Closed": {"reason": "not a request"}}`, with the reason, and
+   stdin ends. A program that does not read for 15 seconds is let go.
 
 Besides frames the program may send host lines, for what its sandbox keeps from it:
 
@@ -431,11 +459,14 @@ Besides frames the program may send host lines, for what its sandbox keeps from 
 ```
 
 answered with `{"host_reply": {"id": 7, "ok": ...}}` or `{"host_reply": {"id": 7,
-"error": "..."}}`. `id` is the program's own, apart from request ids.
+"error": "..."}}`. `id` is the program's own number, apart from request ids; a line
+without a numeric `id` and an `op` is not a host line. A host line is at most 64 KiB, at
+most 8 are answered at once (one more is answered "too many host calls at once"), and
+the answers come in any order, between the frames.
 
 | `op` | Fields | `ok` |
 | --- | --- | --- |
-| `card` | `id`, `part` | the card's bytes, base64, as `/api/card` gives them |
+| `card` | `card` (the card's id), `part` (`image`, `audio` or `thumb`) | the card's bytes, base64, as `/api/card` gives them |
 | `picture` | `path` | the picture's bytes, base64, as `/api/output` gives them |
 | `pdf` | `path` | the PDF's bytes, base64, same roots and caps as pictures |
 | `open_link` | `url` | `true`; `http` and `https` only, opened in the user's browser |
@@ -443,7 +474,10 @@ answered with `{"host_reply": {"id": 7, "ok": ...}}` or `{"host_reply": {"id": 7
 | `edit` | `path`, `editor` | `true`; a text file inside a saved project, opened in the editor |
 | `use` | `interface`: `native` or a plugin's name | `true`; saves the choice, then the program exits |
 
-An unknown `op` is answered `{"error": "unsupported"}`. The same roots, sizes and checks
+An unknown `op` is answered `{"error": "unsupported"}`, and so is one of the last four
+in an app that cannot do it. A card, picture or PDF that is not there, is too large or
+is outside the roots is answered `{"error": "not found"}`; a field that is missing or
+not text, "the host line needs the text field path". The same roots, sizes and checks
 apply as to the browser's routes; nothing here reads outside them.
 
 ### Ending and falling back
@@ -459,6 +493,97 @@ apply as to the browser's routes; nothing here reads outside them.
   stderr go to the debug log.
 - Uninstalling or switching off the plugin while it runs stops its program like any
   other of its programs; the app then falls back as above.
+
+### Write an interface plugin
+
+The smallest one is in the repository, `projects/server/tests/fixtures/hello-interface`:
+a `plugin.yml` and one program of about a hundred lines that the tests run. It opens no
+window, so it shows only the talking; a real one does the same from its window's event
+loop. Any language works: it is JSON lines on stdin and stdout.
+
+1. **The folder.** `plugin.yml` beside the program it names:
+
+   ```yaml
+   name: hello-interface
+   version: 0.1.0
+   description: Says hello to the core, lists the chats and exits.
+   clients: [gui]
+   interface:
+     command: [./bin/hello-interface]
+     title: Hello
+   ```
+
+   Add `needs:` only for what the interface really does: a terminal, saving files, or
+   editing MCP servers. Each is a line its user must agree to.
+
+2. **The hello.** The first line the program writes, then it reads one line back:
+
+   ```json
+   {"protocol": 44, "client": "hello-interface"}
+   ```
+   ```json
+   {"Welcome": {"core": {"protocol": 44, "oldest": 39, "version": "0.80.0", "owner": "Gui", "busy": {...}}, "client_id": 3, "scope": "interface"}}
+   ```
+
+   On `Refused`, write the reason to stderr and exit with a status that is not 0: the
+   app then shows its own window and says why.
+
+3. **A request.** Every request has an id of the program's choosing; the answer names
+   it. Answers come in any order, between `Status` (first, and after each change) and
+   `Event` lines, so read lines in one place and hand them out by what they are:
+
+   ```json
+   {"id": 1, "request": {"Thread": "List"}}
+   ```
+   ```json
+   {"Response": {"id": 1, "response": {"Threads": [...]}}}
+   ```
+
+   The requests, responses and events are the protocol every client speaks:
+   `docs/api/schema.json` has their shapes. A request outside the scope is answered,
+   not punished: `{"Response": {"id": 2, "response": {"Error": "..."}}}`.
+
+4. **Host lines.** For what the sandbox keeps from the program, with ids of their own:
+
+   ```json
+   {"host": {"id": 1, "op": "open_link", "url": "https://example.com/"}}
+   ```
+   ```json
+   {"host_reply": {"id": 1, "ok": true}}
+   ```
+
+   A picture or a card comes back as base64 in `ok`; show it from memory (in a web
+   view, a `blob:` address), since the program cannot read the file itself.
+
+5. **Its own state.** Drafts, layout and anything else it keeps go into the folder in
+   `DUSKCODE_PLUGIN_DATA`, the only one it may write besides the temporary ones. Write
+   a temporary file and rename it, so a kill leaves the old one whole.
+
+6. **Leaving.** Exit with 0 when the user closes the window; exit when stdin ends.
+
+To run it, build the program into the folder and put the folder where plugins live:
+
+```sh
+cargo build -p dusk_server --bin hello-interface
+mkdir -p ~/.config/duskcode/rules/plugins/hello-interface/bin
+cp projects/server/tests/fixtures/hello-interface/plugin.yml ~/.config/duskcode/rules/plugins/hello-interface/
+cp target/debug/hello-interface ~/.config/duskcode/rules/plugins/hello-interface/bin/
+```
+
+Switch it on in `/plugins` (Settings, Plugins in the desktop app), agreeing to its
+lines, then choose it in Settings → Appearance → Interface. While working on the
+program, start it without the desktop app, over a core of its own:
+
+```sh
+cargo run -p dusk_server --example interface -- hello-interface
+```
+
+It prints `Hello is attached`, each host line a launcher would do (they are printed, not
+done) and how the program ended; what the program writes to stderr is in the debug log.
+The example plugin also writes every line it got to `transcript.jsonl` in its data
+folder, `~/.config/duskcode/plugin-data/hello-interface/`. Give the runner a second
+argument, an existing folder with `config/` and `work/` in it, to keep the trial away
+from your own chats.
 
 ## Contracts
 
