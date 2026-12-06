@@ -6,7 +6,7 @@ use super::Welcome;
 use crate::{api, state::state};
 use dusk_protocol::{
     client::{ProviderTarget, Response, Secret, SettingsRequest},
-    config::ProviderKind,
+    config::{ProviderKind, RESERVED_NAME_WARNING, is_reserved_name},
     model::CheckFailure,
 };
 use leptos::{prelude::*, task::spawn_local};
@@ -64,6 +64,9 @@ fn Form(welcome: Welcome) -> impl IntoView {
         if busy.get_untracked() {
             return;
         }
+        if is_reserved_name(&name.get_untracked()) {
+            return;
+        }
         let base_url = address.get_untracked().trim().to_owned();
         if base_url.is_empty() {
             let said = "Type the server's address first.".into();
@@ -98,6 +101,7 @@ fn Form(welcome: Welcome) -> impl IntoView {
                 <input placeholder="Such as my-server" prop:value=move || name.get()
                     on:input=move |ev| name.set(event_target_value(&ev)) />
             </label>
+            <Show when=move || is_reserved_name(&name.get())><p class="error">{RESERVED_NAME_WARNING}</p></Show>
             <label class="field">
                 <span>"Address"<small class="muted">" a server with the OpenAI API"</small></span>
                 <input placeholder="https://api.example.com/v1 or http://127.0.0.1:11434/v1"

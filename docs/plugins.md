@@ -556,7 +556,7 @@ One JSON value per line, UTF-8, both ways, as on the shared-core socket.
 1. The program's first line is its hello, within 5 seconds and at most 4 KiB:
 
    ```json
-   {"protocol": 46, "client": "compact"}
+   {"protocol": 47, "client": "compact"}
    ```
 
    `protocol` is the `PROTOCOL_VERSION` it was built against; `client` is 1 to 40 of

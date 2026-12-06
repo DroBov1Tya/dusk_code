@@ -22,8 +22,8 @@ use dusk_protocol::client::Command;
 use std::time::Duration;
 
 /// What /effort offers, as the core names them.
-pub const EFFORTS: [&str; 9] = [
-    "default", "off", "minimal", "low", "medium", "high", "xhigh", "max", "ultra",
+pub const EFFORTS: [&str; 8] = [
+    "default", "off", "low", "medium", "high", "xhigh", "max", "ultra",
 ];
 
 /// How long a first Ctrl+C waits for the second.

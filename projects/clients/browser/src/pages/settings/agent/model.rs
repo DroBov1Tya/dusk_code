@@ -7,7 +7,7 @@ use crate::{
     state::state,
     ui::{Icon, IconName, Section, Switch, UsageStrip, confirm, run},
 };
-use dusk_protocol::config::SettingRow;
+use dusk_protocol::config::{RESERVED_NAME_WARNING, SettingRow, is_reserved_name};
 use dusk_protocol::{
     client::{Answer, Command, SettingsRequest},
     config::{ContextPolicy, ContextPreset, ProviderKind, is_model_name},
@@ -74,7 +74,9 @@ pub fn ModelPage() -> impl IntoView {
     };
     let use_typed = move || {
         let name = typed.get_untracked().trim().to_owned();
-        if is_model_name(&name) {
+        if typed_reserved(&name) {
+            app.fail(RESERVED_NAME_WARNING);
+        } else if is_model_name(&name) {
             typed.set(String::new());
             choose(name);
         } else {
@@ -112,8 +114,9 @@ pub fn ModelPage() -> impl IntoView {
                 <input class="wide" placeholder="provider/model" aria-label="Model by name"
                     prop:value=move || typed.get() on:input=move |ev| typed.set(event_target_value(&ev))
                     on:keydown=move |ev| if ev.key() == "Enter" { use_typed() } />
-                <button class="ghost" on:click=move |_| use_typed()>"Use"</button>
+                <button class="ghost" disabled=move || typed_reserved(&typed.get()) on:click=move |_| use_typed()>"Use"</button>
             </Setting>
+            <Show when=move || typed_reserved(&typed.get())><p class="error">{RESERVED_NAME_WARNING}</p></Show>
         </Section>
         <Section title="Providers">
             <Show when=move || busy.get()><p class="muted">"Checking the providers…"</p></Show>
@@ -316,6 +319,12 @@ fn model_options(
     }
 }
 
+/// Whether the model typed as `provider/model`, or either half of it, is the reserved
+/// name; the core has the last word on a provider that really lists such a model.
+fn typed_reserved(name: &str) -> bool {
+    name.split('/').any(is_reserved_name)
+}
+
 #[component]
 pub fn ConnectProvider(done: impl Fn() + Clone + Send + Sync + 'static) -> impl IntoView {
     let kind = RwSignal::new(ProviderKind::OpenAiCompatible);
@@ -325,6 +334,9 @@ pub fn ConnectProvider(done: impl Fn() + Clone + Send + Sync + 'static) -> impl 
         RwSignal::new(String::new()),
     );
     let connect = move |_| {
+        if is_reserved_name(&name.get_untracked()) {
+            return;
+        }
         let api_key = Some(key.get_untracked())
             .filter(|k| !k.is_empty())
             .map(dusk_protocol::client::Secret);
@@ -366,8 +378,9 @@ pub fn ConnectProvider(done: impl Fn() + Clone + Send + Sync + 'static) -> impl 
                         <input type="password" autocomplete="off" placeholder="Stays in the keychain"
                             prop:value=move || key.get() on:input=move |ev| key.set(event_target_value(&ev)) /></label>
                 </div>
+                <Show when=move || is_reserved_name(&name.get())><p class="error">{RESERVED_NAME_WARNING}</p></Show>
                 <div class="form-actions">
-                    <button class="primary" on:click=connect>"Connect"</button>
+                    <button class="primary" disabled=move || is_reserved_name(&name.get()) on:click=connect>"Connect"</button>
                 </div>
             </div>
         </Section>

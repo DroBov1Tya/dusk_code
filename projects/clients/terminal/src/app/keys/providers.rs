@@ -285,6 +285,7 @@ mod tests {
         };
         ProviderStatus {
             name: "or".into(),
+            kind: Default::default(),
             models: Ok(vec![model("qwen-max"), model("glm")]),
             balance: None,
             limits: None,

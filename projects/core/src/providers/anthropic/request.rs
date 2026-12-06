@@ -72,7 +72,7 @@ impl MessagesRequest {
 
 fn wire_effort(effort: Effort) -> &'static str {
     match effort {
-        Effort::Off | Effort::Minimal | Effort::Low => "low",
+        Effort::Off | Effort::Low => "low",
         Effort::Medium => "medium",
         Effort::High => "high",
         Effort::Xhigh => "xhigh",

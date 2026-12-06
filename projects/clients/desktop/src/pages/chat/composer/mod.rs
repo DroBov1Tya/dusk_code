@@ -20,7 +20,7 @@ use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level, shadows};
 use gpui_kit::{
     component::{
-        ActiveTheme,
+        ActiveTheme, Colorize,
         input::{Paste, Textarea},
     },
     prelude::FluentBuilder,
@@ -33,6 +33,8 @@ use attach::{PASTE_THRESHOLD, attach_menu, strip};
 use mention::mention_menu;
 
 pub const WIDTH: f32 = 780.;
+/// The box's light coming up as it takes the keys, and going as it gives them back.
+const LIGHT: std::time::Duration = std::time::Duration::from_millis(180);
 /// The width of the columns beside the box.
 const SIDE: f32 = crate::ui::size::BAR;
 /// From the foot of the composer to the middle of the box's lower row of buttons: the
@@ -138,10 +140,18 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     // The box itself marks a suggestion: its edge takes the accent while one is offered,
     // and flares once as Tab takes it in.
     let light = suggest::edge_light(ws, window, cx);
+    // Written in, it lights up; the light comes and goes over a moment instead of
+    // switching, the edge with it.
+    let lit = crate::ui::motion::toward(
+        "composer-lit",
+        if writing { 1. } else { 0. },
+        LIGHT,
+        window,
+        cx,
+    );
     let edge = match light {
         Some(strength) => accent.opacity(strength),
-        None if writing => accent.opacity(0.5),
-        None => cx.theme().border,
+        None => cx.theme().border.mix_oklab(accent.opacity(0.5), lit),
     };
     let band = panel::panel(ws, edge, window, cx);
     let tab = panel::tab(ws, edge, window, cx);
@@ -153,9 +163,10 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     if band.is_some() {
         lift.retain(|shadow| !shadow.inset);
     }
-    // The box lights up a little while it is written in, more while it flares.
-    if writing || light.is_some() {
-        let glow = light.map_or(0.14, |strength| {
+    // The box glows a little while it is written in, more while it flares; the glow is
+    // the user's to switch off (`appearance.composer_glow`), the lit edge stays.
+    if ws.status.composer_glow && (lit > 0. || light.is_some()) {
+        let glow = light.map_or(0.14 * lit, |strength| {
             0.14 + 0.16 * (strength - 0.5).max(0.) / 0.5
         });
         lift.push(BoxShadow {
