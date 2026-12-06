@@ -21,8 +21,13 @@ version="$2"
 out="$3"
 here="$(cd "$(dirname "$0")/.." && pwd)"
 [ -x "$binary" ] || fail "no binary at $binary"
+# A pre-release carries a suffix, as its tag and Cargo version do: 0.79.1-beta.1.
+numbers="${version%%-*}"
+case "$numbers" in
+  *[!0-9.]* | "") fail "version must be digits and dots, such as 0.72.0 or 0.72.0-beta.1" ;;
+esac
 case "$version" in
-  *[!0-9.]* | "") fail "version must be digits and dots, such as 0.72.0" ;;
+  *[!0-9A-Za-z.-]* | *-) fail "a version's suffix is letters, digits, dots and dashes, such as 0.72.0-beta.1" ;;
 esac
 
 work="$(mktemp -d)"
@@ -45,7 +50,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$numbers</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Duskcode listens to the microphone only while you dictate a message.</string>
