@@ -10,5 +10,5 @@ Added
   starting the app again while it runs so opens the native window on the list.
   `--native` and `--interface <name>` choose for one launch (`--workbench` is
   `--interface compact` for one more release). The choice is kept in
-  `desktop-interface.json`, read again; what 0.79.0 saved there still counts, so a Compact
-  user lands in the `compact` plugin once it is installed.
+  `desktop-interface.json`; what 0.79.0 saved there still counts, so a Compact user lands
+  in the `compact` plugin once it is installed.
