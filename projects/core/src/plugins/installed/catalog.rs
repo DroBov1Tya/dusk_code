@@ -15,16 +15,17 @@ use parking_lot::{Mutex, RwLock};
 use serde_json::json;
 use tracing::{info, warn};
 
-use dusk_protocol::plugin::{Part, Permissions, ProjectAccess, Provides};
+use dusk_protocol::plugin::{Button, Part, Permissions, ProjectAccess, Provides};
 
 use super::super::{
     broker::{self, Broker, Key, Origin, Policy},
+    buttons::{ButtonSpec, Buttons},
     contract::{Contracts, Served},
     hooks::{Hook, Hooks},
     install,
     interface::{self, InterfaceSpec, Need},
     isolation::Isolation,
-    manifest::{MANIFEST_FILE, Manifest},
+    manifest::{ButtonAction, MANIFEST_FILE, Manifest},
     platform::{PlatformSpec, Platforms},
     store::Record,
     ui::{UiHost, UiSpec},
@@ -59,6 +60,7 @@ pub struct Plugins {
     hooks: Arc<Hooks>,
     platforms: Arc<Platforms>,
     ui: Arc<UiHost>,
+    buttons: Arc<Buttons>,
     /// The plugins that serve contracts, while `plugin_contracts` is on.
     contracts: Arc<Contracts>,
     /// The broker of each plugin that is on and may connect; kept across scans, so its
@@ -93,6 +95,7 @@ impl Plugins {
             hooks,
             platforms,
             ui: Arc::default(),
+            buttons: Arc::default(),
             contracts: Arc::default(),
             brokers: Mutex::default(),
             found: RwLock::default(),
@@ -104,6 +107,11 @@ impl Plugins {
 
     pub fn ui(&self) -> &Arc<UiHost> {
         &self.ui
+    }
+
+    /// The buttons of the plugins that are on, and the way to press one.
+    pub fn buttons(&self) -> &Arc<Buttons> {
+        &self.buttons
     }
 
     /// The plugins that serve contracts, and the way to call them.
@@ -177,6 +185,7 @@ impl Plugins {
         let mut hooks = Vec::new();
         let mut platforms = Vec::new();
         let mut interfaces = Vec::new();
+        let mut buttons = Vec::new();
         let mut desktops = BTreeMap::new();
         let mut connecting = Vec::new();
         let mut served = Vec::new();
@@ -256,6 +265,7 @@ impl Plugins {
             }
             if enabled {
                 plugged.providers.extend(manifest.providers.clone());
+                buttons.extend(button_specs(&manifest, &folder, isolation.as_ref()));
             }
             if let (true, Some(isolation)) = (enabled, isolation) {
                 for (server, mcp) in &manifest.mcp {
@@ -313,6 +323,7 @@ impl Plugins {
         self.hooks.set(hooks);
         self.platforms.set(platforms);
         self.ui.set(interfaces);
+        self.buttons.set(buttons);
         self.contracts.set(served);
         *self.interfaces.write() = desktops;
         for info in &mut found {
@@ -579,6 +590,33 @@ fn ui_spec(
     }
 }
 
+/// The plugin's buttons, each with its action ready: a program's `./` resolved.
+fn button_specs(
+    manifest: &Manifest,
+    folder: &Path,
+    isolation: Option<&Isolation>,
+) -> Vec<ButtonSpec> {
+    let made = manifest.buttons.iter().map(|button| ButtonSpec {
+        shown: Button {
+            plugin: manifest.name.clone(),
+            id: button.id.clone(),
+            title: button.title.clone(),
+            tooltip: button.tooltip.clone(),
+            icon: button.svg.clone(),
+            place: button.place,
+            clients: manifest.clients.clone(),
+        },
+        offered: button.offered_here(),
+        action: match &button.action {
+            ButtonAction::Run(command) => ButtonAction::Run(resolve(command, folder)),
+            other => other.clone(),
+        },
+        timeout: button.timeout,
+        isolation: isolation.cloned(),
+    });
+    made.collect()
+}
+
 fn info(
     manifest: &Manifest,
     folder: &Path,
@@ -595,6 +633,7 @@ fn info(
         (!manifest.hooks.is_empty(), "hooks"),
         (manifest.platform.is_some(), "platform"),
         (manifest.ui.is_some(), "ui"),
+        (!manifest.buttons.is_empty(), "buttons"),
         (manifest.provides.is_some(), "provides"),
         (manifest.interface.is_some(), "interface"),
     ] {
@@ -619,6 +658,7 @@ fn info(
             .flat_map(|wanted| interface::consent(&wanted.needs))
             .chain(manifest.provides.iter().flat_map(Provides::lines))
             .chain(manifest.permissions.lines())
+            .chain(manifest.button_consent())
             .collect(),
         interface: manifest
             .interface

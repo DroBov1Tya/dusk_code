@@ -28,6 +28,11 @@ pub enum Action {
     },
     /// Switches the plugin named on or off.
     TogglePlugin(String),
+    /// Presses a plugin's button, named `plugin/id` as `/buttons` lists it.
+    PressButton {
+        plugin: String,
+        button: String,
+    },
     /// Keeps a plugin's secret setting for this session; it is never saved.
     SetPluginSecret {
         plugin: String,
@@ -230,6 +235,10 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/plugins",
             "the plugins found, to switch on or off; /plugins store [name] installs more",
+        ),
+        (
+            "/buttons",
+            "the buttons plugins add; /button plugin/id presses one",
         ),
         (
             "/tab",

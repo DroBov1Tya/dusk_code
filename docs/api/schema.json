@@ -930,6 +930,53 @@
       ],
       "type": "object"
     },
+    "Button": {
+      "description": "One button of a plugin that is on, as the core found it in the plugin's manifest.",
+      "properties": {
+        "clients": {
+          "default": [],
+          "description": "The clients that can show it; all when empty.",
+          "items": {
+            "$ref": "#/$defs/Client"
+          },
+          "type": "array"
+        },
+        "icon": {
+          "description": "The icon as SVG text, checked by the core: small and with nothing it loads.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Unique within the plugin.",
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/ButtonPlace"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tooltip": {
+          "description": "A longer line shown on hover; the title when none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "plugin",
+        "id",
+        "title",
+        "place"
+      ],
+      "type": "object"
+    },
     "ButtonIcon": {
       "enum": [
         "home",
@@ -939,6 +986,31 @@
       ],
       "type": "string",
       "x-open": true
+    },
+    "ButtonPlace": {
+      "description": "The places a button may show; every client has them or lists the buttons in a menu.",
+      "oneOf": [
+        {
+          "const": "header",
+          "description": "Among the header's tools.",
+          "type": "string"
+        },
+        {
+          "const": "rail",
+          "description": "In the rail of places.",
+          "type": "string"
+        },
+        {
+          "const": "composer",
+          "description": "Beside the message box.",
+          "type": "string"
+        },
+        {
+          "const": "chat_menu",
+          "description": "In the menu of the open chat.",
+          "type": "string"
+        }
+      ]
     },
     "CallHealth": {
       "description": "Whether a provider's calls are answered. Times are Unix milliseconds.",
@@ -2218,7 +2290,7 @@
       "type": "object"
     },
     "ContextPolicy": {
-      "description": "A model's input budget. Auto is the model's own window as its provider reports it,\nand [`UNKNOWN_WINDOW`] for a model that reports none. Fixed and Manual are set by\nhand; a known window stays their ceiling.",
+      "description": "A model's input budget. Auto is the model's own window as its provider reports it,\nelse as the core knows it for the model's family, and [`UNKNOWN_WINDOW`] for any\nother. Fixed and Manual are set by hand; a reported window stays their ceiling.",
       "oneOf": [
         {
           "enum": [
@@ -6329,6 +6401,35 @@
             "Event"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Presses a button of a plugin that is on. The core does what the button's manifest\nsays and answers `Response::Pressed` when that is done, which for a program is\nwhen it ends: the client shows the button as running until then.",
+          "properties": {
+            "Press": {
+              "properties": {
+                "button": {
+                  "type": "string"
+                },
+                "context": {
+                  "$ref": "#/$defs/PressContext",
+                  "default": {}
+                },
+                "plugin": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "plugin",
+                "button"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Press"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -6340,6 +6441,108 @@
         "full_trust"
       ],
       "type": "string"
+    },
+    "PressContext": {
+      "description": "What the user was looking at when the button was pressed; a client leaves out what it\ndoes not have. A program the button runs gets these, and nothing else of the window.",
+      "properties": {
+        "file": {
+          "description": "The path of the file that is selected or shown.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project": {
+          "description": "The folder of the current project.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thread": {
+          "description": "The id of the open chat.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Pressed": {
+      "description": "The answer to a press: what the core did, or what only the client can do, which the\ncore read from the manifest and checked.",
+      "oneOf": [
+        {
+          "description": "The button's program ran to its end; the note it printed, when it printed one.",
+          "properties": {
+            "kind": {
+              "const": "ran",
+              "type": "string"
+            },
+            "notice": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Open this part of the same plugin.",
+          "properties": {
+            "kind": {
+              "const": "open",
+              "type": "string"
+            },
+            "part": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "part"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Send this text to the open chat as if the user typed it; a slash command runs as\none.",
+          "properties": {
+            "kind": {
+              "const": "prompt",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Open this `http` or `https` link in the user's browser.",
+          "properties": {
+            "kind": {
+              "const": "link",
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "url"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Probe": {
       "description": "The answer to `StoreRequest::Probe`.",
@@ -9560,6 +9763,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "The answer to `PluginRequest::Press`.",
+          "properties": {
+            "Pressed": {
+              "$ref": "#/$defs/Pressed"
+            }
+          },
+          "required": [
+            "Pressed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "Store": {
               "$ref": "#/$defs/StoreList"
@@ -11582,6 +11798,14 @@
         "notifications": {
           "description": "Whether clients notify at all.",
           "type": "boolean"
+        },
+        "plugin_buttons": {
+          "default": [],
+          "description": "The buttons switched-on plugins add to the window.",
+          "items": {
+            "$ref": "#/$defs/Button"
+          },
+          "type": "array"
         },
         "plugin_parts": {
           "default": [],

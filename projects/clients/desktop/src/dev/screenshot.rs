@@ -796,6 +796,7 @@ fn act(
         }
         "fake" if value == "plugins" => {
             ws.status.plugin_parts = std::sync::Arc::new(super::plugins::parts());
+            ws.status.plugin_buttons = std::sync::Arc::new(super::plugins::buttons());
             cx.notify();
         }
         "plugins" => {

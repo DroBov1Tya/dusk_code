@@ -455,6 +455,7 @@ pub(crate) mod tests {
             chatgpt: ChatGpt::default(),
             chatgpt_model: false,
             plugin_parts: Default::default(),
+            plugin_buttons: Default::default(),
             limits: None,
             provider_health: Vec::new(),
             artifacts_dir: Default::default(),

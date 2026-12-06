@@ -49,6 +49,9 @@ hooks:                     # programs run on thread events
 platform:                  # a program the core keeps running, such as a chat bot
   command: [./bot]
 
+buttons:                   # buttons in the window's places; see "Buttons"
+  - {id: docs, title: Docs, place: rail, action: {url: "https://example.com"}}
+
 interface:                 # a whole desktop interface; see "Interfaces"
   command: [./bin/compact]
   title: Compact
@@ -329,6 +332,129 @@ for line in sys.stdin:
         send({"type": "notice", "text": "Hi!"})
 ```
 
+## Buttons
+
+A plugin can add buttons of its own to the window, as VS Code's `contributes.commands`
+and `contributes.menus` do in one list. A button sits in a named place and does one
+thing when pressed.
+
+```yaml
+buttons:
+  - id: deploy                 # a-z, 0-9 and -, unique among the plugin's buttons
+    title: Deploy              # one line, up to 60 characters
+    tooltip: Deploy this project to staging   # optional, one line, up to 200
+    icon: icons/rocket.svg     # optional: SVG in the plugin's folder, as a part's icon
+    place: composer            # header | rail | composer | chat_menu
+    action:
+      run: [./bin/deploy, "{project}", "--chat={thread}"]
+    timeout: 120               # seconds a run may take, 1 to 600; 30 when left out
+    platforms: [macos, linux]  # narrows the plugin's platforms; theirs when left out
+  - id: panel
+    title: Simulator
+    place: header
+    action: {open: simulator}  # a part of this plugin's `ui`
+  - id: review
+    title: Review the changes
+    place: chat_menu
+    action: {prompt: /review}
+  - id: docs
+    title: Deploy docs
+    place: rail
+    action: {url: "https://example.com/deploy"}
+```
+
+### Places
+
+| `place` | Where |
+| --- | --- |
+| `header` | among the header's tools, before the Plugins button |
+| `rail` | in the rail of places, under the app's own |
+| `composer` | beside the message box |
+| `chat_menu` | in a chat's menu: More in the header, or a right click on the chat |
+
+The icon follows the rules of a part's icon ("Interface parts"): drawn in the theme's
+colour, at most 16 KiB, refused when it loads or runs anything. A button without one
+gets a plain mark; in a chat's menu its title is shown beside it.
+
+Many plugins stay calm: a place shows at most three pinned buttons, the first two of a
+place pinned until you say otherwise, and a "…" after them opens the Plugins menu,
+which lists every button, searchable and grouped by plugin, with its pin. A chat's menu
+lists four and then "More plugin buttons". Buttons of a plugin that is off, or not made
+for this system, are not shown.
+
+### Actions
+
+A button has exactly one action.
+
+| `action` | A press |
+| --- | --- |
+| `run: [program, args…]` | runs a program of the plugin for that press and waits for it |
+| `open: <part id>` | opens that part of the plugin's own `ui` where the part says |
+| `prompt: <text>` | sends the text to the chat as if you typed it; a slash command runs as one |
+| `url: <link>` | opens an `http` or `https` link in your browser |
+
+The core reads the action from `plugin.yml` and keeps it: a client only names the
+plugin and the button, so every client's press does the same, and a client cannot make
+a button do something else. `open`, `prompt` and `url` are checked when the manifest is
+read (the part exists, the text is 1 to 4000 characters, the link is `http` or `https`
+with a host and at most 2000 characters).
+
+A `run` program runs confined like every program of the plugin (see "Permissions and
+isolation"): its own folder, its data folder, no network but through its broker, the
+`DUSKCODE_PLUGIN_*` variables. `./` in its first word is the plugin's folder. A button
+adds no permission and is held by those the plugin already has.
+
+### Context arguments
+
+A `run` gets what you were looking at, twice. In its arguments, each of these in a word
+is replaced, by nothing when there is none:
+
+| In a word | Becomes |
+| --- | --- |
+| `{project}` | the folder of the current project |
+| `{thread}` | the id of the chat: the open one, or the one whose menu the button is in |
+| `{file}` | the path of the selected file, when the client has one (none sends one yet) |
+
+Each word stays one argument whatever the value holds; nothing is passed through a
+shell. And on stdin, one JSON object in a line:
+
+```json
+{"button": "deploy", "project": "/Users/me/app", "thread": "0198…", "file": null}
+```
+
+The program may print one JSON object back: `{"notice": "Deployed to staging"}` shows
+as a short note (300 characters at most). Printing nothing is fine. While it runs the
+button reads as pressed and is not pressed again. Exiting with an error, printing
+something other than that JSON, more than 64 KiB, or running past `timeout` shows as an
+error with the button's name.
+
+A deploy button in a line of shell:
+
+```sh
+#!/bin/sh
+# bin/deploy: $1 is the project's folder
+cd "$1" && ./scripts/deploy.sh >/dev/null && echo '{"notice": "Deployed"}'
+```
+
+### What the user agrees to
+
+Switching the plugin on shows one more line, "add buttons to: the header, the message
+box" with the places it uses, and its `run` programs are listed with its other
+programs. A plugin with `provides` cannot have buttons yet.
+
+### In each client
+
+- Desktop: every place above, pins, the Plugins menu and the pressed state.
+- Terminal: `/buttons` lists them and `/button <plugin>/<id>` presses one. A note
+  shows in the chat, a prompt is sent (a slash command is put in the box for Enter), a
+  link is printed, and a part is named, since a terminal draws none.
+- Web: a plugin's buttons are named on its card under Customize. A browser may not
+  press them: its scope has no plugin parts, as for the panels.
+
+The status carries the buttons as `plugin_buttons`; `PluginRequest::Press` with a
+`PressContext` presses one and is answered with `Response::Pressed` when the action is
+done.
+
 ## Interfaces
 
 A plugin can bring a whole desktop interface: a program that opens and owns its own
@@ -430,7 +556,7 @@ One JSON value per line, UTF-8, both ways, as on the shared-core socket.
 1. The program's first line is its hello, within 5 seconds and at most 4 KiB:
 
    ```json
-   {"protocol": 44, "client": "compact"}
+   {"protocol": 45, "client": "compact"}
    ```
 
    `protocol` is the `PROTOCOL_VERSION` it was built against; `client` is 1 to 40 of

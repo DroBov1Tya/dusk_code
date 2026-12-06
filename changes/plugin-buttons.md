@@ -1,0 +1,2 @@
+Added
+Plugins can add their own buttons to the window. A `buttons:` list in `plugin.yml` puts a button in the header, the rail, beside the message box or in a chat's menu, and a press runs one of the plugin's programs with the current project and chat, opens one of its panels, sends a prompt or slash command to the chat, or opens a link. The desktop app draws them with pins and a menu for the rest; the terminal has `/buttons` and `/button plugin/id`. See "Buttons" in docs/plugins.md.

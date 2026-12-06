@@ -565,6 +565,11 @@ fn rest() -> Vec<R> {
             widget: word(),
             event: UiEvent::Click,
         }),
+        part(|plugin, button| Pl::Press {
+            plugin,
+            button,
+            context: Default::default(),
+        }),
         R::Store(St::List {
             order: Default::default(),
             category: None,

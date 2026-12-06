@@ -298,6 +298,7 @@ fn a_browser_is_refused_this_list_and_no_more() {
         "plugin.close",
         "plugin.event",
         "plugin.open",
+        "plugin.press",
         "plugin.redetect",
         "project.write_file",
         "settings.plugin_enabled.on",

@@ -1,4 +1,4 @@
-//! Requests about the parts plugins add to the window. A part belongs to the clients
+//! Requests about the parts and buttons plugins add to the window. A part belongs to the clients
 //! that opened it: its views and frames go to them alone, as a terminal's bytes do.
 
 use super::super::Server;
@@ -38,6 +38,9 @@ impl Server {
                 widget,
                 event,
             } => host.event(self.caller, &plugin, &part, &widget, event)?,
+            PluginRequest::Press { .. } => {
+                anyhow::bail!("this request is answered by the loop")
+            }
         }
         Ok(Response::Done)
     }
@@ -49,6 +52,28 @@ impl Server {
             .find(|subscriber| subscriber.client == self.caller)
             .map(|subscriber| subscriber.queue.clone())
             .context("the client is gone")
+    }
+}
+
+impl Server {
+    /// Answers beside the loop: a button's program may run for minutes, and the client
+    /// shows the button as running until the answer comes.
+    pub(in crate::client::serve) fn press(
+        &self,
+        plugin: String,
+        button: String,
+        context: dusk_protocol::plugin::PressContext,
+        view: super::super::ErrorView,
+        reply: oneshot::Sender<Response>,
+    ) {
+        let buttons = self.runtime.plugin_buttons();
+        tokio::spawn(async move {
+            let response = match buttons.press(&plugin, &button, context).await {
+                Ok(pressed) => Response::Pressed(pressed),
+                Err(error) => Response::Error(view.text(&error)),
+            };
+            let _ = reply.send(response);
+        });
     }
 }
 
