@@ -38,7 +38,8 @@ const SLOT: f32 = 20.;
 /// The colours the marks are drawn in, from the theme.
 #[derive(Clone, Copy)]
 struct Tones {
-    accent: Hsla,
+    /// The theme's identity: every mark of the agent at work.
+    agent: Hsla,
     text: Hsla,
     muted: Hsla,
     warning: Hsla,
@@ -48,7 +49,7 @@ struct Tones {
 fn tones(cx: &App) -> Tones {
     let theme = cx.theme();
     Tones {
-        accent: theme.primary,
+        agent: crate::ui::theme::identity(cx),
         text: theme.foreground,
         muted: theme.muted_foreground,
         warning: theme.warning,
@@ -181,16 +182,16 @@ fn mark_of(work: &Work, cx: &App) -> AnyElement {
         WorkKind::Thinking => {
             // A stalled turn turns toward the warning colour; the spark goes on.
             let color = match work.stalled {
-                true => tones.accent.mix_oklab(tones.warning, 0.75),
-                false => tones.accent,
+                true => tones.agent.mix_oklab(tones.warning, 0.75),
+                false => tones.agent,
             };
             glyph::spark(color).into_any_element()
         }
         WorkKind::Writing => glyph::still_dot(tones.muted.opacity(0.7)).into_any_element(),
-        WorkKind::Planning => glyph::lines(tones.accent, tones.muted).into_any_element(),
-        WorkKind::Steps => glyph::live(tones.accent).into_any_element(),
+        WorkKind::Planning => glyph::lines(tones.agent, tones.muted).into_any_element(),
+        WorkKind::Steps => glyph::live(tones.agent).into_any_element(),
         WorkKind::Agents { working, started } => {
-            glyph::dots(working, started, tones.accent, tones.muted).into_any_element()
+            glyph::dots(working, started, tones.agent, tones.muted).into_any_element()
         }
         WorkKind::WaitingForUser => glyph::ring(tones.warning, false).into_any_element(),
         WorkKind::Compacting => glyph::squeeze(tones.muted, tones.text).into_any_element(),
@@ -235,7 +236,7 @@ pub fn step_mark(state: ToolState, turn_runs: bool, settled: Option<Instant>, cx
     let t = settling.unwrap_or(1.);
     let slot = match state {
         ToolState::Running if !turn_runs => return slot,
-        ToolState::Running => return slot.child(glyph::live(tones.accent)),
+        ToolState::Running => return slot.child(glyph::live(tones.agent)),
         ToolState::Done => slot.child(glyph::check(tones.muted.opacity(t), 0.6 + 0.4 * t)),
         ToolState::Failed => slot.child(glyph::cross(tones.danger.opacity(t), 0.6 + 0.4 * t)),
     };
@@ -250,7 +251,7 @@ pub fn live_mark(cx: &App) -> Div {
     div()
         .flex_none()
         .size(px(glyph::SIZE))
-        .child(glyph::live(tones(cx).accent))
+        .child(glyph::live(tones(cx).agent))
 }
 
 /// Draws the view again once a second, so a clock ticks beside a mark that stands still.

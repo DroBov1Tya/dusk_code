@@ -265,6 +265,10 @@ pub struct Workspace {
     pub expanded: HashSet<String>,
     pub context: Option<ContextReport>,
     pub context_load: crate::columns::inspector::context::ContextLoad,
+    /// When the last report was asked for, and whether a later ask is already waiting
+    /// (`context_counted`).
+    pub context_asked_at: Option<std::time::Instant>,
+    pub context_due: bool,
     /// The Project graph page.
     pub graph: crate::pages::graph::GraphPage,
     /// What the Team page keeps of its own.
@@ -442,6 +446,13 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    /// The workspace of a window. The window's root is the kit's `Root`, which holds the
+    /// workspace as its view, so `window.root::<Workspace>()` never finds it.
+    pub fn of(window: &Window, cx: &App) -> Option<Entity<Workspace>> {
+        let root = window.root::<gpui_kit::base::Root>().flatten()?;
+        root.read(cx).view().clone().downcast::<Workspace>().ok()
+    }
+
     /// Shows an error until it is dismissed; also kept in the log.
     pub fn fail(&mut self, error: anyhow::Error, cx: &mut Context<Self>) {
         tracing::warn!("{error:#}");

@@ -6,7 +6,7 @@ use super::{Agent, Pace, StepEnd};
 use crate::plugins::{HookEvent, hooks::Outcome};
 use crate::runtime::agent::{Inbox, Stop, model_call::generation, model_call::thinking, repeats};
 use crate::runtime::{ThreadEvent, model_choice::Choice};
-use crate::state::AgentPhase;
+use crate::state::{AgentPhase, estimate_bytes, estimate_tokens};
 use crate::{
     catalog::{
         history::{Baseline, MAX_REASON_CHARS, counts, plain_line},
@@ -108,15 +108,16 @@ pub struct Called {
 struct Streamed {
     reasoning: usize,
     written: usize,
-    told: Option<Instant>,
+    told: Option<tokio::time::Instant>,
 }
 
-/// How often a subagent's card hears what its running call streamed.
-const TELL_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
+/// How often the clients hear what a running call streamed: often enough that the
+/// context ring moves with a long answer, far less often than the deltas come.
+const TELL_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
 impl Streamed {
     /// Notes `event`; the estimated reasoning and other written tokens, when due.
-    fn observe(&mut self, event: &ModelEvent, now: Instant) -> Option<(u64, u64)> {
+    fn observe(&mut self, event: &ModelEvent, now: tokio::time::Instant) -> Option<(u64, u64)> {
         match event {
             ModelEvent::Reasoning(text) => self.reasoning += text.len(),
             ModelEvent::Text(text) => self.written += text.len(),
@@ -130,8 +131,7 @@ impl Streamed {
             return None;
         }
         self.told = Some(now);
-        let tokens = |bytes: usize| bytes.div_ceil(4) as u64;
-        Some((tokens(self.reasoning), tokens(self.written)))
+        Some((estimate_bytes(self.reasoning), estimate_bytes(self.written)))
     }
 }
 
@@ -150,6 +150,27 @@ impl Agent {
             });
         }
         Ok(())
+    }
+
+    /// The provider named a window below the one taken for `choice`: the model is taken
+    /// at it from now on, so compaction makes the context fit, and a chat shows it.
+    pub(super) fn learn_window(&self, choice: &Choice, window: u64) {
+        let Some(learned) = self.model.learn_window(choice, window) else {
+            return;
+        };
+        let config = self.config.current();
+        info!(
+            "thread {}: {} refused the request as past a window of {window} tokens",
+            self.thread_id,
+            learned.name()
+        );
+        if self.depth == 0 {
+            self.emit(ThreadEvent::ModelSelected {
+                name: learned.name(),
+                input_limit: learned.input_limit(&config),
+                effort: self.model.effort_in(&config),
+            });
+        }
     }
 
     /// A subagent's model that already refused the reasoning effort is asked without it.
@@ -209,9 +230,8 @@ impl Agent {
                             });
                         }
                         let _ = events.send(ThreadEvent::Model(event.clone()));
-                        if self.depth > 0
-                            && let Some((reasoning, written)) =
-                                streamed_out.observe(event, Instant::now())
+                        if let Some((reasoning, written)) =
+                            streamed_out.observe(event, tokio::time::Instant::now())
                         {
                             self.report_streamed(reasoning, written);
                         }
@@ -241,13 +261,12 @@ impl Agent {
             }
             self.note_health(&choice.provider_name, &output, &generated);
             if output.usage.is_none() {
-                let tokens = |bytes: usize| bytes.div_ceil(4) as u64;
-                let reasoning = tokens(output.reasoning.len());
+                let reasoning = estimate_tokens(&output.reasoning);
                 unreported.0 = unreported.0.saturating_add(reasoning);
                 unreported.1 = unreported
                     .1
                     .saturating_add(reasoning)
-                    .saturating_add(tokens(output.text.len()));
+                    .saturating_add(estimate_tokens(&output.text));
             }
             let cut = match &generated {
                 Ok(Err(error)) if !output.answered() => thinking::overthought(error).copied(),
@@ -918,4 +937,30 @@ fn without_skill_name<'a>(text: &'a str, skill: &str) -> &'a str {
         })
         .and_then(|rest| rest.strip_prefix(':'));
     named.map_or(text, str::trim_start)
+}
+
+#[cfg(test)]
+mod streamed_tests {
+    use super::*;
+
+    /// Forty deltas over four seconds are told four times: the first at once, then one
+    /// a second, each with all that streamed so far.
+    #[tokio::test(start_paused = true)]
+    async fn a_long_stream_is_told_about_once_a_second() {
+        let start = tokio::time::Instant::now();
+        let mut streamed = Streamed::default();
+        let told: Vec<(u64, u64)> = (0..40u64)
+            .filter_map(|at| {
+                let now = start + std::time::Duration::from_millis(at * 100);
+                let delta = ModelEvent::Text("four".into());
+                streamed.observe(&delta, now)
+            })
+            .collect();
+        assert_eq!(told, [(0, 1), (0, 11), (0, 21), (0, 31)]);
+        let thought = streamed.observe(
+            &ModelEvent::Reasoning("four".into()),
+            start + TELL_EVERY * 4,
+        );
+        assert_eq!(thought, Some((1, 40)));
+    }
 }

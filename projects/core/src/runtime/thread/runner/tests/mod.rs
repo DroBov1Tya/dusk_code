@@ -67,6 +67,8 @@ enum Step {
     Break,
     /// The stream holds still here until the test lets it go on.
     Wait(Arc<tokio::sync::Notify>),
+    /// The stream holds still this long, as a slow model between two deltas.
+    Pause(Duration),
 }
 
 struct FakeStream {
@@ -132,6 +134,10 @@ impl ChatStream for FakeStream {
                 let gate = Arc::clone(gate);
                 self.steps.pop_front();
                 gate.notified().await;
+            }
+            while let Some(&Step::Pause(pause)) = self.steps.front() {
+                self.steps.pop_front();
+                tokio::time::sleep(pause).await;
             }
             Ok(match self.steps.pop_front() {
                 Some(Step::Text(text)) => Some(ModelEvent::Text(text.into())),
@@ -210,7 +216,12 @@ impl ChatStream for FakeStream {
                     return Err(ProviderError::new(kind, "connection reset").into());
                 }
                 Some(
-                    Step::Fail | Step::Unreachable | Step::Reject | Step::Error(..) | Step::Wait(_),
+                    Step::Fail
+                    | Step::Unreachable
+                    | Step::Reject
+                    | Step::Error(..)
+                    | Step::Wait(_)
+                    | Step::Pause(_),
                 )
                 | None => None,
             })

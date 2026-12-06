@@ -134,11 +134,12 @@ impl Workspace {
             .to_string()
     }
 
-    /// Opens a path a link in the chat names, `path` or `path:line`, relative to the
-    /// project, absolute or under `~/`. A text file of the project opens in the viewer,
-    /// another file in its own app; a folder, a program or a file without an extension,
-    /// which no app reads, is shown in Finder instead.
-    pub fn open_link(&mut self, link: &str, cx: &mut Context<Self>) {
+    /// Acts on a path a link in the chat names, `path` or `path:line`, relative to the
+    /// project, absolute or under `~/`. A click shows it in Finder, selected in its folder.
+    /// With Cmd (`open`) a text file of the project opens in the viewer, another file in
+    /// its own app; a folder, a program or a file without an extension, which no app
+    /// reads, is shown in Finder all the same.
+    pub fn open_link(&mut self, link: &str, open: bool, cx: &mut Context<Self>) {
         let (name, line) = match link.rsplit_once(':') {
             Some((name, line)) if line.bytes().all(|b| b.is_ascii_digit()) => {
                 (name, line.parse().ok())
@@ -151,13 +152,10 @@ impl Workspace {
             self.fail(anyhow::anyhow!("{} was not found", path.display()), cx);
             return;
         };
-        // The viewer only reads, so a script of the project opens there too.
-        if meta.is_file() && kind(&path) == OutputKind::Text && path.starts_with(&dir) {
-            self.open_file(path, line, cx);
-        } else if meta.is_dir() || path.extension().is_none() || executable(&meta) {
-            cx.reveal_path(&path);
-        } else {
-            cx.open_with_system(&path);
+        match link_action(&path, &meta, &dir, open) {
+            LinkAction::Reveal => cx.reveal_path(&path),
+            LinkAction::Viewer => self.open_file(path, line, cx),
+            LinkAction::App => cx.open_with_system(&path),
         }
     }
 
@@ -167,6 +165,29 @@ impl Workspace {
             .iter()
             .find(|project| Some(&project.id) == self.project.as_ref())
             .map(|project| project.dir.clone())
+    }
+}
+
+/// What a click on a link to an existing file does.
+#[derive(Debug, PartialEq, Eq)]
+enum LinkAction {
+    /// Shown in Finder, selected in its folder.
+    Reveal,
+    /// Opened in the app's viewer.
+    Viewer,
+    /// Opened in its own app.
+    App,
+}
+
+/// A plain click shows the file in Finder; `open` (Cmd) opens it instead.
+fn link_action(path: &Path, meta: &std::fs::Metadata, dir: &Path, open: bool) -> LinkAction {
+    // The viewer only reads, so a script of the project opens there too.
+    if !open || meta.is_dir() || path.extension().is_none() || executable(meta) {
+        LinkAction::Reveal
+    } else if meta.is_file() && kind(path) == OutputKind::Text && path.starts_with(dir) {
+        LinkAction::Viewer
+    } else {
+        LinkAction::App
     }
 }
 
@@ -194,6 +215,42 @@ fn executable(_: &std::fs::Metadata) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[::core::prelude::v1::test]
+    fn a_click_shows_a_file_in_finder_and_cmd_opens_it() {
+        let dir = std::env::temp_dir().join(format!("dusk-link-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("folder")).unwrap();
+        let text = dir.join("a.rs");
+        let picture = dir.join("b.png");
+        std::fs::write(&text, "fn main() {}").unwrap();
+        std::fs::write(&picture, [0u8; 4]).unwrap();
+        let meta = |path: &Path| std::fs::metadata(path).unwrap();
+        for path in [&text, &picture, &dir.join("folder")] {
+            assert_eq!(
+                link_action(path, &meta(path), &dir, false),
+                LinkAction::Reveal
+            );
+        }
+        assert_eq!(
+            link_action(&text, &meta(&text), &dir, true),
+            LinkAction::Viewer
+        );
+        assert_eq!(
+            link_action(&picture, &meta(&picture), &dir, true),
+            LinkAction::App
+        );
+        let folder = dir.join("folder");
+        assert_eq!(
+            link_action(&folder, &meta(&folder), &dir, true),
+            LinkAction::Reveal
+        );
+        // A text file outside the project opens in its own app, not the viewer.
+        assert_eq!(
+            link_action(&text, &meta(&text), Path::new("/elsewhere"), true),
+            LinkAction::App
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[::core::prelude::v1::test]
     fn a_link_resolves_in_the_project_unless_absolute() {

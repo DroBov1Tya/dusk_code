@@ -108,6 +108,19 @@ impl Agent {
         &self,
         turn: &Turn,
         inbox: &mut Inbox,
+        first: Option<StepEnd>,
+    ) -> Result<(Option<Stop>, TurnStatus)> {
+        // The context figure is told again while the turn runs, however long a step takes.
+        tokio::select! {
+            ended = self.turn_steps(turn, inbox, first) => ended,
+            never = self.beat_tokens() => match never {},
+        }
+    }
+
+    async fn turn_steps(
+        &self,
+        turn: &Turn,
+        inbox: &mut Inbox,
         mut first: Option<StepEnd>,
     ) -> Result<(Option<Stop>, TurnStatus)> {
         // The user's stop and the context's compaction end a long run, not a step count.

@@ -66,8 +66,4 @@ impl Config {
             self.model_contexts.insert(name, policy);
         }
     }
-
-    pub fn input_limit(&self, provider: &str, model: &str, window: Option<u64>) -> u64 {
-        self.context_policy(provider, model).input_limit(window)
-    }
 }

@@ -47,6 +47,10 @@ pub struct Theme {
     pub accent: &'static str,
     /// Text on a fill of the accent.
     pub on_accent: &'static str,
+    /// Who speaks, beside the accent's what to do: the app's name, an agent's, the mark
+    /// of an agent at work. None leaves those to the accent, or in the terminal to the
+    /// theme's magenta.
+    pub identity: Option<&'static str>,
     pub success: &'static str,
     pub warning: &'static str,
     pub danger: &'static str,
@@ -169,6 +173,7 @@ mod tests {
             s.comment,
             s.operator,
         ];
+        colors.extend(theme.identity);
         colors.extend(theme.terminal);
         colors
     }
@@ -220,11 +225,13 @@ mod tests {
                 );
             }
         }
-        // Dusk's own themes keep the line they shipped with.
-        for id in ["dusk", "dusk-light", "dark", "solar-dusk", "eclipse"] {
+        // Dusk's own themes keep the line they shipped with; Dusk Dark's side columns
+        // sit a step further below its page, so its line is a shade heavier.
+        for id in ["dusk-light", "dark", "solar-dusk", "eclipse"] {
             let theme = find(id);
             assert_eq!(theme.hairline(), format!("{}14", theme.foreground), "{id}");
         }
+        assert_eq!(find("dusk").hairline(), "#e5dbcd16");
     }
 
     #[test]

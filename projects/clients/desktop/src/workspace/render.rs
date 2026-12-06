@@ -115,7 +115,12 @@ impl Render for Workspace {
                 .flex_none()
                 .overflow_hidden()
                 .relative()
-                .child(sidebar::render(self, left_width, cx))
+                // Settings takes the sidebar's place for its menu while it is open.
+                .child(if self.center == Center::Settings {
+                    settings::sidebar(self, left_width, cx)
+                } else {
+                    sidebar::render(self, left_width, cx)
+                })
                 .child(edge::handle(Side::Left, left_width, cx))
         });
         let inspector = (right > px(0.5)).then(|| {
