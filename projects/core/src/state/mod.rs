@@ -35,9 +35,9 @@ pub use thread::{MEMBER_SOURCE, ThreadWorktree, short_task_id, slim_pull};
 #[allow(unused_imports)]
 pub use thread::{
     BlockedOn, Claim, Duty, LEASE_MS, MAX_ATTEMPTS, MAX_DEPENDENCIES, MAX_FILES, MAX_GOAL,
-    MAX_NOTE, MAX_OPEN_TASKS, MAX_RESULT, MAX_REWORKS, MAX_TASKS_AN_ADD, NewTask, PassedBy,
-    PlanError, PlanStatus, PlanTask, TaskEdit, TaskFiles, Unclaimable, WaitsOn, current_wave,
-    overlaps, waves,
+    MAX_NOTE, MAX_OPEN_TASKS, MAX_PLAN_TEXT, MAX_RESULT, MAX_REWORKS, MAX_TASKS_AN_ADD, NewTask,
+    PassedBy, PlanError, PlanStatus, PlanTask, TaskEdit, TaskFiles, Unclaimable, WaitsOn,
+    current_wave, overlaps, waves,
 };
 pub use thread::{QUEUE_TRIES, QueueStep, SentBack, queued};
 // The team's store. Its callers are the team's runtime (T1), serving (P1) and recovery

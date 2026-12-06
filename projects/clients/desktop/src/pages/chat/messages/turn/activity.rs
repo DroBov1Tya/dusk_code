@@ -28,6 +28,7 @@ pub fn turn_activity(
     span: Option<crate::pages::chat::timing::Span>,
     spend: Option<(String, bool)>,
     live: bool,
+    foot: bool,
     cx: &mut Context<Workspace>,
 ) -> Div {
     let open = ws.unfolded.contains(&(shown.to_owned(), start | ACTIVITY));
@@ -51,12 +52,7 @@ pub fn turn_activity(
     // kind's words on the live line, else its latest step's phrase. Never the model's
     // own words for a step: those are on the step's row, inside.
     let title = match (span, &live) {
-        (Some((began, Some(ended))), _) => {
-            format!(
-                "Worked for {}",
-                crate::pages::chat::timing::duration(ended - began)
-            )
-        }
+        (Some((began, Some(ended))), _) => worked_for(began, ended),
         (_, Some((_, status))) => status.work.label.clone(),
         _ => heading_phrase(latest).to_owned(),
     };
@@ -109,20 +105,14 @@ pub fn turn_activity(
         .then(|| crate::pages::chat::activity::live_mark(cx)),
     )
     // What the turn spent, on the same line: one row closes a turn, not two.
-    .children(spend.map(|(text, dear)| {
-        let theme = cx.theme();
-        div()
-            .flex_none()
-            .meta()
-            .text_color(if dear {
-                theme.warning
-            } else {
-                theme.muted_foreground
-            })
-            .child(format!("\u{00B7}  {text}"))
-    }))
+    .children(spend.map(|spend| spend_chip(spend, cx)))
     .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, start | ACTIVITY, cx)));
-    let mut block = div().flex().flex_col().gap_1().child(header);
+    // Under its turn's answer the heading is in the answer's row of tools (`foot_heading`).
+    let mut block = div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .when(!foot, |block| block.child(header));
     // A change to a file or a skill stays in sight when the turn is folded; open, its
     // step shows it. While the turn works in this group, they wait for it to end.
     if !open && live.is_none() {
@@ -203,6 +193,55 @@ pub fn turn_activity(
         }
     }
     block
+}
+
+fn worked_for(began: i64, ended: i64) -> String {
+    format!(
+        "Worked for {}",
+        crate::pages::chat::timing::duration(ended - began)
+    )
+}
+
+/// What a turn spent, beside how long it worked.
+fn spend_chip((text, dear): (String, bool), cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .flex_none()
+        .meta()
+        .text_color(if dear {
+            theme.warning
+        } else {
+            theme.muted_foreground
+        })
+        .child(format!("\u{00B7}  {text}"))
+}
+
+/// The heading of a finished turn's group in the row of tools under the turn's answer:
+/// always in sight, quiet, and it unfolds the group's steps under that row.
+pub fn foot_heading(
+    ws: &Workspace,
+    shown: &str,
+    start: usize,
+    (began, ended): (i64, i64),
+    spend: Option<(String, bool)>,
+    cx: &mut Context<Workspace>,
+) -> Stateful<Div> {
+    let open = ws.unfolded.contains(&(shown.to_owned(), start | ACTIVITY));
+    let title = worked_for(began, ended);
+    let muted = cx.theme().muted_foreground;
+    let id = shown.to_owned();
+    disclosure(
+        SharedString::from(format!("activity-{shown}-{start}")),
+        open,
+        cx,
+    )
+    .flex_none()
+    .text_color(muted)
+    .aria_label(format!("Turn activity, {title}"))
+    .child(disclosure_icon(open, muted))
+    .child(title)
+    .children(spend.map(|spend| spend_chip(spend, cx)))
+    .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, start | ACTIVITY, cx)))
 }
 
 /// What the heading of a group of a turn under way says when it is not the live line:

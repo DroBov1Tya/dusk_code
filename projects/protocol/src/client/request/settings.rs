@@ -28,6 +28,9 @@ pub enum SettingsRequest {
     WorkHistoryChars(usize),
     /// Members of one team at work at once. Answers with the number saved, after the bounds.
     TeamAtOnce(u32),
+    /// Characters a task's text, its acceptance or its brief may take in a team's plan
+    /// (`limits.plan_text_chars`). Answers with the number saved, after the bounds.
+    PlanTextChars(u32),
     /// Seconds within which a turn a restart cut off goes on by itself. Answers with the
     /// seconds saved, after the bounds.
     ResumeWithinSeconds(u32),

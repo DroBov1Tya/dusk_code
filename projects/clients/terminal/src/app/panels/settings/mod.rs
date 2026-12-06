@@ -58,6 +58,7 @@ pub(crate) mod tests {
             record_changes: true,
             skill_nudges: true,
             team_at_once: 2,
+            plan_text_chars: 10_000,
             teams: true,
             resume_within_seconds: 600,
             wait_for_provider: true,

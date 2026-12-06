@@ -447,6 +447,9 @@ fn layer(
         })
         .w(px(width))
         .max_h(relative(0.86))
+        // A subagent's chat is a list that fills its window, so the window has a height
+        // of its own; any other window is as tall as what it holds.
+        .when(agent_chat, |panel| panel.h(relative(0.86)))
         .flex()
         .flex_col()
         .rounded_xl()

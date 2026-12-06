@@ -1918,7 +1918,7 @@ fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
 }
 
 /// `fake=agentchat-N`: a subagent of the shown chat at work, whose chat holds N steps,
-/// each after a thought and a short answer, with code, paths and a long thought unfolded:
+/// each after a thought and a short answer, with code and paths, and long wrapped lines last:
 /// the window to scroll fast and to time with `frames=`.
 fn long_agent_chat(ws: &mut Workspace, count: &str, cx: &mut Context<Workspace>) {
     use crate::pages::chat::transcript::{Item, Log};
@@ -1984,6 +1984,22 @@ fn long_agent_chat(ws: &mut Workspace, count: &str, cx: &mut Context<Workspace>)
             0,
         );
     }
+    // Long lines that wrap, as a stack trace does: the row a reader scrolls up inside.
+    let trace: Vec<String> = (0..60)
+        .map(|line| {
+            format!(
+                "{line}: 0x108f15734 Builtins_CEntry_Return1_ArgvOnStack_NoBuiltinExit \
+                 [/opt/homebrew/Cellar/node/25.9.0_2/lib/libnode.141.dylib] frame {line} of the trace"
+            )
+        })
+        .collect();
+    inner.push(
+        Item::Assistant {
+            text: trace.join("\n\n"),
+            reasoning: String::new(),
+        },
+        0,
+    );
     inner.working = true;
     chat.agent_chats.insert(agent.clone(), inner);
     ws.modal = Some(Modal::AgentChat {

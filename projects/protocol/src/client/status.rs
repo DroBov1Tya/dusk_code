@@ -56,6 +56,10 @@ pub struct Status {
     /// was received (`appearance.answer_time`).
     #[serde(default = "crate::config::yes")]
     pub answer_time: bool,
+    /// Whether the graphical clients show, under the pointer, when each of the user's
+    /// messages was sent (`appearance.message_time`).
+    #[serde(default = "crate::config::yes")]
+    pub message_time: bool,
     /// Whether the graphical clients light the message box up while it is written in
     /// (`appearance.composer_glow`).
     #[serde(default = "crate::config::yes")]

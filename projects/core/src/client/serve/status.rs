@@ -31,6 +31,7 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
             .to_owned(),
         edit_diffs: config.appearance().edit_diffs,
         answer_time: config.appearance().answer_time,
+        message_time: config.appearance().message_time,
         composer_glow: config.appearance().composer_glow,
         auto_compact_at: config
             .limits()
@@ -75,6 +76,7 @@ pub fn blank_status() -> Status {
         theme: String::new(),
         edit_diffs: false,
         answer_time: true,
+        message_time: true,
         composer_glow: true,
         auto_compact_at: None,
         notifications: false,

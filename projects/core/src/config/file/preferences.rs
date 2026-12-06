@@ -10,9 +10,9 @@ use dusk_protocol::client::Saver;
 use dusk_protocol::config::VoiceSettings;
 use dusk_protocol::config::bounds::{
     MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_DROP_KEEP_TURNS, MAX_IDLE_SCREEN_MINUTES,
-    MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS, MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE,
-    MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_DROP_KEEP_TURNS, MIN_MEMORY_CHARS,
-    MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS, MIN_TEAM_AT_ONCE,
+    MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS, MAX_PLAN_TEXT_CHARS, MAX_RESUME_WITHIN_SECONDS,
+    MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_DROP_KEEP_TURNS, MIN_MEMORY_CHARS,
+    MIN_MODEL_TIMEOUT_SECONDS, MIN_PLAN_TEXT_CHARS, MIN_RESUME_WITHIN_SECONDS, MIN_TEAM_AT_ONCE,
 };
 
 impl Config {
@@ -176,6 +176,11 @@ impl Config {
 
     pub fn set_team_at_once(&mut self, at_once: u32) {
         self.limits.team_at_once = at_once.clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE) as usize;
+    }
+
+    pub fn set_plan_text_chars(&mut self, chars: u32) {
+        self.limits.plan_text_chars =
+            chars.clamp(MIN_PLAN_TEXT_CHARS, MAX_PLAN_TEXT_CHARS) as usize;
     }
 
     pub fn set_resume_within_seconds(&mut self, seconds: u32) {

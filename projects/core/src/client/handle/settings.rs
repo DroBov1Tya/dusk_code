@@ -56,6 +56,11 @@ impl Settings<'_> {
         self.number(SettingsRequest::TeamAtOnce(at_once)).await
     }
 
+    /// Returns the characters saved, after the bounds.
+    pub async fn plan_text_chars(&self, chars: u32) -> Result<u64> {
+        self.number(SettingsRequest::PlanTextChars(chars)).await
+    }
+
     /// Returns the seconds saved, after the bounds.
     pub async fn resume_within_seconds(&self, seconds: u32) -> Result<u64> {
         self.number(SettingsRequest::ResumeWithinSeconds(seconds))

@@ -64,6 +64,10 @@ pub struct Settings {
     /// `bounds::MAX_TEAM_AT_ONCE`, and never above `max_agents_at_work`.
     #[serde(default = "team_at_once")]
     pub team_at_once: u32,
+    /// Characters a task's text, its acceptance or its brief may take in a team's plan,
+    /// within `bounds::MIN_PLAN_TEXT_CHARS` and `bounds::MAX_PLAN_TEXT_CHARS`.
+    #[serde(default = "plan_text_chars")]
+    pub plan_text_chars: u32,
     /// Whether teams run at all (`limits.plan_graph`); off, TEAM mode plans on a board
     /// like any other mode.
     #[serde(default = "crate::config::yes")]
@@ -118,6 +122,10 @@ fn auto_compact_percent() -> u64 {
 
 fn team_at_once() -> u32 {
     crate::config::bounds::DEFAULT_TEAM_AT_ONCE
+}
+
+fn plan_text_chars() -> u32 {
+    crate::config::bounds::DEFAULT_PLAN_TEXT_CHARS
 }
 
 fn drop_keep_turns() -> u32 {

@@ -138,6 +138,15 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .msg-actions { display: flex; gap: 8px; opacity: 0; transition: opacity .15s; }
 .msg:hover .msg-actions, .msg:focus-within .msg-actions { opacity: 1; }
 .msg-time { align-self: center; color: var(--muted); font-size: var(--fs-meta); }
+/* Under an answer: its actions, which come up on hover and keep their place, and the line
+   of its turn's fold, always in sight. */
+.msg-foot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.msg-foot > .msg-actions { flex: none; }
+.worked { display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: var(--row); padding: 0 var(--s2); border: 0; border-radius: var(--r); background: transparent; color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+.worked::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 var(--s1) 0 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform var(--t-fold) var(--ease); }
+.worked.open::before { transform: rotate(45deg); }
+.worked:hover { background: var(--surface); }
+.worked > .names { overflow: hidden; text-overflow: ellipsis; }
 .reasoning { color: var(--muted); margin-bottom: 6px; }
 .reasoning summary { cursor: pointer; }
 .notice { color: var(--muted); font-size: var(--fs-small); margin: 8px auto; }
@@ -170,6 +179,8 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .reasoning > summary::-webkit-details-marker { display: none; }
 .steps > summary:hover { background: var(--surface); }
 .steps > summary .muted { font-size: var(--fs-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steps.foot > summary, .steps.foot:not([open]) { display: none; }
+.steps.foot { margin-top: -12px; }
 .steps[open] > :not(summary) { margin-left: 5px; padding-left: var(--s4); border-left: 1px solid var(--line); }
 .tool { font-size: var(--fs-small); }
 .tool > summary { padding: var(--s1) 0; cursor: pointer; display: flex; gap: 10px; overflow: hidden; white-space: nowrap; }

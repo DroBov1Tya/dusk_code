@@ -99,14 +99,33 @@ pub fn render(ws: &mut Workspace, agent: &str, cx: &mut Context<Workspace>) -> D
         state.rows = old;
     }
     state.key = Some(key);
+    let list_state = state.list.clone();
+    let to_end = crate::pages::chat::to_end_button(
+        "agent-chat-to-bottom",
+        &list_state,
+        cx.listener(|ws, _, _, cx| {
+            ws.agent_list.list.scroll_to_end();
+            ws.agent_list.list.set_follow_mode(FollowMode::Tail);
+            cx.notify();
+        }),
+    );
+    // The list takes the room the window gives it, as the chat's does. Sized by its rows
+    // instead, it measures them a second time with no width: wrapped lines come out
+    // short, the list takes a reader near the end for one at the end, and follows the
+    // tail again, so the chat could not be scrolled up.
     column.child(
-        list(
-            state.list.clone(),
-            cx.processor(|ws, ix: usize, _window, cx| ws.agent_row(ix, cx)),
-        )
-        .with_sizing_behavior(ListSizingBehavior::Infer)
-        .flex_1()
-        .min_h_0(),
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                list(
+                    list_state,
+                    cx.processor(|ws, ix: usize, _window, cx| ws.agent_row(ix, cx)),
+                )
+                .size_full(),
+            )
+            .children(to_end),
     )
 }
 
