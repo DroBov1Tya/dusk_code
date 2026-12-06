@@ -253,7 +253,7 @@ pub fn Workspace(children: Children) -> impl IntoView {
                     <div class="inspector-heading">
                         <span>"Inspector"</span>
                         <button id="inspector-close" class="icon" aria-label="Close inspector" on:click=move |_| close()>
-                            <Icon name=IconName::PanelRightClose />
+                            <Icon name=IconName::PanelRightClose filled=true />
                         </button>
                     </div>
                     <Inspector />
@@ -274,7 +274,9 @@ fn RailButton(label: &'static str, icon: IconName, target: View) -> impl IntoVie
     let app = state();
     let selected = {
         let target = target.clone();
-        move || std::mem::discriminant(&app.view.get()) == std::mem::discriminant(&target)
+        Signal::derive(move || {
+            std::mem::discriminant(&app.view.get()) == std::mem::discriminant(&target)
+        })
     };
     let navigate = move |_| {
         let already_in_chat = matches!(target, View::Chat(_))
@@ -286,9 +288,9 @@ fn RailButton(label: &'static str, icon: IconName, target: View) -> impl IntoVie
         }
     };
     view! {
-        <button class="icon" class:active=selected.clone() aria-current=move || selected().then_some("page")
+        <button class="icon" class:active=selected aria-current=move || selected.get().then_some("page")
             title=label aria-label=label on:click=navigate>
-            <Icon name=icon />
+            <Icon name=icon filled=selected />
         </button>
     }
 }

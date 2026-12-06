@@ -1,4 +1,5 @@
-//! The workspace icons use the same geometries as Desktop.
+//! The workspace icons: the same Phosphor shapes as Desktop, outlined, or filled for
+//! what is chosen.
 
 use leptos::prelude::*;
 
@@ -116,11 +117,19 @@ pub fn IconDefinitions() -> impl IntoView {
     view! { <div class="icon-definitions" aria-hidden="true" inner_html=include_str!("../../assets/icons.svg")></div> }
 }
 
+/// The icon `name`, filled while `filled` holds: a chosen place, tab or page.
 #[component]
-pub fn Icon(name: IconName) -> impl IntoView {
+pub fn Icon(name: IconName, #[prop(optional, into)] filled: Signal<bool>) -> impl IntoView {
+    let href = move || {
+        if filled.get() {
+            format!("{}-fill", name.href())
+        } else {
+            name.href().to_owned()
+        }
+    };
     view! {
         <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <use href=name.href() />
+            <use href=href />
         </svg>
     }
 }

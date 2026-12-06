@@ -156,7 +156,7 @@ pub fn header(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement>
         .collect();
     let button = Button::new("top-plugins")
         .ghost()
-        .icon(Icon::default().path(icons::PUZZLE))
+        .icon(icons::filled(icons::PUZZLE, ws.plugins.menu))
         .tooltip("Plugins")
         .when(ws.plugins.menu, |button| {
             use gpui_kit::component::Selectable;
