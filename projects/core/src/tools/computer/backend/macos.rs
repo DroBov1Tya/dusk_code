@@ -24,6 +24,7 @@ use core_graphics::{
         kCGWindowNumber, kCGWindowOwnerName, kCGWindowOwnerPID,
     },
 };
+use dusk_protocol::system::PermissionKind;
 
 use crate::tools::computer::{
     Keys, Point, Rect, Window, WindowSnapshot, actions::click::PointerMode, overlay::Cursor,
@@ -152,8 +153,9 @@ fn screencapture(target: &[&str], file: &Path) -> Result<()> {
     if !unsafe { CGPreflightScreenCaptureAccess() } {
         unsafe { CGRequestScreenCaptureAccess() };
         bail!(
-            "the terminal duskcode runs in needs Screen Recording permission: System \
-             Settings > Privacy & Security > Screen Recording, then start it again"
+            "{}: allow duskcode, or the terminal it runs in, under System Settings > \
+             Privacy & Security > Screen Recording, then start it again",
+            PermissionKind::ScreenRecording.missing()
         );
     }
     let status = Command::new("screencapture")
@@ -166,6 +168,24 @@ fn screencapture(target: &[&str], file: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Whether the system lets this process take pictures of the screen; asks nothing.
+pub fn screen_capture_allowed() -> bool {
+    // SAFETY: takes no arguments and only reads a permission.
+    unsafe { CGPreflightScreenCaptureAccess() }
+}
+
+/// Lists the app under Screen Recording and shows the system's prompt the first time.
+pub fn request_screen_capture() -> bool {
+    // SAFETY: takes no arguments and only requests a permission.
+    unsafe { CGRequestScreenCaptureAccess() }
+}
+
+/// Whether the system lets this process post input; `ask` also lists the app under
+/// Accessibility and shows the system's prompt.
+pub fn input_allowed(ask: bool) -> bool {
+    accessibility_trusted_with_prompt(ask)
+}
+
 fn source() -> Result<CGEventSource> {
     require_accessibility()?;
     CGEventSource::new(CGEventSourceStateID::HIDSystemState)
@@ -175,9 +195,9 @@ fn source() -> Result<CGEventSource> {
 pub fn require_accessibility() -> Result<()> {
     if !accessibility_trusted() {
         bail!(
-            "the terminal duskcode runs in needs Accessibility permission to click and \
-             type: macOS has asked and listed it under System Settings > Privacy & \
-             Security > Accessibility; switch it on there and restart duskcode"
+            "{}: macOS has asked and listed duskcode, or the terminal it runs in, under \
+             System Settings > Privacy & Security > Accessibility; switch it on there",
+            PermissionKind::Accessibility.missing()
         );
     }
     Ok(())

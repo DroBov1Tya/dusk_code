@@ -40,6 +40,16 @@ use crate::{
 /// What is kept of the core's environment, besides `LC_*`.
 const KEPT_ENV: [&str; 3] = ["HOME", "LANG", "TMPDIR"];
 
+/// Where the display is, for a program that opens a window; given to an interface
+/// program only (`Isolation::for_interface`).
+#[cfg(target_os = "linux")]
+const DISPLAY_ENV: [&str; 4] = [
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XDG_RUNTIME_DIR",
+    "XAUTHORITY",
+];
+
 #[derive(Clone)]
 pub struct Isolation {
     folder: PathBuf,
@@ -218,6 +228,27 @@ impl Isolation {
             #[cfg(target_os = "linux")]
             gate,
         })
+    }
+
+    /// The same for the plugin's interface program, which opens a window of its own.
+    /// The rules do not change; on Linux it is also told where the display is (X11 or
+    /// Wayland), which the bare environment leaves out and without which no window opens,
+    /// and to keep its caches in its data folder, the only one it may write. On macOS the
+    /// window server is reached without any variable, so nothing is added.
+    pub fn for_interface(&self) -> Isolation {
+        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+        let mut own = self.clone();
+        #[cfg(target_os = "linux")]
+        {
+            own.env.extend(
+                DISPLAY_ENV
+                    .iter()
+                    .filter_map(|key| Some(((*key).to_owned(), std::env::var(key).ok()?))),
+            );
+            let cache = own.data.join("cache").display().to_string();
+            own.env.push(("XDG_CACHE_HOME".to_owned(), cache));
+        }
+        own
     }
 
     /// `line`, its program first, confined in the plugin's folder with a bare

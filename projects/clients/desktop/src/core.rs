@@ -53,6 +53,25 @@ impl Core {
         }
     }
 
+    /// The running core, for what is started on it beside this client, such as a plugin's
+    /// interface.
+    pub fn hub(&self) -> Arc<Hub> {
+        Arc::clone(&self.hub)
+    }
+
+    /// The owner's client, for work that outlives a call.
+    pub fn client(&self) -> Arc<Client> {
+        Arc::clone(&self.client)
+    }
+
+    /// Runs `work` on the core's runtime and hands back its end.
+    pub fn spawn<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+    ) -> tokio::task::JoinHandle<T> {
+        self.runtime.spawn(work)
+    }
+
     /// Takes duskcode off this computer from inside the app: the core stops, this
     /// process lets go of the data, and the core's removal (the one `duskcode remove`
     /// runs) deletes it. `done` hears the keys the keychain would not give up, if any.

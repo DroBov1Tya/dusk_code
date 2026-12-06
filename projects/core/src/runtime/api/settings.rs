@@ -160,6 +160,14 @@ impl Runtime {
     }
 
     /// Full access answers every approval request with yes.
+    /// Sets every setting of a preset in one save, so the file never holds half of one.
+    pub fn apply_preset(&self, preset: dusk_protocol::config::Preset) -> Result<()> {
+        let settings = preset.settings(self.platform().sandbox);
+        self.config()
+            .update(|config| config.apply_preset(settings))?;
+        Ok(())
+    }
+
     pub fn set_approvals(&self, policy: ApprovalPolicy) -> Result<()> {
         self.config()
             .update(|config| config.set_approvals(policy))?;

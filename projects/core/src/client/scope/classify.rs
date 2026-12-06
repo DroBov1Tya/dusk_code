@@ -9,6 +9,7 @@ use dusk_protocol::{
         WorkRequest as Work,
     },
     plugin::StoreRequest as Store,
+    system::PermissionsRequest as Permissions,
 };
 
 use super::Area;
@@ -99,6 +100,12 @@ pub fn classify(request: &Request) -> Access<'_> {
             | Store::RemoveSource { .. },
         ) => apart(Area::StoreInstall),
         Request::SystemReport | Request::UsageReport { .. } => apart(Area::System),
+        Request::Permissions(Permissions::Report) => apart(Area::System),
+        // Asking shows a prompt on this machine and a test looks at its screen: what a
+        // client that may change the settings may do anyway.
+        Request::Permissions(
+            Permissions::Ask(_) | Permissions::OpenSettings(_) | Permissions::Test(_),
+        ) => apart(Area::Settings),
         Request::InstallUpdate { .. } => apart(Area::Update),
         Request::Shutdown => apart(Area::Shutdown),
         Request::Clients | Request::Disconnect { .. } => apart(Area::Clients),
@@ -246,6 +253,7 @@ fn settings(request: &Settings) -> Area {
         | Settings::Config { .. }
         | Settings::Switch { .. }
         | Settings::BranchPrefix(_)
+        | Settings::Preset(_)
         | Settings::Arbiter(_)
         | Settings::ModelTier { .. }
         | Settings::NextMode

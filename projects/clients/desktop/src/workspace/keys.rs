@@ -106,11 +106,20 @@ pub fn bind(cx: &mut App) {
             .into_iter()
             .map(|key| KeyBinding::new(key, NoAction, Some("Terminal"))),
     );
+    crate::interface::picker::bind(cx);
     // Quit works wherever the focus is, and the Mac's application menu shows it.
     cx.on_action(|_: &Quit, cx| cx.quit());
     cx.set_menus(vec![Menu {
         name: "Duskcode".into(),
-        items: vec![MenuItem::action("Quit Duskcode", Quit)],
+        items: vec![
+            // Always here, so an interface that shows nothing usable can be left.
+            MenuItem::action(
+                "Switch Interface...",
+                crate::interface::picker::SwitchInterface,
+            ),
+            MenuItem::separator(),
+            MenuItem::action("Quit Duskcode", Quit),
+        ],
         disabled: false,
     }]);
 }

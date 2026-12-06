@@ -77,6 +77,10 @@ pub const POWER: &str = "icons/dusk/power.svg";
 
 /// The settings pages of the Safety group and the store's sources.
 pub const SHIELD: &str = "icons/dusk/shield.svg";
+/// The Permissions page and its rows: a shield with a check, a display, a pointer.
+pub const SHIELD_CHECK: &str = "icons/dusk/shield-check.svg";
+pub const MONITOR: &str = "icons/dusk/monitor.svg";
+pub const POINTER: &str = "icons/dusk/mouse-pointer.svg";
 pub const KEY: &str = "icons/dusk/key-round.svg";
 pub const GAUGE: &str = "icons/dusk/gauge.svg";
 pub const STORE: &str = "icons/dusk/store.svg";
@@ -263,6 +267,9 @@ const TABLE: &[(&str, &[u8], &[u8])] = &[
     ("dusk/lock", svg!("regular/lock"), svg!("fill/lock")),
     ("dusk/power", svg!("regular/power"), svg!("fill/power")),
     ("dusk/shield", svg!("regular/shield"), svg!("fill/shield")),
+    ("dusk/shield-check", svg!("regular/shield-check"), svg!("fill/shield-check")),
+    ("dusk/monitor", svg!("regular/monitor"), svg!("fill/monitor")),
+    ("dusk/mouse-pointer", svg!("regular/cursor"), svg!("fill/cursor")),
     ("dusk/key-round", svg!("regular/key"), svg!("fill/key")),
     ("dusk/gauge", svg!("regular/gauge"), svg!("fill/gauge")),
     ("dusk/store", svg!("regular/storefront"), svg!("fill/storefront")),

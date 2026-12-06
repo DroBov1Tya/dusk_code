@@ -26,13 +26,13 @@ use super::lines::Lines;
 use crate::stream::Frames;
 
 /// How long a client has for each of its two handshake lines.
-pub(super) const HANDSHAKE: Duration = Duration::from_secs(5);
+pub(crate) const HANDSHAKE: Duration = Duration::from_secs(5);
 
 /// How long the owner's user has to answer a handover; the asking app waits as long.
 const HANDOVER: Duration = Duration::from_secs(120);
 
 /// The longest handshake line a client may send; both are far shorter.
-pub(super) const MAX_HELLO: usize = 4096;
+pub(crate) const MAX_HELLO: usize = 4096;
 
 /// What a failed proof costs the connection that sent it, before its refusal. The key is
 /// 32 random bytes, so this is not against guessing: it only makes a loop of bad proofs
@@ -294,14 +294,14 @@ impl Gate {
 }
 
 /// Whether the core talks to a client of `protocol` at all.
-fn speaks(protocol: u32) -> bool {
+pub(crate) fn speaks(protocol: u32) -> bool {
     (OLDEST_PROTOCOL..=PROTOCOL_VERSION).contains(&protocol)
 }
 
 /// The refusal of a client of `theirs`, naming both sides.
 /// Why the versions do not meet, and which side to update: an older client cannot be
 /// served by this core, a newer one needs a newer core.
-fn versions(theirs: u32) -> String {
+pub(crate) fn versions(theirs: u32) -> String {
     let update = update(theirs);
     format!(
         "the core speaks {OLDEST_PROTOCOL} to {PROTOCOL_VERSION}, this client {theirs}; {update}"

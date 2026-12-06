@@ -42,6 +42,8 @@ pub use viewer::ViewerContent;
 
 pub enum Modal {
     Search,
+    /// The list the interface is chosen from.
+    Interface,
     /// The settings' card that connects a provider, opened from the model menu.
     ConnectProvider,
     Project(ProjectForm),
@@ -212,6 +214,11 @@ fn layer(
     let leaving = shown.leaving;
     let (title, width, body) = match ws.modal.as_ref()? {
         Modal::Search => ("Search chats".to_owned(), 640., search::render(ws, cx)),
+        Modal::Interface => (
+            "Switch interface".to_owned(),
+            crate::interface::picker::WIDTH,
+            crate::interface::picker::render(ws, cx),
+        ),
         Modal::ConnectProvider => (
             "Providers".to_owned(),
             640.,

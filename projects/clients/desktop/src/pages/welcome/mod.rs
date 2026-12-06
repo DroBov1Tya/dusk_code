@@ -1,17 +1,24 @@
-//! The first screen of a clean install: while the core has no provider, the chat page
-//! shows five pages in order, turned sideways: hello, a model to connect, how much the
-//! agent may do without asking, the tools that stay off until switched on, and ready. Once shown it stays until Start or Skip setup,
-//! even after a provider connects on the way; finishing is kept in the window's
-//! preferences, so it never comes back. People who already have a provider never see it.
+//! The first screen of a clean install, a setup assistant: while the core has no provider,
+//! the chat page shows six pages in order, turned sideways, one decision each: hello, a
+//! model to connect, how much freedom the agent has, what it may use, the permissions of
+//! the system that those need, and ready. Every page can be passed with Next and the whole
+//! of it with Skip setup. Once shown it stays until Start or Skip setup, even after a
+//! provider connects on the way; finishing is kept in the window's preferences, so it
+//! never comes back by itself. People who already have a provider never see it; the
+//! Permissions page of the settings runs it again.
 //! - `view`: the frame, the dots and buttons, the first and last pages;
 //! - `form`: the Model page, the connection the Model settings page makes;
-//! - `access`: the Access page, the default approval mode;
-//! - `tools`: the Tools page and its switches;
+//! - `freedom`: the freedom page, a preset for the group of safety settings;
+//! - `access`: the approval modes one by one, for its Customize and the settings;
+//! - `tools`: the page of what the agent may use, and its switches;
 //! - `swipe`: a sideways trackpad swipe, from the scroll events;
 //! - `name`: the provider's name, taken from the address.
+//!
+//! The permissions page is the list of `settings::permissions`.
 
 pub mod access;
 mod form;
+mod freedom;
 mod name;
 mod swipe;
 mod tools;
@@ -36,17 +43,19 @@ use crate::workspace::{Center, Workspace};
 pub enum Page {
     Hello,
     Model,
-    Access,
+    Freedom,
     Tools,
+    Permissions,
     Ready,
 }
 
 impl Page {
-    pub const ALL: [Page; 5] = [
+    pub const ALL: [Page; 6] = [
         Page::Hello,
         Page::Model,
-        Page::Access,
+        Page::Freedom,
         Page::Tools,
+        Page::Permissions,
         Page::Ready,
     ];
 
@@ -84,6 +93,8 @@ pub struct Welcome {
     /// A connection went through: once the welcome is finished, a new chat opens.
     connected: bool,
     swipe: swipe::Swipe,
+    /// The freedom page shows its settings one by one.
+    customize: bool,
 }
 
 impl Welcome {
@@ -117,6 +128,7 @@ impl Welcome {
             joined: None,
             connected: false,
             swipe: swipe::Swipe::default(),
+            customize: false,
         }
     }
 
@@ -155,7 +167,7 @@ impl Workspace {
             |ws, result, cx| match result {
                 Ok(Answer::Providers { providers, .. }) if providers.is_empty() => {
                     ws.welcome.page = Some(Page::Hello);
-                    // The Access and Tools pages read the settings.
+                    // The freedom and tools pages read the settings.
                     ws.load_settings(cx);
                     cx.notify();
                 }
@@ -175,10 +187,25 @@ impl Workspace {
         }
         self.welcome.toward = if page.index() > from.index() { 1 } else { -1 };
         self.welcome.page = Some(page);
+        // The list reads itself from the moment it is in view.
+        if page == Page::Permissions {
+            self.watch_permissions(cx);
+        }
         // A box left behind would keep the arrows; the window takes them back.
         if self.welcome.typing(window, cx) {
             window.focus(&self.focus, cx);
         }
+        cx.notify();
+    }
+
+    /// Runs the setup again from its first page, for someone who skipped it or wants
+    /// another look; what it finds is what the settings hold now.
+    pub fn welcome_again(&mut self, cx: &mut Context<Self>) {
+        self.drop_modal();
+        self.welcome.toward = 0;
+        self.welcome.page = Some(Page::Hello);
+        self.center = Center::Chat;
+        self.load_settings(cx);
         cx.notify();
     }
 
@@ -299,6 +326,11 @@ impl Workspace {
             field.set_value(address.to_owned(), window, cx)
         });
         cx.notify();
+    }
+
+    /// For pictures: the freedom page with its settings unfolded.
+    pub fn welcome_customize(&mut self) {
+        self.welcome.customize = true;
     }
 
     /// For pictures: the Model page as after a connection to `name`.

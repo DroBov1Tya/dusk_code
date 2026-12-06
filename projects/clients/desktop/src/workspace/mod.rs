@@ -314,6 +314,8 @@ pub struct Workspace {
     /// The search at the top of More models; while it holds text, every provider with a
     /// match is unfolded.
     pub models_search: Entity<InputState>,
+    /// The list the interface is chosen from, and the one opened beside this window.
+    pub interface: crate::interface::picker::Picking,
     /// Pictures of the user's messages, by thread and source name, as the core gave them.
     pub sent_pictures: HashMap<(String, String), chat::messages::SentPicture>,
     /// The last click or key, for the mist that rises when the window is left alone.
@@ -443,6 +445,8 @@ pub struct Workspace {
     pub pins: chat::pins::PinsView,
     /// The first screen while no provider is connected.
     pub welcome: crate::pages::welcome::Welcome,
+    /// What the operating system lets the app do, as the Permissions list shows it.
+    pub permissions: crate::pages::settings::permissions::Permissions,
 }
 
 impl Workspace {

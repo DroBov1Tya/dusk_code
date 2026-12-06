@@ -13,12 +13,13 @@
 //! The tools are in `actions` (`click`, `press_keys`, `screenshot`, `physical_input`,
 //! `type_text`, and `batch`, several of them in one call) and `window_session`, over
 //! `screen`, the screen as the model sees it, `step`, one checked action and what it
-//! asks, and `offer`, how they are offered. `backend` is the desktop they drive; `overlay` is
+//! asks, and `offer`, how they are offered. `access` tells whether the system lets them work. `backend` is the desktop they drive; `overlay` is
 //! dusk's own cursor on macOS.
 
 #[macro_use]
 mod offer;
 
+pub mod access;
 mod actions;
 mod backend;
 #[cfg(target_os = "macos")]

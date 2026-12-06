@@ -69,6 +69,9 @@
 //!   `up=X,Y`: press the left button there, move with it held, let it go, as a click
 //!   (`down` then `up`) or a drag (`down`, a few `move`, `up`) would;
 //!   `press=X,Y` is `down` alone, for the pressed look;
+//! - `fake=permissions[-fresh|-mixed|-granted|-linux]`: the Permissions list of a system in
+//!   that state, for `settings=permissions` and the welcome's fifth page;
+//!   `welcome=customize:` unfolds the freedom page's settings;
 //! - `fake=welcome`: no providers, so the chat page shows the welcome; `welcome=page:N`:
 //!   its Nth page; `welcome=form`: the Model page; `welcome=address:URL`: type the address
 //!   in it; `welcome=connected:NAME`: the Model page as after a connection;
@@ -379,6 +382,7 @@ fn act(
                 "voice" => SettingsPage::Voice,
                 "chat" => SettingsPage::Chat,
                 "safety" | "approvals" => SettingsPage::Approvals,
+                "permissions" => SettingsPage::Permissions,
                 "web" => SettingsPage::WebAccess,
                 "secrets" => SettingsPage::Secrets,
                 "limits" => SettingsPage::Limits,
@@ -904,6 +908,12 @@ fn act(
                 tokens: None,
                 plan: Vec::new(),
             });
+            cx.notify();
+        }
+        // The Permissions list as a system in that state would give it.
+        "fake" if value.starts_with("permissions") => {
+            let state = value.strip_prefix("permissions-").unwrap_or("fresh");
+            ws.fake_permissions(state);
             cx.notify();
         }
         "fake" if value == "welcome" => {
@@ -1497,6 +1507,7 @@ fn act(
                     }
                 }
                 Some(("connected", name)) => ws.welcome_joined(name),
+                Some(("customize", _)) => ws.welcome_customize(),
                 _ => ws.welcome_go(Page::Model, window, cx),
             }
         }

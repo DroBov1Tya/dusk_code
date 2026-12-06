@@ -77,7 +77,39 @@ impl Workspace {
         );
     }
 
+    /// Asks the core first whether the system keeps the microphone closed: a closed one
+    /// opens all the same and gives silence, which would read as a dictation that hears
+    /// nothing. Never asked yet, it is opened, and the system asks then.
     fn start_dictation(&mut self, cx: &mut Context<Self>) {
+        use dusk_protocol::system::{PermissionKind, PermissionStatus, PermissionsRequest};
+        if self.dictation.is_some() {
+            return;
+        }
+        self.core.call(
+            cx,
+            |client| async move { client.permissions(PermissionsRequest::Report).await },
+            |ws, result, cx| {
+                let closed = result.is_ok_and(|report| {
+                    report
+                        .of(PermissionKind::Microphone)
+                        .is_some_and(|row| row.status == PermissionStatus::Denied)
+                });
+                match closed {
+                    true => ws.fail(
+                        anyhow::anyhow!(
+                            "{}: switch duskcode on under System Settings > Privacy & \
+                             Security > Microphone",
+                            PermissionKind::Microphone.missing()
+                        ),
+                        cx,
+                    ),
+                    false => ws.open_microphone(cx),
+                }
+            },
+        );
+    }
+
+    fn open_microphone(&mut self, cx: &mut Context<Self>) {
         if self.dictation.is_some() {
             return;
         }

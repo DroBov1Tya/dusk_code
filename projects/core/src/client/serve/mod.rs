@@ -422,6 +422,22 @@ impl Server {
         self.refused_out.contains(&client)
     }
 
+    async fn permissions(
+        &self,
+        request: dusk_protocol::system::PermissionsRequest,
+    ) -> Result<Response> {
+        use dusk_protocol::system::PermissionsRequest as Ask;
+        let runtime = &self.runtime;
+        Ok(match request {
+            Ask::Report => Response::Permissions(runtime.permissions_report().await?),
+            Ask::Ask(kind) => Response::Permissions(runtime.ask_permission(kind).await?),
+            Ask::OpenSettings(kind) => {
+                Response::Permissions(runtime.open_permission_settings(kind).await?)
+            }
+            Ask::Test(kind) => Response::Picture(runtime.test_permission(kind).await?),
+        })
+    }
+
     pub(super) async fn handle(&mut self, request: Request) -> Result<Response> {
         match request {
             Request::Thread(request) => self.thread(request).await,
@@ -438,6 +454,7 @@ impl Server {
             Request::Voice(request) => self.voice(request).await,
             Request::Terminal(request) => self.terminal(request).await,
             Request::SystemReport => Ok(Response::System(self.runtime.system_report().await?)),
+            Request::Permissions(request) => self.permissions(request).await,
             Request::UsageReport { since_ms } => Ok(Response::UsageReport(
                 self.runtime.usage_report(since_ms).await?,
             )),
