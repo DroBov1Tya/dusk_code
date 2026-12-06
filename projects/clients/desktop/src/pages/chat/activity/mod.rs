@@ -123,10 +123,10 @@ pub fn mark(work: &Work, cx: &App) -> Div {
     slot().child(mark_of(work, cx))
 }
 
-/// The mark of `work` in its slot, taking the last mark's place in a swap.
-pub fn mark_swapping(work: &Work, swaps: &RowSwaps, cx: &App) -> Div {
+/// The mark of `work` in its slot, taking the last mark that stood in `place` in a swap.
+pub fn mark_swapping(place: &str, work: &Work, swaps: &RowSwaps, cx: &App) -> Div {
     swaps.marks.mark(
-        "mark",
+        SharedString::from(place.to_owned()),
         Marked(work.clone()),
         slot(),
         |marked| mark_of(&marked.0, cx),
@@ -134,13 +134,16 @@ pub fn mark_swapping(work: &Work, swaps: &RowSwaps, cx: &App) -> Div {
     )
 }
 
-/// The words of `work`, taking the last words' place in a swap. A description is cut
-/// where the row ends; the whole of it shows under the pointer.
-pub fn words_swapping(work: &Work, swaps: &RowSwaps, cx: &App) -> AnyElement {
-    let words = swaps
-        .words
-        .words("words", Said(work.clone()), |said| words(&said.0, cx), cx);
-    with_tip("working-words", work, words)
+/// The words of `work`, taking the place of the last words in `place` in a swap. A
+/// description is cut where the row ends; the whole of it shows under the pointer.
+pub fn words_swapping(place: &str, work: &Work, swaps: &RowSwaps, cx: &App) -> AnyElement {
+    let words = swaps.words.words(
+        SharedString::from(place.to_owned()),
+        Said(work.clone()),
+        |said| words(&said.0, cx),
+        cx,
+    );
+    with_tip(SharedString::from(format!("{place}-words")), work, words)
 }
 
 /// `words` with the whole description in a tooltip, when there is one to cut.

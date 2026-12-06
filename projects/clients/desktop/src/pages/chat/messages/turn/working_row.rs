@@ -102,25 +102,26 @@ pub fn render(chat: &Transcript, cx: &App) -> AnyElement {
     for text in fields.into_iter().flatten() {
         counts = counts.child(dot()).child(div().flex_none().child(text));
     }
-    row.child(activity::mark_swapping(&status.work, &chat.swaps, cx))
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .min_w_0()
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .font_features(tabular())
-                        .child(activity::words_swapping(&status.work, &chat.swaps, cx)),
-                )
-                .child(counts),
-        )
-        // The clock and a countdown tick while the mark stands still.
-        .child(activity::second_tick())
-        .into_any_element()
+    row.child(activity::mark_swapping(
+        "working",
+        &status.work,
+        &chat.swaps,
+        cx,
+    ))
+    .child(
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .min_w_0()
+            .child(div().min_w_0().truncate().font_features(tabular()).child(
+                activity::words_swapping("working", &status.work, &chat.swaps, cx),
+            ))
+            .child(counts),
+    )
+    // The clock and a countdown tick while the mark stands still.
+    .child(activity::second_tick())
+    .into_any_element()
 }
 
 #[cfg(test)]

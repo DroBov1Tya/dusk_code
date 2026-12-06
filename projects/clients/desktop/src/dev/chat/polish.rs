@@ -535,7 +535,7 @@ pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     cx.notify();
 }
 
-/// `fake=activity-thinking|stalled|writing|planning|steps|agents|waiting|compacting`: a
+/// `fake=activity-thinking|stalled|writing|planning|steps|command|command-open|agents|waiting|compacting`: a
 /// turn of the shown chat in each kind of work the working row tells apart (`fake=retry`
 /// and `fake=unreachable` are the held one).
 fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::thread::Turn) {
@@ -623,6 +623,26 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
                 }),
             ),
         ],
+        // A command runs: unfolded, its step carries the button that sends it away.
+        "command" | "command-open" => vec![
+            call(
+                "read",
+                "read_file",
+                serde_json::json!({
+                    "path": "src/cache.rs",
+                    "description": "Read how the cache stores its entries",
+                }),
+            ),
+            done("read", false),
+            call(
+                "test",
+                "run_command",
+                serde_json::json!({
+                    "command": "cargo test -p cache -- --nocapture",
+                    "description": "Run the cache tests with their output",
+                }),
+            ),
+        ],
         "agents" => {
             let mut events = Vec::new();
             for agent in ["a", "b", "c"] {
@@ -681,7 +701,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
             chat.live.apply(&started, now_ms() - 40_000);
         }
         // The steps unfolded, so each state's mark is in sight.
-        "steps" => {
+        "steps" | "command-open" => {
             ws.unfolded.insert((
                 shown.to_owned(),
                 steps | crate::pages::chat::messages::ACTIVITY,
@@ -702,7 +722,11 @@ pub fn queued(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         "Also cover the empty list in the test",
         "Then rename the helper to load_all",
     ] {
-        ws.queue(shown.clone(), text.into(), Draft::default(), window, cx);
+        let draft = Draft {
+            text: text.into(),
+            ..Draft::default()
+        };
+        ws.queue(shown.clone(), draft, window, cx);
     }
     ws.held_by_core(shown, "Keep the cached config here".into(), window, cx);
 }
