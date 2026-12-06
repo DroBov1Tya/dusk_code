@@ -127,6 +127,7 @@ fn rows(chat: &Log) -> Vec<Row> {
                     end: index,
                     span: None,
                     spent: None,
+                    live: false,
                 });
             }
             continue;
@@ -202,6 +203,13 @@ fn agent_item(
             let Some(work) = chat.work(dusk_protocol::system::now_ms()) else {
                 return div().into_any_element();
             };
+            // A step that runs says what it does on its own row, just above: one line.
+            let rows = &ws.agent_list.rows;
+            if work.kind == dusk_protocol::thread::WorkKind::Steps
+                && matches!(rows.iter().rev().nth(1), Some(Row::Activity { end, .. }) if *end == chat.items.len())
+            {
+                return div().into_any_element();
+            }
             return div()
                 .h(px(28.))
                 .flex()
