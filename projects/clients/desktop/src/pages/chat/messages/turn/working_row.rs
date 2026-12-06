@@ -1,7 +1,8 @@
 //! The last row of the transcript while a turn runs: the mark of what the turn does now
 //! and its words (`pages/chat/activity` draws both, the protocol chooses them), then how
 //! long it has run, the tokens it used and which step it is on, in tabular figures so
-//! nothing moves as the numbers tick. The core counts the tokens and steps.
+//! nothing moves as the numbers tick. The core counts the tokens and steps. When the
+//! group the turn works in is the last row, this line is that group's heading instead.
 
 use dusk_protocol::{
     system::now_ms,
@@ -84,6 +85,23 @@ pub fn render(chat: &Transcript, cx: &App) -> AnyElement {
     let Some(status) = status(chat, now_ms()) else {
         return row.into_any_element();
     };
+    row.child(activity::mark_swapping(
+        PLACE,
+        &status.work,
+        &chat.swaps,
+        cx,
+    ))
+    .child(line(&status, chat, cx))
+    .into_any_element()
+}
+
+/// Where the live line's mark and words swap, whether it stands alone or in the heading
+/// of the group the turn works in: one place, so the swap runs on as the line moves.
+pub const PLACE: &str = "working";
+
+/// The live words, cut with an ellipsis first, then how long the turn has run, its
+/// tokens and its step, which stay in sight; the clock ticks while the mark stands still.
+pub fn line(status: &Status, chat: &Transcript, cx: &App) -> Div {
     // Every count is as wide as its own text and the dots stand at one distance from
     // both neighbours. Nothing moves as the numbers tick: the digits are tabular, and
     // the second part of a time keeps two of them (`steady`).
@@ -93,35 +111,36 @@ pub fn render(chat: &Transcript, cx: &App) -> AnyElement {
         .flex_none()
         .flex_row()
         .items_center()
+        .meta()
+        .text_color(cx.theme().muted_foreground)
         .font_features(tabular());
     let fields = [
-        status.elapsed.map(|time| steady(&time)),
-        status.tokens,
-        status.step,
+        status.elapsed.as_deref().map(steady),
+        status.tokens.clone(),
+        status.step.clone(),
     ];
     for text in fields.into_iter().flatten() {
         counts = counts.child(dot()).child(div().flex_none().child(text));
     }
-    row.child(activity::mark_swapping(
-        "working",
-        &status.work,
-        &chat.swaps,
-        cx,
-    ))
-    .child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .min_w_0()
-            .child(div().min_w_0().truncate().font_features(tabular()).child(
-                activity::words_swapping("working", &status.work, &chat.swaps, cx),
-            ))
-            .child(counts),
-    )
-    // The clock and a countdown tick while the mark stands still.
-    .child(activity::second_tick())
-    .into_any_element()
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .min_w_0()
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .font_features(tabular())
+                .child(activity::words_swapping(
+                    PLACE,
+                    &status.work,
+                    &chat.swaps,
+                    cx,
+                )),
+        )
+        .child(counts)
+        .child(activity::second_tick())
 }
 
 #[cfg(test)]
