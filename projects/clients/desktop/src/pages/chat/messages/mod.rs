@@ -74,6 +74,9 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     ws.reading_width = (room - 48.).clamp(0., 780.);
     let shown = ws.shown.clone().unwrap_or_default();
     let Some(chat) = ws.chats.get(&shown) else {
+        // Read again, the chat may be the one the rows were built from: they are not its
+        // rows until it is drawn.
+        ws.rows_key = None;
         return widgets::muted("Opening...", cx).into_any_element();
     };
     // The rows change only with the chat's shape: streamed text and timers keep them.
@@ -84,21 +87,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         false => std::mem::take(&mut ws.rows),
     };
     if fresh {
-        ws.sent_rows = rows
-            .iter()
-            .enumerate()
-            .filter_map(|(row, entry)| match *entry {
-                Row::Item(index) => matches!(
-                    chat.items[index],
-                    Item::User {
-                        sequence: Some(_),
-                        ..
-                    }
-                )
-                .then_some((row, index)),
-                _ => None,
-            })
-            .collect();
+        ws.sent_rows = sent_rows(&rows, chat);
     }
     // A chat opened from a found message shows that message, not its end.
     let jump = ws
@@ -146,6 +135,52 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         )
         .child(warm::element(cx))
         .into_any_element()
+}
+
+/// The user's sent messages among `rows`: each one's row and its item.
+fn sent_rows(rows: &[Row], chat: &Transcript) -> Vec<(usize, usize)> {
+    rows.iter()
+        .enumerate()
+        .filter_map(|(row, entry)| match *entry {
+            Row::Item(index) => matches!(
+                chat.items[index],
+                Item::User {
+                    sequence: Some(_),
+                    ..
+                }
+            )
+            .then_some((row, index)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// `sent` while it was built from the chat shown now, and nothing otherwise. The rows
+/// are built only when a chat's transcript is drawn, so over a new chat or one still
+/// being opened they are still those of the chat shown before.
+fn sent_of<'a>(
+    sent: &'a [(usize, usize)],
+    built_from: Option<&str>,
+    shown: Option<&str>,
+) -> &'a [(usize, usize)] {
+    match shown {
+        Some(shown) if built_from == Some(shown) => sent,
+        _ => &[],
+    }
+}
+
+impl Workspace {
+    /// The shown chat's sent messages, by transcript row and item, for the navigator.
+    pub fn sent_messages(&self) -> &[(usize, usize)] {
+        let built_from = self.rows_key.as_ref().map(|(chat, ..)| chat.as_str());
+        sent_of(&self.sent_rows, built_from, self.shown.as_deref())
+    }
+
+    /// Whether the transcript's list holds the shown chat's rows, not those of a chat
+    /// shown before.
+    pub fn list_is_shown_chat(&self) -> bool {
+        self.shown.is_some() && self.list_chat == self.shown
+    }
 }
 
 fn transcript_rows(chat: &Transcript) -> Vec<Row> {
@@ -364,7 +399,7 @@ mod tests {
         tools::ToolResult,
     };
 
-    use super::{Item, Row, Transcript, find, sync_list, transcript_rows};
+    use super::{Item, Row, Transcript, find, sent_of, sent_rows, sync_list, transcript_rows};
     use gpui_kit::{FollowMode, ListAlignment, ListOffset, ListState, px};
 
     fn call(id: &str) -> ToolCall {
@@ -780,5 +815,26 @@ mod tests {
         assert!(list_state.is_following_tail());
         assert_eq!(list_state.logical_scroll_top().item_ix, 1);
         assert_eq!(list_state.logical_scroll_top().offset_in_item, px(1500.));
+    }
+
+    #[test]
+    fn sent_messages_belong_to_the_chat_they_were_built_from() {
+        let chat = Transcript::from_history(&[
+            message(MessageRole::User, "first", Vec::new()),
+            message(MessageRole::Assistant, "answer", Vec::new()),
+            message(MessageRole::User, "second", Vec::new()),
+        ]);
+        let sent = sent_rows(&transcript_rows(&chat), &chat);
+        assert_eq!(sent.len(), 2);
+        for &(_, item) in &sent {
+            assert!(matches!(chat.items[item], Item::User { .. }));
+        }
+
+        assert_eq!(sent_of(&sent, Some("a"), Some("a")), sent.as_slice());
+        // Another chat shown before its transcript was drawn, as one still being opened.
+        assert!(sent_of(&sent, Some("a"), Some("b")).is_empty());
+        // A new chat, which has no thread until its first message is sent.
+        assert!(sent_of(&sent, Some("a"), None).is_empty());
+        assert!(sent_of(&sent, None, None).is_empty());
     }
 }

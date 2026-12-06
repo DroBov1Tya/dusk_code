@@ -103,6 +103,10 @@ pub fn render(
     } else {
         welcome::render(ws, cx).into_any_element()
     };
+    // The navigator's list is the shown chat's: it does not stay open over another.
+    if ws.sent_messages().len() < 2 {
+        ws.navigator_open = false;
+    }
     div()
         .id("chat-page")
         .size_full()
@@ -153,6 +157,10 @@ pub fn render(
 /// to the newest message and follows the chat again.
 fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
     const SHOWN_PAST: f32 = 240.;
+    // The list keeps the last chat's rows while a new chat or one being opened is shown.
+    if !ws.list_is_shown_chat() {
+        return None;
+    }
     let max = ws.list.max_offset_for_scrollbar().y;
     let scrolled = -ws.list.scroll_px_offset_for_scrollbar().y;
     if max - scrolled < px(SHOWN_PAST) {

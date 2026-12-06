@@ -46,8 +46,8 @@ fn place(
         Part::Send => send(ws, cx),
         Part::Mode => super::model_bar::mode(ws, window, cx).into_any_element(),
         Part::Model => super::model_bar::models(ws, window, cx).into_any_element(),
-        Part::History => (ws.sent_rows.len() > 1)
-            .then(|| super::super::navigator::render(ws, &ws.sent_rows, window, cx))?
+        Part::History => (ws.sent_messages().len() > 1)
+            .then(|| super::super::navigator::render(ws, ws.sent_messages(), window, cx))?
             .into_any_element(),
         Part::Agents => super::super::composer::agents_button(ws, cx)?.into_any_element(),
         Part::Plugins => crate::plugins::place::composer(ws, cx)?,
