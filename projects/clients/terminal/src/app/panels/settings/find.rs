@@ -67,7 +67,8 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         R::Traces => (C::Advanced, 1),
         R::KeepReasoning => (C::Advanced, 2),
         R::RecordChanges => (C::Advanced, 3),
-        R::Sky
+        R::PlanText
+        | R::Sky
         | R::Mist
         | R::Fireflies
         | R::ReduceMotion
@@ -213,7 +214,7 @@ mod tests {
             .into_iter()
             .filter(|row| place(*row).is_none())
             .count();
-        assert_eq!(unplaced, 10);
+        assert_eq!(unplaced, 11);
     }
 
     /// `/settings access` opens the approvals, not the web access page whose name only

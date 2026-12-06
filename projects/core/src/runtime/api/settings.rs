@@ -213,6 +213,13 @@ impl Runtime {
         Ok(())
     }
 
+    /// The longest a task's text, acceptance or brief may be in a team's plan.
+    pub fn set_plan_text_chars(&self, chars: u32) -> Result<()> {
+        self.config()
+            .update(|config| config.set_plan_text_chars(chars))?;
+        Ok(())
+    }
+
     pub fn set_resume_within_seconds(&self, seconds: u32) -> Result<()> {
         self.config()
             .update(|config| config.set_resume_within_seconds(seconds))?;

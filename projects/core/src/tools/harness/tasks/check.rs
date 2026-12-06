@@ -65,6 +65,26 @@ impl TaskArguments {
     }
 }
 
+/// Refuses a task's text, acceptance or brief over the settings' limit, and says the limit
+/// as it stands now. The store's own cap is the setting's top.
+pub fn texts_fit(
+    text: Option<&str>,
+    accept: Option<&str>,
+    brief: Option<&str>,
+    context: &ToolContext,
+) -> Result<()> {
+    let limit = context.config.limits().plan_text_chars;
+    for (what, text) in [("the text", text), ("accept", accept), ("the brief", brief)] {
+        let long = text.is_some_and(|text| text.len() > limit && text.chars().count() > limit);
+        ensure!(
+            !long,
+            "{what} is longer than {limit} characters, the limit of a plan's texts now \
+             (limits.plan_text_chars in the settings); write it shorter"
+        );
+    }
+    Ok(())
+}
+
 /// The tasks of an `add`, checked against the disk and the catalog.
 pub async fn new_tasks(
     entries: Vec<TaskArguments>,
@@ -90,6 +110,13 @@ pub async fn new_tasks(
         let Some(text) = entry.text.clone() else {
             bail!("{label} needs text: the task in a sentence");
         };
+        texts_fit(
+            Some(&text),
+            entry.accept.as_deref(),
+            entry.brief.as_deref(),
+            context,
+        )
+        .with_context(|| label.clone())?;
         ensure!(
             entry
                 .accept

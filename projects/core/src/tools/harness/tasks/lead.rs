@@ -259,6 +259,12 @@ impl Lead {
             edit != TaskEdit::default(),
             "edit needs what changes: a field of the task in `tasks`"
         );
+        check::texts_fit(
+            edit.description.as_deref(),
+            edit.acceptance.as_deref(),
+            edit.brief.as_deref(),
+            context,
+        )?;
         let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
         let edited = match state.edit_plan_tasks(thread, &ids, &edit).await {
             Ok(edited) => edited,

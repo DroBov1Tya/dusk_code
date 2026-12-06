@@ -32,6 +32,7 @@ pub enum SettingRow {
     AgentsAtOnce,
     Teams,
     TeamAtOnce,
+    PlanText,
     ModelTimeout,
     Attempts,
     WaitForProvider,
@@ -65,7 +66,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 54] = [
+    pub const ALL: [Self; 55] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -91,6 +92,7 @@ impl SettingRow {
         Self::AgentsAtOnce,
         Self::Teams,
         Self::TeamAtOnce,
+        Self::PlanText,
         Self::ModelTimeout,
         Self::Attempts,
         Self::WaitForProvider,
@@ -147,6 +149,7 @@ impl SettingRow {
             Self::AgentsAtOnce
             | Self::Teams
             | Self::TeamAtOnce
+            | Self::PlanText
             | Self::ModelTimeout
             | Self::Attempts
             | Self::WaitForProvider
@@ -205,6 +208,7 @@ impl SettingRow {
             Self::AgentsAtOnce => "Agents at work at once",
             Self::Teams => "Teams",
             Self::TeamAtOnce => "Team members at once",
+            Self::PlanText => "Plan text limit, characters",
             Self::ModelTimeout => "Model timeout, seconds",
             Self::Attempts => "Tries per call",
             Self::WaitForProvider => "Wait for the provider",
@@ -288,6 +292,9 @@ impl SettingRow {
             Self::TeamAtOnce => {
                 "Members of one team at work together, never more than the agents above"
             }
+            Self::PlanText => {
+                "The longest a task's text, its acceptance or its brief may be in a team's plan"
+            }
             Self::ModelTimeout => "How long a silent model call waits before it is given up on",
             Self::Attempts => "Tries of one model call that wrote nothing, the first included",
             Self::WaitForProvider => {
@@ -367,6 +374,7 @@ impl SettingRow {
             Self::OtherDevices => "network lan phone remote",
             Self::AgentsAtOnce => "concurrent agents subagents parallel",
             Self::Teams | Self::TeamAtOnce => "team members concurrent parallel",
+            Self::PlanText => "plan task brief acceptance length size",
             Self::ModelTimeout => "timeout seconds",
             Self::Attempts => "retries retry attempts",
             Self::WaitForProvider => "wait quota rate limit retry",
@@ -419,6 +427,7 @@ impl SettingRow {
             Self::AgentsAtOnce => "limits.max_agents_at_work",
             Self::Teams => "limits.plan_graph",
             Self::TeamAtOnce => "limits.team_at_once",
+            Self::PlanText => "limits.plan_text_chars",
             Self::ModelTimeout => "limits.model_timeout_seconds",
             Self::Attempts => "limits.max_attempts",
             Self::WaitForProvider => "limits.wait_for_provider",

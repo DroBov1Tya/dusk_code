@@ -94,6 +94,7 @@ named! {
     R::Settings(S::MemoryChars(_)) => "settings.memory_chars",
     R::Settings(S::WorkHistoryChars(_)) => "settings.work_history_chars",
     R::Settings(S::TeamAtOnce(_)) => "settings.team_at_once",
+    R::Settings(S::PlanTextChars(_)) => "settings.plan_text_chars",
     R::Settings(S::ResumeWithinSeconds(_)) => "settings.resume_within_seconds",
     R::Settings(S::DropKeepTurns(_)) => "settings.drop_keep_turns",
     R::Settings(S::TracesEndpoint(_)) => "settings.traces_endpoint",

@@ -262,6 +262,9 @@ board too and no team runs.
 - **What is forwarded.** A line to the lead (400 bytes at most), a task's note, a gate's
   output and a card are made plain and cleared of the project's variables and of what is
   shaped like a key before they are stored or sent.
+- **How long a plan's texts may be.** A task's text, its acceptance and its brief each
+  take up to `limits.plan_text_chars` characters (10000; 1000 to 50000, Settings,
+  Limits). A longer one is refused with the limit as it stands, for the lead to shorten.
 - **No budget; ends.** A team has no step, token or time budget: what it used is shown,
   never a limit. `limits.team_at_once` is the most members at work at once; the user may
   change it while the team runs, from 1 up to that setting. The team ends when all is done, it is stopped, the lead

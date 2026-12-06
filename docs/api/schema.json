@@ -10451,6 +10451,13 @@
           "description": "Whether clients notify at all; the bell is the TUI's notification. A copy of\n`Status.notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
         },
+        "plan_text_chars": {
+          "default": 10000,
+          "description": "Characters a task's text, its acceptance or its brief may take in a team's plan,\nwithin `bounds::MIN_PLAN_TEXT_CHARS` and `bounds::MAX_PLAN_TEXT_CHARS`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "record_changes": {
           "default": true,
           "description": "Whether the files a command changes in the project are recorded, with their diffs.",
@@ -10702,6 +10709,21 @@
           },
           "required": [
             "TeamAtOnce"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Characters a task's text, its acceptance or its brief may take in a team's plan\n(`limits.plan_text_chars`). Answers with the number saved, after the bounds.",
+          "properties": {
+            "PlanTextChars": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "PlanTextChars"
           ],
           "type": "object"
         },

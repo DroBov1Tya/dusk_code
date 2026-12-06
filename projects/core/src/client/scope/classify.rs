@@ -245,6 +245,7 @@ fn settings(request: &Settings) -> Area {
         | Settings::MemoryChars(_)
         | Settings::WorkHistoryChars(_)
         | Settings::TeamAtOnce(_)
+        | Settings::PlanTextChars(_)
         | Settings::ResumeWithinSeconds(_)
         | Settings::DropKeepTurns(_)
         | Settings::TracesEndpoint(_)
