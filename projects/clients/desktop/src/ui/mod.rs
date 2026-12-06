@@ -11,6 +11,7 @@
 //! - Motion answers a person's action or what arrived, eased and played once; `motion`
 //!   holds the whole language: what enters, what leaves, what follows, what never moves.
 
+pub mod brand;
 pub mod elevation;
 pub mod icons;
 pub mod layout;

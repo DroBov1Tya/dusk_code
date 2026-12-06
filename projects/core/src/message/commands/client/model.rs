@@ -27,6 +27,10 @@ pub fn unasked(runtime: &Runtime) -> Result<Vec<ProviderStatus>> {
         .into_iter()
         .map(|name| ProviderStatus {
             name: name.to_owned(),
+            kind: all
+                .get(name)
+                .map(|settings| settings.kind)
+                .unwrap_or_default(),
             models: Ok(Vec::new()),
             balance: None,
             limits: None,

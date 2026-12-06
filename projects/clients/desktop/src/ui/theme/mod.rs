@@ -32,6 +32,8 @@ pub struct Prefs {
     pub mono_size: f32,
     /// Chats pinned to the top of the list, by thread ID.
     pub pinned: Vec<String>,
+    /// The models starred in the models' menu, as `provider/model`, in the order starred.
+    pub favorite_models: Vec<String>,
     /// How the side panel lists the chats: under their projects, or all by last activity.
     pub chats_by: crate::columns::sidebar::Order,
     /// The projects folded in the side panel, by ID.
@@ -79,6 +81,7 @@ impl Default for Prefs {
             mono_font: None,
             mono_size: 13.,
             pinned: Vec::new(),
+            favorite_models: Vec::new(),
             chats_by: Default::default(),
             collapsed_projects: Vec::new(),
             right_folded: None,

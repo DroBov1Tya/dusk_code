@@ -627,6 +627,9 @@ pub struct Appearance {
     /// was received.
     #[serde(default = "yes")]
     pub answer_time: bool,
+    /// Whether the graphical clients light the message box up while it is written in.
+    #[serde(default = "yes")]
+    pub composer_glow: bool,
 }
 
 impl Default for Appearance {
@@ -636,6 +639,7 @@ impl Default for Appearance {
             theme: default_theme(),
             edit_diffs: false,
             answer_time: true,
+            composer_glow: true,
         }
     }
 }

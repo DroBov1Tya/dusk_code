@@ -201,6 +201,18 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                             })),
                     ),
                     cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::ComposerGlow,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-composer-glow")
+                            .checked(ws.status.composer_glow)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.composer_glow", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
                 )),
         )
         .child(

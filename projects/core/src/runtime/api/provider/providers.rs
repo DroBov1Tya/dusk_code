@@ -144,6 +144,13 @@ impl Runtime {
                     && !name.chars().any(char::is_control),
                 "a name is up to {MAX_PROVIDER_NAME} characters, without / or control characters"
             );
+            // The model pickers keep this name for their own section. A config that
+            // already names a provider so keeps it: only a new one is refused.
+            ensure!(
+                !dusk_protocol::config::is_reserved_name(name),
+                "{}",
+                dusk_protocol::config::RESERVED_NAME_WARNING
+            );
         }
         let provider = new_provider(kind, base_url, api_key)?;
         let adapter = Arc::new(Provider::new(&provider)?);
@@ -391,6 +398,61 @@ mod tests {
             .unwrap();
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         assert_eq!(runtime.model().map(|choice| choice.name()), chosen);
+    }
+
+    #[tokio::test]
+    async fn the_reserved_name_is_refused_for_a_new_provider_and_a_typed_model() {
+        let root = crate::testing::temp_dir("reserved-name");
+        let paths = crate::init::paths::Paths::new(root.join("config"), root.join("work"));
+        let runtime = Runtime::start(paths, Some(root.join("state.db")))
+            .await
+            .unwrap();
+        let base = serve("200 OK", r#"{"data":[{"id":"a"},{"id":"custom"}]}"#).await;
+        for name in ["custom", " Custom ", "CUSTOM"] {
+            let refused = runtime
+                .connect_provider(
+                    ProviderKind::OpenAiCompatible,
+                    Some(name.into()),
+                    base.clone(),
+                    Some("k".into()),
+                )
+                .unwrap_err();
+            assert!(format!("{refused:#}").contains("reserved system name"));
+        }
+        let name = runtime
+            .connect_provider(
+                ProviderKind::OpenAiCompatible,
+                Some("customs".into()),
+                base,
+                Some("k".into()),
+            )
+            .unwrap();
+        // A model the provider itself lists under the name is still chosen.
+        let config = runtime.config().current();
+        assert!(
+            crate::runtime::model_choice::Choice::pick_named(&config, &format!("{name}/custom"))
+                .await
+                .is_ok()
+        );
+
+        // One nobody lists is a typed one: refused. A config that already names a
+        // provider so keeps loading, and its own models are chosen as before.
+        let unlisted = serve("200 OK", r#"{"data":[{"id":"a"}]}"#).await;
+        let old = crate::config::Config::parse(
+            format!("providers:\n  custom:\n    base_url: '{unlisted}'\n    api_key: k\n")
+                .as_bytes(),
+        )
+        .unwrap();
+        assert!(
+            crate::runtime::model_choice::Choice::pick_named(&old, "custom/a")
+                .await
+                .is_ok()
+        );
+        let refused = crate::runtime::model_choice::Choice::pick_named(&old, "custom/Custom")
+            .await
+            .err()
+            .unwrap();
+        assert!(format!("{refused:#}").contains("reserved system name"));
     }
 
     #[tokio::test]

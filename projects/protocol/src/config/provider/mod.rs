@@ -7,4 +7,7 @@ mod tiers;
 
 pub use kind::ProviderKind;
 pub use secrets::{HUGGINGFACE, SecretInfo, SecretsInfo};
-pub use tiers::{ModelTier, ModelTiers, TierState, TierStates, is_model_name};
+pub use tiers::{
+    ModelTier, ModelTiers, RESERVED_NAME, RESERVED_NAME_WARNING, TierState, TierStates,
+    is_model_name, is_reserved_name,
+};

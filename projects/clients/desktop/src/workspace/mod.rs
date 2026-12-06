@@ -146,9 +146,8 @@ impl Right {
 pub enum Picker {
     Mode,
     Access,
+    /// The models over the model bar, with the effort at their foot.
     Model,
-    Effort,
-    MoreModels,
     /// The models list of Settings, for the model new chats start with.
     DefaultModel,
     /// The same list, for a subagent tier's model.
@@ -341,6 +340,14 @@ pub struct Workspace {
     /// Counts model loads, so answers from a load a newer one replaced are dropped.
     pub models_round: u64,
     pub picker: Option<Picker>,
+    /// The `custom` section at the end of the models' menu is unfolded.
+    pub custom_open: bool,
+    /// The effort slider while its thumb is held.
+    pub effort_drag: Option<crate::pages::chat::model_menu::EffortDrag>,
+    /// An effort picked on the slider and not yet told back by the core.
+    pub effort_pick: Option<crate::pages::chat::model_menu::EffortPick>,
+    /// The slider's place in the keys' order: focused, the arrows step it.
+    pub effort_focus: FocusHandle,
     pub picker_closed: Option<std::time::Instant>,
     /// Options marked in the shown chat's question.
     pub picked: Vec<usize>,
