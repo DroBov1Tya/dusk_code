@@ -177,18 +177,31 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         )
         .child(
             // Kept in the core's config, so the browser client follows the same switch.
-            section("Chat", "", cx).child(type_size(
-                ws,
-                SettingRow::EditDiffs,
-                div().child(
-                    gpui_kit::component::switch::Switch::new("appearance-edit-diffs")
-                        .checked(ws.status.edit_diffs)
-                        .on_click(cx.listener(|ws, on: &bool, _, cx| {
-                            ws.set_config("appearance.edit_diffs", on.to_string(), cx)
-                        })),
-                ),
-                cx,
-            )),
+            section("Chat", "", cx)
+                .child(type_size(
+                    ws,
+                    SettingRow::EditDiffs,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-edit-diffs")
+                            .checked(ws.status.edit_diffs)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.edit_diffs", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::AnswerTime,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-answer-time")
+                            .checked(ws.status.answer_time)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.answer_time", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
+                )),
         )
         .child(
             section("Typography", "", cx)

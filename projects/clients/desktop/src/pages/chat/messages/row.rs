@@ -211,10 +211,17 @@ impl Workspace {
                             // The answer reads as plain text; its tools come up under the
                             // pointer, or while it is read aloud.
                             let copy_id = SharedString::from(format!("copy-{key}"));
+                            // A turn's final answer says when it was received, beside
+                            // its tools.
+                            let received = chat
+                                .answered_at(at)
+                                .filter(|_| self.status.answer_time)
+                                .and_then(crate::pages::chat::timing::received);
                             answer = answer.child(
                                 div()
                                     .flex()
                                     .flex_row()
+                                    .items_center()
                                     .gap_1()
                                     .when(!listening, |row| {
                                         row.opacity(0.)
@@ -259,7 +266,10 @@ impl Workspace {
                                     ))
                                     .children(crate::pages::chat::pins::fork_button(
                                         self, &shown, at, cx,
-                                    )),
+                                    ))
+                                    .children(received.map(|time| {
+                                        div().pl_1().meta().text_color(muted).child(time)
+                                    })),
                             );
                         }
                         answer.into_any_element()

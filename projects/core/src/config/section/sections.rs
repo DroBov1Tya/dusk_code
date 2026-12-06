@@ -623,6 +623,10 @@ pub struct Appearance {
     /// terminal client always does.
     #[serde(default)]
     pub edit_diffs: bool,
+    /// Whether the graphical clients show, under the pointer, when a turn's final answer
+    /// was received.
+    #[serde(default = "yes")]
+    pub answer_time: bool,
 }
 
 impl Default for Appearance {
@@ -631,6 +635,7 @@ impl Default for Appearance {
             idle_screen_minutes: default_idle_screen_minutes(),
             theme: default_theme(),
             edit_diffs: false,
+            answer_time: true,
         }
     }
 }

@@ -374,6 +374,17 @@ impl<L> ChatLog<L> {
         self.meta.get(index).map(|meta| meta.at)
     }
 
+    /// When the answer at `index` was received whole, in Unix milliseconds, when it is the
+    /// final answer of its turn: the time of the boundary that closed the turn right after
+    /// it. None for a step's words, and while the answer is still being written.
+    pub fn answered_at(&self, index: usize) -> Option<i64> {
+        if !matches!(self.items.get(index)?, Item::Assistant { .. }) {
+            return None;
+        }
+        let turn = self.activity_boundaries.binary_search(&(index + 1)).ok()?;
+        self.boundary_times.get(turn).copied()
+    }
+
     /// The stored message the item at `index` shows, for pinning, forking and finding it.
     pub fn message_id(&self, index: usize) -> Option<&str> {
         self.meta.get(index)?.message_id.as_deref()

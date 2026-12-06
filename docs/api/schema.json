@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 45,
+  "x-protocol": 46,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -11649,6 +11649,11 @@
     "Status": {
       "description": "Everything a client shows that changes without being asked: sent again whole\nwhenever any of it changes.",
       "properties": {
+        "answer_time": {
+          "default": true,
+          "description": "Whether the graphical clients show, under the pointer, when a turn's final answer\nwas received (`appearance.answer_time`).",
+          "type": "boolean"
+        },
         "approvals": {
           "$ref": "#/$defs/ApprovalPolicy"
         },

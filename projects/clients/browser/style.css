@@ -135,6 +135,7 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .msg.queued { opacity: .55; }
 .msg-actions { display: flex; gap: 8px; opacity: 0; transition: opacity .15s; }
 .msg:hover .msg-actions, .msg:focus-within .msg-actions { opacity: 1; }
+.msg-time { align-self: center; color: var(--muted); font-size: var(--fs-meta); }
 .reasoning { color: var(--muted); margin-bottom: 6px; }
 .reasoning summary { cursor: pointer; }
 .notice { color: var(--muted); font-size: var(--fs-small); margin: 8px auto; }
