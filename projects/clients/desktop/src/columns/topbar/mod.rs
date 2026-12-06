@@ -193,7 +193,8 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
         })
 }
 
-/// "Dusk" in sunset colors, with "code" quiet beside it.
+/// "Dusk" in the theme's identity, with "code" quiet beside it; a theme without one
+/// spells it in sunset colors.
 fn wordmark(cx: &App) -> Div {
     const DUSK: [(f32, f32, f32); 4] = [
         (268., 0.72, 0.68),
@@ -206,12 +207,23 @@ fn wordmark(cx: &App) -> Div {
         .flex_row()
         .text_size(rems(1.02))
         .font_weight(FontWeight::BOLD);
-    for (letter, (hue, saturation, lightness)) in "Dusk".chars().zip(DUSK) {
-        name = name.child(
-            div()
-                .text_color(hsla(hue / 360., saturation, lightness, 1.))
-                .child(letter.to_string()),
-        );
+    match crate::ui::theme::palette(cx).identity {
+        Some(_) => {
+            name = name.child(
+                div()
+                    .text_color(crate::ui::theme::identity(cx))
+                    .child("Dusk"),
+            )
+        }
+        None => {
+            for (letter, (hue, saturation, lightness)) in "Dusk".chars().zip(DUSK) {
+                name = name.child(
+                    div()
+                        .text_color(hsla(hue / 360., saturation, lightness, 1.))
+                        .child(letter.to_string()),
+                );
+            }
+        }
     }
     name.child(
         div()

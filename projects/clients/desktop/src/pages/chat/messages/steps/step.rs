@@ -165,9 +165,9 @@ pub fn step(
         .as_deref()
         .map(|text| keys::mask(text, cx).into_owned());
     let summary = SharedString::from(description.clone().unwrap_or_else(|| phrase.to_owned()));
-    // Work handed to another agent is the turn's big move: it carries the accent.
+    // Work handed to another agent is the turn's big move: it carries the identity.
     let lead = if dusk_protocol::tools::is_agent_tool(&tool.name) {
-        theme.primary
+        crate::ui::theme::identity(cx)
     } else {
         theme.foreground
     };
