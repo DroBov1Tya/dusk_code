@@ -11,7 +11,7 @@ pub struct AttachedClient {
     pub label: String,
     /// How it is connected, such as `in-process` or `socket`.
     pub transport: String,
-    /// What it may do: `full`, `web` or `threads`.
+    /// What it may do: `full`, `web`, `interface` or `threads`.
     pub scope: String,
     /// When it attached, in seconds since the Unix epoch.
     pub since: i64,

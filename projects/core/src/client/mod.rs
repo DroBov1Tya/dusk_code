@@ -27,7 +27,7 @@ pub use connection::Client;
 pub use hub::Hub;
 pub use plugins::Plugins;
 pub use projects::Projects;
-pub use scope::{Area, Scope};
+pub use scope::{Area, Need, Scope};
 pub use serve::Shown;
 pub use settings::Settings;
 pub use terminal::Terminal;

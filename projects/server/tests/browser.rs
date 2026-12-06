@@ -273,8 +273,9 @@ async fn the_stream_answers_requests_and_refuses_what_a_browser_may_not_do() {
     assert!(matches!(listed, Response::Threads(_)), "{listed:?}");
     let stopped = call(&mut stream, 2, Request::Shutdown).await;
     assert!(matches!(stopped, Response::Error(_)), "{stopped:?}");
+    // A usage report is a report like the system's: a browser may read it.
     let usage = call(&mut stream, 4, Request::UsageReport { since_ms: 0 }).await;
-    assert_eq!(usage, stopped);
+    assert!(matches!(usage, Response::UsageReport(_)), "{usage:?}");
     // The core is still there after that.
     let again = call(&mut stream, 3, Request::Thread(ThreadRequest::List)).await;
     assert!(matches!(again, Response::Threads(_)));

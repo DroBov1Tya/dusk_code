@@ -54,8 +54,6 @@ pub enum Area {
     /// of a chat's folder, which is its whole project's.
     Project,
     FileWrite,
-    /// Git and usage operations added for the Compact desktop window.
-    DesktopWorkbench,
     /// Slash commands outside a thread: model, provider, settings, effort, migrate and
     /// the context report; and
     /// naming a file of this machine for a thread's sources, by `/sources add` or by a
@@ -76,12 +74,6 @@ pub enum Area {
     Shutdown,
     /// Listing the attached clients and detaching one.
     Clients,
-}
-
-impl Area {
-    pub fn of(request: &Request) -> Self {
-        classify(request).area
-    }
 }
 
 /// What a browser may ask: everything but stopping the core, a shell, plugin parts,
@@ -105,6 +97,28 @@ const WEB: &[Area] = &[
     Area::Update,
 ];
 
+/// What an interface plugin may ask beyond what a browser may: each one the user agreed to
+/// when switching the plugin on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Need {
+    /// The user's own shell, outside the plugin's sandbox.
+    Terminal,
+    /// Writing files in saved projects.
+    FileWrite,
+    /// The text of saved MCP servers, keys included.
+    McpConfig,
+}
+
+impl Need {
+    fn area(self) -> Area {
+        match self {
+            Need::Terminal => Area::Terminal,
+            Need::FileWrite => Area::FileWrite,
+            Need::McpConfig => Area::McpConfig,
+        }
+    }
+}
+
 /// What one attached client may see and ask; fixed when it attaches.
 #[derive(Debug, Clone)]
 pub struct Scope(Kind);
@@ -114,6 +128,10 @@ enum Kind {
     Full,
     /// A signed-in browser: the areas of `WEB`.
     Web,
+    /// A plugin's desktop interface: the areas of `WEB` and those of its needs.
+    Interface {
+        extra: Vec<Area>,
+    },
     /// These chats and the agent threads below them, and only requests about them.
     Threads {
         ids: Arc<HashSet<String>>,
@@ -131,6 +149,14 @@ impl Scope {
     /// A signed-in browser.
     pub fn web() -> Self {
         Self(Kind::Web)
+    }
+
+    /// A desktop interface brought by a plugin: what a browser may ask, and the area of
+    /// each need. It never stops the core, lists or detaches clients, switches plugins on,
+    /// opens plugin parts or installs from the store.
+    pub fn interface(needs: &[Need]) -> Self {
+        let extra = needs.iter().map(|need| need.area()).collect();
+        Self(Kind::Interface { extra })
     }
 
     /// Only these chats, and of the requests about them only those in `areas`. An area
@@ -159,6 +185,7 @@ impl Scope {
         match &self.0 {
             Kind::Full => true,
             Kind::Web => WEB.contains(&access.area),
+            Kind::Interface { extra } => WEB.contains(&access.area) || extra.contains(&access.area),
             Kind::Threads { areas, .. } => {
                 access.subject != Subject::None && areas.contains(&access.area)
             }
@@ -168,7 +195,7 @@ impl Scope {
     /// The chats the scope is bound to, or none when it sees every thread.
     pub(super) fn bound(&self) -> Option<&Arc<HashSet<String>>> {
         match &self.0 {
-            Kind::Full | Kind::Web => None,
+            Kind::Full | Kind::Web | Kind::Interface { .. } => None,
             Kind::Threads { ids, .. } => Some(ids),
         }
     }
@@ -184,7 +211,7 @@ impl Scope {
     pub(super) fn host_files(&self) -> HostFiles {
         let held = match &self.0 {
             Kind::Full => true,
-            Kind::Web => WEB.contains(&Area::Command),
+            Kind::Web | Kind::Interface { .. } => WEB.contains(&Area::Command),
             Kind::Threads { areas, .. } => areas.contains(&Area::Command),
         };
         match held {
@@ -203,15 +230,16 @@ impl Scope {
         match &self.0 {
             Kind::Full => "full",
             Kind::Web => "web",
+            Kind::Interface { .. } => "interface",
             Kind::Threads { .. } => "threads",
         }
     }
 
     /// Whether the client reads the text of a handler's error as it is: the user's own
-    /// clients and the browser, which is the same person as the desktop. Any other gets
-    /// `Shown` sentences and references.
+    /// clients, the browser and an interface plugin, each the same person as the desktop.
+    /// Any other gets `Shown` sentences and references.
     pub fn raw_errors(&self) -> bool {
-        matches!(&self.0, Kind::Full | Kind::Web)
+        matches!(&self.0, Kind::Full | Kind::Web | Kind::Interface { .. })
     }
 
     /// Whether the client gets the status: it is settings-level state, so only a scope
@@ -219,7 +247,7 @@ impl Scope {
     pub fn reads_status(&self) -> bool {
         match &self.0 {
             Kind::Full => true,
-            Kind::Web => WEB.contains(&Area::Settings),
+            Kind::Web | Kind::Interface { .. } => WEB.contains(&Area::Settings),
             Kind::Threads { .. } => false,
         }
     }

@@ -13,7 +13,7 @@ use anyhow::Result;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use dusk_core::client::{Client, Hub};
 use dusk_protocol::client::{
-    CatalogRequest, Event as CoreEvent, ProjectRequest, Request, Response,
+    CatalogRequest, Event as CoreEvent, GitRequest, ProjectRequest, Request, Response,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -62,13 +62,25 @@ enum WindowMessage {
 /// Keep the same owner and ordered terminal events as the GPUI client. All writes still
 /// go through the core, including its project-root and stale-file checks.
 fn permitted(request: &Request) -> bool {
-    dusk_core::client::Area::of(request) == dusk_core::client::Area::DesktopWorkbench
-        || matches!(
-            request,
-            Request::Terminal(_)
-                | Request::Project(ProjectRequest::WriteFile { .. })
-                | Request::Catalog(CatalogRequest::SaveMcpServer { .. })
-        )
+    matches!(
+        request,
+        Request::Terminal(_)
+            | Request::UsageReport { .. }
+            | Request::Project(
+                ProjectRequest::WriteFile { .. }
+                    | ProjectRequest::GitHistory { .. }
+                    | ProjectRequest::CommitPatch { .. }
+                    | ProjectRequest::Repository {
+                        request: GitRequest::Stash
+                            | GitRequest::PopStash
+                            | GitRequest::AddRemote { .. }
+                            | GitRequest::RemoveRemote { .. }
+                            | GitRequest::DeleteMergedBranch { .. },
+                        ..
+                    }
+            )
+            | Request::Catalog(CatalogRequest::SaveMcpServer { .. })
+    )
 }
 
 fn open_link(url: &str) -> Result<()> {
