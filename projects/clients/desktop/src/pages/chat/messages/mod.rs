@@ -223,6 +223,19 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
             *span = chat.span(turn);
             *spent = chat.boundary_spend.get(turn).copied().flatten();
         }
+        // A finished turn reads answer first: the last group of its steps goes under the
+        // answer that follows it, whose row of tools carries its heading (`foot_of`). A
+        // turn that ends on steps keeps the group where it is, a row of its own.
+        let group = rows[first_row..]
+            .iter()
+            .rposition(|row| matches!(row, Row::Activity { .. }))
+            .map(|ix| first_row + ix);
+        if let Some(group) = group
+            && matches!(chat.span(turn), Some((_, Some(_))))
+            && matches!(rows.get(group + 1), Some(Row::Item(at)) if matches!(chat.items[*at], Item::Assistant { .. }))
+        {
+            rows.swap(group, group + 1);
+        }
         start = end;
     }
     // The group the turn works in, when nothing follows it, says what the turn does on
@@ -242,6 +255,17 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
         }
     }
     rows
+}
+
+/// The group of a finished turn that stands under the answer at row `ix`: the row after
+/// it, when that holds what came before the answer.
+pub(crate) fn foot_of(rows: &[Row], ix: usize) -> Option<Row> {
+    let Row::Item(at) = *rows.get(ix)? else {
+        return None;
+    };
+    rows.get(ix + 1)
+        .copied()
+        .filter(|next| matches!(*next, Row::Activity { start, .. } if start <= at))
 }
 
 fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
@@ -506,6 +530,49 @@ mod tests {
         assert!(chat.items[*start..*end].iter().any(
             |item| matches!(item, Item::Tool(tool) if tool.call_id == "w" && tool.description.is_none())
         ));
+    }
+
+    #[test]
+    fn a_finished_turns_group_goes_under_its_answer() {
+        use super::foot_of;
+        let answer_to = |id: &str| Message {
+            tool_call_id: Some(id.into()),
+            ..message(MessageRole::Tool, "ok", Vec::new())
+        };
+        let chat = Transcript::from_history(&[
+            message(MessageRole::User, "go", Vec::new()),
+            message(MessageRole::Assistant, "", vec![call("a")]),
+            answer_to("a"),
+            message(MessageRole::Assistant, "Now the rest.", vec![call("b")]),
+            answer_to("b"),
+            message(MessageRole::Assistant, "Done.", Vec::new()),
+            // A turn that ends on a step keeps its group at its end, a row of its own.
+            message(MessageRole::User, "again", Vec::new()),
+            message(MessageRole::Assistant, "Looking.", vec![call("c")]),
+            answer_to("c"),
+        ]);
+        let rows = transcript_rows(&chat);
+        // The group the turn ended on, which says how long it worked, stands under the
+        // answer; the earlier one stays above the words that followed it.
+        let [
+            Row::Item(_),
+            Row::Activity { span: None, .. },
+            Row::Item(_),
+            Row::Item(answer),
+            Row::Activity {
+                span: Some((_, Some(_))),
+                ..
+            },
+            Row::Item(_),
+            Row::Item(_),
+            Row::Activity { .. },
+        ] = rows.as_slice()
+        else {
+            panic!("the answer comes first: {:?}", layout(&chat));
+        };
+        assert!(matches!(&chat.items[*answer], Item::Assistant { text, .. } if text == "Done."));
+        assert!(foot_of(&rows, 3) == Some(rows[4]));
+        assert!((0..rows.len()).all(|ix| ix == 3 || foot_of(&rows, ix).is_none()));
     }
 
     #[test]

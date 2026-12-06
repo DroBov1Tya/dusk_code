@@ -22,7 +22,7 @@ use super::{
 };
 
 use crate::{
-    pages::chat::transcript::Item,
+    pages::chat::transcript::{Item, Transcript},
     ui::{Type, clipboard, motion},
     workspace::Workspace,
 };
@@ -54,10 +54,9 @@ impl Workspace {
                 spent,
                 live,
             } => {
-                let dear = spent
-                    .zip(chat.mean_turn_cost())
-                    .is_some_and(|((_, micro), mean)| micro > 2 * mean.max(1));
-                let spend = spend_label(spent, dear).map(|text| (text, dear));
+                let spend = spend_of(chat, spent);
+                // Under its turn's answer, the answer's row holds the heading.
+                let foot = ix > 0 && super::foot_of(&self.rows, ix - 1).is_some();
                 turn_activity(
                     self,
                     &shown,
@@ -66,6 +65,7 @@ impl Workspace {
                     span,
                     spend,
                     live,
+                    foot,
                     cx,
                 )
                 .into_any_element()
@@ -236,59 +236,84 @@ impl Workspace {
                                 .answered_at(at)
                                 .filter(|_| self.status.answer_time)
                                 .and_then(crate::pages::chat::timing::received);
+                            // A finished turn's fold stands after them, always in
+                            // sight; the tools keep their room, so it never moves.
+                            let worked = match super::foot_of(&self.rows, ix) {
+                                Some(Row::Activity {
+                                    start,
+                                    span: Some((began, Some(ended))),
+                                    spent,
+                                    ..
+                                }) => Some(super::activity::foot_heading(
+                                    self,
+                                    &shown,
+                                    start,
+                                    (began, ended),
+                                    spend_of(chat, spent),
+                                    cx,
+                                )),
+                                _ => None,
+                            };
+                            let tools = div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap_1()
+                                .when(!listening, |row| {
+                                    row.opacity(0.)
+                                        .group_hover(group.clone(), |row| row.opacity(1.))
+                                })
+                                .child(
+                                    Button::new(copy_id.clone())
+                                        .ghost()
+                                        .small()
+                                        .icon(clipboard::icon(&copy_id, cx))
+                                        .tooltip("Copy the answer")
+                                        .on_click(move |_, _, cx| {
+                                            clipboard::copy(&copy_id, copied.clone(), cx)
+                                        }),
+                                )
+                                .child(
+                                    Button::new(SharedString::from(format!("listen-{key}")))
+                                        .ghost()
+                                        .small()
+                                        .icon(if listening {
+                                            IconName::Square
+                                        } else {
+                                            IconName::Play
+                                        })
+                                        .label(if listening { "Stop" } else { "Listen" })
+                                        .disabled(other_busy)
+                                        .tooltip(if listening {
+                                            "Stop reading"
+                                        } else {
+                                            "Read the answer aloud"
+                                        })
+                                        .on_click(cx.listener(move |ws, _, _, cx| {
+                                            if listening {
+                                                ws.stop_listening(cx);
+                                            } else {
+                                                ws.speak_answer(&spoken_key, &spoken, cx);
+                                            }
+                                        })),
+                                )
+                                .children(crate::pages::chat::pins::button(self, &shown, at, cx))
+                                .children(crate::pages::chat::pins::fork_button(
+                                    self, &shown, at, cx,
+                                ))
+                                .children(
+                                    received.map(|time| {
+                                        div().pl_1().meta().text_color(muted).child(time)
+                                    }),
+                                );
                             answer = answer.child(
                                 div()
                                     .flex()
                                     .flex_row()
                                     .items_center()
                                     .gap_1()
-                                    .when(!listening, |row| {
-                                        row.opacity(0.)
-                                            .group_hover(group.clone(), |row| row.opacity(1.))
-                                    })
-                                    .child(
-                                        Button::new(copy_id.clone())
-                                            .ghost()
-                                            .small()
-                                            .icon(clipboard::icon(&copy_id, cx))
-                                            .tooltip("Copy the answer")
-                                            .on_click(move |_, _, cx| {
-                                                clipboard::copy(&copy_id, copied.clone(), cx)
-                                            }),
-                                    )
-                                    .child(
-                                        Button::new(SharedString::from(format!("listen-{key}")))
-                                            .ghost()
-                                            .small()
-                                            .icon(if listening {
-                                                IconName::Square
-                                            } else {
-                                                IconName::Play
-                                            })
-                                            .label(if listening { "Stop" } else { "Listen" })
-                                            .disabled(other_busy)
-                                            .tooltip(if listening {
-                                                "Stop reading"
-                                            } else {
-                                                "Read the answer aloud"
-                                            })
-                                            .on_click(cx.listener(move |ws, _, _, cx| {
-                                                if listening {
-                                                    ws.stop_listening(cx);
-                                                } else {
-                                                    ws.speak_answer(&spoken_key, &spoken, cx);
-                                                }
-                                            })),
-                                    )
-                                    .children(crate::pages::chat::pins::button(
-                                        self, &shown, at, cx,
-                                    ))
-                                    .children(crate::pages::chat::pins::fork_button(
-                                        self, &shown, at, cx,
-                                    ))
-                                    .children(received.map(|time| {
-                                        div().pl_1().meta().text_color(muted).child(time)
-                                    })),
+                                    .child(tools)
+                                    .children(worked),
                             );
                         }
                         answer.into_any_element()
@@ -438,6 +463,14 @@ pub fn label(text: &str) -> String {
     };
     let plain = labelled(&text, crate::pages::chat::composer::paste_label);
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// What a turn spent as its fold says it, and whether that is dearer than the chat's usual.
+fn spend_of(chat: &Transcript, spent: Option<(u64, u64)>) -> Option<(String, bool)> {
+    let dear = spent
+        .zip(chat.mean_turn_cost())
+        .is_some_and(|((_, micro), mean)| micro > 2 * mean.max(1));
+    spend_label(spent, dear).map(|text| (text, dear))
 }
 
 /// A row at the chat's reading width, centered.

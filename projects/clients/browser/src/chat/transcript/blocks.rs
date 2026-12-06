@@ -20,7 +20,7 @@ use crate::{
 use dusk_protocol::thread::{ChatLog, GoalVerdict, Tool, ToolState, labelled};
 use dusk_protocol::tools::Card;
 use leptos::{html, prelude::*};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use wasm_bindgen::JsCast;
 
@@ -108,6 +108,9 @@ enum Block {
         steps: Vec<(u64, Part)>,
         /// From the user's message to the answer; `None` while the turn goes on.
         took: Option<i64>,
+        /// The answer of a finished turn, which the fold stands under: its line is in the
+        /// answer's row of actions.
+        answer: Option<u64>,
     },
 }
 
@@ -195,16 +198,21 @@ fn blocks(chat: &ChatLog) -> Vec<Block> {
         let took = answer
             .zip(started)
             .and_then(|(index, started)| Some(chat.at(index)? - started));
-        if !steps.is_empty() {
-            blocks.push(Block::Turn {
-                opener: chat.id(at),
-                steps,
-                took,
-            });
+        // A turn that goes on, or ended without an answer, has its fold first; a
+        // finished one reads answer first, the fold under it.
+        let mut turn = (!steps.is_empty()).then(|| Block::Turn {
+            opener: chat.id(at),
+            steps,
+            took,
+            answer: answer.map(|index| chat.id(index)),
+        });
+        if answer.is_none() {
+            blocks.extend(turn.take());
         }
         for (index, item) in items.iter().enumerate().take(end).skip(at + 1) {
             if Some(index) == answer {
                 blocks.push(Block::One(chat.id(index), answer_part));
+                blocks.extend(turn.take());
             } else if !folds_now(item) {
                 blocks.push(Block::One(chat.id(index), Part::Whole));
             }
@@ -225,6 +233,7 @@ pub fn Transcript(
     read_only: bool,
 ) -> impl IntoView {
     let scroller = NodeRef::<html::Div>::new();
+    provide_context(Unfolded(RwSignal::new(HashSet::new())));
     // The blocks follow the chat's shape alone: streamed text leaves them be.
     let shape = Memo::new(move |_| source.with(|c| (c.shape(), c.working)));
     let all = Memo::new(move |_| {
@@ -321,6 +330,11 @@ fn element_to_end(scroller: &NodeRef<html::Div>) {
     }
 }
 
+/// The finished turns of this transcript whose fold under the answer is open, by the
+/// item each starts from.
+#[derive(Clone, Copy)]
+struct Unfolded(RwSignal<HashSet<u64>>);
+
 #[component]
 fn BlockView(
     all: Memo<Vec<Block>>,
@@ -335,13 +349,20 @@ fn BlockView(
         all.with(|all| all.get(at).cloned())
     });
     match key {
-        (true, _) => view! { <TurnView block source /> }.into_any(),
+        (true, opener) => view! { <TurnView block opener source /> }.into_any(),
         (false, id) => {
             let part = Signal::derive(move || match block.get() {
                 Some(Block::One(_, part)) => part,
                 _ => Part::Whole,
             });
-            view! { <ItemView id part source thread read_only /> }.into_any()
+            // The fold of the turn this item answers, which stands right under it.
+            let foot = Memo::new(move |_| {
+                let at = index.with(|index| index.get(&key).copied())?;
+                all.with(|all| all.get(at + 1).cloned()).filter(
+                    |next| matches!(next, Block::Turn { answer, .. } if *answer == Some(id)),
+                )
+            });
+            view! { <ItemView id part foot source thread read_only /> }.into_any()
         }
     }
 }
@@ -377,6 +398,7 @@ fn answer_text(source: Source, id: u64, rev: Memo<Option<u64>>, said: bool) -> S
 fn ItemView(
     id: u64,
     part: Signal<Part>,
+    foot: Memo<Option<Block>>,
     source: Source,
     thread: Option<String>,
     read_only: bool,
@@ -394,19 +416,8 @@ fn ItemView(
     let thread = StoredValue::new(thread);
     move || match answer.get() {
         Some(true) => {
-            let text = answer_text(source, id, rev, true);
-            let reasoning = answer_text(source, id, rev, false);
             let thinking = Signal::derive(move || part.get() == Part::Whole);
-            assistant_view(
-                id,
-                text,
-                reasoning,
-                thinking,
-                rev,
-                source,
-                thread.get_value(),
-            )
-            .into_any()
+            assistant_view(id, thinking, rev, foot, source, thread.get_value()).into_any()
         }
         Some(false) => (move || {
             rev.track();
@@ -531,13 +542,14 @@ fn fork_button(id: u64, source: Source, thread: Option<String>) -> Option<impl I
 
 fn assistant_view(
     id: u64,
-    text: Signal<String>,
-    reasoning: Signal<String>,
     thinking: Signal<bool>,
     rev: Memo<Option<u64>>,
+    foot: Memo<Option<Block>>,
     source: Source,
     thread: Option<String>,
 ) -> impl IntoView {
+    let text = answer_text(source, id, rev, true);
+    let reasoning = answer_text(source, id, rev, false);
     let thread = StoredValue::new(thread);
     // The answer's ID comes as its turn ends; the fork button with it.
     let fork = move || {
@@ -556,6 +568,7 @@ fn assistant_view(
                 </details>
             </Show>
             <Markdown text=text marks=true growing=writing />
+            <div class="msg-foot">
             <div class="msg-actions">
                 <CopyButton text label="Copy the answer" />
                 // A key read aloud is as good as shown, so it is read hidden.
@@ -565,7 +578,44 @@ fn assistant_view(
                 {fork}
                 {move || received.get().map(|time| view! { <span class="msg-time">{time}</span> })}
             </div>
+            <Show when=move || foot.with(Option::is_some)>
+                <Worked block=foot source />
+            </Show>
+            </div>
         </div>
+    }
+}
+
+/// The line of a finished turn's fold, in its answer's row of actions: always in sight,
+/// and a click opens the turn's steps right under the row.
+#[component]
+fn Worked(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
+    let head = head_of(block, source);
+    let unfolded = expect_context::<Unfolded>().0;
+    let opener = move || match block.get() {
+        Some(Block::Turn { opener, .. }) => Some(opener),
+        _ => None,
+    };
+    let open =
+        Memo::new(move |_| opener().is_some_and(|id| unfolded.with(|open| open.contains(&id))));
+    let toggle = move |_| {
+        if let Some(id) = opener() {
+            unfolded.update(|open| {
+                if !open.remove(&id) {
+                    open.insert(id);
+                }
+            });
+        }
+    };
+    view! {
+        <button class="worked" class:open=open aria-expanded=move || open.get().to_string() on:click=toggle>
+            <span>{move || head.with(|h| h.title.clone())}</span>
+            <span class="names">{move || head.with(|h| h.names.clone())}</span>
+            {move || {
+                let failed = head.with(|h| h.failed);
+                (failed > 0).then(|| view! { <span class="bad">{format!("{failed} failed")}</span> })
+            }}
+        </button>
     }
 }
 
@@ -697,23 +747,35 @@ fn heading(chat: &ChatLog, steps: &[(u64, Part)], took: Option<i64>) -> Heading 
     }
 }
 
+fn head_of(block: Memo<Option<Block>>, source: Source) -> Memo<Heading> {
+    Memo::new(move |_| match block.get() {
+        Some(Block::Turn { steps, took, .. }) => source.with(|c| heading(c, &steps, took)),
+        _ => source.with(|c| heading(c, &[], None)),
+    })
+}
+
 /// A turn's way to its answer: one line that says how long it took, or what it does now,
 /// and under it every step, thought and remark. The fold is drawn once: steps come and
 /// change under it, and the reader's open or closed stays.
 #[component]
-fn TurnView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
+fn TurnView(block: Memo<Option<Block>>, opener: u64, source: Source) -> impl IntoView {
     let steps = Memo::new(move |_| match block.get() {
         Some(Block::Turn { steps, .. }) => steps,
         _ => Vec::new(),
     });
-    let took = Memo::new(move |_| match block.get() {
-        Some(Block::Turn { took, .. }) => took,
-        _ => None,
+    let head = head_of(block, source);
+    // Under its answer the fold has its line in the answer's row, and opens from there.
+    let foot = Memo::new(move |_| {
+        matches!(
+            block.get(),
+            Some(Block::Turn {
+                answer: Some(_),
+                ..
+            })
+        )
     });
-    let head = Memo::new(move |_| {
-        let took = took.get();
-        steps.with(|steps| source.with(|c| heading(c, steps, took)))
-    });
+    let unfolded = expect_context::<Unfolded>().0;
+    let open = Memo::new(move |_| foot.get() && unfolded.with(|open| open.contains(&opener)));
     let title = Memo::new(move |_| head.with(|h| h.title.clone()));
     let drawn = StoredValue::new(false);
     // A folded turn still shows what its steps changed in files and skills, as the
@@ -732,7 +794,7 @@ fn TurnView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
         })
     };
     view! {
-        <details class="steps">
+        <details class="steps" class:foot=foot open=open>
             <summary>
                 {move || head.with(|h| h.running).then(|| view! { <span class="act-slot" aria-hidden="true"><span class="act-live"></span></span> })}
                 {move || {
@@ -1042,9 +1104,16 @@ mod tests {
         chat.apply(ThreadEvent::Model(ModelEvent::Text("done".into())), 0);
         let blocks = blocks(&chat);
         assert_eq!(blocks.len(), 3);
-        assert!(matches!(&blocks[1], Block::Turn { .. }));
-        assert_eq!(said(&chat, &blocks[2]).as_deref(), Some("done"));
-        assert!(matches!(blocks[2], Block::One(_, Part::Said)));
+        // The turn is over, so its fold stands under the answer.
+        assert_eq!(said(&chat, &blocks[1]).as_deref(), Some("done"));
+        assert!(matches!(
+            &blocks[2],
+            Block::Turn {
+                answer: Some(_),
+                ..
+            }
+        ));
+        assert!(matches!(blocks[1], Block::One(_, Part::Said)));
         assert_ne!(blocks[1].key(), blocks[2].key());
     }
 
