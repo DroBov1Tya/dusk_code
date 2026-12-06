@@ -473,6 +473,95 @@ mod tests {
         assert_eq!(tail(&chat), ["group", "item"]);
     }
 
+    /// The owner's case: the model says a line, then writes a file for minutes. The call
+    /// being written is a step of the group that unfolds, and the live line says its
+    /// kind, never the description the model gave it.
+    #[test]
+    fn a_file_being_written_has_its_row_and_the_line_says_editing() {
+        let mut chat = Transcript::default();
+        chat.working = true;
+        chat.apply(ThreadEvent::Model(ModelEvent::Text(
+            "Writing the file:".into(),
+        )));
+        chat.apply(ThreadEvent::Model(ModelEvent::ToolCall {
+            index: 0,
+            id: "w".into(),
+            name: "write_file".into(),
+        }));
+        chat.apply(ThreadEvent::Model(ModelEvent::ToolArguments {
+            index: 0,
+            fragment: r#"{"description":"Write 3D city driving game HTML","path":"game.html","content":"<html>"#
+                .into(),
+        }));
+        let rows = transcript_rows(&chat);
+        let Some(Row::Activity {
+            start,
+            end,
+            live: true,
+            ..
+        }) = rows.last()
+        else {
+            panic!("the live line is the heading of the group the step is in");
+        };
+        assert!(chat.items[*start..*end].iter().any(
+            |item| matches!(item, Item::Tool(tool) if tool.call_id == "w" && tool.description.is_none())
+        ));
+    }
+
+    #[test]
+    fn a_described_step_keeps_its_row_in_the_group_that_unfolds() {
+        let described = |id: &str| ToolCall {
+            id: id.into(),
+            name: "run_command".into(),
+            arguments: serde_json::json!({
+                "command": "cargo test",
+                "description": "Run the cache tests with their output",
+            }),
+        };
+        let mut chat = Transcript::default();
+        chat.working = true;
+        chat.apply(ThreadEvent::Model(ModelEvent::Reasoning(
+            "**Tracing the cache**\n\nLet me look.".into(),
+        )));
+        chat.apply(ThreadEvent::ToolStarted(described("a")));
+        // While it runs: one group that unfolds, holding the thought and the step; its
+        // heading is the live line (`working_row` tests what that says).
+        let live = [Row::Activity {
+            start: 0,
+            end: chat.items.len(),
+            span: None,
+            spent: None,
+            live: true,
+        }];
+        assert!(transcript_rows(&chat) == live);
+        let steps = |chat: &Transcript| {
+            chat.items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Tool(tool) => Some((tool.call_id.clone(), tool.description.clone())),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let said = Some("Run the cache tests with their output".to_owned());
+        assert_eq!(steps(&chat), [("a".to_owned(), said.clone())]);
+        // After the turn: the same group, no longer live, the step still in it.
+        chat.apply(ThreadEvent::ToolFinished {
+            call_id: "a".into(),
+            result: dusk_protocol::tools::ToolResult::text("ok".into()),
+        });
+        chat.apply(ThreadEvent::Idle);
+        assert!(matches!(
+            transcript_rows(&chat).as_slice(),
+            [Row::Activity {
+                start: 0,
+                live: false,
+                ..
+            }]
+        ));
+        assert_eq!(steps(&chat), [("a".to_owned(), said)]);
+    }
+
     #[test]
     fn one_retry_row_is_replaced_and_goes_when_the_call_answers() {
         let retrying = |attempt| ThreadEvent::Retrying {

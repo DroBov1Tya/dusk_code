@@ -51,6 +51,9 @@ fn variables(theme: &Theme) -> [(&'static str, &'static str); 14] {
     ]
 }
 
+/// The variables of the three colours the name "Dusk" is painted across.
+const SUNSET: [&str; 3] = ["--sunset-1", "--sunset-2", "--sunset-3"];
+
 /// Shows the theme and remembers it; a browser without storage just forgets.
 pub fn apply(id: &str) {
     let Some(window) = web_sys::window() else {
@@ -72,6 +75,14 @@ pub fn apply(id: &str) {
                 style.remove_property(name).map(drop)
             } else {
                 style.set_property(name, value)
+            };
+        }
+        // The name's sunset: the default's is the stylesheet's own; a light theme darkens it.
+        for (name, color) in SUNSET.into_iter().zip(theme.sunset(SUNSET.len())) {
+            let _ = if theme.id == theme::DEFAULT {
+                style.remove_property(name).map(drop)
+            } else {
+                style.set_property(name, &color.hex())
             };
         }
         // The dividers: the stylesheet's mix of the text colour melts into the page of a

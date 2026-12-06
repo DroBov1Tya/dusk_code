@@ -238,11 +238,7 @@ fn agent_item(
                 .meta()
                 .text_color(muted)
                 .child(activity::mark(&work, cx))
-                .child(activity::with_tip(
-                    SharedString::from(format!("agent-working-{agent}")),
-                    &work,
-                    div().min_w_0().truncate().child(activity::words(&work, cx)),
-                ))
+                .child(div().min_w_0().truncate().child(activity::words(&work, cx)))
                 .into_any_element();
         }
     };

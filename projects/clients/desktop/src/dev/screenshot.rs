@@ -844,7 +844,12 @@ fn act(
         "fake"
             if matches!(
                 value,
-                "retry" | "unreachable" | "busy-threads" | "limits-high" | "agent-tree"
+                "retry"
+                    | "unreachable"
+                    | "busy-threads"
+                    | "limits-high"
+                    | "agent-tree"
+                    | "long-prompt"
             ) || value.starts_with("activity-") =>
         {
             super::polish::state(ws, value, cx)

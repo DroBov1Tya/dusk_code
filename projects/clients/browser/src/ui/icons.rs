@@ -19,7 +19,6 @@ pub enum IconName {
     Mic,
     ArrowUp,
     Square,
-    Ellipsis,
     Delete,
     Search,
     ChevronDown,
@@ -54,6 +53,7 @@ pub enum IconName {
     TriangleAlert,
     ExternalLink,
     Archive,
+    Pencil,
 }
 
 impl IconName {
@@ -73,7 +73,6 @@ impl IconName {
             Self::Mic => "#dusk-icon-mic",
             Self::ArrowUp => "#dusk-icon-arrow-up",
             Self::Square => "#dusk-icon-square",
-            Self::Ellipsis => "#dusk-icon-ellipsis",
             Self::Delete => "#dusk-icon-delete",
             Self::Search => "#dusk-icon-search",
             Self::ChevronDown => "#dusk-icon-chevron-down",
@@ -108,6 +107,7 @@ impl IconName {
             Self::TriangleAlert => "#dusk-icon-triangle-alert",
             Self::ExternalLink => "#dusk-icon-external-link",
             Self::Archive => "#dusk-icon-archive",
+            Self::Pencil => "#dusk-icon-pencil",
         }
     }
 }

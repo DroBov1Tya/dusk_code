@@ -160,6 +160,83 @@ fn a_turn_that_ends_stops_the_calls_still_running() {
     assert!(matches!(&chat.items[0], Item::Tool(tool) if tool.output == UNFINISHED));
 }
 
+/// A call has its step from the moment the model begins to write it: a file takes
+/// minutes to write, and until now nothing stood in the chat for it all that time. The
+/// call fills the same step in when it starts.
+#[test]
+fn a_call_the_model_writes_has_its_step_before_it_starts() {
+    let writing = |id: &str, name: &str| {
+        ThreadEvent::Model(ModelEvent::ToolCall {
+            index: 0,
+            id: id.into(),
+            name: name.into(),
+        })
+    };
+    let mut chat = Chat::default();
+    chat.apply(ThreadEvent::TurnStarted(turn()), 1);
+    chat.apply(text("Writing the file:"), 1);
+    chat.apply(writing("a", "write_file"), 2);
+    chat.apply(
+        ThreadEvent::Model(ModelEvent::ToolArguments {
+            index: 0,
+            fragment: r#"{"description":"Write 3D city driving game HTML","path":"#.into(),
+        }),
+        2,
+    );
+    assert_eq!(chat.items.len(), 2);
+    let Item::Tool(draft) = &chat.items[1] else {
+        panic!("the call being written is a step");
+    };
+    assert_eq!(
+        (draft.name.as_str(), draft.state, &draft.description),
+        ("write_file", ToolState::Running, &None)
+    );
+    let id = chat.id(1);
+    let started = call(
+        "a",
+        "write_file",
+        json!({ "path": "game.html", "description": "Write 3D city driving game HTML" }),
+    );
+    chat.apply(ThreadEvent::ToolStarted(started), 3);
+    assert_eq!((chat.items.len(), chat.id(1)), (2, id), "the same row");
+    let Item::Tool(step) = &chat.items[1] else {
+        panic!("still a step");
+    };
+    assert_eq!(step.detail, "game.html");
+    assert_eq!(
+        step.description.as_deref(),
+        Some("Write 3D city driving game HTML")
+    );
+
+    // A call that was never written to the end leaves no step: the model call failed
+    // and is tried again, or the turn ended.
+    chat.apply(writing("b", "write_file"), 4);
+    assert_eq!(chat.items.len(), 3);
+    chat.apply(
+        ThreadEvent::Retrying {
+            attempt: 1,
+            error: "busy".into(),
+            kind: crate::model::ProviderErrorKind::Overloaded,
+            wait_ms: 1000,
+            max_attempts: Some(3),
+        },
+        5,
+    );
+    assert_eq!(chat.items.len(), 2);
+    // So does one the next answer's first call finds unstarted.
+    chat.apply(writing("c", "run_command"), 6);
+    chat.apply(writing("d", "run_command"), 6);
+    assert!(matches!(&chat.items[2..], [Item::Tool(only)] if only.call_id == "d"));
+    chat.apply(ThreadEvent::TurnFinished(turn()), 7);
+    assert_eq!(chat.items.len(), 2);
+
+    // What may become a card, or is no step, waits for its arguments.
+    for name in [ASK_AGENT_TOOL, PLAN_TOOL, SUGGEST_NEXT_TOOL] {
+        chat.apply(writing(name, name), 8);
+    }
+    assert_eq!(chat.items.len(), 2);
+}
+
 /// The desktop's rules, which the browser and the terminal lacked: several tools at once
 /// hand over to the one still running, text while a tool runs changes nothing, and an
 /// agent that ended is not revived by what trails in, only by a new turn.

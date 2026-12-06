@@ -4,7 +4,7 @@
 use crate::ui::press::Press;
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, Icon, IconName, Sizable,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -121,7 +121,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 Button::new(SharedString::from(format!("edit-project-{id}")))
                     .ghost()
                     .small()
-                    .icon(IconName::Ellipsis)
+                    .icon(Icon::default().path(crate::ui::icons::PENCIL))
                     .tooltip("Edit the project")
                     .on_click(cx.listener({
                         let project = project.clone();

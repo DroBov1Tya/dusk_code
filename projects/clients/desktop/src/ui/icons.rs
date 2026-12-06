@@ -94,6 +94,9 @@ pub const ARCHIVE: &str = "icons/dusk/archive.svg";
 /// The box with an arrow out of it: restoring from the archive.
 pub const RESTORE: &str = "icons/dusk/archive-restore.svg";
 
+/// A pencil: editing what the row names, such as a project.
+pub const PENCIL: &str = "icons/dusk/pencil.svg";
+
 /// The glyphs Phosphor has none of, drawn with its stroke on the same grid.
 macro_rules! own {
     ($shapes:literal) => {
@@ -277,6 +280,7 @@ const TABLE: &[(&str, &[u8], &[u8])] = &[
     ("dusk/eye-off", svg!("regular/eye-slash"), svg!("fill/eye-slash")),
     ("dusk/archive", svg!("regular/archive"), svg!("fill/archive")),
     ("dusk/archive-restore", svg!("regular/box-arrow-up"), svg!("fill/box-arrow-up")),
+    ("dusk/pencil", svg!("regular/pencil"), svg!("fill/pencil")),
     ("dusk/temporary", TEMPORARY_SVG, svg!("fill/chat-circle")),
     ("dusk/git-pull-request-draft", GIT_PULL_DRAFT_SVG, GIT_PULL_DRAFT_SVG),
     ("dusk/git-pull-request-closed", GIT_PULL_CLOSED_SVG, GIT_PULL_CLOSED_SVG),

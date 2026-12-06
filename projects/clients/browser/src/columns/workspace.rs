@@ -6,7 +6,7 @@ use crate::{
     link::Conn,
     pages::{customize::Tab, settings::Page},
     state::{View, state},
-    ui::{Icon, IconName},
+    ui::{Icon, IconName, Wordmark},
 };
 use leptos::{ev, prelude::*};
 use wasm_bindgen::JsCast;
@@ -53,6 +53,7 @@ impl Drawer {
 #[component]
 pub fn Workspace(children: Children) -> impl IntoView {
     let app = state();
+    let temporary = Signal::derive(move || app.temporary_shown());
     let drawer = RwSignal::new(None::<Drawer>);
     let width = RwSignal::new(viewport_width());
     let resize = window_event_listener(ev::resize, move |_| {
@@ -198,9 +199,7 @@ pub fn Workspace(children: Children) -> impl IntoView {
                     on:click=move |_| open(Drawer::Navigation)>
                     <Icon name=IconName::Menu />
                 </button>
-                <div class="workspace-brand" role="img" aria-label="Duskcode">
-                    <span class="brand-name" aria-hidden="true"><b>"Dusk"</b>"code"</span>
-                </div>
+                <div class="workspace-brand"><Wordmark /></div>
                 <h1 id="workspace-title" class="workspace-title" tabindex="-1">{title}</h1>
                 <span class="connection" role="status">
                     <span aria-hidden="true" class=move || format!("dot {}", connection().0)></span>
@@ -236,9 +235,10 @@ pub fn Workspace(children: Children) -> impl IntoView {
                     <RailButton label="Customize" icon=IconName::Blocks target=View::Customize(Tab::Agents) />
                     <RailButton label="Artifacts" icon=IconName::LayoutDashboard target=View::Artifacts />
                     <div class="grow"></div>
-                    <button class="icon" title="Temporary chat" aria-label="Temporary chat"
-                        on:click=move |_| app.new_temporary_chat()>
-                        <Icon name=IconName::Temporary />
+                    <button class="icon" class:active=temporary aria-pressed=move || temporary.get().to_string()
+                        title="Temporary chat" aria-label="Temporary chat"
+                        on:click=move |_| app.toggle_temporary_chat()>
+                        <Icon name=IconName::Temporary filled=temporary />
                     </button>
                     <RailButton label="Settings" icon=IconName::Settings target=View::Settings(Page::Appearance) />
                 </nav>

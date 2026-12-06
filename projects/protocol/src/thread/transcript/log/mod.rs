@@ -33,6 +33,7 @@ use crate::{
         Block, GoalEvaluation, JobResult, LiveTurn, PROPOSE_SESSION_TOOL, Pin, Proposal,
         ProposalCalls, ProposalState, SUGGEST_NEXT_TOOL, Task, Team, ThreadEvent, ThreadTokens,
         TurnStatus, TurnWait, Work, WorkKind, activity, agent_name, read_outcome,
+        transcript::run::{ASK_AGENT_TOOL, PLAN_TOOL},
     },
     tools::{Answered, ApprovalRequest, Asked, Card, CardKind},
 };
@@ -277,6 +278,8 @@ pub struct ChatLog<L = Infallible> {
     pub changes_stale: bool,
     /// The running calls that may change a file: an edit tool's or a command's.
     writing: BTreeSet<String>,
+    /// The calls the model is still writing that have a step already (`draft_tool`).
+    drafted: Vec<String>,
     /// The subagents, by thread ID.
     pub agents: BTreeMap<String, Subagent>,
     /// What each subagent said and did, by its thread ID.
@@ -338,6 +341,7 @@ impl<L> Default for ChatLog<L> {
             file_changes: Vec::new(),
             changes_stale: false,
             writing: BTreeSet::new(),
+            drafted: Vec::new(),
             agents: BTreeMap::new(),
             agent_chats: BTreeMap::new(),
             cleared: BTreeSet::new(),
@@ -625,7 +629,6 @@ impl<L> ChatLog<L> {
                 kind: WorkKind::Thinking,
                 label: "Thinking".to_owned(),
                 stalled: false,
-                description: None,
             })
         })
     }
@@ -732,6 +735,19 @@ impl<L> ChatLog<L> {
             ThreadEvent::TurnFailed(_) => self.end_turn(),
             _ => {}
         }
+        // A call the model did not finish writing never starts: its step goes with the
+        // model call that failed, or with the turn.
+        if matches!(
+            event,
+            ThreadEvent::Retrying { .. }
+                | ThreadEvent::TurnStarted(_)
+                | ThreadEvent::TurnFinished(_)
+                | ThreadEvent::TurnFailed(_)
+                | ThreadEvent::Idle
+                | ThreadEvent::Failed(_)
+        ) {
+            self.drop_drafts();
+        }
         // The indicator is the whole of a retry (`work`): it leaves no notice.
         if matches!(event, ThreadEvent::Retrying { .. }) {
             return;
@@ -819,6 +835,14 @@ impl<L> ChatLog<L> {
             ThreadEvent::Model(ModelEvent::Reasoning(text)) => {
                 let index = self.assistant(now);
                 self.stream(index, &text, false);
+            }
+            ThreadEvent::Model(ModelEvent::ToolCall { index, id, name }) if !self.compacting => {
+                // The first call of an answer: the answer before it is over, and what
+                // it wrote and did not start never will.
+                if index == 0 {
+                    self.drop_drafts();
+                }
+                self.draft_tool(id, name, now)
             }
             ThreadEvent::Model(_) => {}
             ThreadEvent::ToolStarted(call) => {
@@ -1121,9 +1145,58 @@ impl<L> ChatLog<L> {
         if let Some(block) = Block::asked(call) {
             self.showing.insert(call.id.clone(), block);
         }
+        if self.start_drafted(call, state) {
+            return;
+        }
         let tool = Tool::new(call, state);
         if !self.start_run(call, tool.clone(), at) {
             self.push(Item::Tool(tool), at);
+        }
+    }
+
+    /// The step of a call the model began to write: it has its row, which unfolds, from
+    /// the call's first piece and not only once the whole call is written, which for a
+    /// file takes minutes. The call fills it in when it starts (`start_drafted`). A call
+    /// that may become a card, or is no step at all, waits for its arguments.
+    fn draft_tool(&mut self, id: String, name: String, at: i64) {
+        let call = ToolCall {
+            id,
+            name,
+            arguments: serde_json::json!({}),
+        };
+        if matches!(
+            call.name.as_str(),
+            SUGGEST_NEXT_TOOL | ASK_AGENT_TOOL | PLAN_TOOL
+        ) || self.drafted.contains(&call.id)
+            || self.tool_index(&call.id).is_some()
+        {
+            return;
+        }
+        self.push(Item::Tool(Tool::new(&call, ToolState::Running)), at);
+        self.drafted.push(call.id);
+    }
+
+    /// Fills the step drafted for `call` in with the call as it starts, in its place.
+    /// Whether there was one.
+    fn start_drafted(&mut self, call: &ToolCall, state: ToolState) -> bool {
+        let Some(at) = self.drafted.iter().position(|id| *id == call.id) else {
+            return false;
+        };
+        self.drafted.remove(at);
+        let Some(index) = self.tool_index(&call.id) else {
+            return false;
+        };
+        self.items[index] = Item::Tool(Tool::new(call, state));
+        self.touch(index);
+        true
+    }
+
+    /// Drops the steps of the calls that were never written to the end.
+    fn drop_drafts(&mut self) {
+        for id in std::mem::take(&mut self.drafted) {
+            if let Some(index) = self.tool_index(&id) {
+                self.remove(index);
+            }
         }
     }
 

@@ -92,18 +92,13 @@ fn doing(app: &App, activity: &Activity) -> (&'static str, ratatui::style::Color
             app.thinking_label().to_owned(),
         );
     };
-    // What the model said the work is, in its own words, stands over the generic phrase.
-    let said = work.description.clone();
-    let words = said.clone().unwrap_or_else(|| work.label.to_lowercase());
+    // The kind's own words (`dusk_protocol::thread::LIVE_KINDS`), never the model's.
+    let words = work.label.to_lowercase();
     match work.kind {
         WorkKind::Thinking => (
             STAR[(app.frame / 3) % STAR.len()],
             if work.stalled { WARNING } else { ACCENT },
-            format!(
-                "{}{}",
-                said.as_deref().unwrap_or(app.thinking_label()),
-                app.rate_note()
-            ),
+            format!("{}{}", app.thinking_label(), app.rate_note()),
         ),
         WorkKind::Writing => ("\u{00B7}", ACCENT, format!("{words}{}", app.rate_note())),
         WorkKind::Planning | WorkKind::Steps | WorkKind::Agents { .. } => {
@@ -118,8 +113,8 @@ fn doing(app: &App, activity: &Activity) -> (&'static str, ratatui::style::Color
 
 /// The rule: what the agent is doing and how far the transcript is scrolled.
 /// What goes on the card's top edge, and the note for its right end.
-/// `width` is the row's: a long description is cut to one line there, so the time and
-/// the spend after it stay in view.
+/// `width` is the row's: long words are cut to one line there, so the time and the
+/// spend after them stay in view.
 pub(super) fn status(app: &App, brief: bool, width: usize) -> (Vec<Span<'static>>, String) {
     let mut doing = match (&app.activity, app.focus) {
         (Activity::Idle, Focus::Browse(index)) => {

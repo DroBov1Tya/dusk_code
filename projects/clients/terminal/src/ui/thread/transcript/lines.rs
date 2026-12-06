@@ -134,7 +134,7 @@ pub(super) fn activity(transcript: &Transcript, index: usize, width: usize) -> V
     let open = matches!(transcript.entries[index], Entry::Activity { open: true });
     let mark = Span::styled(format!("   {} ", fold_mark(open)), fg(TEXT_MUTED));
     if let Some(step) = transcript.current_step(index) {
-        // One line, however long the model's description of the step is.
+        // One line, however narrow the terminal is.
         let step = wrap::clip(&step, width.saturating_sub(mark.width() + 1));
         return vec![Line::from(vec![mark, Span::styled(step, bold(ACCENT))])];
     }

@@ -239,7 +239,7 @@ fn next(welcome: Welcome, page: Page) -> impl IntoView {
 fn hello() -> impl IntoView {
     view! {
         <div class="welcome-page center">
-            <h1>"duskcode"</h1>
+            <h1><crate::ui::Wordmark /></h1>
             <p class="muted">"An agent that works in your projects, on the model you choose."</p>
             <p class="muted small">"Three short steps: a model, how much it may do alone, and the tools."</p>
         </div>

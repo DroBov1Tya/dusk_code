@@ -55,9 +55,14 @@ pub fn render(from: Option<&str>, cx: &mut Context<Workspace>) -> Div {
         .pt_3()
         .child(
             div()
+                .flex()
+                .flex_row()
+                .items_baseline()
+                .gap_2()
                 .text_size(rems(1.7))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(format!("duskcode {}", dusk_core::app::VERSION)),
+                .child(crate::ui::widgets::wordmark::wordmark(cx))
+                .child(dusk_core::app::VERSION),
         )
         .child(div().body().text_color(muted).child(updated))
         .child(

@@ -1,9 +1,8 @@
 //! The sidebar: the chats, each of them once, under a New chat that belongs to no project.
 //! They stand under their projects or all together by last activity; which, is the
 //! reader's choice and is kept with the look of the window. The ways into the rest of the
-//! app are on the rail beside it; the archive is at its foot.
+//! app are on the rail beside it; the temporary chat and the archive are icons at its head.
 
-mod archive;
 mod projects;
 mod pulls;
 mod recent;
@@ -12,16 +11,13 @@ mod threads;
 pub use projects::Reveal;
 
 use gpui_kit::{
-    component::{
-        ActiveTheme, Icon, IconName, Sizable,
-        button::{Button, ButtonVariants},
-    },
+    component::{ActiveTheme, IconName, IconNamed, tooltip::Tooltip},
     *,
 };
 
 use crate::{
-    ui::{Type, widgets},
-    workspace::Workspace,
+    ui::{Type, icons, press::Press, widgets, widgets::Focusable},
+    workspace::{Center, Workspace},
 };
 
 pub const WIDTH: f32 = 272.;
@@ -47,38 +43,7 @@ pub fn render(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .pt_2()
         .bg(panel)
-        // A chat of its own, outside every project: it works in the workspace folder.
-        .child(
-            div().px_2().child(
-                widgets::row("sidebar-new-chat", false, cx)
-                    .h(px(crate::ui::size::ROW))
-                    .child(widgets::icon(IconName::Plus, cx.theme().muted_foreground))
-                    .child(
-                        div()
-                            .body()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child("New chat"),
-                    )
-                    .tooltip(|window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new("A chat outside the projects")
-                            .build(window, cx)
-                    })
-                    .on_click(cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx)))
-                    .child(div().flex_1())
-                    // Beside it, the chat that leaves nothing behind.
-                    .child(
-                        Button::new("sidebar-temporary-chat")
-                            .ghost()
-                            .xsmall()
-                            .icon(Icon::default().path(crate::ui::icons::TEMPORARY))
-                            .tooltip("Temporary chat: kept in memory, gone when the app closes")
-                            .on_click(cx.listener(|ws, _, window, cx| {
-                                cx.stop_propagation();
-                                ws.new_temporary_chat(window, cx);
-                            })),
-                    ),
-            ),
-        )
+        .child(head(ws, cx))
         .child(
             div()
                 .id("chats")
@@ -94,7 +59,96 @@ pub fn render(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
                     Order::Recent => recent::render(ws, cx),
                 }),
         )
-        .child(archive::entry(ws, cx))
+}
+
+/// The sidebar's head: a chat of its own, outside every project, which works in the
+/// workspace folder; beside it the chat that leaves nothing behind, and the archive.
+fn head(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    let temporary = ws.center == Center::Chat && ws.shown.is_none() && ws.temporary_next;
+    let archive = ws.center == Center::Archive;
+    let archived = match ws.archive.list.len() {
+        0 => "Archive".to_owned(),
+        count => format!("Archive ({count})"),
+    };
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_0p5()
+        .pl_2()
+        .pr_3()
+        .child(
+            widgets::row("sidebar-new-chat", false, cx)
+                .flex_1()
+                .min_w_0()
+                .h(px(crate::ui::size::ROW))
+                .child(widgets::icon(IconName::Plus, cx.theme().muted_foreground))
+                .child(
+                    div()
+                        .body()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child("New chat"),
+                )
+                .tooltip(|window, cx| Tooltip::new("A chat outside the projects").build(window, cx))
+                .on_click(cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx))),
+        )
+        .child(
+            tool(
+                "sidebar-temporary-chat",
+                icons::TEMPORARY,
+                if temporary {
+                    "Back to a chat that is kept"
+                } else {
+                    "Temporary chat: kept in memory, gone when the app closes"
+                },
+                temporary,
+                cx,
+            )
+            .on_click(cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(window, cx))),
+        )
+        .child(
+            tool("sidebar-archive", icons::ARCHIVE, archived, archive, cx)
+                .on_click(cx.listener(|ws, _, _, cx| ws.open_archive(cx))),
+        )
+}
+
+/// An icon of the sidebar that is pressed: a 28 px square that lights under the pointer,
+/// lit with its icon filled while what it stands for is on. The rail's places are drawn
+/// the same, larger.
+fn tool(
+    id: &'static str,
+    icon: impl Into<SharedString>,
+    tip: impl Into<SharedString>,
+    active: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let theme = cx.theme();
+    let (hover, selected) = (theme.list_hover, theme.list_active);
+    let color = if active {
+        theme.foreground
+    } else {
+        theme.muted_foreground
+    };
+    let tip = tip.into();
+    div()
+        .id(id)
+        .size(px(crate::ui::size::CONTROL_COMPACT))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_md()
+        .cursor_pointer()
+        .child(
+            crate::ui::hover::wash(hover)
+                .chosen(active.then_some(selected))
+                .over_edge()
+                .rounded_md(),
+        )
+        .press(selected, cx)
+        .focusable_row(cx)
+        .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+        .child(widgets::icon(icons::filled(icon, active), color))
 }
 
 impl Workspace {
@@ -116,16 +170,18 @@ fn switch(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .projects
             .iter()
             .any(|project| !ws.collapsed.contains(&project.id));
-        Button::new("fold-projects")
-            .ghost()
-            .small()
-            .icon(IconName::ChevronsUpDown)
-            .tooltip(if fold {
+        tool(
+            "fold-projects",
+            IconName::ChevronsUpDown.path(),
+            if fold {
                 "Collapse all projects"
             } else {
                 "Expand all projects"
-            })
-            .on_click(cx.listener(move |ws, _, _, cx| ws.fold_all_projects(fold, cx)))
+            },
+            false,
+            cx,
+        )
+        .on_click(cx.listener(move |ws, _, _, cx| ws.fold_all_projects(fold, cx)))
     });
     let word = |id: &'static str, label: &'static str, to: Order, cx: &mut Context<Workspace>| {
         crate::ui::controls::text_choice(id, label, order == to, cx)
@@ -156,14 +212,17 @@ fn switch(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_row()
                 .items_center()
+                .gap_0p5()
                 .children(fold_all)
                 .child(
-                    Button::new("add-project")
-                        .ghost()
-                        .small()
-                        .icon(IconName::Plus)
-                        .tooltip("Add a project")
-                        .on_click(cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx))),
+                    tool(
+                        "add-project",
+                        IconName::Plus.path(),
+                        "Add a project",
+                        false,
+                        cx,
+                    )
+                    .on_click(cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx))),
                 ),
         )
 }

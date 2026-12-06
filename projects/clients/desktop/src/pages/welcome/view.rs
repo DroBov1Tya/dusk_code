@@ -173,7 +173,11 @@ fn hello(cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .items_center()
         .gap_3()
-        .child(div().display().child("duskcode"))
+        .child(
+            div()
+                .display()
+                .child(crate::ui::widgets::wordmark::wordmark(cx)),
+        )
         .child(
             div()
                 .body()
