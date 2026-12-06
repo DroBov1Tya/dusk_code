@@ -6433,6 +6433,15 @@
         }
       ]
     },
+    "Preset": {
+      "description": "One choice for the whole group, from the least the agent does alone to the most.",
+      "enum": [
+        "ask_first",
+        "balanced",
+        "full_trust"
+      ],
+      "type": "string"
+    },
     "PressContext": {
       "description": "What the user was looking at when the button was pressed; a client leaves out what it\ndoes not have. A program the button runs gets these, and nothing else of the window.",
       "properties": {
@@ -6534,15 +6543,6 @@
           "type": "object"
         }
       ]
-    },
-    "Preset": {
-      "description": "One choice for the whole group, from the least the agent does alone to the most.",
-      "enum": [
-        "ask_first",
-        "balanced",
-        "full_trust"
-      ],
-      "type": "string"
     },
     "Probe": {
       "description": "The answer to `StoreRequest::Probe`.",
