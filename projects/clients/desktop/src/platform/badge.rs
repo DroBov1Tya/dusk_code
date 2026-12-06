@@ -7,7 +7,11 @@ use dusk_protocol::thread::TurnStatus;
 
 /// macOS can retain a Dock label yet hide it until notifications are authorized.
 /// Request the badge permission alongside the app's configured notification styles.
-#[cfg(all(target_os = "macos", feature = "compact"))]
+#[cfg(target_os = "macos")]
+#[allow(
+    dead_code,
+    reason = "kept for an interface plugin's headless owner, which shows only the badge"
+)]
 pub fn authorize(notifications: bool, sound: bool) {
     use block2::RcBlock;
     use objc2::{MainThreadMarker, runtime::Bool};
