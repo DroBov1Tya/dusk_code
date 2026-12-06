@@ -56,8 +56,6 @@ pub enum Center {
     Team,
     /// The chats and projects put away.
     Archive,
-    /// What agents recorded about the shown project's files, to walk.
-    Graph,
 }
 
 /// The modules of the right column, in their default order top to bottom.
@@ -269,8 +267,6 @@ pub struct Workspace {
     /// (`context_counted`).
     pub context_asked_at: Option<std::time::Instant>,
     pub context_due: bool,
-    /// The Project graph page.
-    pub graph: crate::pages::graph::GraphPage,
     /// What the Team page keeps of its own.
     pub team_page: crate::pages::team::TeamPage,
     /// The core's answers the Overview draws.

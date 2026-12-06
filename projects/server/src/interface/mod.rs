@@ -19,8 +19,8 @@ mod tests;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use dusk_core::client::Hub;
-use dusk_protocol::client::OwnerKind;
+use dusk_core::client::{Hub, InterfaceSpec};
+use dusk_protocol::{client::OwnerKind, plugin::PressContext};
 use tokio::{
     process::{ChildStdin, ChildStdout},
     sync::{mpsc, watch},
@@ -83,6 +83,38 @@ pub enum Ended {
 /// `owner` is the app that runs the core, told to the program in the welcome.
 pub async fn start(hub: &Arc<Hub>, plugin: &str, owner: OwnerKind) -> Result<Running> {
     let spec = hub.plugin_interface(plugin)?;
+    let (again, name) = (Arc::clone(hub), plugin.to_owned());
+    let spec_now = move || again.plugin_interface(&name);
+    attach(hub, spec, owner, Box::new(spec_now)).await
+}
+
+/// Starts the window the button `button` of `plugin` opens (`action: {window: [...]}` in
+/// its `plugin.yml`) and attaches it as `start` attaches an interface, with no needs:
+/// the same wire, the same host lines, beside whatever window the app shows. `context`
+/// is what the user was looking at, put into the command's words.
+pub async fn start_window(
+    hub: &Arc<Hub>,
+    plugin: &str,
+    button: &str,
+    context: PressContext,
+    owner: OwnerKind,
+) -> Result<Running> {
+    let spec = hub.plugin_window(plugin, button, &context)?;
+    let (again, name, button) = (Arc::clone(hub), plugin.to_owned(), button.to_owned());
+    let spec_now = move || again.plugin_window(&name, &button, &context);
+    attach(hub, spec, owner, Box::new(spec_now)).await
+}
+
+/// Reads the spec again: an error, or another command, ends what runs.
+type SpecNow = Box<dyn Fn() -> Result<InterfaceSpec> + Send + Sync>;
+
+async fn attach(
+    hub: &Arc<Hub>,
+    spec: InterfaceSpec,
+    owner: OwnerKind,
+    spec_now: SpecNow,
+) -> Result<Running> {
+    let plugin = spec.plugin.as_str();
     let (mut program, stdout, stdin) = Program::spawn(&spec)?;
     let (forward, host) = mpsc::unbounded_channel();
     let writer = Writer::new(stdin);
@@ -102,7 +134,7 @@ pub async fn start(hub: &Arc<Hub>, plugin: &str, owner: OwnerKind) -> Result<Run
     info!(%plugin, client = admitted.id, transport = "interface", "attached");
     let (stop, stopped) = watch::channel(false);
     let serving = tokio::spawn(serve(
-        Arc::clone(hub),
+        spec_now,
         spec.plugin.clone(),
         spec.command.clone(),
         program,
@@ -158,7 +190,7 @@ impl Running {
 
 /// Carries the attached program until it leaves or is stopped, then sees it gone.
 async fn serve(
-    hub: Arc<Hub>,
+    spec_now: SpecNow,
     plugin: String,
     command: Vec<String>,
     mut program: Program,
@@ -167,10 +199,7 @@ async fn serve(
     mut stop: watch::Receiver<bool>,
 ) -> Ended {
     // Checked as often as a browser's session: the plugin still is here, on, and the same.
-    let alive = || {
-        hub.plugin_interface(&plugin)
-            .is_ok_and(|now| now.command == command)
-    };
+    let alive = || spec_now().is_ok_and(|now| now.command == command);
     let hello::Admitted { client, events, .. } = admitted;
     let pumped = pump(&mut pipe, client, events, &mut stop, &alive).await;
     let stopped = *stop.borrow() || stop.has_changed().is_err();

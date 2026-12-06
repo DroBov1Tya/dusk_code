@@ -174,6 +174,8 @@ impl Workspace {
             // The app shows the stop when the core's side of the connection ends.
             Event::CoreStopping { .. } => {}
             Event::ArchiveChanged { .. } => self.archive_changed(cx),
+            // The Project Graph plugin shows a describe run; the window has no place for it.
+            Event::GraphRun(_) => {}
             Event::GitChanged { project_id } => self.git_changed(&project_id, cx),
             Event::RepositoryStatus { project_id, status } => {
                 self.repository_changed(&project_id, *status, cx)

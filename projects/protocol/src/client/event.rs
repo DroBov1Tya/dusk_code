@@ -51,6 +51,9 @@ pub enum Event {
         #[serde(default)]
         thread_id: Option<String>,
     },
+    /// A project's describe run started or ended; its counts in between are read with
+    /// `ProjectRequest::GraphRun`. Given to clients that may read projects.
+    GraphRun(Box<crate::project::GraphRun>),
     /// A plugin's short note, or why its interface stopped.
     PluginNotice { plugin: String, text: String },
     /// The core is about to stop, for every client; sent before the events close.

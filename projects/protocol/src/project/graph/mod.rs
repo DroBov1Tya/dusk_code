@@ -4,17 +4,17 @@
 //! time (`GraphFile`) and walks from it. Every text here is model or user text: a client
 //! draws it as plain text.
 //!
-//! `ask` reads the argument of `/graph`; `shown` groups a file's edges by the files they
-//! reach and builds the file list; `layout` places the file's nodes as a honeycomb with
-//! those files around it, the same in every client that draws one.
+//! `ask` reads the argument of `/graph`; `run` is a describe run as a client is told of
+//! it. The core draws nothing: the view is a plugin's (the Workshop's `project-graph`),
+//! which reads the graph with the requests every client may make.
 
 mod ask;
-pub mod layout;
-pub mod shown;
+mod run;
 
 use serde::{Deserialize, Serialize};
 
 pub use ask::GraphAsk;
+pub use run::{GraphProgress, GraphRun, GraphRunState};
 
 /// The kinds a node may have, as the core stores them.
 pub const NODE_KINDS: [&str; 13] = [
@@ -90,6 +90,9 @@ pub struct GraphEntry {
     pub mark: GraphMark,
     /// Nodes recorded in it.
     pub nodes: u32,
+    /// Of them, nodes with no summary: recorded before every node had to have one.
+    #[serde(default)]
+    pub bare: u32,
 }
 
 /// The graph as a whole: what it was built from and how much of the project it covers.
@@ -209,6 +212,39 @@ pub struct GraphFile {
     /// Edges of other files into the file itself.
     pub used_by: Vec<GraphLink>,
 }
+
+/// An edge as it is stored, with where it leads resolved: a row of
+/// `ProjectRequest::GraphEdges`, for a view of more than one file.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphEdge {
+    /// The file the edge starts in.
+    pub path: String,
+    /// The node it starts at; none for the file itself.
+    pub from: Option<String>,
+    pub kind: String,
+    /// The target as it was recorded: a node's name, `path#name` or a path.
+    pub to: String,
+    /// The file it leads to; none when the name is in no recorded file.
+    pub to_path: Option<String>,
+    /// The node it leads to; none for a file itself.
+    pub to_node: Option<String>,
+    /// Written against an older version of its file.
+    pub stale: bool,
+}
+
+/// A page of the graph's edges, in the order of the files they start in.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphEdges {
+    pub edges: Vec<GraphEdge>,
+    /// The last file whose edges are all here: `after` of the next page. None when
+    /// this page is the last.
+    pub next: Option<String>,
+}
+
+/// Edges one page of `ProjectRequest::GraphEdges` holds at most.
+pub const MAX_EDGES_PAGE: u32 = 5000;
 
 /// A row of a tree of callers or callees, in the order it is drawn: a row's children
 /// follow it, one level deeper.

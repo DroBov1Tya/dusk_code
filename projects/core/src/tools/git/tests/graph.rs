@@ -143,7 +143,7 @@ async fn facts_written_on_a_branch_reach_the_project_when_it_merges() {
     call(
         &there,
         json!({"action": "record", "path": "b.txt", "summary": "New on the branch.",
-               "nodes": [{"name": "b", "kind": "doc"}]}),
+               "nodes": [{"name": "b", "kind": "doc", "summary": "Says new."}]}),
     )
     .await
     .unwrap();

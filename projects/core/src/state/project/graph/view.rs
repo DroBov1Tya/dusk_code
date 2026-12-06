@@ -12,8 +12,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use anyhow::{Context, Result};
 use dusk_protocol::project::{
-    GraphBranch, GraphCommit, GraphEntry, GraphFile, GraphHit, GraphLink, GraphMark, GraphNode,
-    GraphOverview, GraphTree,
+    GraphBranch, GraphCommit, GraphEdge, GraphEdges, GraphEntry, GraphFile, GraphHit, GraphLink,
+    GraphMark, GraphNode, GraphOverview, GraphTree,
 };
 use sqlx::Row;
 
@@ -72,7 +72,9 @@ impl State {
                  f.summary_hash IS NOT NULL AND f.summary_hash != f.hash AS stale,
                  (SELECT COUNT(*) FROM graph_nodes n WHERE n.file_id = f.id) AS nodes,
                  (SELECT COUNT(*) FROM graph_nodes n
-                  WHERE n.file_id = f.id AND n.source_hash != f.hash) AS stale_nodes
+                  WHERE n.file_id = f.id AND n.source_hash != f.hash) AS stale_nodes,
+                 (SELECT COUNT(*) FROM graph_nodes n
+                  WHERE n.file_id = f.id AND trim(n.summary) = '') AS bare
              FROM graph_files f WHERE f.project = ? AND f.hash != '' ORDER BY f.path",
         )
         .bind(project)
@@ -101,6 +103,7 @@ impl State {
                 lines: u64::try_from(lines).unwrap_or(0),
                 mark,
                 nodes: u32::try_from(nodes).unwrap_or(u32::MAX),
+                bare: u32::try_from(row.try_get::<i64, _>("bare")?).unwrap_or(u32::MAX),
             });
         }
         let newest = sqlx::query(
@@ -220,6 +223,56 @@ impl State {
             out,
             used_by,
         }))
+    }
+
+    /// The edges of the files after `after` in path order, resolved, whole files at a
+    /// time until `limit` edges are passed: `next` names the last file taken when files
+    /// with edges are left.
+    pub async fn graph_edges_page(
+        &self,
+        project: &str,
+        after: Option<&str>,
+        limit: usize,
+    ) -> Result<GraphEdges> {
+        let paths: Vec<String> = sqlx::query_scalar(
+            "SELECT f.path FROM graph_files f
+             WHERE f.project = ?1 AND (?2 IS NULL OR f.path > ?2)
+                 AND EXISTS (SELECT 1 FROM graph_edges e
+                     WHERE e.from_file = f.id AND e.removed = 0)
+             ORDER BY f.path",
+        )
+        .bind(project)
+        .bind(after)
+        .fetch_all(&self.pool)
+        .await
+        .context("read the files with edges")?;
+        let mut resolved = Resolved::default();
+        let mut page = GraphEdges::default();
+        let mut files = paths.iter().peekable();
+        while let Some(path) = files.next() {
+            for edge in self
+                .graph_edges_from(project, path, None, MAX_FILE_EDGES)
+                .await?
+            {
+                let target = self
+                    .graph_resolve(project, path, &edge.to, &mut resolved)
+                    .await?;
+                page.edges.push(GraphEdge {
+                    path: edge.path,
+                    from: edge.from,
+                    kind: edge.kind,
+                    to: edge.to,
+                    to_path: target.path,
+                    to_node: target.node,
+                    stale: edge.stale,
+                });
+            }
+            if page.edges.len() >= limit && files.peek().is_some() {
+                page.next = Some(path.clone());
+                break;
+            }
+        }
+        Ok(page)
     }
 
     /// What uses `root` (`callers`), or what it uses, as a tree to `depth` levels. A

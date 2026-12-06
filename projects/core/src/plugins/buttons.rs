@@ -7,7 +7,9 @@
 //! `{"button": "deploy", "project": "/Users/me/app", "thread": "…", "file": null}`. It may
 //! print one JSON object back, `{"notice": "…"}`, a short note for the user; printing
 //! nothing is fine. The other actions (a part, a prompt, a link) are checked here and
-//! handed back for the client to carry out, since only it has the window.
+//! handed back for the client to carry out, since only it has the window. A `window`
+//! action is the desktop app's too: it asks `window` here for what to start, and carries
+//! the program as it carries an interface.
 
 use std::{collections::BTreeMap, process::Stdio, sync::Arc, time::Duration};
 
@@ -18,7 +20,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-use super::{isolation::Isolation, manifest::ButtonAction};
+use super::{interface::InterfaceSpec, isolation::Isolation, manifest::ButtonAction};
 
 /// Far above any note; a program that prints more is not answering a press.
 const MAX_ANSWER_BYTES: u64 = 64 * 1024;
@@ -103,6 +105,38 @@ impl Buttons {
             ButtonAction::Open(part) => Pressed::Open { part: part.clone() },
             ButtonAction::Prompt(text) => Pressed::Prompt { text: text.clone() },
             ButtonAction::Url(url) => Pressed::Link { url: url.clone() },
+            ButtonAction::Window(_) => Pressed::Window,
+        })
+    }
+
+    /// What starts the window `button` of `plugin` opens: its program with the context
+    /// in its words, confined as the plugin's programs and told where the display is,
+    /// attached as an interface with no needs.
+    pub fn window(
+        &self,
+        plugin: &str,
+        button: &str,
+        context: &PressContext,
+    ) -> Result<InterfaceSpec> {
+        let key = (plugin.to_owned(), button.to_owned());
+        let spec = self.specs.read().get(&key).cloned();
+        let spec =
+            spec.with_context(|| format!("no plugin {plugin} with a button {button} is on"))?;
+        ensure!(
+            spec.offered,
+            "button {button} of {plugin} is not offered on this system"
+        );
+        check(context)?;
+        let ButtonAction::Window(command) = &spec.action else {
+            bail!("button {button} of {plugin} opens no window");
+        };
+        let isolation = spec.isolation.as_ref().context("it cannot start here")?;
+        Ok(InterfaceSpec {
+            plugin: plugin.to_owned(),
+            title: spec.shown.title.clone(),
+            command: arguments(command, context),
+            isolation: isolation.for_interface(),
+            needs: Vec::new(),
         })
     }
 }

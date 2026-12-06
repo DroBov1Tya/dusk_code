@@ -31,8 +31,6 @@ pub enum View {
     Artifacts,
     Schedules,
     Project(String),
-    /// The project graph of the project with this id.
-    Graph(String),
     /// The chats and projects put away.
     Archive,
 }
@@ -363,6 +361,8 @@ impl AppState {
             | Event::PluginView { .. }
             | Event::PluginFrame { .. }
             | Event::PluginNotice { .. }
+            // A describe run is shown by the Project Graph plugin, in the desktop app.
+            | Event::GraphRun(_)
             // The page notices the closing socket itself.
             | Event::CoreStopping { .. }
             // The project page reads the repository when it opens.

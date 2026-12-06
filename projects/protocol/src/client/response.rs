@@ -101,6 +101,9 @@ pub enum Response {
     GraphFile(Option<Box<crate::project::GraphFile>>),
     GraphTree(crate::project::GraphTree),
     GraphFound(Vec<crate::project::GraphHit>),
+    GraphEdges(crate::project::GraphEdges),
+    /// A project's describe run; none when there was none since the core started.
+    GraphRun(Option<Box<crate::project::GraphRun>>),
     Changes(Vec<Change>),
     /// A thread's change ledger, newest first.
     FileChanges(Vec<FileChange>),

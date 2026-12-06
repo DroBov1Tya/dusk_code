@@ -5,8 +5,8 @@ use crate::link::request;
 use dusk_protocol::{
     client::{ProjectRequest, Response, Secret},
     project::{
-        FileDiff, FileEntry, GitInfo, GraphFile, GraphFix, GraphHit, GraphOverview, GraphTree,
-        OutputFile, Project, ProjectRemoval, RepositoryStatus, Schedule, ScheduleDraft,
+        FileDiff, FileEntry, GitInfo, OutputFile, Project, ProjectRemoval, RepositoryStatus,
+        Schedule, ScheduleDraft,
     },
 };
 
@@ -121,48 +121,5 @@ pub async fn pull_status(id: &str, number: u64) -> Res<Option<dusk_protocol::pro
     ask!(
         project(ProjectRequest::PullStatus { id, number }),
         Response::PullStatus(p) => p.map(|p| *p)
-    )
-}
-
-/// The project graph: every file with its mark, and the commit it was built from.
-pub async fn graph(id: &str) -> Res<GraphOverview> {
-    ask!(project(ProjectRequest::Graph { id: id.to_owned() }), Response::Graph(g) => *g)
-}
-
-/// One file of the graph with its nodes and edges; none for a file the graph does not list.
-pub async fn graph_file(id: &str, path: String) -> Res<Option<GraphFile>> {
-    let id = id.to_owned();
-    ask!(
-        project(ProjectRequest::GraphFile { id, path }),
-        Response::GraphFile(f) => f.map(|f| *f)
-    )
-}
-
-/// What `node` of `path` uses, or what uses it (`callers`), to `depth` levels.
-pub async fn graph_tree(
-    id: &str,
-    path: String,
-    node: Option<String>,
-    callers: bool,
-    depth: u8,
-) -> Res<GraphTree> {
-    let id = id.to_owned();
-    ask!(
-        project(ProjectRequest::GraphTree { id, path, node, callers, depth }),
-        Response::GraphTree(t) => t
-    )
-}
-
-pub async fn graph_find(id: &str, text: String) -> Res<Vec<GraphHit>> {
-    let id = id.to_owned();
-    ask!(project(ProjectRequest::GraphFind { id, text }), Response::GraphFound(h) => h)
-}
-
-/// Corrects the record of `path`; answers with the file as it is now.
-pub async fn graph_fix(id: &str, path: String, fix: GraphFix) -> Res<Option<GraphFile>> {
-    let id = id.to_owned();
-    ask!(
-        project(ProjectRequest::GraphFix { id, path, fix }),
-        Response::GraphFile(f) => f.map(|f| *f)
     )
 }

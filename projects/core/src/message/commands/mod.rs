@@ -10,7 +10,9 @@ mod command;
 mod thread;
 
 use self::client::{context, model, resume, settings};
-use self::thread::{compact, goal, graph, undo};
+use self::thread::{compact, goal, undo};
+
+pub use self::thread::graph::instruction as graph_instruction;
 
 pub use command::{answer, parse, run_in_thread};
 pub use context::{

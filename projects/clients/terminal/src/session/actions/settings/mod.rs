@@ -59,6 +59,10 @@ pub async fn press_button(
         Ok(Pressed::Ran { notice: None }) => app.flash = Some(format!("{plugin}/{button} done")),
         // A terminal has no panels: the part is named, for the window that draws it.
         Ok(Pressed::Open { part }) => note(app, format!("{part} opens in the desktop app")),
+        Ok(Pressed::Window) => note(
+            app,
+            format!("{plugin}/{button} opens its window in the desktop app"),
+        ),
         // A command goes to the box, where Enter runs it as the user's own.
         Ok(Pressed::Prompt { text }) if text.starts_with('/') => app.input.set(text),
         Ok(Pressed::Prompt { text }) => {

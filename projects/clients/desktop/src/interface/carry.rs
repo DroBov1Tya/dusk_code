@@ -4,7 +4,7 @@
 use std::{sync::Arc, time::Duration};
 
 use dusk_core::client::{Client, Hub};
-use dusk_protocol::client::OwnerKind;
+use dusk_protocol::{client::OwnerKind, plugin::PressContext};
 use dusk_server::interface::{Ended, Happened, HostOp, Running};
 
 use super::{Choice, handoff};
@@ -46,6 +46,38 @@ pub async fn run(hub: Arc<Hub>, owner: Arc<Client>, plugin: String) -> Left {
                     }
                     Err(error) => call.answer(Err(error)),
                 }
+            }
+            Happened::Ended(Ended::Exited | Ended::Stopped) => return Left::Closed,
+            Happened::Ended(Ended::Failed(reason)) => return Left::Failed(reason),
+        }
+    }
+}
+
+/// Starts the window the button `button` of `plugin` opens and carries it until it ends.
+/// It runs beside the app's window, so it never leaves with `Left::Use`.
+pub async fn run_window(
+    hub: Arc<Hub>,
+    owner: Arc<Client>,
+    plugin: String,
+    button: String,
+    context: PressContext,
+) -> Left {
+    let started =
+        dusk_server::interface::start_window(&hub, &plugin, &button, context, OwnerKind::Gui);
+    let mut running = match started.await {
+        Ok(running) => running,
+        Err(error) => return Left::Failed(format!("{error:#}")),
+    };
+    loop {
+        match running.next().await {
+            Happened::Host(call) => {
+                let done = match &call.op {
+                    HostOp::Use { .. } => {
+                        Err("a plugin's window cannot switch the interface".to_owned())
+                    }
+                    op => handoff::answer(op, &owner).await,
+                };
+                call.answer(done);
             }
             Happened::Ended(Ended::Exited | Ended::Stopped) => return Left::Closed,
             Happened::Ended(Ended::Failed(reason)) => return Left::Failed(reason),

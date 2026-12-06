@@ -116,8 +116,7 @@ impl Workspace {
         };
         if command.runs_in_thread() {
             // The thread runs it; without a chat there is nothing to run it on.
-            // `/graph` in a new chat is its first message: the chat is made for it.
-            if self.shown.is_some() || matches!(command, Command::Graph { .. }) {
+            if self.shown.is_some() {
                 return false;
             }
             self.fail(anyhow::anyhow!("open a chat to use this command"), cx);
@@ -137,8 +136,33 @@ impl Workspace {
             } => self.choose_effort(&level, cx),
             Command::Effort { level: None, .. } => self.open_picker(Picker::Effort, cx),
             Command::Settings => self.open_settings(cx),
-            // `/graph show`: the page, not a turn.
-            Command::Graph { .. } => self.open_graph(cx),
+            // The server describes the shown chat's project in the background.
+            Command::Graph { argument, .. } => {
+                let thread_id = self.shown.clone();
+                self.core.call(
+                    cx,
+                    move |client| async move {
+                        let command = Command::Graph {
+                            argument,
+                            thread_id,
+                        };
+                        client.command(command).await
+                    },
+                    |ws, result, cx| {
+                        match result {
+                            Ok(Answer::GraphRun(run)) => {
+                                ws.notice = Some(format!(
+                                    "{} in the background. The Project Graph plugin shows it.",
+                                    run.title()
+                                ));
+                            }
+                            Ok(_) => {}
+                            Err(error) => return ws.fail(error, cx),
+                        }
+                        cx.notify();
+                    },
+                )
+            }
             Command::Update { .. } => {
                 self.center = Center::Settings;
                 self.settings_page = SettingsPage::Updates;

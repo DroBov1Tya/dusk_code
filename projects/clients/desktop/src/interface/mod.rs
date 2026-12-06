@@ -8,7 +8,7 @@
 //! - `handoff`: the host lines the app does for it: a link, a file shown or edited;
 //! - `picker`: the list the interface is chosen from, in Settings and from the app menu.
 
-mod carry;
+pub mod carry;
 mod choice;
 mod handoff;
 pub mod launch;

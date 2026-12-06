@@ -148,7 +148,6 @@ fn page(app: AppState) -> impl IntoView {
                 View::Artifacts => view! { <Artifacts /> }.into_any(),
                 View::Schedules => view! { <crate::pages::schedules::Schedules /> }.into_any(),
                 View::Project(id) => view! { <ProjectPage id /> }.into_any(),
-                View::Graph(id) => view! { <crate::pages::graph::GraphPage id /> }.into_any(),
                 View::Archive => view! { <crate::pages::archive::ArchivePage /> }.into_any(),
             }}</main>
         </Workspace>

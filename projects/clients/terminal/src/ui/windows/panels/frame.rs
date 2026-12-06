@@ -329,8 +329,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         | Panel::Files(_)
         | Panel::ScheduleEdit(_)
         | Panel::Away(_)
-        | Panel::Contents(_)
-        | Panel::Graph(_) => return,
+        | Panel::Contents(_) => return,
     };
     let keep = match &app.panel {
         // These scroll by their top row rather than following a selection.

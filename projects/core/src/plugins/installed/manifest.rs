@@ -107,6 +107,10 @@ pub enum ButtonAction {
     Prompt(String),
     /// Opens an `http` or `https` link in the user's browser.
     Url(String),
+    /// Starts a program of the plugin that opens a window of its own and talks to the
+    /// core as a client, as an interface does, beside the app's window. The words are
+    /// filled as a `run`'s. Only the desktop app starts it.
+    Window(Vec<String>),
 }
 
 impl ButtonConfig {
@@ -237,9 +241,32 @@ impl Manifest {
         self.buttons
             .iter()
             .filter_map(|button| match &button.action {
-                ButtonAction::Run(command) => Some(command),
+                ButtonAction::Run(command) | ButtonAction::Window(command) => Some(command),
                 _ => None,
             })
+    }
+
+    /// Whether a button of it opens a window of the plugin's own.
+    pub fn opens_windows(&self) -> bool {
+        self.buttons
+            .iter()
+            .any(|button| matches!(button.action, ButtonAction::Window(_)))
+    }
+
+    /// What the user agrees to for its windows, when a button opens one: what an
+    /// interface's window is agreed to, since the program is attached the same way.
+    pub fn window_consent(&self) -> Vec<String> {
+        match self.opens_windows() && self.interface.is_none() {
+            true => vec![
+                "open windows of its own from its buttons, where it acts as you: it reads \
+                 and writes your chats, settings, projects and Git"
+                    .to_owned(),
+                "reach any address on the internet from its windows: the system cannot hold \
+                 a web view to the plugin's network rules"
+                    .to_owned(),
+            ],
+            false => Vec::new(),
+        }
     }
 
     /// The consent line of its buttons: the places it adds them to, each once.
@@ -488,6 +515,10 @@ fn check_buttons(manifest: &mut Manifest, folder: &Path) -> Result<()> {
                     "the timeout of button {id} is 1 to 600 seconds"
                 );
             }
+            ButtonAction::Window(command) => ensure!(
+                !command.is_empty() && command.iter().all(|word| !word.is_empty()),
+                "the button {id} opens a window with a command with no empty word"
+            ),
             ButtonAction::Open(part) => ensure!(
                 parts.contains(part.as_str()),
                 "the button {id} opens {part}, which is not a part of the plugin's ui"
@@ -625,6 +656,24 @@ mod tests {
         assert!(!load(only, &[]).unwrap().runs_programs());
         let runs = "buttons:\n  - {id: a, title: A, place: rail, action: {run: [./a]}}\n";
         assert!(load(runs, &[]).unwrap().runs_programs());
+    }
+
+    #[test]
+    fn a_window_button_is_a_program_agreed_to_as_a_window() {
+        let yaml = "buttons:\n  - {id: graph, title: Graph, place: rail, \
+                    action: {window: [./bin/graph, '{project}']}}\n";
+        let manifest = load(yaml, &[]).unwrap();
+        assert_eq!(
+            manifest.buttons[0].action,
+            ButtonAction::Window(vec!["./bin/graph".into(), "{project}".into()])
+        );
+        assert!(manifest.opens_windows() && manifest.runs_programs());
+        assert_eq!(manifest.programs(), ["./bin/graph {project}"]);
+        let consent = manifest.window_consent();
+        assert_eq!(consent.len(), 2);
+        assert!(consent[0].starts_with("open windows of its own"));
+        let none = "buttons:\n  - {id: a, title: A, place: rail, action: {window: []}}\n";
+        assert!(load(none, &[]).is_err());
     }
 
     #[test]

@@ -575,34 +575,6 @@ fn screens() -> Vec<(&'static str, Make)> {
             }),
         ),
         (
-            "project graph",
-            panel(|| {
-                use dusk_protocol::project::{GraphEntry, GraphMark, GraphOverview};
-                let entry = |path: &str, mark| GraphEntry {
-                    path: path.into(),
-                    lines: 100,
-                    mark,
-                    nodes: 2,
-                };
-                Panel::Graph(Box::new(crate::app::GraphView {
-                    project: Some(("a".into(), "a project with a long name".into())),
-                    overview: Some(GraphOverview {
-                        commit: None,
-                        files: vec![
-                            entry(
-                                "src/a/rather/deep/folder/of/the/project/main.rs",
-                                GraphMark::Described,
-                            ),
-                            entry("README.md", GraphMark::Missing),
-                        ],
-                        described: 1,
-                        stale: 0,
-                    }),
-                    ..Default::default()
-                }))
-            }),
-        ),
-        (
             "files",
             panel(|| {
                 Panel::Files(Box::new(FilesView {

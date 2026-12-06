@@ -26,7 +26,7 @@ macro_rules! chats {
                 JOIN thread_projects ON thread_projects.thread_id = threads.id
                 JOIN projects ON projects.dir = thread_projects.dir
                 WHERE projects.id = ?1 AND threads.parent_thread_id IS NULL
-                    AND threads.source != 'arbiter') ",
+                    AND threads.source NOT IN ('arbiter', 'graph')) ",
             $rest
         )
     };

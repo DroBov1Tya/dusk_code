@@ -402,6 +402,18 @@ fn projects() -> Vec<P> {
                 text: String::new(),
             },
         },
+        P::GraphEdges {
+            id: word(),
+            after: None,
+            limit: None,
+        },
+        P::GraphDescribe {
+            id: word(),
+            argument: None,
+            model: None,
+        },
+        P::GraphRun { id: word() },
+        P::GraphStop { id: word() },
         P::RepositoryStatus { id: word() },
         P::PullStatus {
             id: word(),
@@ -511,7 +523,10 @@ fn commands() -> Vec<Cmd> {
             thread_id: None,
         },
         Cmd::Goal { argument: None },
-        Cmd::Graph { argument: None },
+        Cmd::Graph {
+            argument: None,
+            thread_id: None,
+        },
         undo(Some(id()), None),
         undo(Some(id()), Some(1)),
         undo(None, None),

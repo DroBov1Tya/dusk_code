@@ -9,8 +9,6 @@ pub enum GraphAsk {
     Update,
     /// One file, or the files under a folder.
     Path(String),
-    /// Nothing of the agent: the client shows the graph.
-    Show,
 }
 
 /// Longest path `/graph` takes, in characters.
@@ -18,9 +16,9 @@ const MAX_PATH_CHARS: usize = 1024;
 
 impl GraphAsk {
     /// Reads the text after `/graph`: nothing for the project, `update` (or `stale`,
-    /// `refresh`) for the stale files, `show` (or `view`, `open`) for the client's view,
-    /// anything else is a path. A path named like one of those words is given with `./`
-    /// before it.
+    /// `refresh`) for the stale files, anything else is a path. `show` (or `view`,
+    /// `open`) is refused with where the view is: the core has none. A path named like
+    /// one of those words is given with `./` before it.
     pub fn parse(argument: Option<&str>) -> Result<Self, String> {
         let text = argument.unwrap_or_default().trim();
         if text.is_empty() {
@@ -30,7 +28,11 @@ impl GraphAsk {
             return Ok(Self::Update);
         }
         if ["show", "view", "open"].contains(&text.to_lowercase().as_str()) {
-            return Ok(Self::Show);
+            return Err(
+                "the graph's view is the Project Graph plugin of the Workshop; /graph, \
+                 /graph update or /graph <path> has the agent describe"
+                    .into(),
+            );
         }
         if text.chars().count() > MAX_PATH_CHARS {
             return Err(format!(
@@ -52,6 +54,23 @@ impl GraphAsk {
     }
 }
 
+impl GraphAsk {
+    /// The ask as it is written after `/graph` and kept in a run.
+    pub fn argument(&self) -> String {
+        match self {
+            Self::Project => String::new(),
+            Self::Update => "update".to_owned(),
+            Self::Path(path)
+                if ["update", "stale", "refresh", "show", "view", "open"]
+                    .contains(&path.to_lowercase().as_str()) =>
+            {
+                format!("./{path}")
+            }
+            Self::Path(path) => path.clone(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::GraphAsk;
@@ -66,7 +85,7 @@ mod tests {
             assert_eq!(GraphAsk::parse(Some(word)), Ok(GraphAsk::Update), "{word}");
         }
         for word in ["show", "View", "open"] {
-            assert_eq!(GraphAsk::parse(Some(word)), Ok(GraphAsk::Show), "{word}");
+            assert!(GraphAsk::parse(Some(word)).is_err(), "{word}");
         }
         assert_eq!(
             GraphAsk::parse(Some("src/tools/")),

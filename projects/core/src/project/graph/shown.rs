@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
 use dusk_protocol::project::{
-    GraphFile, GraphFix, GraphHit, GraphOverview, GraphTree, Project, graph::MAX_TREE_DEPTH,
+    GraphEdges, GraphFile, GraphFix, GraphHit, GraphOverview, GraphProgress, GraphTree, Project,
+    graph::{MAX_EDGES_PAGE, MAX_TREE_DEPTH},
 };
 
 use super::{measure, refresh_within};
@@ -28,6 +29,29 @@ const MAX_FIND_CHARS: usize = 256;
 pub async fn overview(state: &State, project: &Project) -> Result<GraphOverview> {
     refresh_within(state, &project.dir, &[], FRESH_ENOUGH, READ_BUDGET).await?;
     state.graph_overview(&key(project)?).await
+}
+
+/// How much of the project is described, from what is stored: nothing is measured.
+pub async fn counts(state: &State, project: &Project) -> Result<GraphProgress> {
+    let overview = state.graph_overview(&key(project)?).await?;
+    Ok(GraphProgress {
+        files: u32::try_from(overview.files.len()).unwrap_or(u32::MAX),
+        described: overview.described,
+        stale: overview.stale,
+    })
+}
+
+/// A page of the graph's edges, resolved, in the order of the files they start in.
+pub async fn edges(
+    state: &State,
+    project: &Project,
+    after: Option<&str>,
+    limit: Option<u32>,
+) -> Result<GraphEdges> {
+    let limit = limit.unwrap_or(MAX_EDGES_PAGE).clamp(1, MAX_EDGES_PAGE);
+    state
+        .graph_edges_page(&key(project)?, after, limit as usize)
+        .await
 }
 
 pub async fn file(state: &State, project: &Project, path: &str) -> Result<Option<GraphFile>> {
