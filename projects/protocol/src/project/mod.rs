@@ -50,8 +50,9 @@ pub use files::{
     OutputPreview,
 };
 pub use graph::{
-    GraphAsk, GraphBranch, GraphCommit, GraphEntry, GraphFile, GraphFix, GraphHit, GraphLink,
-    GraphMark, GraphNode, GraphOverview, GraphTree, Reach,
+    GraphAsk, GraphBranch, GraphCommit, GraphEdge, GraphEdges, GraphEntry, GraphFile, GraphFix,
+    GraphHit, GraphLink, GraphMark, GraphNode, GraphOverview, GraphProgress, GraphRun,
+    GraphRunState, GraphTree, Reach,
 };
 pub use path::{PathCompletion, PathEntry};
 pub use removal::{KeptBranch, ProjectRemoval};

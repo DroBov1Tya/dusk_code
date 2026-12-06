@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 47,
+  "x-protocol": 48,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -451,9 +451,17 @@
           "type": "string"
         },
         {
-          "const": "GraphView",
-          "description": "The client shows its view of the project graph.",
-          "type": "string"
+          "additionalProperties": false,
+          "description": "The describe run `/graph` started, in the background.",
+          "properties": {
+            "GraphRun": {
+              "$ref": "#/$defs/GraphRun"
+            }
+          },
+          "required": [
+            "GraphRun"
+          ],
+          "type": "object"
         },
         {
           "additionalProperties": false,
@@ -2040,11 +2048,18 @@
         },
         {
           "additionalProperties": false,
-          "description": "Asks the agent to describe the project into its graph: every file not described\nyet, the stale ones for `update`, or one file or folder. Starts a turn. With\n`show` it starts nothing: the client opens its view of the graph.",
+          "description": "Has the agent describe a project into its graph, in the background\n(`ProjectRequest::GraphDescribe`): every file not described yet, the stale ones for\n`update`, or one file or folder. The project is the one of the chat `thread_id`,\nwhich a client fills in with its open thread, and the model that chat's.",
           "properties": {
             "Graph": {
               "properties": {
                 "argument": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "thread_id": {
+                  "default": null,
                   "type": [
                     "string",
                     "null"
@@ -2954,6 +2969,19 @@
           },
           "required": [
             "ArchiveChanged"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A project's describe run started or ended; its counts in between are read with\n`ProjectRequest::GraphRun`. Given to clients that may read projects.",
+          "properties": {
+            "GraphRun": {
+              "$ref": "#/$defs/GraphRun"
+            }
+          },
+          "required": [
+            "GraphRun"
           ],
           "type": "object"
         },
@@ -4109,9 +4137,86 @@
       ],
       "type": "object"
     },
+    "GraphEdge": {
+      "description": "An edge as it is stored, with where it leads resolved: a row of\n`ProjectRequest::GraphEdges`, for a view of more than one file.",
+      "properties": {
+        "from": {
+          "description": "The node it starts at; none for the file itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "description": "The file the edge starts in.",
+          "type": "string"
+        },
+        "stale": {
+          "description": "Written against an older version of its file.",
+          "type": "boolean"
+        },
+        "to": {
+          "description": "The target as it was recorded: a node's name, `path#name` or a path.",
+          "type": "string"
+        },
+        "to_node": {
+          "description": "The node it leads to; none for a file itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to_path": {
+          "description": "The file it leads to; none when the name is in no recorded file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "to",
+        "stale"
+      ],
+      "type": "object"
+    },
+    "GraphEdges": {
+      "description": "A page of the graph's edges, in the order of the files they start in.",
+      "properties": {
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/GraphEdge"
+          },
+          "type": "array"
+        },
+        "next": {
+          "description": "The last file whose edges are all here: `after` of the next page. None when\nthis page is the last.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "edges"
+      ],
+      "type": "object"
+    },
     "GraphEntry": {
       "description": "A file of the graph in the list.",
       "properties": {
+        "bare": {
+          "default": 0,
+          "description": "Of them, nodes with no summary: recorded before every node had to have one.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "lines": {
           "format": "uint64",
           "minimum": 0,
@@ -4484,6 +4589,126 @@
         "stale"
       ],
       "type": "object"
+    },
+    "GraphProgress": {
+      "description": "How much of the project is described, read when the run is.",
+      "properties": {
+        "described": {
+          "description": "Of them, files with a record, stale ones counted too.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "Files the graph may describe.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stale": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "described",
+        "stale"
+      ],
+      "type": "object"
+    },
+    "GraphRun": {
+      "properties": {
+        "argument": {
+          "description": "What was asked, as after `/graph`: empty for every file with no record,\n`update` for the stale ones, else a path.",
+          "type": "string"
+        },
+        "before": {
+          "$ref": "#/$defs/GraphProgress",
+          "description": "The counts as they stood when the run started, and as they stand now."
+        },
+        "ended_at": {
+          "description": "None while it runs.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "model": {
+          "description": "The model the run works on, as `provider/model`; none when it could not be told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "now": {
+          "$ref": "#/$defs/GraphProgress"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "started_at": {
+          "description": "Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/GraphRunState"
+        }
+      },
+      "required": [
+        "project_id",
+        "argument",
+        "state",
+        "started_at",
+        "before",
+        "now"
+      ],
+      "type": "object"
+    },
+    "GraphRunState": {
+      "description": "How a run stands.",
+      "oneOf": [
+        {
+          "enum": [
+            "Running"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "Done",
+          "description": "The agent's turn ended by itself.",
+          "type": "string"
+        },
+        {
+          "const": "Stopped",
+          "description": "A client stopped it.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The turn failed, or asked for something nobody is there to allow; safe to show.",
+          "properties": {
+            "Failed": {
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Failed"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "GraphTree": {
       "properties": {
@@ -6548,6 +6773,19 @@
             "url"
           ],
           "type": "object"
+        },
+        {
+          "description": "The button's program opens a window of its own and talks to the core as a client:\nonly the desktop app starts it; another client says so.",
+          "properties": {
+            "kind": {
+              "const": "window",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -7278,6 +7516,120 @@
           },
           "required": [
             "GraphFix"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The graph's edges with where each leads resolved, a page at a time in the order\nof the files they start in: `after` is the `next` of the page before, none for\nthe first; `limit` is at most `project::graph::MAX_EDGES_PAGE`, which it also is\nwhen left out. Answers with `Response::GraphEdges`.",
+          "properties": {
+            "GraphEdges": {
+              "properties": {
+                "after": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "limit": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphEdges"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Has the agent describe the project into its graph, in the background: a thread of\nits own that no list of chats shows, with no chat's history. `argument` is what\nfollows `/graph`: nothing for every file with no record, `update` for the stale\nones, else a file or a folder. `model` is `provider/model`; the model new chats\nstart with when left out. Refused while a run of the project is under way.\nAnswers with `Response::GraphRun`.",
+          "properties": {
+            "GraphDescribe": {
+              "properties": {
+                "argument": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "model": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphDescribe"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The project's describe run: the one under way, else the last one since the core\nstarted; `Response::GraphRun(None)` when there was none.",
+          "properties": {
+            "GraphRun": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphRun"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stops the project's describe run; answers with it as it then stands.",
+          "properties": {
+            "GraphStop": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphStop"
           ],
           "type": "object"
         },
@@ -9647,6 +9999,38 @@
           },
           "required": [
             "GraphFound"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "GraphEdges": {
+              "$ref": "#/$defs/GraphEdges"
+            }
+          },
+          "required": [
+            "GraphEdges"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A project's describe run; none when there was none since the core started.",
+          "properties": {
+            "GraphRun": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GraphRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "GraphRun"
           ],
           "type": "object"
         },

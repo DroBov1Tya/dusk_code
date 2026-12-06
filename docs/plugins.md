@@ -361,6 +361,10 @@ buttons:
     title: Deploy docs
     place: rail
     action: {url: "https://example.com/deploy"}
+  - id: graph
+    title: Project Graph
+    place: rail
+    action: {window: [./bin/project-graph, "{project}"]}
 ```
 
 ### Places
@@ -392,6 +396,7 @@ A button has exactly one action.
 | `open: <part id>` | opens that part of the plugin's own `ui` where the part says |
 | `prompt: <text>` | sends the text to the chat as if you typed it; a slash command runs as one |
 | `url: <link>` | opens an `http` or `https` link in your browser |
+| `window: [program, args…]` | starts a program of the plugin that opens a window of its own and talks to the core as a client; see "A window of the plugin's own" |
 
 The core reads the action from `plugin.yml` and keeps it: a client only names the
 plugin and the button, so every client's press does the same, and a client cannot make
@@ -403,6 +408,64 @@ A `run` program runs confined like every program of the plugin (see "Permissions
 isolation"): its own folder, its data folder, no network but through its broker, the
 `DUSKCODE_PLUGIN_*` variables. `./` in its first word is the plugin's folder. A button
 adds no permission and is held by those the plugin already has.
+
+### A window of the plugin's own
+
+A plugin that is not a whole interface can still open a window: a button with
+`action: {window: [program, args…]}`. The desktop app starts the program beside its own
+window when the button is pressed, and from there it is an interface program in
+everything but its place (see "Interfaces"): confined like every program of the plugin and
+told where the display is, its stdin and stdout the pipes of "The wire" (the hello, then
+request frames and server frames), the same host lines, its stderr in the debug log, its
+process group killed when the app ends or the plugin is switched off. It is attached with
+`Scope::interface` and no needs: what a signed-in browser may ask, so chats, settings,
+projects, Git and the project graph, and never a terminal, file writes or the MCP config.
+
+- The words after the program are filled as a `run`'s (`{project}`, `{thread}`, `{file}`);
+  nothing is written to its stdin but the wire, so read the context from the arguments.
+- While its program runs the button reads as pressed and a second press starts no second
+  copy. The program exits when its window closes, and when its stdin ends.
+- The host line `use` is answered with an error: a window does not replace the interface.
+- `timeout` does not apply. A plugin may have both an `interface` and window buttons.
+- Switching the plugin on agrees to "open windows of its own from its buttons, where it
+  acts as you: it reads and writes your chats, settings, projects and Git" and "reach any
+  address on the internet from its windows", the two lines of an interface; the agreement
+  is kept as an empty `allowed_needs`, so an update that adds a window stays off until the
+  plugin is switched on again.
+- Only the desktop app starts a window: a press is answered `Pressed::Window`, and the
+  terminal says the button opens in the desktop app. The app calls
+  `dusk_server::interface::start_window` with the plugin, the button and the press's
+  context. To work on a window without the app, `cargo run -p dusk_server --example
+  window -- <plugin> <button> <data directory> [project folder]` opens it over a core of
+  its own in that directory.
+
+The Workshop's `project-graph` plugin is built this way: a rail button, a window, and the
+requests below.
+
+### The project graph for a plugin
+
+The apps draw no project graph; a plugin does, with requests of the area `Project`, which
+the interface scope holds. `id` is a saved project's id (`{"Project": "List"}` lists them
+with their folders, to find the one `{project}` named).
+
+| Request | Answer |
+| --- | --- |
+| `{"Project": {"Graph": {"id": "…"}}}` | `Graph`: the commit of the newest record, every file with its lines, its mark (`Described`, `Stale`, `Missing`), its nodes and how many of them have no summary (`bare`), and the counts |
+| `{"Project": {"GraphFile": {"id": "…", "path": "src/a.rs"}}}` | `GraphFile`: the file's summary, its nodes (name, kind, lines, summary, tags, stale) each with its edges out and in, resolved, and the file's own edges |
+| `{"Project": {"GraphEdges": {"id": "…", "after": null, "limit": 5000}}}` | `GraphEdges`: every stored edge with where it leads resolved (`path`, `from` → `to_path`, `to_node`; `to_path` is null for a name in no recorded file), whole files a page; send `next` as `after` until it is null |
+| `{"Project": {"GraphTree": {"id": "…", "path": "…", "node": "run", "callers": true, "depth": 3}}}` | `GraphTree`: who uses a node, or what it uses, level by level |
+| `{"Project": {"GraphFind": {"id": "…", "text": "parse"}}}` | `GraphFound`: files and nodes whose path, name or summary holds the text |
+| `{"Project": {"GraphFix": {"id": "…", "path": "…", "fix": {…}}}}` | `GraphFile`: the file after the user's correction of a summary, or an edge removed |
+| `{"Project": {"GraphDescribe": {"id": "…", "argument": "update", "model": null}}}` | `GraphRun`: a describe run started in the background (`argument` as after `/graph`: nothing, `update` or a path); refused while one runs |
+| `{"Project": {"GraphRun": {"id": "…"}}}` | `GraphRun`: the run under way or the last one, or null: what was asked, the model, `Running`, `Done`, `Stopped` or `Failed` with its error, when it started and ended, and the counts of files, described and stale ones before it and now |
+| `{"Project": {"GraphStop": {"id": "…"}}}` | `GraphRun`: the run, stopped |
+
+A run's start and its end also arrive as `{"Event": {"GraphRun": {…}}}`; in between, ask
+`GraphRun` for the counts (it reads the store, nothing is measured). A run is a thread of
+its own outside every chat and is erased when it ends; it is kept in memory, so a core
+that stops ends it, and after a restart `GraphRun` answers null. Its turn may read the
+project and write the graph without a yes; a step that would ask for one (a command, a
+path outside the project) fails the run with what it asked for.
 
 ### Context arguments
 
@@ -439,15 +502,15 @@ cd "$1" && ./scripts/deploy.sh >/dev/null && echo '{"notice": "Deployed"}'
 ### What the user agrees to
 
 Switching the plugin on shows one more line, "add buttons to: the header, the message
-box" with the places it uses, and its `run` programs are listed with its other
-programs. A plugin with `provides` cannot have buttons yet.
+box" with the places it uses, and its `run` and `window` programs are listed with its
+other programs; a `window` adds the two lines of "A window of the plugin's own". A plugin with `provides` cannot have buttons yet.
 
 ### In each client
 
 - Desktop: every place above, pins, the Plugins menu and the pressed state.
 - Terminal: `/buttons` lists them and `/button <plugin>/<id>` presses one. A note
   shows in the chat, a prompt is sent (a slash command is put in the box for Enter), a
-  link is printed, and a part is named, since a terminal draws none.
+  link is printed, and a part or a window is named, since a terminal draws none.
 - Web: a plugin's buttons are named on its card under Customize. A browser may not
   press them: its scope has no plugin parts, as for the panels.
 
@@ -556,7 +619,7 @@ One JSON value per line, UTF-8, both ways, as on the shared-core socket.
 1. The program's first line is its hello, within 5 seconds and at most 4 KiB:
 
    ```json
-   {"protocol": 47, "client": "compact"}
+   {"protocol": 48, "client": "compact"}
    ```
 
    `protocol` is the `PROTOCOL_VERSION` it was built against; `client` is 1 to 40 of

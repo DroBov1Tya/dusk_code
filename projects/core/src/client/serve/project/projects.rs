@@ -1,6 +1,6 @@
 //! Requests about projects, their git state and files.
 
-use super::super::Server;
+use super::{super::Server, graph_runs};
 use crate::project::{self, graph::shown as graph};
 use anyhow::Result;
 use dusk_protocol::client::{ProjectRequest, Response};
@@ -100,6 +100,21 @@ impl Server {
                     graph::tree(state, &project, &path, node.as_deref(), callers, depth).await?,
                 )
             }
+            ProjectRequest::GraphEdges { id, after, limit } => {
+                Response::GraphEdges(self.graph_edges(&id, after.as_deref(), limit).await?)
+            }
+            ProjectRequest::GraphDescribe {
+                id,
+                argument,
+                model,
+            } => {
+                let run = self
+                    .graph_describe(&id, argument.as_deref(), model.as_deref())
+                    .await?;
+                graph_runs::answer(Some(run))
+            }
+            ProjectRequest::GraphRun { id } => graph_runs::answer(self.graph_run(&id).await?),
+            ProjectRequest::GraphStop { id } => graph_runs::answer(self.graph_stop(&id).await?),
             ProjectRequest::GraphFind { id, text } => {
                 let project = project::find(state, &id).await?;
                 Response::GraphFound(graph::find(state, &project, &text).await?)

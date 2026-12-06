@@ -124,10 +124,11 @@ impl Plugins {
         ensure!(is_plain_folder_name(plugin), "invalid plugin name");
         let manifest = Manifest::load(&folder(&self.paths).join(plugin))?;
         Ok(Allowed {
-            needs: manifest
-                .interface
-                .as_ref()
-                .map(|wanted| wanted.sorted_needs()),
+            // A window a button opens is agreed to as an interface with no needs.
+            needs: match &manifest.interface {
+                Some(wanted) => Some(wanted.sorted_needs()),
+                None => manifest.opens_windows().then(Vec::new),
+            },
             permissions: manifest.permissions,
             provides: manifest.provides,
         })
@@ -151,6 +152,17 @@ impl Plugins {
             .get(plugin)
             .cloned()
             .with_context(|| format!("{plugin} cannot start here"))
+    }
+
+    /// What the desktop app needs to start the window `button` of `plugin` opens, with
+    /// the press's context in its words; refused, with why, as a press is.
+    pub fn window(
+        &self,
+        plugin: &str,
+        button: &str,
+        context: &dusk_protocol::plugin::PressContext,
+    ) -> Result<InterfaceSpec> {
+        self.buttons.window(plugin, button, context)
     }
 
     pub fn list(&self) -> Vec<PluginInfo> {
@@ -509,12 +521,14 @@ pub(in crate::plugins) fn allowed(settings: &PluginConfig, manifest: &Manifest) 
             .as_ref()
             .is_some_and(|agreed| agreed.covers(wanted))
     });
-    let needs = manifest.interface.as_ref().is_none_or(|wanted| {
-        settings.allowed_needs.as_ref().is_some_and(|agreed| {
+    let needs = match &manifest.interface {
+        Some(wanted) => settings.allowed_needs.as_ref().is_some_and(|agreed| {
             let agreed: BTreeSet<&Need> = agreed.iter().collect();
             wanted.needs.iter().all(|need| agreed.contains(need))
-        })
-    });
+        }),
+        // A window a button opens: agreed to as an interface with no needs.
+        None => !manifest.opens_windows() || settings.allowed_needs.is_some(),
+    };
     permissions && provides && needs
 }
 
@@ -609,6 +623,7 @@ fn button_specs(
         offered: button.offered_here(),
         action: match &button.action {
             ButtonAction::Run(command) => ButtonAction::Run(resolve(command, folder)),
+            ButtonAction::Window(command) => ButtonAction::Window(resolve(command, folder)),
             other => other.clone(),
         },
         timeout: button.timeout,
@@ -656,6 +671,7 @@ fn info(
             .interface
             .iter()
             .flat_map(|wanted| interface::consent(&wanted.needs))
+            .chain(manifest.window_consent())
             .chain(manifest.provides.iter().flat_map(Provides::lines))
             .chain(manifest.permissions.lines())
             .chain(manifest.button_consent())

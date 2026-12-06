@@ -13,11 +13,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     if ws.project.is_none() {
         return div().child(widgets::muted("Pick a project to see its files.", cx));
     }
-    let mut column = div()
-        .flex()
-        .flex_col()
-        .py_1()
-        .child(crate::pages::graph::module_row(ws, cx));
+    let mut column = div().flex().flex_col().py_1();
     folder(ws, "", 0, &mut column, cx);
     column
 }

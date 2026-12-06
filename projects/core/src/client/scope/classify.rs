@@ -346,6 +346,10 @@ fn project(request: &Project) -> Area {
         | Project::GraphTree { .. }
         | Project::GraphFind { .. }
         | Project::GraphFix { .. }
+        | Project::GraphEdges { .. }
+        | Project::GraphDescribe { .. }
+        | Project::GraphRun { .. }
+        | Project::GraphStop { .. }
         | Project::Outputs
         | Project::Env { .. }
         | Project::SetEnv { .. }

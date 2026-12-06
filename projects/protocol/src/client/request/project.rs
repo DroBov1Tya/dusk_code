@@ -141,6 +141,39 @@ pub enum ProjectRequest {
         path: String,
         fix: GraphFix,
     },
+    /// The graph's edges with where each leads resolved, a page at a time in the order
+    /// of the files they start in: `after` is the `next` of the page before, none for
+    /// the first; `limit` is at most `project::graph::MAX_EDGES_PAGE`, which it also is
+    /// when left out. Answers with `Response::GraphEdges`.
+    GraphEdges {
+        id: String,
+        #[serde(default)]
+        after: Option<String>,
+        #[serde(default)]
+        limit: Option<u32>,
+    },
+    /// Has the agent describe the project into its graph, in the background: a thread of
+    /// its own that no list of chats shows, with no chat's history. `argument` is what
+    /// follows `/graph`: nothing for every file with no record, `update` for the stale
+    /// ones, else a file or a folder. `model` is `provider/model`; the model new chats
+    /// start with when left out. Refused while a run of the project is under way.
+    /// Answers with `Response::GraphRun`.
+    GraphDescribe {
+        id: String,
+        #[serde(default)]
+        argument: Option<String>,
+        #[serde(default)]
+        model: Option<String>,
+    },
+    /// The project's describe run: the one under way, else the last one since the core
+    /// started; `Response::GraphRun(None)` when there was none.
+    GraphRun {
+        id: String,
+    },
+    /// Stops the project's describe run; answers with it as it then stands.
+    GraphStop {
+        id: String,
+    },
     /// The files under the workspace and the pictures folder, newest first.
     Outputs,
     /// The names of the project's environment variables. Values are never sent back.

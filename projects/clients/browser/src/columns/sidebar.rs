@@ -202,7 +202,7 @@ fn project_group(
             .filter(|t| t.project.as_deref() == Some(dir.as_str()))
             .collect::<Vec<_>>()
     };
-    let (new_id, graph_id, edit_project) = (id.clone(), id.clone(), project.clone());
+    let (new_id, edit_project) = (id.clone(), project.clone());
     view! {
         <div class="project" class:selected=selected>
             <div class="project-head">
@@ -213,10 +213,6 @@ fn project_group(
                 <button class="project-name" title=project.description.clone()
                     on:click=move |_| { app.project.set(Some(id.clone())); crate::pages::project::open(id.clone()); }>
                     {project.name.clone()}
-                </button>
-                <button class="icon" title="Project graph" aria-label="Project graph"
-                    on:click={let id = graph_id.clone(); move |_| { app.project.set(Some(id.clone())); crate::pages::graph::open(id.clone()); }}>
-                    <Icon name=IconName::Map />
                 </button>
                 <button class="icon" title="New chat here" aria-label="New chat here"
                     on:click=move |_| app.new_chat(Some(new_id.clone()))>

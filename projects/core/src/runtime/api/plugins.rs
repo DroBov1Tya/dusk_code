@@ -46,6 +46,16 @@ impl Runtime {
         self.plugins.interface(plugin)
     }
 
+    /// What the desktop app needs to start the window a button of `plugin` opens.
+    pub fn plugin_window(
+        &self,
+        plugin: &str,
+        button: &str,
+        context: &dusk_protocol::plugin::PressContext,
+    ) -> Result<crate::plugins::interface::InterfaceSpec> {
+        self.plugins.window(plugin, button, context)
+    }
+
     /// The plugins as found, for the hub: it answers the desktop app about an interface
     /// without a round trip through the core's task.
     pub(crate) fn installed_plugins(&self) -> Arc<crate::plugins::Plugins> {

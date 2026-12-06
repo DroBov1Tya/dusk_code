@@ -1,7 +1,8 @@
 //! The buttons plugins add to the header, the rail, the message box and a chat's menu.
 //! The core lists them in the status and does what a press says; this module draws them
 //! with the window's own squares, shows one as pressed while its program runs and
-//! carries out what only the window can: opening a part, sending a prompt, opening a link.
+//! carries out what only the window can: opening a part, sending a prompt, opening a link,
+//! starting a window of the plugin's own.
 //!
 //! Like parts, a place shows at most `place::SHOWN` pinned buttons; when a place has
 //! more, a "…" beside them opens the Plugins menu, which lists every button.
@@ -15,6 +16,7 @@ use gpui_kit::{
 
 use super::{Key, place};
 use crate::{
+    interface::carry::{self, Left},
     ui::{press::Press, widgets::Focusable},
     workspace::Workspace,
 };
@@ -193,12 +195,16 @@ impl Workspace {
             thread: thread.clone(),
             file: None,
         };
-        let asked = id.clone();
+        let (asked, sent) = (id.clone(), context.clone());
         self.core.call_in(
             window,
             cx,
-            move |client| async move { client.plugins().press(&asked.0, &asked.1, context).await },
+            move |client| async move { client.plugins().press(&asked.0, &asked.1, sent).await },
             move |ws, result, window, cx| {
+                // A window's button stays pressed until its program ends.
+                if matches!(result, Ok(Pressed::Window)) {
+                    return ws.carry_plugin_window(id, context, cx);
+                }
                 ws.plugins.pressing.remove(&id);
                 cx.notify();
                 let (plugin, _) = id;
@@ -213,8 +219,32 @@ impl Workspace {
                             cx.open_url(&url);
                         }
                     }
+                    // Carried above.
+                    Ok(Pressed::Window) => {}
                     Err(error) => ws.fail(error, cx),
                 }
+            },
+        );
+    }
+
+    /// Starts the window a pressed button opens and answers its host lines until its
+    /// program ends; the button reads as pressed for as long.
+    fn carry_plugin_window(&mut self, id: Id, context: PressContext, cx: &mut Context<Self>) {
+        let hub = self.core.hub();
+        let (plugin, button) = id.clone();
+        self.core.call(
+            cx,
+            move |client| async move {
+                Ok(carry::run_window(hub, client, plugin, button, context).await)
+            },
+            move |ws, left, cx| {
+                ws.plugins.pressing.remove(&id);
+                match left {
+                    Ok(Left::Closed | Left::Use(_)) => {}
+                    Ok(Left::Failed(reason)) => ws.plugin_notice(&id.0, &reason, cx),
+                    Err(error) => ws.fail(error, cx),
+                }
+                cx.notify();
             },
         );
     }

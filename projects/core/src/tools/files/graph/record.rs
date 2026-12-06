@@ -121,6 +121,37 @@ pub(super) async fn record(
             },
         });
     }
+    // Every node says what it does, as every file does: a name alone tells the next
+    // reader nothing it could not grep.
+    let bare: Vec<String> = record
+        .nodes
+        .iter()
+        .filter(|node| node.summary.trim().is_empty())
+        .map(|node| format!("`{}`", plain(&node.name)))
+        .collect();
+    if !bare.is_empty() {
+        let more = match bare.len() > 12 {
+            true => format!(" and {} more", bare.len() - 12),
+            false => String::new(),
+        };
+        bail!(
+            "nothing was recorded: every node needs a one-line `summary` of what it does, \
+             and these have none: {}{more}. Send the record again with a `summary` for each",
+            bare[..bare.len().min(12)].join(", ")
+        );
+    }
+    if record
+        .summary
+        .as_deref()
+        .is_none_or(|text| text.trim().is_empty())
+    {
+        let stored = graph.state.graph_file(&graph.project, &path).await?;
+        ensure!(
+            stored.is_some_and(|file| !file.summary.trim().is_empty()),
+            "nothing was recorded: `{path}` has no summary yet; send the record again with \
+             `summary`, what the file is for in one or two sentences"
+        );
+    }
     record.edges = edges
         .into_iter()
         .map(|edge| new_edge(edge, &mut notes))

@@ -231,7 +231,7 @@ impl State {
                 "SELECT threads.id FROM threads
                  JOIN thread_projects ON thread_projects.thread_id = threads.id
                  WHERE thread_projects.dir = ? AND threads.parent_thread_id IS NULL
-                    AND threads.source != 'arbiter' AND threads.archived_at IS NULL
+                    AND threads.source NOT IN ('arbiter', 'graph') AND threads.archived_at IS NULL
                  ORDER BY threads.id",
             )
             .bind(project.dir.to_string_lossy().as_ref())

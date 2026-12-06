@@ -849,3 +849,102 @@ fn the_kinds_and_tags_are_the_protocols() {
     );
     assert!(TAGS.contains(&"deserialize"));
 }
+
+/// A view of more than one file reads the edges a page at a time: each as stored, with
+/// where it leads resolved, the direction kept (`path`/`from` is where it starts), an
+/// unknown name left without a file, a removed edge left out, and whole files a page.
+#[tokio::test]
+async fn the_edges_are_read_resolved_in_pages_of_whole_files() {
+    let state = state().await;
+    state
+        .graph_update(
+            P,
+            &[
+                file("a.rs", 3, H1),
+                file("b.rs", 3, H1),
+                file("c.rs", 3, H1),
+            ],
+            &[],
+        )
+        .await
+        .unwrap();
+    let record = |nodes: Vec<NewNode>, edges: Vec<NewEdge>| Record {
+        commit: None,
+        summary: Some("x".into()),
+        nodes,
+        edges,
+    };
+    let a = record(
+        vec![
+            node("run", NodeKind::Function),
+            node("help", NodeKind::Function),
+        ],
+        vec![
+            edge(Some("run"), "help", EdgeKind::Calls),
+            edge(Some("run"), "b.rs#load", EdgeKind::Calls),
+            edge(Some("run"), "tokio::spawn", EdgeKind::Calls),
+            edge(None, "b.rs", EdgeKind::Imports),
+        ],
+    );
+    let b = record(
+        vec![node("load", NodeKind::Function)],
+        // Back the other way: the two directions stay two edges.
+        vec![edge(Some("load"), "a.rs#run", EdgeKind::Calls)],
+    );
+    state.graph_record(P, "a.rs", H1, &a, AGENT).await.unwrap();
+    state.graph_record(P, "b.rs", H1, &b, AGENT).await.unwrap();
+    let whole = state.graph_edges_page(P, None, 100).await.unwrap();
+    assert_eq!(whole.next, None);
+    let shown: Vec<String> = whole
+        .edges
+        .iter()
+        .map(|edge| {
+            format!(
+                "{}#{} {} {}#{}",
+                edge.path,
+                edge.from.as_deref().unwrap_or("-"),
+                edge.kind,
+                edge.to_path.as_deref().unwrap_or("?"),
+                edge.to_node.as_deref().unwrap_or("-"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            "a.rs#- imports b.rs#-",
+            "a.rs#run calls b.rs#load",
+            "a.rs#run calls a.rs#help",
+            "a.rs#run calls ?#tokio::spawn",
+            "b.rs#load calls a.rs#run",
+        ]
+    );
+    // A page ends with a file, however small the limit.
+    let first = state.graph_edges_page(P, None, 1).await.unwrap();
+    assert_eq!(first.edges.len(), 4);
+    assert_eq!(first.next.as_deref(), Some("a.rs"));
+    let second = state.graph_edges_page(P, Some("a.rs"), 1).await.unwrap();
+    assert_eq!((second.edges.len(), second.next), (1, None));
+    // What the user removed is not an edge any more.
+    let removed = FixTarget::Edge {
+        from: Some("load".into()),
+        to: "a.rs#run".into(),
+        kind: EdgeKind::Calls,
+    };
+    assert!(
+        state
+            .graph_fix(P, "b.rs", H1, &removed, None, USER)
+            .await
+            .unwrap()
+    );
+    let left = state.graph_edges_page(P, None, 100).await.unwrap();
+    assert_eq!(left.edges.len(), 4);
+    // A node recorded with no summary is counted on its file.
+    sqlx::query("UPDATE graph_nodes SET summary = '' WHERE name = 'help'")
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    let overview = state.graph_overview(P).await.unwrap();
+    let bare: Vec<u32> = overview.files.iter().map(|file| file.bare).collect();
+    assert_eq!(bare, [1, 0, 0]);
+}

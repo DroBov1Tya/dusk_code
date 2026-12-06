@@ -137,10 +137,12 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
             if value.trim().is_empty() && attached.is_empty() {
                 return;
             }
-            // `/graph show` is the page's own: it opens the graph and starts no turn.
-            if attached.is_empty() && shows_graph(&value) {
+            // `/graph` starts no turn: the server describes the project in the background.
+            if attached.is_empty()
+                && let Some(argument) = graph_asked(&value)
+            {
                 text.set(String::new());
-                return open_graph(id.as_deref());
+                return describe_graph(argument, id.clone());
             }
             text.set(String::new());
             pictures.set(Vec::new());
@@ -370,44 +372,31 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
     }
 }
 
-/// Whether the text is `/graph show` (or `view`, `open`): the client's view, not a turn.
-fn shows_graph(text: &str) -> bool {
-    use dusk_protocol::{
-        client::{Command, parse},
-        project::GraphAsk,
-    };
-    matches!(
-        parse(text),
-        Some(Ok(Command::Graph { argument }))
-            if GraphAsk::parse(argument.as_deref()) == Ok(GraphAsk::Show)
-    )
+/// `/graph [update|path]` as the argument it carries; none for any other text. The server
+/// answers it with a background run, so it is asked as a command and not sent as a message.
+fn graph_asked(text: &str) -> Option<Option<String>> {
+    use dusk_protocol::client::{Command, parse};
+    match parse(text) {
+        Some(Ok(Command::Graph { argument, .. })) => Some(argument),
+        _ => None,
+    }
 }
 
-/// Opens the graph of the chat's project, or of the project a new chat starts in.
-fn open_graph(chat: Option<&str>) {
-    let app = state();
-    let project = match chat {
-        Some(id) => {
-            let dir = app.threads.with_untracked(|threads| {
-                threads
-                    .iter()
-                    .find(|t| t.id == id)
-                    .and_then(|t| t.project.clone())
-            });
-            dir.and_then(|dir| {
-                app.projects.with_untracked(|projects| {
-                    (projects.iter())
-                        .find(|p| p.dir.display().to_string() == dir)
-                        .map(|p| p.id.clone())
-                })
-            })
-        }
-        None => app.project.get_untracked(),
+/// Starts the describe run of the open chat's project and says so.
+fn describe_graph(argument: Option<String>, thread_id: Option<String>) {
+    use dusk_protocol::client::{Answer, Command};
+    let command = Command::Graph {
+        argument,
+        thread_id,
     };
-    match project {
-        Some(id) => crate::pages::graph::open(id),
-        None => app.tell("The graph is a project's: this chat is in none."),
-    }
+    crate::ui::run(api::command(command), |answer| {
+        if let Answer::GraphRun(run) = answer {
+            state().tell(format!(
+                "{} in the background. The Project Graph plugin shows it.",
+                run.title()
+            ));
+        }
+    });
 }
 
 /// Types `before` in at the start of the box as the user would, so the browser's own undo

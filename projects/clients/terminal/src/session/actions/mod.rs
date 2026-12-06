@@ -12,7 +12,7 @@
 //! - `files`: the files the app edits in place: @me, snippets, skills, agents, MCP servers;
 //! - `panels`: commands answered in a panel, and the update window;
 //! - `browser`: pages opened in the system's browser;
-//! - `folders`: projects, git on the diff, the files panel (`browse`) and the project graph.
+//! - `folders`: projects, git on the diff and the files panel (`browse`).
 
 mod browser;
 mod chats;
@@ -25,11 +25,10 @@ mod store;
 mod thread;
 mod work;
 
-use folders::{browse, git, graph, projects};
+use folders::{browse, git, projects};
 use store::contents;
 
 pub use folders::here;
-pub use graph::open as open_graph;
 pub use panels::set_update_note;
 pub use settings::load_wanted;
 
@@ -121,7 +120,6 @@ pub async fn apply(
         Action::Project(action) => projects::apply(client, app, open, action).await,
         Action::Git(action) => git::apply(client, app, action).await,
         Action::Files(action) => browse::apply(client, app, action).await,
-        Action::Graph(action) => graph::apply(client, app, action).await,
         Action::Contents(path) => contents::apply(client, app, path).await,
         Action::SavePlan(text) => work::save_plan(client, app, text).await,
         Action::Access(name) => thread::access(client, app, name).await,

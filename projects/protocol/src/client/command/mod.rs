@@ -51,10 +51,15 @@ pub enum Command {
     },
     /// Sets the chat's goal and starts work on it, shows it, or clears it.
     Goal { argument: Option<String> },
-    /// Asks the agent to describe the project into its graph: every file not described
-    /// yet, the stale ones for `update`, or one file or folder. Starts a turn. With
-    /// `show` it starts nothing: the client opens its view of the graph.
-    Graph { argument: Option<String> },
+    /// Has the agent describe a project into its graph, in the background
+    /// (`ProjectRequest::GraphDescribe`): every file not described yet, the stale ones for
+    /// `update`, or one file or folder. The project is the one of the chat `thread_id`,
+    /// which a client fills in with its open thread, and the model that chat's.
+    Graph {
+        argument: Option<String>,
+        #[serde(default)]
+        thread_id: Option<String>,
+    },
     /// Lists the user's messages of a thread; a client fills in its open thread. With a
     /// sequence, takes the thread back to before that message.
     Undo {
@@ -83,9 +88,7 @@ impl Command {
                     sequence: Some(_),
                     ..
                 }
-        ) || matches!(self, Self::Graph { argument }
-            if crate::project::GraphAsk::parse(argument.as_deref())
-                != Ok(crate::project::GraphAsk::Show))
+        )
     }
 }
 
@@ -115,8 +118,8 @@ pub enum Answer {
     NewThread,
     /// The same, and the thread it starts is a temporary one.
     TemporaryThread,
-    /// The client shows its view of the project graph.
-    GraphView,
+    /// The describe run `/graph` started, in the background.
+    GraphRun(Box<crate::project::GraphRun>),
     Settings(Box<Settings>),
     Context(ContextReport),
     Update(UpdateInfo),

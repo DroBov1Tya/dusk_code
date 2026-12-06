@@ -21,7 +21,7 @@ use self::access::{publish, shown};
 #[cfg(test)]
 use self::chat::thread;
 use self::chat::{schedules, unread, user_runs};
-use self::project::{pulls, thread_pulls};
+use self::project::{graph_runs, pulls, thread_pulls};
 
 pub(super) use publish::stopping;
 use shown::ErrorView;
@@ -37,7 +37,7 @@ use crate::{
 };
 use anyhow::{Result, anyhow};
 use dusk_protocol::client::{
-    Busy, Event, PluginRequest, ProjectRequest, Request, Response, Status, ThreadRequest,
+    Busy, Command, Event, PluginRequest, ProjectRequest, Request, Response, Status, ThreadRequest,
 };
 use dusk_protocol::thread::Turn;
 use dusk_protocol::tools::Question;
@@ -188,6 +188,8 @@ pub struct Server {
     chat_pulls: thread_pulls::Syncs,
     /// Commands users run from code blocks, under way.
     user_runs: user_runs::UserRuns,
+    /// The describe run of each project: the one under way, or the last.
+    graph_runs: graph_runs::Runs,
 }
 
 impl Server {
@@ -213,6 +215,7 @@ impl Server {
             pulls: crate::project::forge::Tracker::default(),
             chat_pulls: thread_pulls::Syncs::default(),
             user_runs: user_runs::UserRuns::default(),
+            graph_runs: graph_runs::Runs::default(),
         };
         (server, receiver)
     }
@@ -448,6 +451,13 @@ impl Server {
                 self.schedule(request).await
             }
             Request::Project(request) => self.project(request).await,
+            Request::Command(Command::Graph {
+                argument,
+                thread_id,
+            }) => Ok(Response::Answer(Box::new(
+                self.graph_command(argument.as_deref(), thread_id.as_deref())
+                    .await?,
+            ))),
             Request::Command(command) => Ok(Response::Answer(Box::new(
                 commands::answer(command, &self.runtime).await?,
             ))),

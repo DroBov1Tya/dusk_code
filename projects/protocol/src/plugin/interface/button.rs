@@ -101,4 +101,7 @@ pub enum Pressed {
     Prompt { text: String },
     /// Open this `http` or `https` link in the user's browser.
     Link { url: String },
+    /// The button's program opens a window of its own and talks to the core as a client:
+    /// only the desktop app starts it; another client says so.
+    Window,
 }

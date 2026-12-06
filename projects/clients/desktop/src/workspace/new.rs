@@ -28,7 +28,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let graph = crate::pages::graph::GraphPage::new(window, cx);
         let search = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Find a chat by its title or by what was said")
         });
@@ -241,7 +240,6 @@ impl Workspace {
             context_asked_at: None,
             context_due: false,
             team_page: Default::default(),
-            graph,
             overview: Default::default(),
             models_open: HashSet::new(),
             models_search,

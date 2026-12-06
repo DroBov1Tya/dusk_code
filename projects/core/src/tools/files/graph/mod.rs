@@ -60,7 +60,7 @@ enum Action {
     Fix,
 }
 
-/// A node as a model gives it. Nothing but the name is needed, and a field it does not
+/// A node as a model gives it. The name and a summary are needed; a field it does not
 /// know is left alone: a weak model's record is worth more than a strict schema.
 #[derive(Deserialize, JsonSchema)]
 struct NodeArgument {
@@ -71,7 +71,8 @@ struct NodeArgument {
     /// First line, from 1.
     line: Option<u32>,
     end_line: Option<u32>,
-    /// What it does in one line, at most 200 characters.
+    /// What it does in one line, at most 200 characters. Every node needs one: a record
+    /// with a node that has none is refused.
     #[serde(alias = "description", alias = "desc")]
     summary: Option<String>,
     /// Any of: entry, serialize, deserialize, io, network, storage, ui, test, config.
@@ -148,7 +149,8 @@ impl Tool for ProjectGraph {
          to `depth`; ask before you change a function, then check each caller. `route`: how \
          `node` reaches `to`. `find` names, kinds, paths and summaries holding the text. \
          `impact` files within two edges of `files`. `record` one file a call, after \
-         reading it: `summary`, `nodes`, `edges` (an edge's `to` is a node of this file by \
+         reading it: `summary`, `nodes` (each with a one-line `summary` of its own, or the \
+         record is refused), `edges` (an edge's `to` is a node of this file by \
          name, or `path#name` in another file); it replaces the file's stale record, so \
          record a file again after you change it. `fix`: when the user says an entry is \
          wrong, give the right `summary` of the file or a `node`, or `delete` it or an \

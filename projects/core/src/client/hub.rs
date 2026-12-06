@@ -70,6 +70,18 @@ impl Hub {
         self.plugins.interface(plugin)
     }
 
+    /// What it takes to start the window `button` of `plugin` opens, with the press's
+    /// context in its words, or why it cannot start. Asked again later, it tells whether
+    /// a running window may go on.
+    pub fn plugin_window(
+        &self,
+        plugin: &str,
+        button: &str,
+        context: &dusk_protocol::plugin::PressContext,
+    ) -> Result<InterfaceSpec> {
+        self.plugins.window(plugin, button, context)
+    }
+
     /// The status as it is now.
     pub fn status(&self) -> Status {
         self.status.borrow().clone()
