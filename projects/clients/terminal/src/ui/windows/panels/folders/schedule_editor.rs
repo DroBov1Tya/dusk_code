@@ -8,7 +8,7 @@ use ratatui::{
 };
 
 use super::{super::frame::selectable, Sheet, choice, field, label_span};
-use crate::app::{AwayView, Field, ScheduleEditor};
+use crate::app::{AwayView, Field, NO_PROJECT, ScheduleEditor};
 use crate::ui::text::format::printable;
 use crate::ui::windows::{
     theme::{ACCENT, DOT, NEGATIVE, OFF, ON, POSITIVE, RAISED, TEXT, TEXT_MUTED, bold, dim, fg},
@@ -38,7 +38,7 @@ pub fn sheet(editor: &ScheduleEditor, width: usize) -> Sheet {
                 let name = editor
                     .projects
                     .get(editor.project)
-                    .map_or("Add a project first: /projects", |(_, name)| name.as_str());
+                    .map_or(NO_PROJECT, |(_, name)| name.as_str());
                 choice("Project", &printable(name), focused(field_))
             }
             Field::Prompt => field(

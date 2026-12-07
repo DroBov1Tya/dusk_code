@@ -21,8 +21,8 @@ pub use agents::{AgentWindow, SubagentView, ViewHit, ViewTarget};
 pub use chats::{archive, sheet, threads};
 pub use folders::{
     AwayView, Field, FilesAction, FilesTab, FilesView, FormField, GitAction, GitAsk, GitBar,
-    GitLine, GitProject, ProjectAction, ProjectForm, ProjectRow, ProjectsView, ScheduleEditor,
-    Viewer,
+    GitLine, GitProject, NO_PROJECT, ProjectAction, ProjectForm, ProjectRow, ProjectsView,
+    ScheduleEditor, Viewer,
 };
 pub use panel::{
     AtOnceEdit, Connection, DiffView, JobsView, ModelList, ModelRow, OverviewView, Panel, PlansAsk,

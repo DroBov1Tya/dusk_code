@@ -101,7 +101,7 @@ mod tests {
     fn draft(repeat: Repeat) -> ScheduleDraft {
         ScheduleDraft {
             id: None,
-            project_id: "p".into(),
+            project_id: Some("p".into()),
             prompt: "check the build".into(),
             repeat,
             enabled: true,

@@ -36,12 +36,13 @@ impl Workspace {
 
     /// Gives the keys back to the composer when the models' search had them, so
     /// typing after a pick or an Escape lands in the message again; in Settings, where no
-    /// composer shows, to the window.
+    /// composer shows, and over a window such as the scheduled task's, to the window.
     pub fn leave_models_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.models_search.focus_handle(cx).is_focused(window) {
             return;
         }
         match self.center {
+            _ if self.modal.is_some() => window.focus(&self.focus, cx),
             Center::Settings => window.focus(&self.focus, cx),
             _ => self
                 .composer
@@ -86,7 +87,7 @@ impl Workspace {
             // The first Escape empties the search, the next one closes the menu.
             if matches!(
                 picker,
-                Picker::Model | Picker::DefaultModel | Picker::Tier(_)
+                Picker::Model | Picker::DefaultModel | Picker::Tier(_) | Picker::Schedule
             ) && !super::more::models_query(self, cx).is_empty()
             {
                 self.models_search

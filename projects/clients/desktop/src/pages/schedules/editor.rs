@@ -1,5 +1,6 @@
-//! The window that makes or changes a scheduled task: the project, the instructions, how
-//! it repeats, and under that the choice the repeat needs: a date, an interval, a day or
+//! The window that makes or changes a scheduled task: the project or none, the
+//! instructions, the model, picked from the list the chat's own menu shows, how it
+//! repeats, and under that the choice the repeat needs: a date, an interval, a day or
 //! days, and a time typed in or picked from a list.
 
 use crate::ui::elevation::{Elevation, Level};
@@ -20,13 +21,22 @@ use gpui_kit::{
 
 use crate::{
     modal::Modal,
+    pages::{
+        chat::model_menu::models_query,
+        settings::{default_model::models_list, tiers::first_row},
+    },
     ui::{
         Type,
         controls::{Fit, Height},
         widgets,
     },
-    workspace::Workspace,
+    workspace::{Picker, Workspace},
 };
+
+/// The project choice of a task that runs without one, where chats without one work.
+pub const NO_PROJECT: &str = "No project";
+/// The model choice of a task that runs with the model new chats start with.
+const CHOSEN: &str = "The chosen model";
 
 const KINDS: [(RepeatKind, &str); 7] = [
     (RepeatKind::Once, "Once"),
@@ -49,7 +59,6 @@ pub enum Menu {
     Day,
     Date,
     Time,
-    Model,
 }
 
 pub struct Editor {
@@ -77,18 +86,25 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     };
     let muted = cx.theme().muted_foreground;
     let label = |text: &'static str| div().small().text_color(muted).child(text);
-    let project = editor
-        .project_id
-        .as_ref()
-        .and_then(|id| ws.projects.iter().find(|project| &project.id == id))
-        .map_or("Choose a project".to_owned(), |project| {
-            project.name.clone()
-        });
-    let projects: Vec<(String, String)> = ws
-        .projects
-        .iter()
-        .map(|project| (project.id.clone(), project.name.clone()))
-        .collect();
+    let project = match &editor.project_id {
+        None => NO_PROJECT.to_owned(),
+        Some(id) => ws
+            .projects
+            .iter()
+            .find(|project| &project.id == id)
+            .map_or("a removed project".to_owned(), |project| {
+                project.name.clone()
+            }),
+    };
+    let mut projects = vec![choice(NO_PROJECT.to_owned(), |editor| {
+        editor.project_id = None
+    })];
+    for listed in &ws.projects {
+        let id = listed.id.clone();
+        projects.push(choice(listed.name.clone(), move |editor| {
+            editor.project_id = Some(id.clone())
+        }));
+    }
     let kind_name = KINDS
         .iter()
         .find(|(kind, _)| *kind == editor.kind)
@@ -165,22 +181,6 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     if editor.kind != RepeatKind::Interval {
         when = when.child(time_field(editor, cx));
     }
-    let mut models: Vec<(String, Pick)> = vec![choice("The chosen model".to_owned(), |editor| {
-        editor.model = None
-    })];
-    for provider in &ws.providers {
-        for model in provider.models.as_deref().unwrap_or_default() {
-            let name = format!("{}/{}", provider.name, model.id);
-            let label = name.clone();
-            models.push(choice(label, move |editor| {
-                editor.model = Some(name.clone())
-            }));
-        }
-    }
-    let model_label = editor
-        .model
-        .clone()
-        .unwrap_or_else(|| "The chosen model".to_owned());
     div()
         .flex()
         .flex_col()
@@ -192,10 +192,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             project,
             Menu::Project,
             editor.menu,
-            projects
-                .into_iter()
-                .map(|(id, name)| choice(name, move |editor| editor.project_id = Some(id.clone())))
-                .collect(),
+            projects,
             cx,
         ))
         .child(div().h_2())
@@ -205,14 +202,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .child(Textarea::new(&editor.prompt).h(px(160.)))
         .child(div().h_2())
         .child(label("Model"))
-        .child(picker(
-            "schedule-model",
-            model_label,
-            Menu::Model,
-            editor.menu,
-            models,
-            cx,
-        ))
+        .child(model_picker(ws, editor, cx))
         .child(div().h_2())
         .child(label("Repeat"))
         .child(when)
@@ -248,6 +238,40 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .on_click(cx.listener(|ws, _, _, cx| ws.submit_schedule(cx))),
                 ),
         )
+}
+
+/// The task's model on a button; its list is the one the model for new chats is picked
+/// from, with its search, providers and favourites, and offers the chosen model first.
+fn model_picker(ws: &Workspace, editor: &Editor, cx: &mut Context<Workspace>) -> Div {
+    let current = editor.model.clone().unwrap_or_default();
+    let query = models_query(ws, cx);
+    let top = chosen_matches(&query).then(|| {
+        first_row("schedule-model-chosen", CHOSEN, editor.model.is_none(), cx).into_any_element()
+    });
+    let button = Button::new("schedule-model")
+        .fit(Height::Form)
+        .outline()
+        .label(editor.model.clone().unwrap_or_else(|| CHOSEN.to_owned()))
+        .dropdown_caret(true)
+        .on_click(cx.listener(|ws, _, window, cx| {
+            let chosen = ws.schedule_model();
+            ws.edit_schedule(cx, |editor| editor.menu = None);
+            ws.toggle_models_list(Picker::Schedule, Some(&chosen), window, cx);
+        }));
+    div()
+        .flex()
+        .child(div().relative().child(button).children(models_list(
+            ws,
+            Picker::Schedule,
+            &current,
+            top,
+            cx,
+        )))
+}
+
+/// Whether "The chosen model" stays in the list under the search.
+pub fn chosen_matches(query: &str) -> bool {
+    CHOSEN.to_lowercase().contains(query)
 }
 
 type Pick = Box<dyn Fn(&mut Editor) + 'static>;
@@ -449,10 +473,7 @@ impl Workspace {
         });
         let mut editor = Editor {
             id: None,
-            project_id: self
-                .selected_project()
-                .or(self.projects.first())
-                .map(|project| project.id.clone()),
+            project_id: self.selected_project().map(|project| project.id.clone()),
             prompt,
             kind: RepeatKind::Daily,
             interval: 60,
@@ -470,7 +491,7 @@ impl Workspace {
         let mut time = Clock { hour: 9, minute: 0 };
         if let Some(task) = task {
             editor.id = Some(task.id);
-            editor.project_id = Some(task.project_id);
+            editor.project_id = task.project_id;
             editor.enabled = task.enabled;
             editor.model = task.model.clone();
             match task.repeat {
@@ -502,6 +523,19 @@ impl Workspace {
         });
         self.modal = Some(Modal::Schedule(editor));
         cx.notify();
+    }
+
+    /// The model of the task being edited, as `provider/model`; empty for the chosen one.
+    pub fn schedule_model(&self) -> String {
+        match &self.modal {
+            Some(Modal::Schedule(editor)) => editor.model.clone().unwrap_or_default(),
+            _ => String::new(),
+        }
+    }
+
+    /// A pick from the models list for the task being edited; `None` is the chosen model.
+    pub fn set_schedule_model(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        self.edit_schedule(cx, |editor| editor.model = name);
     }
 
     fn edit_schedule(&mut self, cx: &mut Context<Self>, edit: impl FnOnce(&mut Editor)) {
@@ -539,10 +573,6 @@ impl Workspace {
 }
 
 fn draft(editor: &Editor, cx: &App) -> anyhow::Result<ScheduleDraft> {
-    let project_id = editor
-        .project_id
-        .clone()
-        .ok_or_else(|| anyhow::anyhow!("choose a project for the task"))?;
     let typed = editor.time.read(cx).value().to_string();
     let once = |at: Clock| -> Result<i64, String> {
         let date = Local::now()
@@ -563,7 +593,7 @@ fn draft(editor: &Editor, cx: &App) -> anyhow::Result<ScheduleDraft> {
         .map_err(anyhow::Error::msg)?;
     Ok(ScheduleDraft {
         id: editor.id.clone(),
-        project_id,
+        project_id: editor.project_id.clone(),
         prompt: editor.prompt.read(cx).value().to_string(),
         repeat,
         enabled: editor.enabled,

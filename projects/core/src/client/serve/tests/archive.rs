@@ -291,7 +291,7 @@ async fn an_archived_project_takes_no_new_chat() {
     let state = server.runtime.state();
     let task = Schedule {
         id: "s".into(),
-        project_id: "p".into(),
+        project_id: Some("p".into()),
         prompt: "look".into(),
         repeat: Repeat::Interval { minutes: 60 },
         enabled: true,

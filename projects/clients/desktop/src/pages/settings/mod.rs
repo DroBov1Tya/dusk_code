@@ -17,8 +17,8 @@ mod program;
 mod shortcuts;
 mod workshop;
 
-use behavior::{advanced, default_model, economy, limits};
-pub use behavior::{arbiter, compaction, tiers};
+use behavior::{advanced, economy, limits};
+pub use behavior::{arbiter, compaction, default_model, tiers};
 use program::system;
 pub use program::uninstall;
 pub use search::find;
