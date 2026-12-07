@@ -784,7 +784,7 @@ loop. Any language works: it is JSON lines on stdin and stdout.
    {"protocol": 45, "client": "hello-interface"}
    ```
    ```json
-   {"Welcome": {"core": {"protocol": 45, "oldest": 39, "version": "0.80.0", "owner": "Gui", "busy": {...}}, "client_id": 3, "scope": "interface"}}
+   {"Welcome": {"core": {"protocol": 55, "oldest": 43, "version": "0.80.0", "owner": "Gui", "busy": {...}}, "client_id": 3, "scope": "interface"}}
    ```
 
    On `Refused`, write the reason to stderr and exit with a status that is not 0: the
