@@ -3,11 +3,10 @@
 //! row or the scrolled line in view, and leaves the rows drawn for clicks.
 //!
 //! The panels it draws: `projects`, `diff`, `files` (and a store listing's contents),
-//! `graph` and the `schedule_editor` with the away report.
+//! and the `schedule_editor` with the away report.
 
 mod diff;
 mod files;
-mod graph;
 mod projects;
 mod schedule_editor;
 
@@ -95,7 +94,6 @@ pub fn owns(panel: &Panel) -> bool {
             | Panel::ScheduleEdit(_)
             | Panel::Away(_)
             | Panel::Contents(_)
-            | Panel::Graph(_)
     )
 }
 
@@ -104,8 +102,6 @@ pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
         Some(Panel::Diff(_)) => true,
         Some(Panel::Files(view)) => view.viewer.is_some(),
         Some(Panel::Contents(view)) => view.viewer.is_some(),
-        // The graph's paths and edges are long: it takes the width there is.
-        Some(Panel::Graph(_)) => true,
         _ => false,
     };
     let place = Place::new(screen, shape, if wide { 120 } else { 84 });
@@ -117,7 +113,6 @@ pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
         Some(Panel::Contents(view)) => files::contents(view, inner),
         Some(Panel::ScheduleEdit(editor)) => schedule_editor::sheet(editor, inner),
         Some(Panel::Away(view)) => schedule_editor::away(view, inner),
-        Some(Panel::Graph(view)) => graph::sheet(view, inner),
         _ => return,
     };
     let (hits, top) = render(frame, place, sheet);
@@ -139,7 +134,6 @@ pub fn draw(frame: &mut Frame, screen: Rect, shape: Shape, app: &mut App) {
         },
         Some(Panel::ScheduleEdit(editor)) => editor.hits = hits,
         Some(Panel::Away(view)) => view.hits = hits,
-        Some(Panel::Graph(view)) => view.hits = hits,
         _ => {}
     }
 }

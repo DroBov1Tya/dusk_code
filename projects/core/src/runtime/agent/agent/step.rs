@@ -50,6 +50,8 @@ impl Agent {
         let stub_results = config.limits().sends_stubs();
         let mut conversation = Loaded::take(loaded, self, stub_results).await?;
         self.put_away_old_results(&mut conversation, &config).await;
+        // Counted before the sources are attached, as `ContextSource::count` counts it.
+        self.report_request(&conversation).await;
         // Messages that joined between steps are answered by this turn, not a next one.
         let newest_user = conversation
             .messages
@@ -289,6 +291,12 @@ impl Agent {
                     .cloned();
                 let too_long =
                     failed.is_some_and(|failure| failure.kind == ProviderErrorKind::TooLong);
+                if too_long
+                    && let Some(window) = failed
+                        .and_then(|failure| crate::providers::refused_window(&failure.message))
+                {
+                    self.learn_window(&choice, window);
+                }
                 let failure = TurnFailure {
                     error: format!("{error:#}"),
                     provider,

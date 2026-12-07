@@ -1,8 +1,8 @@
-//! Local changes of a repository: branches, the index, commits, discarding a file and
-//! merging. Names and paths pass `check` first; paths go after `--` and are read
+//! Local changes of a repository: branches, the index, commits, the stash, discarding a
+//! file and merging. Names and paths pass `check` first; paths go after `--` and are read
 //! literally, never as patterns.
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use dusk_protocol::project::{ChangeKind, GitOutcome, Project};
 
 use super::{
@@ -131,6 +131,33 @@ async fn merge_with(project: &Project, branch: &str, options: &[&str]) -> Result
     })
 }
 
+pub async fn stash(project: &Project, pop: bool) -> Result<GitOutcome> {
+    let repo = super::repository(&project.dir)
+        .await
+        .context("open a Git repository first")?;
+    ensure!(
+        repo.prefix.is_empty(),
+        "open the root of the checkout before changing its stash"
+    );
+    if pop {
+        done(project, &["stash", "pop"]).await
+    } else {
+        done(project, &["stash", "push", "--include-untracked"]).await
+    }
+}
+
+pub async fn delete_merged_branch(project: &Project, branch: &str) -> Result<GitOutcome> {
+    done(
+        project,
+        &[
+            "branch",
+            "--delete",
+            "--end-of-options",
+            check::branch(branch)?,
+        ],
+    )
+    .await
+}
 pub async fn abort_merge(project: &Project) -> Result<GitOutcome> {
     done(project, &["merge", "--abort"]).await
 }

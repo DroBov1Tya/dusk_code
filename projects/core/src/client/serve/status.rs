@@ -30,12 +30,18 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
             .id
             .to_owned(),
         edit_diffs: config.appearance().edit_diffs,
+        answer_time: config.appearance().answer_time,
+        message_time: config.appearance().message_time,
+        composer_glow: config.appearance().composer_glow,
+        time_format: config.appearance().time_format,
         auto_compact_at: config
             .limits()
             .auto_compact
             .then_some(config.limits().auto_compact_percent),
         notifications: config.notifications(),
         sound_notifications: config.sound_notifications(),
+        notification_sound: config.notification_sound().map(str::to_owned),
+        open_files_with: config.open_files_with().map(str::to_owned),
         hide_keys: config.hide_keys(),
         // Read before the statuses: a server that settles in between still shows.
         mcp_starting: runtime.mcp_starting(),
@@ -45,12 +51,19 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         installed_update: runtime.installed_update(),
         install,
         updated_builtin: runtime.updated_builtin().to_vec(),
-        chatgpt: runtime.chatgpt(),
+        notices: runtime.notices().to_vec(),
+        plugin_kinds: runtime.plugin_kinds(),
+        missing_plugins: runtime.missing_plugins(),
         plugin_parts: runtime.plugin_parts(),
+        plugin_buttons: runtime.plugin_buttons().offered(),
         limits: provider.and_then(|settings| crate::providers::Account::of(settings).limits()),
         provider_health: runtime.provider_health(),
-        chatgpt_model: provider
-            .is_some_and(|settings| settings.kind == crate::config::ProviderKind::ChatGpt),
+        usage_url: provider.and_then(|settings| match &settings.kind {
+            crate::config::ProviderType::Plugin(id) => {
+                crate::providers::plugged::kind(id)?.spec.usage_url
+            }
+            crate::config::ProviderType::Builtin(_) => None,
+        }),
         artifacts_dir: runtime.paths().artifacts_dir(),
         workspace_dir: runtime.paths().workspace_root().to_path_buf(),
     }
@@ -71,9 +84,15 @@ pub fn blank_status() -> Status {
         idle_screen_minutes: 0,
         theme: String::new(),
         edit_diffs: false,
+        answer_time: true,
+        message_time: true,
+        composer_glow: true,
+        time_format: Default::default(),
         auto_compact_at: None,
         notifications: false,
         sound_notifications: false,
+        notification_sound: None,
+        open_files_with: None,
         hide_keys: true,
         mcp: Vec::new(),
         mcp_starting: false,
@@ -82,9 +101,12 @@ pub fn blank_status() -> Status {
         installed_update: None,
         install: None,
         updated_builtin: Vec::new(),
-        chatgpt: dusk_protocol::client::ChatGpt::SignedOut,
-        chatgpt_model: false,
+        notices: Vec::new(),
+        plugin_kinds: Vec::new(),
+        missing_plugins: Vec::new(),
+        usage_url: None,
         plugin_parts: Arc::default(),
+        plugin_buttons: Arc::default(),
         limits: None,
         provider_health: Vec::new(),
         artifacts_dir: PathBuf::new(),

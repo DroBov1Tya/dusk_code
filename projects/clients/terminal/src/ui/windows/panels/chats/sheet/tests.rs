@@ -223,7 +223,7 @@ fn schedule_form_and_away_report() {
 
     let task = Schedule {
         id: "t".into(),
-        project_id: "a".into(),
+        project_id: Some("a".into()),
         prompt: "check the build".into(),
         repeat: Repeat::Interval { minutes: 60 },
         enabled: true,

@@ -32,6 +32,8 @@ pub struct Prefs {
     pub mono_size: f32,
     /// Chats pinned to the top of the list, by thread ID.
     pub pinned: Vec<String>,
+    /// The models starred in the models' menu, as `provider/model`, in the order starred.
+    pub favorite_models: Vec<String>,
     /// How the side panel lists the chats: under their projects, or all by last activity.
     pub chats_by: crate::columns::sidebar::Order,
     /// The projects folded in the side panel, by ID.
@@ -79,6 +81,7 @@ impl Default for Prefs {
             mono_font: None,
             mono_size: 13.,
             pinned: Vec::new(),
+            favorite_models: Vec::new(),
             chats_by: Default::default(),
             collapsed_projects: Vec::new(),
             right_folded: None,
@@ -227,6 +230,22 @@ const SELECTED_CELLS: f32 = 0.33;
 /// a value that does not read is clear instead of a crash.
 fn hex(value: &str) -> Hsla {
     Rgba::try_from(value).map(Hsla::from).unwrap_or_default()
+}
+
+/// Who speaks: the app's name, an agent's, the mark of an agent at work. Amber is what
+/// to do; this is the sky beside it. A theme without one keeps its accent.
+pub fn identity(cx: &App) -> Hsla {
+    let palette = palette(cx);
+    hex(palette.identity.unwrap_or(palette.accent))
+}
+
+/// The colours the name "Dusk" is written in, one for each of `count` letters.
+pub fn sunset(count: usize, cx: &App) -> Vec<Hsla> {
+    palette(cx)
+        .sunset(count)
+        .into_iter()
+        .map(|color| hex(&color.hex()))
+        .collect()
 }
 
 /// The band over the message box and its tab.
@@ -465,9 +484,9 @@ mod tests {
     fn the_default_keeps_its_solid_danger_button() {
         let config = config(themes::find(themes::DEFAULT), &Prefs::default());
         let colors = &config["colors"];
-        assert_eq!(colors["button.danger.background"], "#f27a96");
-        assert_eq!(colors["button.danger.foreground"], "#13121d");
-        assert_eq!(colors["button.danger.hover.background"], "#f48aa3");
-        assert_eq!(colors["button.danger.active.background"], "#f597ad");
+        assert_eq!(colors["button.danger.background"], "#db7b83");
+        assert_eq!(colors["button.danger.foreground"], "#13131f");
+        assert_eq!(colors["button.danger.hover.background"], "#df8b92");
+        assert_eq!(colors["button.danger.active.background"], "#e3989e");
     }
 }

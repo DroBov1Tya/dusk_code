@@ -164,7 +164,7 @@ fn the_welcome_recommends_full_access_and_describes_every_mode() {
             for policy in ApprovalPolicy::ALL {
                 assert!(text.contains(policy.title()), "{policy:?}");
             }
-            assert!(text.contains("Not available here"));
+            assert!(text.contains("Needs the Sandbox plugin"));
         }
     }
 }

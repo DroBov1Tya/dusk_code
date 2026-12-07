@@ -55,8 +55,6 @@ pub struct Welcome {
     toward: RwSignal<isize>,
     /// The provider connected here, by the name the core saved it under.
     connected: RwSignal<Option<String>>,
-    name: RwSignal<String>,
-    address: RwSignal<String>,
 }
 
 impl Welcome {
@@ -65,8 +63,6 @@ impl Welcome {
             page: RwSignal::new(None),
             toward: RwSignal::new(1),
             connected: RwSignal::new(None),
-            name: RwSignal::new(String::new()),
-            address: RwSignal::new(String::new()),
         }
     }
 
@@ -239,7 +235,7 @@ fn next(welcome: Welcome, page: Page) -> impl IntoView {
 fn hello() -> impl IntoView {
     view! {
         <div class="welcome-page center">
-            <h1>"duskcode"</h1>
+            <h1><crate::ui::Wordmark /></h1>
             <p class="muted">"An agent that works in your projects, on the model you choose."</p>
             <p class="muted small">"Three short steps: a model, how much it may do alone, and the tools."</p>
         </div>

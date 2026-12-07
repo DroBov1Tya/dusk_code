@@ -143,7 +143,8 @@ async fn an_agent_records_a_file_and_the_map_and_about_show_it() {
             "action": "record",
             "path": "src/main.rs",
             "summary": "Starts the program.\nCalls run.",
-            "nodes": [{"name": "main", "kind": "function", "line": 1, "end_line": 3}],
+            "nodes": [{"name": "main", "kind": "function", "line": 1, "end_line": 3,
+                       "summary": "Starts it."}],
             "edges": [{"from": "main", "to": "run", "kind": "calls"}]
         }),
     )
@@ -159,7 +160,7 @@ async fn an_agent_records_a_file_and_the_map_and_about_show_it() {
         .await
         .unwrap();
     assert!(
-        about.contains("  calls out (1):\n    function main 1-3\n"),
+        about.contains("  calls out (1):\n    function main 1-3: Starts it.\n"),
         "{about}"
     );
     assert!(
@@ -328,7 +329,7 @@ async fn answers_stay_under_the_caps() {
         fs::write(scope.cwd().join(&path), "x\n").unwrap();
         call(
             &context,
-            json!({"action": "record", "path": path, "nodes": nodes}),
+            json!({"action": "record", "path": path, "summary": "x", "nodes": nodes}),
         )
         .await
         .unwrap();
@@ -395,8 +396,8 @@ async fn a_loose_record_is_taken_and_its_kinds_stay_a_closed_set() {
             "nodes": [
                 {"name": "Config", "kind": "struct", "description": "Settings read at start.",
                  "tags": ["Configuration", "shiny"], "line": 0, "end_line": 3, "visibility": "pub"},
-                {"name": "main", "tags": ["entry point"]},
-                {"name": "odd", "kind": "virus", "line": 9, "end_line": 2}
+                {"name": "main", "tags": ["entry point"], "summary": "Starts it."},
+                {"name": "odd", "kind": "virus", "line": 9, "end_line": 2, "desc": "Odd."}
             ],
             "edges": [
                 {"from": "main", "to": "Config", "kind": "use"},
@@ -426,11 +427,14 @@ async fn a_loose_record_is_taken_and_its_kinds_stay_a_closed_set() {
         .unwrap();
     assert!(
         about.contains(
-            "  leaf (2):\n    other odd 9\n    type Config [config]: Settings read at start.\n"
+            "  leaf (2):\n    other odd 9: Odd.\n    type Config [config]: Settings read at start.\n"
         ),
         "{about}"
     );
-    assert!(about.contains("    function main [entry]\n"), "{about}");
+    assert!(
+        about.contains("    function main [entry]: Starts it.\n"),
+        "{about}"
+    );
     assert!(about.contains("      uses Config\n"), "{about}");
     // A path written by its end is stored whole, so the file it leads to finds it.
     assert!(
@@ -464,7 +468,7 @@ async fn uses_lists_callers_of_callers_and_status_what_is_left() {
         call(
             &context,
             json!({"action": "record", "path": path, "summary": "x",
-                   "nodes": [{"name": node}], "edges": edges}),
+                   "nodes": [{"name": node, "summary": "Does it."}], "edges": edges}),
         )
         .await
         .unwrap();
@@ -691,4 +695,65 @@ async fn a_record_is_stamped_with_the_commit_and_goes_stale_when_the_file_change
     .unwrap();
     let status = call(&context, json!({"action": "status"})).await.unwrap();
     assert!(status.contains("0 stale\n"), "{status}");
+}
+
+/// Every node says what it does, as every file does: a record that leaves one bare, or
+/// a file with no summary, is refused whole with what to send again, and `status` lists
+/// the nodes an older record left bare.
+#[tokio::test]
+async fn a_record_needs_a_summary_for_the_file_and_for_every_node() {
+    let (_scope, context) = saved("graph_bare", "").await;
+    let bare = call(
+        &context,
+        json!({"action": "record", "path": "src/main.rs", "summary": "Starts the program.",
+               "nodes": [{"name": "main", "summary": "Starts it."}, {"name": "run"},
+                         {"name": "stop", "summary": "  "}]}),
+    )
+    .await
+    .unwrap_err()
+    .to_string();
+    assert!(bare.contains("nothing was recorded"), "{bare}");
+    assert!(bare.contains("these have none: `run`, `stop`"), "{bare}");
+    let fileless = call(
+        &context,
+        json!({"action": "record", "path": "src/main.rs",
+               "nodes": [{"name": "main", "summary": "Starts it."}]}),
+    )
+    .await
+    .unwrap_err()
+    .to_string();
+    assert!(fileless.contains("has no summary yet"), "{fileless}");
+    let about = call(&context, json!({"action": "about", "path": "src/main.rs"}))
+        .await
+        .unwrap();
+    assert!(!about.contains("function main"), "{about}");
+    call(
+        &context,
+        json!({"action": "record", "path": "src/main.rs", "summary": "Starts the program.",
+               "nodes": [{"name": "main", "summary": "Starts it."}]}),
+    )
+    .await
+    .unwrap();
+    // The file has its summary now: nodes alone are taken.
+    call(
+        &context,
+        json!({"action": "record", "path": "src/main.rs",
+               "nodes": [{"name": "run", "summary": "Runs it."}]}),
+    )
+    .await
+    .unwrap();
+    let status = call(&context, json!({"action": "status"})).await.unwrap();
+    assert!(!status.contains("nodes without a summary"), "{status}");
+    // A node from before the rule: the store still holds it, and `status` names its file.
+    let state = context.state.as_deref().unwrap();
+    sqlx::query("UPDATE graph_nodes SET summary = '' WHERE name = 'run'")
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    let status = call(&context, json!({"action": "status"})).await.unwrap();
+    assert!(
+        status.contains("nodes without a summary (1 in 1 files;"),
+        "{status}"
+    );
+    assert!(status.contains("  src/main.rs (1)\n"), "{status}");
 }

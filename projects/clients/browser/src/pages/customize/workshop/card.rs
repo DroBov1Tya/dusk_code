@@ -68,8 +68,8 @@ pub fn mark(tier: Tier) -> impl IntoView {
 }
 
 /// The tier's mark, the kind (with a pack's skill count), who made it, the version, its
-/// license and categories, and for a mirror the user added, its repository's GitHub
-/// stars; for an Unverified one, first the source it comes from. A part the list does not give is left out. All plain text.
+/// license, categories and installs, and for a mirror the user added, its repository's
+/// GitHub stars; for an Unverified one, first the source it comes from. A part the list does not give is left out. All plain text.
 pub fn facts(listing: &Listing) -> AnyView {
     let kind = match (listing.kind, listing.skills.len()) {
         (Kind::Pack, count) if count > 0 => format!("Pack \u{b7} {count} skills"),
@@ -95,6 +95,7 @@ pub fn facts(listing: &Listing) -> AnyView {
             <span>{format!("v{}", listing.version)}</span>
             {given(listing.license.clone())}
             {given(listing.categories.join(", "))}
+            {listing.installs_label().map(|installs| view! { <span>{installs}</span> })}
             {listing.repo_stars.as_ref().map(|stars| view! { <span>{stars.label()}</span> })}
         </span>
     }
@@ -172,7 +173,9 @@ pub fn capsule(shop: Shop, listing: Listing) -> AnyView {
                     <span class="kind">{kind_word(listing.kind)}</span>
                 </div>
                 <div class="text">{notice}<p class="desc" class:one=one>{listing.description.clone()}</p></div>
-                <div class="foot">{mark(listing.tier)}<span class="grow"></span>{slot(&listing)}</div>
+                <div class="foot">{mark(listing.tier)}
+                    {listing.installs_label().map(|installs| view! { <span class="installs">{installs}</span> })}
+                    <span class="grow"></span>{slot(&listing)}</div>
             </div>
         </article>
     }

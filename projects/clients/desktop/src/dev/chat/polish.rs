@@ -95,6 +95,9 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     if value == "chat-skill" {
         return skill(ws, cx);
     }
+    if let Some(turns) = value.strip_prefix("chat-long-") {
+        return long(ws, turns.parse().unwrap_or(150), cx);
+    }
     let tool = |id: &str, name: &str, detail: &str, state: ToolState| {
         // Some steps say what they do in the model's words, as a live call does.
         let description = match id {
@@ -239,6 +242,80 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             failed: 0,
         },
     ));
+    ws.chats.insert(thread_id.clone(), chat);
+    ws.shown = Some(thread_id);
+    ws.center = Center::Chat;
+    cx.notify();
+}
+
+/// `fake=chat-long-N`: N turns of a working session, each a question, a thought, five steps
+/// with long outputs and an answer with code and a table, to scroll and time with `frames=`.
+fn long(ws: &mut Workspace, turns: usize, cx: &mut Context<Workspace>) {
+    let output: String = (0..120)
+        .map(|line| format!("test cache::case_{line} ... ok\n"))
+        .collect();
+    let code: String = (0..40)
+        .map(|line| {
+            format!("    let value_{line} = cache.get(\"key-{line}\").unwrap_or_default();\n")
+        })
+        .collect();
+    let mut chat = Transcript::default();
+    let mut boundaries = vec![0];
+    for turn in 0..turns {
+        let mut items = vec![
+            Item::User {
+                text: format!("Turn {turn}: make the cache expire entries after `ttl`."),
+                sequence: Some(turn as u64 + 1),
+                answered: Vec::new(),
+            },
+            Item::Assistant {
+                text: String::new(),
+                reasoning: format!("Turn {turn}: a deadline per entry is the smallest change."),
+            },
+        ];
+        for (step, name) in [
+            "read_file",
+            "search_files",
+            "edit_file",
+            "run_command",
+            "run_command",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            items.push(Item::Tool(Tool {
+                call_id: format!("t{turn}-{step}"),
+                name: name.into(),
+                detail: format!("src/cache/part_{turn}_{step}.rs"),
+                description: None,
+                arguments: "{}".into(),
+                output: output.clone(),
+                state: ToolState::Done,
+            }));
+        }
+        let text = match turn % 3 {
+            0 => ANSWER.to_owned(),
+            1 => SECOND.to_owned(),
+            _ => format!(
+                "Turn {turn} reads every key once:\n\n```rust\nfn warm(cache: &mut Cache) {{\n{code}}}\n```\n\nAll 120 tests pass."
+            ),
+        };
+        items.push(Item::Assistant {
+            text,
+            reasoning: String::new(),
+        });
+        chat.extend(items, 0);
+        boundaries.push(chat.items.len());
+    }
+    let now = now_ms();
+    chat.boundary_times = (0..boundaries.len())
+        .map(|at| now - 60_000 * (boundaries.len() - at) as i64)
+        .collect();
+    chat.boundary_spend = vec![Some((48_200, 212_000)); boundaries.len()];
+    chat.activity_boundaries = boundaries;
+    // A home without a provider would show the welcome over the chat.
+    ws.welcome.page = None;
+    let thread_id = ws.shown.clone().unwrap_or_else(|| "shot".to_owned());
     ws.chats.insert(thread_id.clone(), chat);
     ws.shown = Some(thread_id);
     ws.center = Center::Chat;
@@ -446,7 +523,7 @@ fn tasks(now: i64) -> Vec<Task> {
     ]
 }
 
-/// `fake=retry|unreachable|busy-threads|limits-high|agent-tree`: states that need a live
+/// `fake=retry|unreachable|busy-threads|limits-high|agent-tree|long-prompt`: states that need a live
 /// provider, a running turn or a broken config to come by.
 pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     use dusk_protocol::{
@@ -509,7 +586,7 @@ pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
         }
         // The plan's windows near their end: the rings turn amber and red and breathe.
         "limits-high" => {
-            ws.status.chatgpt_model = true;
+            ws.status.usage_url = Some("https://chatgpt.com/codex/settings/usage".into());
             let window = |minutes, used_percent, resets_in| PlanWindow {
                 minutes: Some(minutes),
                 used_percent,
@@ -525,6 +602,18 @@ pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
                 chat.tokens = Some((113_000, 128_000));
             }
         }
+        // A sent message taller than the window, then a turn that thinks under it: the
+        // live line stands after the message, never over it.
+        "long-prompt" => {
+            if let Some(chat) = ws.chats.get_mut(&shown) {
+                let prompt = include_str!("../../../../../../resources/internal/GRAPH.md");
+                chat.add_user(prompt.to_owned(), Some(900), now_ms());
+                chat.apply(ThreadEvent::TurnStarted(turn(&shown, None)));
+                chat.apply(ThreadEvent::Model(
+                    dusk_protocol::model::ModelEvent::Reasoning("Let me look.".into()),
+                ));
+            }
+        }
         // A tree of agents with levels, links both ways, and what could not be read.
         "agent-tree" => agent_tree(ws),
         kind if kind.starts_with("activity-") => {
@@ -535,7 +624,7 @@ pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     cx.notify();
 }
 
-/// `fake=activity-thinking|stalled|writing|planning|steps|agents|waiting|compacting`: a
+/// `fake=activity-thinking|stalled|writing|planning|steps|command|command-open|agents|waiting|compacting`: a
 /// turn of the shown chat in each kind of work the working row tells apart (`fake=retry`
 /// and `fake=unreachable` are the held one).
 fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::thread::Turn) {
@@ -569,7 +658,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
     }
     let steps = chat.items.len();
     let events = match kind {
-        // The title of its latest section says what it thinks about.
+        // A thought with a title: the line says Thinking, whatever the title is.
         "thinking" => vec![ThreadEvent::Model(ModelEvent::Reasoning(
             "**Tracing why the cache misses after a restart**\n\nLet me look.".into(),
         ))],
@@ -579,7 +668,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
              that row is sent back to its top. Keeping the scroll anchor through the measure"
                 .into(),
         ))],
-        // The call of an edit is still streaming: the row names its file.
+        // The call of an edit is still streaming: the row says Editing already.
         "editing" => vec![
             ThreadEvent::Model(ModelEvent::ToolCall {
                 index: 0,
@@ -620,6 +709,26 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
                     "query": "deadline",
                     "description": "Find every place that sets or reads an entry's deadline \
                                     across the workspace, including the tests",
+                }),
+            ),
+        ],
+        // A command runs: unfolded, its step carries the button that sends it away.
+        "command" | "command-open" => vec![
+            call(
+                "read",
+                "read_file",
+                serde_json::json!({
+                    "path": "src/cache.rs",
+                    "description": "Read how the cache stores its entries",
+                }),
+            ),
+            done("read", false),
+            call(
+                "test",
+                "run_command",
+                serde_json::json!({
+                    "command": "cargo test -p cache -- --nocapture",
+                    "description": "Run the cache tests with their output",
                 }),
             ),
         ],
@@ -681,7 +790,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
             chat.live.apply(&started, now_ms() - 40_000);
         }
         // The steps unfolded, so each state's mark is in sight.
-        "steps" => {
+        "steps" | "command-open" => {
             ws.unfolded.insert((
                 shown.to_owned(),
                 steps | crate::pages::chat::messages::ACTIVITY,
@@ -702,7 +811,11 @@ pub fn queued(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         "Also cover the empty list in the test",
         "Then rename the helper to load_all",
     ] {
-        ws.queue(shown.clone(), text.into(), Draft::default(), window, cx);
+        let draft = Draft {
+            text: text.into(),
+            ..Draft::default()
+        };
+        ws.queue(shown.clone(), draft, window, cx);
     }
     ws.held_by_core(shown, "Keep the cached config here".into(), window, cx);
 }

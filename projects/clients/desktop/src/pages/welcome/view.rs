@@ -1,7 +1,8 @@
 //! The welcome drawn: the page in view in the middle, scrolling when the window is too
 //! short for it, Skip setup pinned in the corner above it, and pinned under it Back, a
 //! dot for each page and Next, so turning a page never moves them. The first and the last
-//! page are here; the Model, Access and Tools pages have their own files.
+//! page and the permissions page are here; the model, freedom and tools pages have their
+//! own files.
 
 use gpui_kit::{
     component::{
@@ -12,7 +13,7 @@ use gpui_kit::{
     *,
 };
 
-use super::{Page, access, form, tools};
+use super::{Page, form, freedom, tools};
 use crate::{
     ui::{
         Type,
@@ -30,8 +31,9 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
     let body = match page {
         Page::Hello => hello(cx),
         Page::Model => form::render(ws, cx),
-        Page::Access => access::render(ws, cx),
+        Page::Freedom => freedom::render(ws, cx),
         Page::Tools => tools::render(ws, cx),
+        Page::Permissions => permissions(ws, cx),
         Page::Ready => ready(ws, cx),
     };
     let body = div().w_full().max_w(px(WIDTH)).child(body);
@@ -129,6 +131,8 @@ fn nav(ws: &Workspace, page: Page, cx: &mut Context<Workspace>) -> Div {
         // "for now": the corner's "Skip setup" ends the whole welcome, this one only a step.
         Page::Model if !connected => "Skip for now",
         Page::Ready => "Start",
+        // The list never holds anyone: what is not granted now can be granted later.
+        Page::Permissions => "Continue",
         _ => "Next",
     };
     let next = Button::new("welcome-next")
@@ -169,7 +173,11 @@ fn hello(cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .items_center()
         .gap_3()
-        .child(div().display().child("duskcode"))
+        .child(
+            div()
+                .display()
+                .child(crate::ui::widgets::wordmark::wordmark(cx)),
+        )
         .child(
             div()
                 .body()
@@ -179,8 +187,40 @@ fn hello(cx: &mut Context<Workspace>) -> Div {
         )
 }
 
+/// The permissions page: the list the settings show, under its own title.
+fn permissions(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    let muted = cx.theme().muted_foreground;
+    div()
+        .flex()
+        .flex_col()
+        .gap_4()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(div().title().child("Permissions"))
+                .child(div().body().text_color(muted).child(
+                    "Your system asks before an app may see the screen or listen. Grant \
+                     what you switched on; the rest can wait.",
+                )),
+        )
+        .child(crate::pages::settings::permissions::checklist(ws, cx))
+        .child(
+            div()
+                .small()
+                .text_color(muted)
+                .child("This list stays in Settings, under Permissions."),
+        )
+}
+
 fn ready(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let muted = cx.theme().muted_foreground;
+    let waiting = ws
+        .permissions
+        .report
+        .as_ref()
+        .map_or(0, |report| report.waiting());
     let model = match form::connected(ws) {
         Some(name) => format!("Your chats will use {name}."),
         None => "Connect a model any time in Settings, under AI.".to_owned(),
@@ -199,4 +239,13 @@ fn ready(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .text_color(muted)
                 .child("Tools can be switched on or off later in Customize."),
         )
+        .when(waiting > 0, |page| {
+            page.child(div().small().text_color(muted).text_center().child(format!(
+                "{} for a permission; grant it any time in Settings, under Permissions.",
+                match waiting {
+                    1 => "1 thing you switched on still waits".to_owned(),
+                    n => format!("{n} things you switched on still wait"),
+                }
+            )))
+        })
 }

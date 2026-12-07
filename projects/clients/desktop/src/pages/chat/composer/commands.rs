@@ -10,7 +10,7 @@ use crate::{
     modal::Modal,
     pages::settings::SettingsPage,
     ui::Type,
-    workspace::{Center, Picker, Right, Workspace},
+    workspace::{Center, Right, Workspace},
 };
 
 /// The commands this window has a place for; the rest are the TUI's panels so far.
@@ -116,8 +116,7 @@ impl Workspace {
         };
         if command.runs_in_thread() {
             // The thread runs it; without a chat there is nothing to run it on.
-            // `/graph` in a new chat is its first message: the chat is made for it.
-            if self.shown.is_some() || matches!(command, Command::Graph { .. }) {
+            if self.shown.is_some() {
                 return false;
             }
             self.fail(anyhow::anyhow!("open a chat to use this command"), cx);
@@ -131,14 +130,43 @@ impl Workspace {
             Command::Model {
                 name: Some(name), ..
             } => self.choose_model(name, cx),
-            Command::Model { name: None, .. } => self.open_picker(Picker::Model, cx),
             Command::Effort {
                 level: Some(level), ..
             } => self.choose_effort(&level, cx),
-            Command::Effort { level: None, .. } => self.open_picker(Picker::Effort, cx),
+            // The models' menu, whatever was open; the effort stands at its foot.
+            Command::Model { name: None, .. } | Command::Effort { level: None, .. } => {
+                self.picker = None;
+                self.picker_closed = None;
+                self.toggle_models(window, cx);
+            }
             Command::Settings => self.open_settings(cx),
-            // `/graph show`: the page, not a turn.
-            Command::Graph { .. } => self.open_graph(cx),
+            // The server describes the shown chat's project in the background.
+            Command::Graph { argument, .. } => {
+                let thread_id = self.shown.clone();
+                self.core.call(
+                    cx,
+                    move |client| async move {
+                        let command = Command::Graph {
+                            argument,
+                            thread_id,
+                        };
+                        client.command(command).await
+                    },
+                    |ws, result, cx| {
+                        match result {
+                            Ok(Answer::GraphRun(run)) => {
+                                ws.notice = Some(format!(
+                                    "{} in the background. The Project Graph plugin shows it.",
+                                    run.title()
+                                ));
+                            }
+                            Ok(_) => {}
+                            Err(error) => return ws.fail(error, cx),
+                        }
+                        cx.notify();
+                    },
+                )
+            }
             Command::Update { .. } => {
                 self.center = Center::Settings;
                 self.settings_page = SettingsPage::Updates;
@@ -172,12 +200,5 @@ impl Workspace {
         }
         cx.notify();
         true
-    }
-
-    /// Opens a menu of the model bar, whatever was open.
-    fn open_picker(&mut self, picker: Picker, cx: &mut Context<Self>) {
-        self.picker = None;
-        self.picker_closed = None;
-        self.toggle_picker(picker, cx);
     }
 }

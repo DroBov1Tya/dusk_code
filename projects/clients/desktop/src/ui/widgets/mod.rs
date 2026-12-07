@@ -5,6 +5,7 @@ pub mod clipboard;
 pub mod controls;
 pub mod phone;
 pub mod usage;
+pub mod wordmark;
 
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
@@ -207,6 +208,17 @@ pub fn labeled(label: &'static str, hint: &'static str, cx: &App) -> Div {
             .child(div().small().font_weight(FontWeight::MEDIUM).child(label))
             .child(div().meta().text_color(muted).child(hint)),
     )
+}
+
+/// The line under a box where a provider or a model is named, once the name typed is
+/// the one the models' menu keeps for itself: said there, before anything is sent.
+pub fn reserved_name(reserved: bool, cx: &App) -> Option<Div> {
+    reserved.then(|| {
+        div()
+            .small()
+            .text_color(cx.theme().danger)
+            .child(dusk_protocol::config::RESERVED_NAME_WARNING)
+    })
 }
 
 /// A small button that copies `text`; it comes up while the pointer is over `group`.

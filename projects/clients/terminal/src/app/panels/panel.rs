@@ -3,7 +3,11 @@
 use ratatui::layout::Rect;
 
 use dusk_protocol::{
-    config::ProviderKind,
+    client::{
+        MissingPlugin, PluginKind,
+        connect::{ConnectKind, LOCAL_SERVERS, Needs},
+    },
+    config::{ProviderKind, ProviderType},
     model::{Model, ProviderStatus},
     release::{InstallProgress, UpdateInfo},
     thread::{
@@ -96,8 +100,6 @@ pub enum Panel {
     Away(Box<super::AwayView>),
     /// A store listing's files, opened from the Workshop.
     Contents(Box<super::ContentsView>),
-    /// `/graph show`: the project graph, walked a level at a time.
-    Graph(Box<super::GraphView>),
 }
 
 /// What the plans panel asks `y` for.
@@ -366,103 +368,116 @@ pub struct SecretEntry {
 }
 
 /// Where /connect starts: the providers to pick from, each with what it needs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Preset {
-    /// No form: the browser signs in, and the plan's models come with it.
-    ChatGpt,
-    OpenAi,
-    Anthropic,
-    Google,
-    Ollama,
-    Custom,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Preset {
+    pub kind: ConnectKind,
+    /// The address a local server's preset fills in.
+    address: &'static str,
 }
 
 impl Preset {
-    pub const ALL: [Self; 6] = [
-        Self::ChatGpt,
-        Self::OpenAi,
-        Self::Anthropic,
-        Self::Google,
-        Self::Ollama,
-        Self::Custom,
-    ];
+    /// Custom, Ollama, Anthropic and Google AI, then the kinds the plugins that are on
+    /// bring.
+    pub fn all(plugin_kinds: &[PluginKind]) -> Vec<Self> {
+        let mut presets: Vec<Self> = ConnectKind::all(plugin_kinds)
+            .into_iter()
+            .map(|kind| Self { kind, address: "" })
+            .collect();
+        // Ollama is a custom server with its address filled in.
+        let ollama = Self {
+            kind: presets[0].kind.clone(),
+            address: LOCAL_SERVERS[0].1,
+        };
+        presets.insert(1, ollama);
+        presets
+    }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::ChatGpt => "ChatGPT, sign in",
-            Self::OpenAi => "OpenAI",
-            Self::Anthropic => "Anthropic",
-            Self::Google => "Google AI",
-            Self::Ollama => "Ollama, on this machine",
-            Self::Custom => "Custom, OpenAI-compatible",
+    fn ollama(&self) -> bool {
+        !self.address.is_empty()
+    }
+
+    pub fn label(&self) -> String {
+        match self.kind.needs {
+            _ if self.ollama() => "Ollama, on this machine".into(),
+            Needs::Address => "Custom, OpenAI-compatible".into(),
+            Needs::SignIn => format!("{}, sign in", self.kind.title),
+            Needs::Key => self.kind.title.clone(),
         }
     }
 
-    pub fn about(self) -> &'static str {
-        match self {
-            Self::ChatGpt => {
-                "GPT models on your ChatGPT plan, no API key: Enter opens OpenAI's sign-in \
-                 page in the browser."
-            }
-            Self::OpenAi => "GPT models with an API key from the OpenAI platform.",
-            Self::Anthropic => {
+    pub fn about(&self) -> String {
+        match &self.kind.kind {
+            _ if self.ollama() => "Models Ollama serves locally, no key. For long tasks start \
+                                    Ollama with a larger OLLAMA_CONTEXT_LENGTH; its default \
+                                    window is small."
+                .into(),
+            ProviderType::Builtin(ProviderKind::Anthropic) => {
                 "Claude models with an API key from the Anthropic console. A Claude \
                  subscription works only in Anthropic's own apps."
+                    .into()
             }
-            Self::Google => "Gemini models with an API key from Google AI Studio.",
-            Self::Ollama => {
-                "Models Ollama serves locally, no key. For long tasks start Ollama with a \
-                 larger OLLAMA_CONTEXT_LENGTH; its default window is small."
+            ProviderType::Builtin(ProviderKind::Google) => {
+                "Gemini models with an API key from Google AI Studio.".into()
             }
-            Self::Custom => "Any server with the OpenAI API: an HTTPS URL, a key if it needs one.",
+            ProviderType::Builtin(_) => {
+                "Any server with the OpenAI API: an HTTPS URL, a key if it needs one.".into()
+            }
+            ProviderType::Plugin(_) => match (self.kind.about.is_empty(), self.kind.needs) {
+                (false, Needs::SignIn) => format!(
+                    "{}. Enter opens the sign-in page in the browser.",
+                    self.kind.about
+                ),
+                (true, Needs::SignIn) => "Enter opens the sign-in page in the browser.".into(),
+                (false, _) => self.kind.about.clone(),
+                (true, _) => "Models with an API key.".into(),
+            },
         }
     }
 
-    pub fn kind(self) -> ProviderKind {
-        match self {
-            Self::ChatGpt => ProviderKind::ChatGpt,
-            Self::OpenAi => ProviderKind::OpenAi,
-            Self::Anthropic => ProviderKind::Anthropic,
-            Self::Google => ProviderKind::Google,
-            Self::Ollama | Self::Custom => ProviderKind::OpenAiCompatible,
+    pub fn kind(&self) -> ProviderType {
+        self.kind.kind.clone()
+    }
+
+    /// No form: the browser signs in, and the provider is saved once it comes back.
+    pub fn signs_in(&self) -> bool {
+        self.kind.needs == Needs::SignIn
+    }
+
+    fn name(&self) -> String {
+        match self.kind.needs {
+            _ if self.ollama() => "ollama".into(),
+            Needs::Address => String::new(),
+            _ => self.kind.id(),
         }
     }
 
-    fn name(self) -> &'static str {
-        match self {
-            Self::ChatGpt => "chatgpt",
-            Self::OpenAi => "openai",
-            Self::Anthropic => "anthropic",
-            Self::Google => "google",
-            Self::Ollama => "ollama",
-            Self::Custom => "",
-        }
-    }
-
-    fn url(self) -> &'static str {
-        match self {
-            Self::Ollama => "http://127.0.0.1:11434/v1",
-            _ => self.kind().base_url().unwrap_or_default(),
+    fn url(&self) -> String {
+        match self.kind.needs {
+            _ if self.ollama() => self.address.into(),
+            _ => self.kind.base_url(""),
         }
     }
 
     /// Where a key is made, to open in the browser.
-    pub fn key_page(self) -> Option<&'static str> {
-        match self {
-            Self::OpenAi => Some("https://platform.openai.com/api-keys"),
-            Self::Anthropic => Some("https://console.anthropic.com/settings/keys"),
-            Self::Google => Some("https://aistudio.google.com/apikey"),
-            Self::ChatGpt | Self::Ollama | Self::Custom => None,
-        }
+    pub fn key_page(&self) -> Option<&str> {
+        self.kind.key_url.as_deref()
     }
 
-    pub fn needs_key(self) -> bool {
-        self.key_page().is_some()
+    pub fn needs_key(&self) -> bool {
+        self.kind.needs == Needs::Key
+    }
+
+    /// Whether the base URL may be left empty: a plugin's kind has its own.
+    pub fn own_url(&self) -> bool {
+        matches!(self.kind.kind, ProviderType::Plugin(_))
     }
 }
 
-#[derive(Default)]
 pub struct Connection {
+    /// What /connect offers, as the status told it when the panel opened.
+    pub presets: Vec<Preset>,
+    /// Saved providers that wait for a plugin, said over the list.
+    pub missing: Vec<MissingPlugin>,
     /// None while the provider is picked from the list.
     pub preset: Option<Preset>,
     /// The provider under the cursor in the list.
@@ -473,38 +488,72 @@ pub struct Connection {
     pub selected: usize,
     pub error: Option<String>,
     /// Visible list or field rows on the last drawn frame.
-    pub field_areas: [Option<Rect>; Connection::ROWS],
+    pub field_areas: Vec<Option<Rect>>,
     /// What the last check of the form found: `providers.rs`.
     pub check: Option<super::providers::FormCheck>,
 }
 
+impl Default for Connection {
+    fn default() -> Self {
+        Self::new(&[], &[])
+    }
+}
+
 impl Connection {
-    /// The longer of the provider list and the form.
-    pub const ROWS: usize = Preset::ALL.len();
     pub const FIELDS: usize = 3;
 
+    pub fn new(plugin_kinds: &[PluginKind], missing: &[MissingPlugin]) -> Self {
+        let presets = Preset::all(plugin_kinds);
+        Self {
+            field_areas: vec![None; presets.len().max(Self::FIELDS)],
+            presets,
+            missing: missing.to_vec(),
+            preset: None,
+            choice: 0,
+            fields: Default::default(),
+            selected: 0,
+            error: None,
+            check: None,
+        }
+    }
+
+    /// The form as the status offers it now.
+    pub fn of(status: &dusk_protocol::client::Status) -> Self {
+        Self::new(&status.plugin_kinds, &status.missing_plugins)
+    }
+
     pub fn field(&mut self) -> Option<&mut Input> {
-        self.preset?;
+        self.preset.as_ref()?;
         self.fields.get_mut(self.selected)
     }
 
     /// Opens the form for `preset`, its name and URL filled in, focus where typing
     /// starts.
     pub fn pick(&mut self, preset: Preset) {
-        self.preset = Some(preset);
         self.fields = Default::default();
-        self.fields[0].insert(preset.name());
-        self.fields[1].insert(preset.url());
-        self.selected = match preset {
-            Preset::Custom => 1,
+        self.fields[0].insert(&preset.name());
+        self.fields[1].insert(&preset.url());
+        self.selected = match preset.kind.needs {
+            Needs::Address if !preset.ollama() => 1,
             _ => 2,
         };
+        self.preset = Some(preset);
         self.error = None;
+    }
+
+    /// The preset of the list at `index`.
+    pub fn preset_at(&self, index: usize) -> Option<Preset> {
+        self.presets.get(index).cloned()
     }
 
     pub fn back(&mut self) {
         self.preset = None;
         self.error = None;
+    }
+
+    /// The first plugin the saved providers wait for, to open in the Workshop.
+    pub fn missing_plugin(&self) -> Option<String> {
+        self.missing.iter().find_map(|entry| entry.plugin.clone())
     }
 }
 

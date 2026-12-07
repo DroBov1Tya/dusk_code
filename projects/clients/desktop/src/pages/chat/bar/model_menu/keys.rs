@@ -8,7 +8,8 @@ use crate::workspace::{Center, Picker, Workspace};
 
 impl Workspace {
     /// The first models of the provider in use, as `provider/model`, each picked by its
-    /// digit in More models while that provider is unfolded there and nothing is searched.
+    /// digit in the models' menu while that provider is unfolded there and nothing is
+    /// searched.
     pub fn first_models(&self, cx: &App) -> Vec<String> {
         if !super::more::models_query(self, cx).is_empty() {
             return Vec::new();
@@ -33,14 +34,15 @@ impl Workspace {
             .collect()
     }
 
-    /// Gives the keys back to the composer when the More models search had them, so
+    /// Gives the keys back to the composer when the models' search had them, so
     /// typing after a pick or an Escape lands in the message again; in Settings, where no
-    /// composer shows, to the window.
+    /// composer shows, and over a window such as the scheduled task's, to the window.
     pub fn leave_models_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.models_search.focus_handle(cx).is_focused(window) {
             return;
         }
         match self.center {
+            _ if self.modal.is_some() => window.focus(&self.focus, cx),
             Center::Settings => window.focus(&self.focus, cx),
             _ => self
                 .composer
@@ -64,7 +66,7 @@ impl Workspace {
         });
     }
 
-    /// While a menu over the model bar is open, Escape closes it; in More models the
+    /// While a menu over the model bar is open, Escape closes it; over the models the
     /// digits 1-6 pick the first models of the provider in use, before the text box
     /// takes them.
     pub fn menu_keys(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -85,7 +87,7 @@ impl Workspace {
             // The first Escape empties the search, the next one closes the menu.
             if matches!(
                 picker,
-                Picker::MoreModels | Picker::DefaultModel | Picker::Tier(_)
+                Picker::Model | Picker::DefaultModel | Picker::Tier(_) | Picker::Schedule
             ) && !super::more::models_query(self, cx).is_empty()
             {
                 self.models_search
@@ -94,6 +96,14 @@ impl Workspace {
                 return;
             }
             self.picker = None;
+            self.effort_drag = None;
+            // The slider gives the keys back as the search does.
+            if self.effort_focus.is_focused(window)
+                || self.model_input.focus_handle(cx).is_focused(window)
+            {
+                self.composer
+                    .update(cx, |composer, cx| composer.focus(window, cx));
+            }
             self.leave_models_search(window, cx);
             cx.notify();
             return;
@@ -105,7 +115,7 @@ impl Workspace {
             .filter(|d| (1..=FIRST).contains(d));
         // Digits typed into a box are text, not picks; the search takes them only once
         // something is typed there, which is also when the hints go away.
-        if picker != Picker::MoreModels
+        if picker != Picker::Model
             || self.model_input.focus_handle(cx).is_focused(window)
             || !super::more::models_query(self, cx).is_empty()
         {
@@ -131,17 +141,24 @@ impl Workspace {
                 // Nothing open: Escape leaves the box for the window, from where Tab walks
                 // the rows.
                 if !self.close_top(window, cx) {
-                    if self.focus.is_focused(window) {
+                    // In Settings, an Escape that leaves no box goes back to the chats.
+                    let boxed = window.focused(cx).is_some_and(|focus| focus != self.focus);
+                    if boxed {
+                        window.focus(&self.focus, cx);
+                    } else if self.center == Center::Settings {
+                        self.leave_settings(cx);
+                    } else if self.focus.is_focused(window) {
                         return;
+                    } else {
+                        window.focus(&self.focus, cx);
                     }
-                    window.focus(&self.focus, cx);
                 }
             }
             // The welcome's pages turn sideways, unless a box has the arrows.
             "left" | "right"
                 if crate::pages::welcome::shown(self)
                     && self.modal.is_none()
-                    && !self.welcome.typing(window, cx) =>
+                    && !self.welcome_typing(window, cx) =>
             {
                 self.welcome_turn(if keys.key == "right" { 1 } else { -1 }, window, cx)
             }

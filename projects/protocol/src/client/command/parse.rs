@@ -92,7 +92,10 @@ pub fn parse(text: &str) -> Option<Result<Command>> {
         "update" => Ok(Command::Update { channel: argument }),
         "goal" => Ok(Command::Goal { argument }),
         "graph" => crate::project::GraphAsk::parse(argument.as_deref())
-            .map(|_| Command::Graph { argument })
+            .map(|_| Command::Graph {
+                argument,
+                thread_id: None,
+            })
             .map_err(|error| anyhow::anyhow!("/graph: {error}")),
         "undo" => match argument.map(|number| number.parse::<u64>()) {
             None => Ok(Command::Undo {
@@ -147,19 +150,19 @@ mod tests {
             assert_eq!(
                 parse(text).unwrap().unwrap(),
                 Command::Graph {
-                    argument: argument.map(str::to_owned)
+                    argument: argument.map(str::to_owned),
+                    thread_id: None,
                 },
                 "{text}"
             );
         }
         assert!(parse("/graph a\u{7}b").unwrap().is_err());
-        assert!(Command::Graph { argument: None }.runs_in_thread());
-        // Showing the graph is the client's own: no turn starts.
-        assert!(
-            !Command::Graph {
-                argument: Some("show".into())
-            }
-            .runs_in_thread()
-        );
+        // The view is a plugin's; the run is the core's own, outside any chat.
+        assert!(parse("/graph show").unwrap().is_err());
+        let run = Command::Graph {
+            argument: None,
+            thread_id: None,
+        };
+        assert!(!run.runs_in_thread());
     }
 }

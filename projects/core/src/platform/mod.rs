@@ -1,6 +1,6 @@
 //! The machine dusk runs on, found first when the core starts. Each system's own code
 //! lives in its folder and is built only there; this level picks the one that applies.
-//! `notify` posts a notice and a sound; `usage` measures what the app costs the machine.
+//! `notify` posts a notice and a sound; `permissions` reads what the system lets the app do; `usage` measures what the app costs the machine.
 
 mod detect;
 #[cfg(target_os = "linux")]
@@ -9,6 +9,7 @@ pub mod login_path;
 #[cfg(target_os = "macos")]
 mod macos;
 pub mod notify;
+pub mod permissions;
 mod sandbox;
 pub mod usage;
 

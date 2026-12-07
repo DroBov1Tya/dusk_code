@@ -29,6 +29,8 @@ use crate::{
 /// The small menu at the pointer, over everything.
 /// Tall enough for the six rows and the padding.
 const MENU_HEIGHT: f32 = 208.;
+/// The most plugin buttons the menu lists itself.
+const PLUGIN_ROWS: usize = 4;
 
 pub fn render(
     ws: &Workspace,
@@ -54,7 +56,18 @@ pub fn render(
     };
     // Near the bottom the menu opens upward, so it stays whole on screen.
     let room = window.viewport_size().height - at.y;
-    let height = MENU_HEIGHT + if plan { crate::ui::ROW } else { 0. };
+    // The buttons plugins add to this menu, the first few; the Plugins menu has the rest.
+    let pressed = crate::plugins::buttons::ranked(ws, dusk_protocol::plugin::ButtonPlace::ChatMenu);
+    let more = pressed.len() > PLUGIN_ROWS;
+    let pressed: Vec<_> = pressed.into_iter().take(PLUGIN_ROWS).cloned().collect();
+    let plugin_rows = pressed.len() + usize::from(more);
+    let height = MENU_HEIGHT
+        + if plan { crate::ui::ROW } else { 0. }
+        + if plugin_rows > 0 {
+            plugin_rows as f32 * crate::ui::ROW + 9.
+        } else {
+            0.
+        };
     let top = if room < px(height + 8.) {
         at.y - px(height)
     } else {
@@ -142,6 +155,45 @@ pub fn render(
                                 cx.listener(move |ws, _, _, cx| ws.archive_chat(&archive, cx)),
                             ),
                     )
+                })
+                .when(plugin_rows > 0, |menu| {
+                    let mut menu = menu.child(div().h(px(1.)).mx_2().my_1().bg(theme.border));
+                    for button in &pressed {
+                        let id = crate::plugins::buttons::id(button);
+                        let about = thread_id.clone();
+                        let name = format!("menu-plugin:{}", crate::plugins::buttons::pin(button));
+                        menu = menu.child(
+                            widgets::menu_item(ElementId::Name(name.into()), cx)
+                                .child(crate::plugins::buttons::icon(
+                                    button,
+                                    crate::ui::size::ICON,
+                                    muted,
+                                ))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .child(button.title.clone()),
+                                )
+                                .on_click(cx.listener(move |ws, _, window, cx| {
+                                    ws.chat_menu = None;
+                                    let about = Some(about.clone());
+                                    ws.press_plugin_button(id.clone(), about, window, cx);
+                                })),
+                        );
+                    }
+                    menu.when(more, |menu| {
+                        menu.child(
+                            widgets::menu_item("menu-plugins-more", cx)
+                                .child(widgets::icon(IconName::Ellipsis, muted))
+                                .child("More plugin buttons")
+                                .on_click(cx.listener(|ws, _, _, cx| {
+                                    ws.chat_menu = None;
+                                    ws.toggle_plugins_menu(cx);
+                                })),
+                        )
+                    })
                 })
                 // What cannot be undone stands apart.
                 .child(div().h(px(1.)).mx_2().my_1().bg(theme.border))

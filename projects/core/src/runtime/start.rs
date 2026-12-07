@@ -45,6 +45,8 @@ pub struct Runtime {
     pub(super) team_tick: JoinHandle<()>,
     /// Shipped files the user changed, kept at the start, with the new version beside.
     pub(super) updated_builtin: Vec<String>,
+    /// What this start has to tell the user once (`notices`).
+    pub(super) notices: Vec<String>,
     /// The latest sounds made by reading aloud, by what was asked, so asking again plays the
     /// same card and the artifact folder does not fill; the oldest goes when it is full.
     pub(super) speech:
@@ -52,8 +54,10 @@ pub struct Runtime {
     /// Speech models installed on this machine, and the servers that run them.
     pub(super) local_voice: Arc<crate::voice::LocalVoice>,
     pub(super) state_db: PathBuf,
-    /// A sign-in with ChatGPT that waits for the browser, or how the last one failed.
-    pub(super) chatgpt: Arc<parking_lot::Mutex<dusk_protocol::client::ChatGpt>>,
+    /// How the sign-ins to plugins' kinds of provider stand, by kind: one waits for the
+    /// browser, how the last one failed, or who signed in during this run.
+    pub(super) sign_ins:
+        Arc<parking_lot::Mutex<std::collections::BTreeMap<String, dusk_protocol::client::SignIn>>>,
     // After the launchers, so the folder goes once nothing writes to it.
     pub(super) _temporary_root: super::temporary::TemporaryRoot,
     // Declared last so coordination is released after the other owned runtime fields.
@@ -96,7 +100,7 @@ impl Runtime {
             paths.config_file(),
             crate::secrets::open(&paths),
         )?);
-        super::api::keep_renewed_chatgpt(Arc::clone(&config));
+        super::api::keep_renewed(Arc::clone(&config));
         let choice = match Choice::configured(&config.current()) {
             Ok(choice) => choice,
             Err(error) => {
@@ -132,10 +136,7 @@ impl Runtime {
         let update_check = tokio::spawn(Arc::clone(&updates).run(Arc::clone(&config)));
         let mcp = McpServers::start(&config.current(), paths.mcp_tokens_dir());
         let platform = Platform::detect();
-        info!(
-            "platform: {:?}, screen: {}, sandbox: {}",
-            platform.os, platform.gui, platform.sandbox
-        );
+        info!("platform: {:?}, screen: {}", platform.os, platform.gui);
         let hooks = Arc::new(crate::plugins::Hooks::default());
         let platforms = Arc::new(crate::plugins::Platforms::default());
         let launcher = Launcher {
@@ -209,6 +210,7 @@ impl Runtime {
         #[cfg(target_os = "linux")]
         let _ = tokio::task::spawn_blocking(crate::platform::netns::available).await;
         plugins.scan();
+        let notices = super::notices::at_start(&launcher.paths, &config.current());
         let plugins_check = tokio::spawn(Arc::clone(&plugins).watch(CONFIG_CHECK_PERIOD));
         let model_discovery = if !config.current().all_providers().is_empty() {
             let launcher = launcher.clone();
@@ -240,10 +242,11 @@ impl Runtime {
             model_discovery,
             team_tick,
             updated_builtin: initialized.builtin.updated,
+            notices,
             speech: Default::default(),
             local_voice,
             state_db,
-            chatgpt: Default::default(),
+            sign_ins: Default::default(),
         })
     }
 

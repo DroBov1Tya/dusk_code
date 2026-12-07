@@ -1,6 +1,8 @@
 # A tag v* builds duskcode for macOS arm64 and Linux amd64/arm64 and publishes a release;
-# the kind comes from the tag: `vX.Y.Z` is a full release, published as the latest one;
-# a tag with a suffix (`vX.Y.Z-beta.N`, `vX.Y.Z-rc.N`, `vX.Y.Z-nightly...`) is a pre-release.
+# the kind comes from the tag and where it sits: `vX.Y.Z` on main is a full release,
+# published as the latest one; `vX.Y.Z` on a commit main does not hold yet (dev) is a
+# pre-release that only the dev channel offers, and so is a tag with a suffix
+# (`vX.Y.Z-beta.N`, `vX.Y.Z-rc.N`, `vX.Y.Z-nightly...`).
 # The desktop client also ships: as Duskcode.app in a disk image on macOS, and as an AppImage
 # on Linux amd64 and arm64. Every release carries a CycloneDX SBOM of each shipped program.
 # Every release builds every program, except a `-nightly` one, which builds only the
@@ -40,16 +42,20 @@ jobs:
       - name: Plan
         id: plan
         shell: bash
-        # The kind follows the tag: no suffix is a full release, `-nightly...` a nightly
-        # pre-release, any other suffix (`-beta.N`, `-rc.N`) a pre-release; a run by hand
-        # is `manual`. Only a nightly builds a subset.
+        # The kind follows the tag: no suffix is a full release when main holds the
+        # commit and a pre-release when it does not (a version cut on dev), `-nightly...`
+        # a nightly pre-release, any other suffix (`-beta.N`, `-rc.N`) a pre-release; a
+        # run by hand is `manual`. Only a nightly builds a subset.
         run: |
           kind=manual
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             case "$GITHUB_REF_NAME" in
               v*-nightly*) kind=nightly ;;
               v*-*) kind=prerelease ;;
-              *) kind=full ;;
+              *)
+                kind=prerelease
+                if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then kind=full; fi
+                ;;
             esac
           fi
           scripts/release-plan.sh "$GITHUB_SHA" "$kind" > "$RUNNER_TEMP/plan.txt"
@@ -149,15 +155,14 @@ jobs:
         shell: bash
         # The desktop client builds with the terminal one in a single call on macOS, so
         # cargo shares the dependencies and compiles both at once; a nightly leaves out
-        # the one that did not change. Only macOS ships Compact: its WebView is part of
-        # the system there, while on Linux it would need WebKitGTK.
+        # the one that did not change.
         env:
           CLI: ${{ needs.plan.outputs.cli }}
           DESKTOP: ${{ needs.plan.outputs.desktop }}
         run: |
           packages=()
           if [[ "$CLI" == true ]]; then packages+=(-p dusk_terminal); fi
-          if [[ "$RUNNER_OS" == macOS && "$DESKTOP" == true ]]; then packages+=(-p dusk_desktop --features dusk_desktop/compact); fi
+          if [[ "$RUNNER_OS" == macOS && "$DESKTOP" == true ]]; then packages+=(-p dusk_desktop); fi
           cargo build --release --locked --target ${{ matrix.target }} "${packages[@]}"
       - name: Signing certificate
         # Every release is signed by the same certificate, so macOS keeps the permissions
@@ -334,8 +339,7 @@ jobs:
           version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "dusk_core"))')
           # The commit time, so the same commit gives the same file.
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
-            "$RUNNER_TEMP/cargo-cyclonedx" cyclonedx --format json --spec-version 1.5 --target all \
-              --features dusk_desktop/compact
+            "$RUNNER_TEMP/cargo-cyclonedx" cyclonedx --format json --spec-version 1.5 --target all
           mkdir -p dist
           # Only the programs this release ships; the web client goes with either client.
           if [[ "$CLI" == true ]]; then

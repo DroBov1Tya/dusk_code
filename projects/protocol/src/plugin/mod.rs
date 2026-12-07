@@ -18,10 +18,11 @@ mod permission;
 mod workshop;
 
 pub use compat::{Client, Os, allows, runs_here};
-pub use contract::{ForgeProvides, Provides};
+pub use contract::{ForgeProvides, KindAuth, KindSpec, ProviderProvides, Provides};
 pub use interface::{
-    ButtonIcon, FromPlugin, ListItem, MAX_FRAME, MAX_LINE, MAX_NODES, MAX_TEXT, Opens, Part, Place,
-    RowLayout, Size, ToPlugin, Tone, TouchPhase, UiEvent, Widget, check_view,
+    Button, ButtonIcon, ButtonPlace, FromPlugin, ListItem, MAX_CONTEXT, MAX_FRAME, MAX_LINE,
+    MAX_NODES, MAX_TEXT, Opens, Part, Place, PressContext, Pressed, RowLayout, Size, ToPlugin,
+    Tone, TouchPhase, UiEvent, Widget, check_view,
 };
 pub use permission::{KeyUse, Permissions, ProjectAccess};
 pub use workshop::{

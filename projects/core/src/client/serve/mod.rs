@@ -21,7 +21,7 @@ use self::access::{publish, shown};
 #[cfg(test)]
 use self::chat::thread;
 use self::chat::{schedules, unread, user_runs};
-use self::project::{pulls, thread_pulls};
+use self::project::{graph_runs, pulls, thread_pulls};
 
 pub(super) use publish::stopping;
 use shown::ErrorView;
@@ -37,7 +37,7 @@ use crate::{
 };
 use anyhow::{Result, anyhow};
 use dusk_protocol::client::{
-    Busy, Event, ProjectRequest, Request, Response, Status, ThreadRequest,
+    Busy, Command, Event, PluginRequest, ProjectRequest, Request, Response, Status, ThreadRequest,
 };
 use dusk_protocol::thread::Turn;
 use dusk_protocol::tools::Question;
@@ -188,6 +188,8 @@ pub struct Server {
     chat_pulls: thread_pulls::Syncs,
     /// Commands users run from code blocks, under way.
     user_runs: user_runs::UserRuns,
+    /// The describe run of each project: the one under way, or the last.
+    graph_runs: graph_runs::Runs,
 }
 
 impl Server {
@@ -213,6 +215,7 @@ impl Server {
             pulls: crate::project::forge::Tracker::default(),
             chat_pulls: thread_pulls::Syncs::default(),
             user_runs: user_runs::UserRuns::default(),
+            graph_runs: graph_runs::Runs::default(),
         };
         (server, receiver)
     }
@@ -296,6 +299,9 @@ impl Server {
                             }
                             Request::Store(request) => {
                                 self.store(request, self.error_view(client, area), reply)
+                            }
+                            Request::Plugin(PluginRequest::Press { plugin, button, context }) => {
+                                self.press(plugin, button, context, self.error_view(client, area), reply)
                             }
                             Request::Project(ProjectRequest::Repository { id, request }) => {
                                 self.repository(id, request, self.error_view(client, area), reply)
@@ -419,6 +425,22 @@ impl Server {
         self.refused_out.contains(&client)
     }
 
+    async fn permissions(
+        &self,
+        request: dusk_protocol::system::PermissionsRequest,
+    ) -> Result<Response> {
+        use dusk_protocol::system::PermissionsRequest as Ask;
+        let runtime = &self.runtime;
+        Ok(match request {
+            Ask::Report => Response::Permissions(runtime.permissions_report().await?),
+            Ask::Ask(kind) => Response::Permissions(runtime.ask_permission(kind).await?),
+            Ask::OpenSettings(kind) => {
+                Response::Permissions(runtime.open_permission_settings(kind).await?)
+            }
+            Ask::Test(kind) => Response::Picture(runtime.test_permission(kind).await?),
+        })
+    }
+
     pub(super) async fn handle(&mut self, request: Request) -> Result<Response> {
         match request {
             Request::Thread(request) => self.thread(request).await,
@@ -429,12 +451,20 @@ impl Server {
                 self.schedule(request).await
             }
             Request::Project(request) => self.project(request).await,
+            Request::Command(Command::Graph {
+                argument,
+                thread_id,
+            }) => Ok(Response::Answer(Box::new(
+                self.graph_command(argument.as_deref(), thread_id.as_deref())
+                    .await?,
+            ))),
             Request::Command(command) => Ok(Response::Answer(Box::new(
                 commands::answer(command, &self.runtime).await?,
             ))),
             Request::Voice(request) => self.voice(request).await,
             Request::Terminal(request) => self.terminal(request).await,
             Request::SystemReport => Ok(Response::System(self.runtime.system_report().await?)),
+            Request::Permissions(request) => self.permissions(request).await,
             Request::UsageReport { since_ms } => Ok(Response::UsageReport(
                 self.runtime.usage_report(since_ms).await?,
             )),

@@ -158,8 +158,11 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
   file and folder and one-line summaries, folded under 300 lines and 12 KiB; by names alone
   outside a saved project), `about` a file or node (summary, nodes, edges out and in),
   `find` (names, kinds, paths, summaries), `impact` (files within two edges of a set),
-  `record` (a file's summary, nodes and edges, tied to the file's current hash) and `fix`
-  (the user's correction of one entry, marked as theirs). A fact whose file changed is
+  `record` (a file's summary, nodes and edges, tied to the file's current hash; the file and
+  every node need a one-line summary, and a record that leaves one out is refused whole with
+  the names to send again) and `fix` (the user's correction of one entry, marked as theirs).
+  `status` says how much is described and lists the stale files, the files with no record
+  and the files whose nodes an older record left without a summary. A fact whose file changed is
   marked stale and kept; a file that is gone takes its facts along. Records are checked:
   inside the project, no secret files, closed kinds, size and count caps, texts cleared of
   secrets, and a team member writes only about its task's files. A thread in a worktree of
@@ -168,6 +171,13 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
   there only. A path in the project's folder reads as the same file in the worktree, but
   facts are written only about the worktree's files. On a merge, the facts of the files
   written about there replace the project's; an abandoned branch takes its copy along.
+  `/graph`, `/graph update` and `/graph <path>` have the agent describe the project, its
+  stale files or one path in the background: a describe run is a thread of its own that no
+  list of chats shows, with no chat's history, erased when its turn ends; nothing is written
+  into the chat. One run a project at a time, kept in memory (a core that stops ends it); a
+  step that needs a yes fails it, since nobody answers. The apps draw no graph: the view is
+  the Workshop's `project-graph` plugin, which reads the graph and starts, stops and reads
+  runs with the requests of `docs/plugins.md`, "The project graph for a plugin".
 - **Episodes and `recall`.** `limits.episodes` (on): for a saved project, what ended a
   repeated failure, or a goal the evaluator found met, is stored as an episode (at most
   500 a project). `limits.episode_lesson` (on) adds a one-line lesson from the model. The
@@ -262,6 +272,9 @@ board too and no team runs.
 - **What is forwarded.** A line to the lead (400 bytes at most), a task's note, a gate's
   output and a card are made plain and cleared of the project's variables and of what is
   shaped like a key before they are stored or sent.
+- **How long a plan's texts may be.** A task's text, its acceptance and its brief each
+  take up to `limits.plan_text_chars` characters (10000; 1000 to 50000, Settings,
+  Limits). A longer one is refused with the limit as it stands, for the lead to shorten.
 - **No budget; ends.** A team has no step, token or time budget: what it used is shown,
   never a limit. `limits.team_at_once` is the most members at work at once; the user may
   change it while the team runs, from 1 up to that setting. The team ends when all is done, it is stopped, the lead

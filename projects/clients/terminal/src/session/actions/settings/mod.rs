@@ -9,7 +9,7 @@ use anyhow::Result;
 use dusk_core::client::Client;
 use dusk_protocol::{
     client::{Command, Switch},
-    config::{ContextPolicy, ModelTier, ProviderKind},
+    config::{ContextPolicy, ModelTier, ProviderType},
     model::chats_moved_note,
 };
 use ratatui::DefaultTerminal;
@@ -26,6 +26,52 @@ pub async fn toggle_plugin(client: &Client, app: &mut App, name: String) {
     if let Err(error) = client.settings().plugin_enabled(&name, !enabled).await {
         app.error(format!("cannot switch the plugin: {error:#}"));
     }
+}
+
+/// Presses a plugin's button and does here what the core leaves to the client. The
+/// terminal waits for a button's program, saying so, as it waits for an install.
+pub async fn press_button(
+    client: &Client,
+    app: &mut App,
+    open: &mut Option<OpenThread>,
+    terminal: &mut DefaultTerminal,
+    plugin: String,
+    button: String,
+) -> Result<()> {
+    use dusk_protocol::plugin::{PressContext, Pressed};
+    let context = PressContext {
+        project: std::env::current_dir()
+            .ok()
+            .map(|folder| folder.display().to_string()),
+        thread: app.thread_id.clone(),
+        file: None,
+    };
+    app.flash = Some(format!("{plugin}/{button} runs"));
+    terminal.draw(|frame| ui::draw(frame, app))?;
+    let pressed = client.plugins().press(&plugin, &button, context).await;
+    app.flash = None;
+    let note = |app: &mut App, text: String| {
+        app.transcript
+            .notice(format!("{plugin}: {text}"), crate::app::Tone::Info);
+    };
+    match pressed {
+        Ok(Pressed::Ran { notice: Some(text) }) => note(app, text),
+        Ok(Pressed::Ran { notice: None }) => app.flash = Some(format!("{plugin}/{button} done")),
+        // A terminal has no panels: the part is named, for the window that draws it.
+        Ok(Pressed::Open { part }) => note(app, format!("{part} opens in the desktop app")),
+        Ok(Pressed::Window) => note(
+            app,
+            format!("{plugin}/{button} opens its window in the desktop app"),
+        ),
+        // A command goes to the box, where Enter runs it as the user's own.
+        Ok(Pressed::Prompt { text }) if text.starts_with('/') => app.input.set(text),
+        Ok(Pressed::Prompt { text }) => {
+            crate::session::thread::send(client, app, open, text, false).await
+        }
+        Ok(Pressed::Link { url }) => note(app, url),
+        Err(error) => app.error(format!("{plugin}/{button}: {error:#}")),
+    }
+    Ok(())
 }
 
 pub async fn set_plugin_secret(
@@ -60,7 +106,7 @@ pub async fn connect(
     app: &mut App,
     open: &mut Option<OpenThread>,
     terminal: &mut DefaultTerminal,
-    kind: ProviderKind,
+    kind: ProviderType,
     name: Option<String>,
     base_url: String,
     api_key: Option<String>,
@@ -313,24 +359,6 @@ pub async fn set_resume_minutes(client: &Client, app: &mut App, minutes: u32) {
             app.flash = Some(format!("Resume cut-off turns within {} min", seconds / 60));
         }
         Err(error) => app.error(format!("cannot save when turns resume: {error:#}")),
-    }
-}
-
-pub async fn set_traces(client: &Client, app: &mut App, endpoint: String) {
-    let endpoint = (!endpoint.is_empty()).then_some(endpoint);
-    match client.settings().traces_endpoint(endpoint.as_deref()).await {
-        Ok(()) => {
-            if let Some(Panel::Settings(list)) = &mut app.panel {
-                list.traces_endpoint = endpoint.clone();
-                list.traces_input = None;
-            }
-            app.flash = Some(match endpoint {
-                Some(endpoint) => format!("Traces go to {endpoint} from the next start"),
-                None => "Traces: none from the next start".to_owned(),
-            });
-        }
-        // The box stays open with the text, so it can be fixed.
-        Err(error) => app.error(format!("cannot save where traces go: {error:#}")),
     }
 }
 

@@ -2,7 +2,8 @@
 //! is installed where the installers put it. The terminal client is a binary under the
 //! data folder (`install-tui.sh`), linked from a folder on PATH; the desktop app is
 //! `Duskcode.app` in `/Applications` or `~/Applications` on macOS (`install-gui.sh`, or
-//! dragged out of the disk image), and an AppImage beside the terminal client on Linux.
+//! dragged out of the disk image), and an AppImage beside the terminal client on Linux
+//! (`install-gui.sh`), or wherever it runs from.
 
 use std::{
     fs,
@@ -12,7 +13,10 @@ use std::{
 
 use dusk_protocol::release::{App, AppVersion};
 
-use super::super::{app_update, update::VERSION};
+use super::{
+    super::{app_update, update::VERSION},
+    appimage,
+};
 
 /// How to update each app by hand, when an update from here cannot.
 const TERMINAL_BY_HAND: &str = "run `duskcode --update`, or install.sh again";
@@ -108,6 +112,13 @@ pub fn this_app() -> Found {
         .unwrap_or_default();
     let desktop = name.starts_with("duskcode-gui") || name.starts_with("Duskcode");
     let (app, blocked) = match (desktop, name) {
+        (true, _) if cfg!(target_os = "linux") => (
+            App::Desktop,
+            Some(
+                "it does not run as an AppImage; updates come from the AppImage of a release"
+                    .to_owned(),
+            ),
+        ),
         (true, _) => (
             App::Desktop,
             Some("it does not run from its app bundle; run install.sh again".to_owned()),
@@ -154,16 +165,21 @@ fn terminal_at(place: &Path) -> Option<Found> {
 }
 
 fn desktop_at(place: &Path) -> Option<Found> {
-    // An AppImage on Linux: its updater is the installer.
+    // An AppImage on Linux, or a binary install-gui.sh built from source in its place,
+    // which the release's image would replace.
     if place.extension().is_none_or(|extension| extension != "app") {
-        return place.is_file().then(|| Found {
+        if !place.is_file() {
+            return None;
+        }
+        let image = appimage::is_appimage(place);
+        return Some(Found {
             app: App::Desktop,
             path: place.to_path_buf(),
-            version: None,
-            blocked: Some(
-                "the desktop app on Linux is updated by install.sh (choose the desktop client)"
-                    .to_owned(),
-            ),
+            version: image.then(|| desktop_version(place)).flatten(),
+            blocked: (!image).then(|| {
+                "it was built from source; run scripts/install-gui.sh in the checkout again"
+                    .to_owned()
+            }),
         });
     }
     let binary = place.join("Contents/MacOS/duskcode-gui");
@@ -194,6 +210,14 @@ pub fn terminal_version(binary: &Path) -> Option<String> {
     as_tag(version)
 }
 
+/// The version of the desktop app at `path`, as a tag: a bundle's, or an AppImage's.
+pub fn desktop_version(path: &Path) -> Option<String> {
+    if path.extension().is_some_and(|extension| extension == "app") {
+        return bundle_version(path);
+    }
+    as_tag(&appimage::version_of(path)?)
+}
+
 /// The version in a bundle's Info.plist, as a tag. The release's plist is XML, written
 /// by the packaging script.
 pub fn bundle_version(bundle: &Path) -> Option<String> {
@@ -214,7 +238,7 @@ fn as_tag(version: &str) -> Option<String> {
 /// app's update replaced it while it runs.
 pub fn installed_over(this: &Found) -> Option<String> {
     let on_disk = match this.app {
-        App::Desktop => bundle_version(&this.path),
+        App::Desktop => desktop_version(&this.path),
         App::Terminal => terminal_version(&this.path),
     }?;
     let running = dusk_protocol::release::tag_version(this.version.as_deref()?);
@@ -267,6 +291,27 @@ pub(in crate::release) mod tests {
         assert_eq!(desktop.version.as_deref(), Some("v0.78.1"));
         assert_eq!(desktop.blocked, None);
         assert_eq!(find(&Places::default(), App::Desktop), None);
+    }
+
+    #[test]
+    fn an_appimage_is_updated_and_a_binary_built_from_source_is_left() {
+        let dir = crate::testing::temp_dir("apps_linux");
+        fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("image/duskcode-gui");
+        let built = dir.join("built/duskcode-gui");
+        for (path, head) in [(&image, b"AI\x02"), (&built, b"\0\0\0")] {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, [b"\x7fELF\x02\x01\x01\x00".as_slice(), head].concat()).unwrap();
+        }
+        let at = |place: &Path| {
+            let places = Places {
+                desktop: vec![place.to_path_buf()],
+                ..Places::default()
+            };
+            find(&places, App::Desktop).unwrap()
+        };
+        assert_eq!(at(&image).blocked, None);
+        assert!(at(&built).blocked.unwrap().contains("install-gui.sh"));
     }
 
     #[test]

@@ -9,6 +9,7 @@ use dusk_protocol::{
     config::{ContextPolicy, Profile, ProviderKind, VoiceSettings},
     plugin::{StoreRequest as St, UiEvent},
     project::{Repeat, ScheduleDraft},
+    system::{PermissionKind as Kind, PermissionsRequest as Pe},
     tools::Decision,
 };
 
@@ -239,9 +240,9 @@ fn settings() -> Vec<S> {
         S::MemoryChars(1),
         S::WorkHistoryChars(1),
         S::TeamAtOnce(1),
+        S::PlanTextChars(1),
         S::ResumeWithinSeconds(60),
         S::DropKeepTurns(1),
-        S::TracesEndpoint(Some(word())),
         S::ClearLogs,
         S::Reset(vec![word()]),
         S::Config {
@@ -253,6 +254,7 @@ fn settings() -> Vec<S> {
             on: true,
         },
         S::BranchPrefix(word()),
+        S::Preset(dusk_protocol::config::Preset::Balanced),
         S::Arbiter(Default::default()),
         S::ModelTier {
             tier: dusk_protocol::config::ModelTier::Weak,
@@ -261,12 +263,12 @@ fn settings() -> Vec<S> {
         S::NextMode,
         S::Mode(word()),
         S::Connect {
-            kind: ProviderKind::OpenAi,
+            kind: ProviderKind::Responses.into(),
             name: None,
             base_url: word(),
             api_key: Some(secret()),
         },
-        S::SignInChatGpt,
+        S::SignIn { kind: word() },
         S::CheckProvider(ProviderTarget::Saved { name: word() }),
         S::ReconnectProvider {
             name: word(),
@@ -400,6 +402,18 @@ fn projects() -> Vec<P> {
                 text: String::new(),
             },
         },
+        P::GraphEdges {
+            id: word(),
+            after: None,
+            limit: None,
+        },
+        P::GraphDescribe {
+            id: word(),
+            argument: None,
+            model: None,
+        },
+        P::GraphRun { id: word() },
+        P::GraphStop { id: word() },
         P::RepositoryStatus { id: word() },
         P::PullStatus {
             id: word(),
@@ -468,7 +482,7 @@ fn projects() -> Vec<P> {
         P::SaveSchedule {
             draft: ScheduleDraft {
                 id: None,
-                project_id: word(),
+                project_id: Some(word()),
                 prompt: word(),
                 repeat: Repeat::Once { at: 0 },
                 enabled: true,
@@ -509,7 +523,10 @@ fn commands() -> Vec<Cmd> {
             thread_id: None,
         },
         Cmd::Goal { argument: None },
-        Cmd::Graph { argument: None },
+        Cmd::Graph {
+            argument: None,
+            thread_id: None,
+        },
         undo(Some(id()), None),
         undo(Some(id()), Some(1)),
         undo(None, None),
@@ -527,6 +544,10 @@ fn rest() -> Vec<R> {
     let part = |request: fn(String, String) -> Pl| R::Plugin(request(word(), word()));
     vec![
         R::SystemReport,
+        R::Permissions(Pe::Report),
+        R::Permissions(Pe::Ask(Kind::Microphone)),
+        R::Permissions(Pe::OpenSettings(Kind::Microphone)),
+        R::Permissions(Pe::Test(Kind::ScreenRecording)),
         R::UsageReport { since_ms: 0 },
         R::Voice(V::Transcribe { audio: Vec::new() }),
         R::Voice(V::Speak { text: word() }),
@@ -558,6 +579,11 @@ fn rest() -> Vec<R> {
             part,
             widget: word(),
             event: UiEvent::Click,
+        }),
+        part(|plugin, button| Pl::Press {
+            plugin,
+            button,
+            context: Default::default(),
         }),
         R::Store(St::List {
             order: Default::default(),

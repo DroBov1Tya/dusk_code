@@ -39,17 +39,13 @@ pub async fn run(runtime: &Runtime) -> Result<Settings> {
         arbiter_default_prompt: crate::runtime::arbiter::default_prompt().unwrap_or_default(),
         notifications: config.notifications(),
         sound_notifications: config.sound_notifications(),
-        sandbox: runtime.platform().sandbox,
+        sandbox: config.command_wrapper().is_some(),
         logging: config.logging().enabled,
-        traces_endpoint: config
-            .logging()
-            .traces
-            .as_ref()
-            .map(|traces| traces.endpoint.clone()),
         record_reasoning: config.thread().record.records_reasoning(),
         record_changes: config.limits().record_changes,
         skill_nudges: config.limits().skill_nudges,
         team_at_once: config.limits().team_at_once as u32,
+        plan_text_chars: config.limits().plan_text_chars as u32,
         teams: config.limits().plan_graph,
         resume_within_seconds: config.limits().resume_within_seconds,
         wait_for_provider: config.limits().wait_for_provider,

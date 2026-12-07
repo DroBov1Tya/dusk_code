@@ -99,14 +99,33 @@ pub fn render(ws: &mut Workspace, agent: &str, cx: &mut Context<Workspace>) -> D
         state.rows = old;
     }
     state.key = Some(key);
+    let list_state = state.list.clone();
+    let to_end = crate::pages::chat::to_end_button(
+        "agent-chat-to-bottom",
+        &list_state,
+        cx.listener(|ws, _, _, cx| {
+            ws.agent_list.list.scroll_to_end();
+            ws.agent_list.list.set_follow_mode(FollowMode::Tail);
+            cx.notify();
+        }),
+    );
+    // The list takes the room the window gives it, as the chat's does. Sized by its rows
+    // instead, it measures them a second time with no width: wrapped lines come out
+    // short, the list takes a reader near the end for one at the end, and follows the
+    // tail again, so the chat could not be scrolled up.
     column.child(
-        list(
-            state.list.clone(),
-            cx.processor(|ws, ix: usize, _window, cx| ws.agent_row(ix, cx)),
-        )
-        .with_sizing_behavior(ListSizingBehavior::Infer)
-        .flex_1()
-        .min_h_0(),
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                list(
+                    list_state,
+                    cx.processor(|ws, ix: usize, _window, cx| ws.agent_row(ix, cx)),
+                )
+                .size_full(),
+            )
+            .children(to_end),
     )
 }
 
@@ -127,6 +146,7 @@ fn rows(chat: &Log) -> Vec<Row> {
                     end: index,
                     span: None,
                     spent: None,
+                    live: false,
                 });
             }
             continue;
@@ -202,6 +222,13 @@ fn agent_item(
             let Some(work) = chat.work(dusk_protocol::system::now_ms()) else {
                 return div().into_any_element();
             };
+            // A step that runs says what it does on its own row, just above: one line.
+            let rows = &ws.agent_list.rows;
+            if work.kind == dusk_protocol::thread::WorkKind::Steps
+                && matches!(rows.iter().rev().nth(1), Some(Row::Activity { end, .. }) if *end == chat.items.len())
+            {
+                return div().into_any_element();
+            }
             return div()
                 .h(px(28.))
                 .flex()
@@ -211,11 +238,7 @@ fn agent_item(
                 .meta()
                 .text_color(muted)
                 .child(activity::mark(&work, cx))
-                .child(activity::with_tip(
-                    SharedString::from(format!("agent-working-{agent}")),
-                    &work,
-                    div().min_w_0().truncate().child(activity::words(&work, cx)),
-                ))
+                .child(div().min_w_0().truncate().child(activity::words(&work, cx)))
                 .into_any_element();
         }
     };

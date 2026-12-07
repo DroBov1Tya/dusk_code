@@ -13,7 +13,7 @@ use tokio::{
     task::JoinHandle,
 };
 
-use crate::platform::Confinement;
+use super::wrapper::Confined;
 
 /// Each stream keeps its start and its end, where failures usually show.
 const HEAD_BYTES: usize = 8 * 1024;
@@ -65,7 +65,7 @@ impl Running {
     pub fn start(
         command: &str,
         cwd: &Path,
-        confinement: Option<&Confinement>,
+        confinement: Option<&Confined>,
         env: &CommandEnv,
     ) -> Result<Self> {
         let mut shell = super::run_command::shell_command(command, cwd, confinement)?;

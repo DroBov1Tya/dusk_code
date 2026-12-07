@@ -48,7 +48,7 @@ pub fn Inspector() -> impl IntoView {
                         <button class="tab" class:active=move || tab.get() == t
                             aria-pressed=move || if tab.get() == t { "true" } else { "false" }
                             on:click=move |_| tab.set(t)>
-                            <Icon name=icon />{label}
+                            <Icon name=icon filled=Signal::derive(move || tab.get() == t) />{label}
                         </button>
                     })}
                 </div>

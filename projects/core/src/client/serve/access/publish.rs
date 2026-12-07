@@ -20,6 +20,7 @@ fn thread_of(event: &Event) -> Option<&str> {
         | Event::PluginFrame { .. }
         | Event::PluginNotice { .. }
         | Event::GitChanged { .. }
+        | Event::GraphRun(_)
         | Event::RepositoryStatus { .. }
         | Event::ArchiveChanged { thread_id: None }
         | Event::CoreStopping { .. } => None,
@@ -84,6 +85,15 @@ pub(in crate::client::serve) fn repository_status(
 pub(in crate::client::serve) fn archive_changed(subscribers: &Subscribers, project_id: &str) {
     let event = Event::ArchiveChanged { thread_id: None };
     to_project_readers(subscribers, project_id, event);
+}
+
+/// Tells every client that may read projects that a describe run started or ended.
+pub(in crate::client::serve) fn graph_run(
+    subscribers: &Subscribers,
+    run: &dusk_protocol::project::GraphRun,
+) {
+    let event = Event::GraphRun(Box::new(run.clone()));
+    to_project_readers(subscribers, &run.project_id, event);
 }
 
 fn to_project_readers(subscribers: &Subscribers, project_id: &str, event: Event) {

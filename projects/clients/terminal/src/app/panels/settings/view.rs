@@ -79,10 +79,6 @@ pub struct SettingsView {
     pub approvals: ApprovalPolicy,
     pub sandbox: bool,
     pub logging: bool,
-    /// The collector traces go to; none sends none.
-    pub traces_endpoint: Option<String>,
-    /// The box the collector is typed in, while it is open.
-    pub traces_input: Option<Input>,
     pub record_reasoning: bool,
     pub record_changes: bool,
     pub team_at_once: u32,
@@ -189,8 +185,6 @@ impl SettingsView {
             approvals: status.approvals,
             sandbox: settings.sandbox,
             logging: settings.logging,
-            traces_endpoint: settings.traces_endpoint,
-            traces_input: None,
             record_reasoning: settings.record_reasoning,
             record_changes: settings.record_changes,
             team_at_once: settings.team_at_once,
@@ -240,7 +234,6 @@ impl SettingsView {
         next.effort = self.effort;
         next.manual_context = self.manual_context.take();
         next.branch_input = self.branch_input.take();
-        next.traces_input = self.traces_input.take();
         next.model_error = self.model_error.take();
         next.category = self.category;
         next.selected = self.selected.min(next.len().saturating_sub(1));
@@ -342,13 +335,6 @@ impl SettingsView {
         input.set(self.branch_prefix.clone());
         input.select_all();
         self.branch_input = Some(input);
-    }
-
-    pub(super) fn edit_traces(&mut self) {
-        let mut input = Input::default();
-        input.set(self.traces_endpoint.clone().unwrap_or_default());
-        input.select_all();
-        self.traces_input = Some(input);
     }
 
     pub(super) fn edit_manual_context(&mut self) {
@@ -511,8 +497,8 @@ impl SettingsView {
             SettingCategory::Updates => {
                 return Some(Action::Command(Command::Update { channel: None }));
             }
-            // One mode at a time: choosing one is the only move, and Sandbox needs the
-            // system's confinement.
+            // One mode at a time: choosing one is the only move, and Sandbox needs a
+            // plugin that confines commands.
             SettingCategory::Access if row < ApprovalPolicy::ALL.len() => {
                 let policy = ApprovalPolicy::ALL[row];
                 if self.approvals == policy || policy == ApprovalPolicy::Sandbox && !self.sandbox {
@@ -533,12 +519,12 @@ impl SettingsView {
             SettingCategory::Advanced if row == 0 => {
                 (SwitchKind::Logging, "logs".into(), self.logging)
             }
-            SettingCategory::Advanced if row == 2 => (
+            SettingCategory::Advanced if row == 1 => (
                 SwitchKind::RecordReasoning,
                 "reasoning in chats".into(),
                 self.record_reasoning,
             ),
-            SettingCategory::Advanced if row == 3 => (
+            SettingCategory::Advanced if row == 2 => (
                 SwitchKind::RecordChanges,
                 "recording file changes".into(),
                 self.record_changes,
@@ -594,12 +580,6 @@ impl SettingsView {
                 self.selected = row;
                 if self.branch_input.is_none() {
                     self.edit_branch_prefix();
-                }
-            }
-            Some(SettingCategory::Advanced) if row == 1 => {
-                self.selected = row;
-                if self.traces_input.is_none() {
-                    self.edit_traces();
                 }
             }
             Some(SettingCategory::Models) => {

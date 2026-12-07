@@ -22,7 +22,7 @@ use super::{
 };
 
 use crate::{
-    pages::chat::transcript::Item,
+    pages::chat::transcript::{Item, Transcript},
     ui::{Type, clipboard, motion},
     workspace::Workspace,
 };
@@ -52,11 +52,11 @@ impl Workspace {
                 end,
                 span,
                 spent,
+                live,
             } => {
-                let dear = spent
-                    .zip(chat.mean_turn_cost())
-                    .is_some_and(|((_, micro), mean)| micro > 2 * mean.max(1));
-                let spend = spend_label(spent, dear).map(|text| (text, dear));
+                let spend = spend_of(chat, spent);
+                // A turn's answer says how long it worked; without one, its group does.
+                let worked_under = super::worked_of(&self.rows, &chat.items, ix + 1).is_none();
                 turn_activity(
                     self,
                     &shown,
@@ -64,6 +64,8 @@ impl Workspace {
                     &chat.items[start..end],
                     span,
                     spend,
+                    live,
+                    worked_under,
                     cx,
                 )
                 .into_any_element()
@@ -77,12 +79,27 @@ impl Workspace {
                         answered,
                     } => {
                         let group = SharedString::from(format!("user-row-{key}"));
+                        // The message says when it was sent, before its tools.
+                        let format = self.status.time_format;
+                        let sent = chat
+                            .sent_at(at)
+                            .filter(|_| self.status.message_time)
+                            .and_then(|at| crate::pages::chat::timing::received(at, format));
                         let mut tools = div()
                             .flex()
                             .flex_row()
+                            .items_center()
                             .gap_1()
                             .invisible()
-                            .group_hover(group.clone(), |tools| tools.visible());
+                            .group_hover(group.clone(), |tools| tools.visible())
+                            .children(sent.map(|time| {
+                                crate::pages::chat::timing::stamp(
+                                    SharedString::from(format!("sent-time-{key}")),
+                                    time,
+                                    cx,
+                                )
+                                .pr_1()
+                            }));
                         // The copy rule (`keys`): the whole message copies its real text,
                         // keys and all; a selection copies a hidden key as its dots.
                         let copied = text.clone();
@@ -115,10 +132,19 @@ impl Workspace {
                                     })),
                             );
                         }
+                        // A bubble hugs its words, so its width comes from them. The rows
+                        // of a markdown list, quote or table are sized that way with their
+                        // words on one line, and wrap only afterwards: the bubble was then
+                        // drawn taller than the room the list gave its row, and the row
+                        // after it (the live line of the turn) stood over its last lines.
+                        // Such a message takes the full width instead, which is definite.
+                        let shown_text = user_text(text);
+                        let wide = wraps_late(&shown_text);
                         let row = div()
                             .id(group.clone())
                             .group(group)
                             .max_w_full()
+                            .when(wide, |row| row.w_full())
                             .flex()
                             .flex_col()
                             .items_end()
@@ -127,13 +153,14 @@ impl Workspace {
                                 row.child(super::answered(&key, answered, cx))
                             })
                             .when(
-                                answered.is_empty() && !user_text(text).trim().is_empty(),
+                                answered.is_empty() && !shown_text.trim().is_empty(),
                                 |row| {
                                     row.child(
                                         // The user's words carry a breath of the accent, so the
                                         // two sides of the chat part at a glance without glare.
                                         div()
                                             .max_w_full()
+                                            .when(wide, |bubble| bubble.w_full())
                                             .px_4()
                                             .py_2()
                                             .rounded_xl()
@@ -144,7 +171,7 @@ impl Workspace {
                                             .child(self.texts.message(
                                                 SharedString::from(format!("user-{key}")),
                                                 at,
-                                                &user_text(text),
+                                                &shown_text,
                                                 cx,
                                             )),
                                     )
@@ -209,55 +236,90 @@ impl Workspace {
                             // The answer reads as plain text; its tools come up under the
                             // pointer, or while it is read aloud.
                             let copy_id = SharedString::from(format!("copy-{key}"));
+                            // A turn's final answer says when it was received, beside
+                            // its tools.
+                            let format = self.status.time_format;
+                            let received = chat
+                                .answered_at(at)
+                                .filter(|_| self.status.answer_time)
+                                .and_then(|at| crate::pages::chat::timing::received(at, format));
+                            // A finished turn says how long it worked after them, plain
+                            // text always in sight; the tools keep their room, so it never
+                            // moves.
+                            let worked = match super::worked_of(&self.rows, &chat.items, ix) {
+                                Some(Row::Activity {
+                                    span: Some((began, Some(ended))),
+                                    spent,
+                                    ..
+                                }) => Some(
+                                    super::activity::worked(
+                                        began,
+                                        ended,
+                                        spend_of(chat, spent),
+                                        cx,
+                                    )
+                                    .pl_1(),
+                                ),
+                                _ => None,
+                            };
+                            let tools = div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap_1()
+                                .when(!listening, |row| {
+                                    row.opacity(0.)
+                                        .group_hover(group.clone(), |row| row.opacity(1.))
+                                })
+                                .child(
+                                    Button::new(copy_id.clone())
+                                        .ghost()
+                                        .small()
+                                        .icon(clipboard::icon(&copy_id, cx))
+                                        .tooltip("Copy the answer")
+                                        .on_click(move |_, _, cx| {
+                                            clipboard::copy(&copy_id, copied.clone(), cx)
+                                        }),
+                                )
+                                .child(
+                                    Button::new(SharedString::from(format!("listen-{key}")))
+                                        .ghost()
+                                        .small()
+                                        .icon(if listening {
+                                            IconName::Square
+                                        } else {
+                                            IconName::Play
+                                        })
+                                        .disabled(other_busy)
+                                        .tooltip(if listening { "Stop reading" } else { "Listen" })
+                                        .on_click(cx.listener(move |ws, _, _, cx| {
+                                            if listening {
+                                                ws.stop_listening(cx);
+                                            } else {
+                                                ws.speak_answer(&spoken_key, &spoken, cx);
+                                            }
+                                        })),
+                                )
+                                .children(crate::pages::chat::pins::button(self, &shown, at, cx))
+                                .children(crate::pages::chat::pins::fork_button(
+                                    self, &shown, at, cx,
+                                ))
+                                .children(received.map(|time| {
+                                    crate::pages::chat::timing::stamp(
+                                        SharedString::from(format!("answer-time-{key}")),
+                                        time,
+                                        cx,
+                                    )
+                                    .pl_1()
+                                }));
                             answer = answer.child(
                                 div()
                                     .flex()
                                     .flex_row()
+                                    .items_center()
                                     .gap_1()
-                                    .when(!listening, |row| {
-                                        row.opacity(0.)
-                                            .group_hover(group.clone(), |row| row.opacity(1.))
-                                    })
-                                    .child(
-                                        Button::new(copy_id.clone())
-                                            .ghost()
-                                            .small()
-                                            .icon(clipboard::icon(&copy_id, cx))
-                                            .tooltip("Copy the answer")
-                                            .on_click(move |_, _, cx| {
-                                                clipboard::copy(&copy_id, copied.clone(), cx)
-                                            }),
-                                    )
-                                    .child(
-                                        Button::new(SharedString::from(format!("listen-{key}")))
-                                            .ghost()
-                                            .small()
-                                            .icon(if listening {
-                                                IconName::Square
-                                            } else {
-                                                IconName::Play
-                                            })
-                                            .label(if listening { "Stop" } else { "Listen" })
-                                            .disabled(other_busy)
-                                            .tooltip(if listening {
-                                                "Stop reading"
-                                            } else {
-                                                "Read the answer aloud"
-                                            })
-                                            .on_click(cx.listener(move |ws, _, _, cx| {
-                                                if listening {
-                                                    ws.stop_listening(cx);
-                                                } else {
-                                                    ws.speak_answer(&spoken_key, &spoken, cx);
-                                                }
-                                            })),
-                                    )
-                                    .children(crate::pages::chat::pins::button(
-                                        self, &shown, at, cx,
-                                    ))
-                                    .children(crate::pages::chat::pins::fork_button(
-                                        self, &shown, at, cx,
-                                    )),
+                                    .child(tools)
+                                    .children(worked),
                             );
                         }
                         answer.into_any_element()
@@ -307,8 +369,9 @@ impl Workspace {
             (_, true) => TURN_GAP - 8.,
             _ => gutter,
         };
+        // The last row clears the fade at the transcript's foot.
         let bottom = if ix + 1 == self.rows.len() {
-            24.
+            crate::pages::chat::FADE + 8.
         } else {
             gutter
         };
@@ -348,6 +411,20 @@ impl Workspace {
 
 /// The air between the end of one turn and the message that opens the next.
 const TURN_GAP: f32 = crate::ui::size::GAP_XXL;
+
+/// Whether the markdown of `text` has a block whose rows find their height only once
+/// their width is set: a list, a quote or a table. Told by how a line starts.
+fn wraps_late(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line = line.trim_start();
+        let numbered = line
+            .trim_start_matches(|c: char| c.is_ascii_digit())
+            .strip_prefix(['.', ')'])
+            .is_some_and(|rest| rest.starts_with(' ') && rest.len() < line.len() - 1);
+        let bullet = ["- ", "* ", "+ "].iter().any(|mark| line.starts_with(mark));
+        numbered || bullet || line.starts_with('>') || line.starts_with('|')
+    })
+}
 
 /// A sent message as the user wrote it, each paste and kept file as a short label.
 fn user_text(text: &str) -> String {
@@ -395,22 +472,17 @@ pub fn label(text: &str) -> String {
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// What a turn spent as its Worked for line says it, and whether that is dearer than the chat's usual.
+fn spend_of(chat: &Transcript, spent: Option<(u64, u64)>) -> Option<(String, bool)> {
+    let dear = spent
+        .zip(chat.mean_turn_cost())
+        .is_some_and(|((_, micro), mean)| micro > 2 * mean.max(1));
+    spend_label(spent, dear).map(|text| (text, dear))
+}
+
 /// A row at the chat's reading width, centered.
 fn lane(content: AnyElement) -> AnyElement {
-    div()
-        .w_full()
-        .flex()
-        .justify_center()
-        .px_6()
-        .child(
-            div()
-                .w_full()
-                .max_w(px(780.))
-                .flex()
-                .flex_col()
-                .child(content),
-        )
-        .into_any_element()
+    crate::pages::chat::composer::text_column(content).into_any_element()
 }
 
 impl Workspace {
@@ -475,5 +547,33 @@ impl Workspace {
             },
         );
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wraps_late;
+
+    #[test]
+    fn a_message_with_a_list_a_quote_or_a_table_takes_the_full_width() {
+        for text in [
+            "Do this:\n1. Call the tool\n2. Read the files",
+            "12) one item that is long enough to wrap in the bubble",
+            "Notes\n  - nested\n  * other\n  + more",
+            "> quoted",
+            "| a | b |\n|---|---|",
+        ] {
+            assert!(wraps_late(text), "{text}");
+        }
+        for text in [
+            "A plain sentence.",
+            "Two lines\nof plain words",
+            "Version 1.2 is out, and 3.14 too",
+            ". a dot first",
+            "-dash without a space, *star*, 2024.",
+            "",
+        ] {
+            assert!(!wraps_late(text), "{text}");
+        }
     }
 }

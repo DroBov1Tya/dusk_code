@@ -3,7 +3,7 @@
 //! panels of one area each:
 //!
 //! - `chats`: the chats list, its archive and the small windows of the chats work;
-//! - `folders`: projects, /diff with git, /files, the schedule form and the graph;
+//! - `folders`: projects, /diff with git, /files, and the schedule form;
 //! - `agents`: subagents' cards and windows; `work`: the team's panels;
 //! - `providers`: /model and /connect beyond choosing; `workshop`: the store;
 //! - `settings`: the settings panel.
@@ -19,11 +19,10 @@ mod workshop;
 
 pub use agents::{AgentWindow, SubagentView, ViewHit, ViewTarget};
 pub use chats::{archive, sheet, threads};
-pub use folders::graph;
 pub use folders::{
-    AwayView, Field, FileFocus, FileRow, FilesAction, FilesTab, FilesView, FormField, GitAction,
-    GitAsk, GitBar, GitLine, GitProject, GraphAction, GraphLevel, GraphRow, GraphView,
-    ProjectAction, ProjectForm, ProjectRow, ProjectsView, ScheduleEditor, UsersFocus, Viewer,
+    AwayView, Field, FilesAction, FilesTab, FilesView, FormField, GitAction, GitAsk, GitBar,
+    GitLine, GitProject, NO_PROJECT, ProjectAction, ProjectForm, ProjectRow, ProjectsView,
+    ScheduleEditor, Viewer,
 };
 pub use panel::{
     AtOnceEdit, Connection, DiffView, JobsView, ModelList, ModelRow, OverviewView, Panel, PlansAsk,

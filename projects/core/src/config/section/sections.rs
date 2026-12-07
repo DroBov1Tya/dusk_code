@@ -235,6 +235,9 @@ pub struct Limits {
     /// Members of one team that work at once; never above `max_agents_at_work`.
     #[serde(default = "default_team_at_once")]
     pub team_at_once: usize,
+    /// Characters a task's text, its acceptance or its brief may take in a team's plan.
+    #[serde(default = "default_plan_text_chars")]
+    pub plan_text_chars: usize,
     /// Older configs set a team's budget; teams have none now, so these are read and dropped.
     #[serde(default, skip_serializing)]
     team_max_steps: Option<u64>,
@@ -318,6 +321,7 @@ impl Default for Limits {
             peer_messages: None,
             procedures: None,
             team_at_once: default_team_at_once(),
+            plan_text_chars: default_plan_text_chars(),
             team_max_steps: None,
             team_max_tokens: None,
             team_max_minutes: None,
@@ -463,6 +467,10 @@ fn default_team_at_once() -> usize {
     dusk_protocol::config::bounds::DEFAULT_TEAM_AT_ONCE as usize
 }
 
+fn default_plan_text_chars() -> usize {
+    dusk_protocol::config::bounds::DEFAULT_PLAN_TEXT_CHARS as usize
+}
+
 fn default_team_gate_seconds() -> u64 {
     300
 }
@@ -570,41 +578,41 @@ impl Team {
 /// The shipped role that reviews and checks when the settings name none.
 const DEFAULT_CHECK_ROLE: &str = "code-reviewer";
 
-/// What the core records about its work. Off, nothing is written or sent at all.
+/// What the core records about its work: the log files. Off, nothing is written at all.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Logging {
     #[serde(default = "yes")]
     pub enabled: bool,
-    /// Sends spans of turns, model calls and tool calls over OTLP/HTTP.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub traces: Option<Traces>,
+    /// Whether the file still has `logging.traces`, the collector of the telemetry export
+    /// that was removed. Read so such a file loads, said once in the log, never written.
+    #[serde(
+        default,
+        rename = "traces",
+        skip_serializing,
+        deserialize_with = "present"
+    )]
+    pub old_traces: bool,
 }
 
 impl Default for Logging {
     fn default() -> Self {
         Self {
             enabled: true,
-            traces: None,
+            old_traces: false,
         }
     }
 }
 
 impl Logging {
     pub(in crate::config) fn is_default(&self) -> bool {
-        *self == Self::default()
+        self.enabled
     }
 }
 
-/// An OpenTelemetry collector. `headers` may hold an API key, so they are never logged.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Traces {
-    /// The collector's OTLP/HTTP address, such as `http://127.0.0.1:4318`; spans go to
-    /// `/v1/traces` under it.
-    pub endpoint: String,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub headers: BTreeMap<String, String>,
+/// Takes any value, for a key that is read only to be ignored.
+fn present<'de, D: serde::Deserializer<'de>>(value: D) -> Result<bool, D::Error> {
+    serde::de::IgnoredAny::deserialize(value).map(|_| true)
 }
 
 /// How the client looks and behaves on screen.
@@ -623,6 +631,20 @@ pub struct Appearance {
     /// terminal client always does.
     #[serde(default)]
     pub edit_diffs: bool,
+    /// Whether the graphical clients show, under the pointer, when a turn's final answer
+    /// was received.
+    #[serde(default = "yes")]
+    pub answer_time: bool,
+    /// Whether the graphical clients show, under the pointer, when each of the user's
+    /// messages was sent.
+    #[serde(default = "yes")]
+    pub message_time: bool,
+    /// Whether the graphical clients light the message box up while it is written in.
+    #[serde(default = "yes")]
+    pub composer_glow: bool,
+    /// How the graphical clients write when a message was sent or an answer received.
+    #[serde(default)]
+    pub time_format: dusk_protocol::config::TimeFormat,
 }
 
 impl Default for Appearance {
@@ -631,6 +653,10 @@ impl Default for Appearance {
             idle_screen_minutes: default_idle_screen_minutes(),
             theme: default_theme(),
             edit_diffs: false,
+            answer_time: true,
+            message_time: true,
+            composer_glow: true,
+            time_format: Default::default(),
         }
     }
 }

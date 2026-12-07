@@ -1,10 +1,7 @@
 //! Made-up chats for looking at the page without a core, in debug builds only:
 //! `?fake=team|team-ended|subagents|subagents-ended` opens a chat that set a team of
 //! seven to work on a plan of eight tasks, one in each status, or asked three subagents in
-//! one step, as the core tells it, running or ended. `?fake=graph` opens a made-up
-//! project graph, `?fake=graph-empty` one with nothing described yet. Nothing is sent anywhere.
-
-pub mod graph;
+//! one step, as the core tells it, running or ended. Nothing is sent anywhere.
 
 use crate::{
     chat::data::{ChatData, now_ms},
@@ -35,10 +32,6 @@ pub fn asked() -> Option<String> {
 
 /// Opens the made-up chat `fake` names.
 pub fn fill(app: AppState, fake: &str) {
-    if let Some(which) = fake.strip_prefix("graph") {
-        graph::fill(app, which == "-empty");
-        return quiet(app);
-    }
     let mut chat = ChatData::default();
     let ended = fake.ends_with("-ended");
     let (asked, answer) = match fake.starts_with("subagents") {

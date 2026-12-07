@@ -9,6 +9,7 @@
 //! look, kept in `gui.json`.
 //!
 //! - `place`: which parts are offered and pinned, and their icons in each place;
+//! - `buttons`: the buttons plugins add to those places and a chat's menu, and a press;
 //! - `menu`: the menu of all parts: search, a fold per plugin, a pin per part;
 //! - `dock`: the right and bottom docks, a tab per open part;
 //! - `view`: a part's widget tree drawn; `lists` its lists and menus; `fields` keeps its
@@ -17,6 +18,7 @@
 //! - `link`: what opening, closing and using a part asks the core, and what it sends;
 //! - `settings`: the Settings page of the parts placed there.
 
+pub mod buttons;
 mod dock;
 mod link;
 mod menu;
@@ -87,6 +89,8 @@ pub struct Plugins {
     pub bottom_drag: Option<(Pixels, f32)>,
     /// The part shown on the Settings page of plugins.
     pub settings: Option<Key>,
+    /// The buttons whose press the core has not answered yet: their program runs.
+    pressing: HashSet<buttons::Id>,
     dependency_installs: HashSet<Key>,
     dependency_errors: HashMap<Key, String>,
     /// The latest view of each open part.
@@ -132,6 +136,7 @@ impl Plugins {
             bottom_height: dock::HEIGHT,
             bottom_drag: None,
             settings: None,
+            pressing: HashSet::new(),
             dependency_installs: HashSet::new(),
             dependency_errors: HashMap::new(),
             views: HashMap::new(),

@@ -59,9 +59,10 @@ fn parse_geometry(text: &str) -> Option<Rect> {
     })
 }
 
-fn capture_display(file: &Path) -> Result<()> {
-    let path = file.to_str().context("the screenshot path is not UTF-8")?;
-    let tools: &[(&str, &[&str])] = match session() {
+/// The programs that take a picture of the display in this session, the first installed
+/// one is used.
+fn capture_tools() -> &'static [(&'static str, &'static [&'static str])] {
+    match session() {
         Session::X11 => &[
             ("maim", &[]),
             ("scrot", &[]),
@@ -72,7 +73,53 @@ fn capture_display(file: &Path) -> Result<()> {
             ("gnome-screenshot", &["-f"]),
             ("spectacle", &["-b", "-n", "-f", "-o"]),
         ],
-    };
+    }
+}
+
+/// Whether a picture of the screen can be taken, for the permissions list: yes on X11
+/// with a program for it, unknown on Wayland, where the compositor decides each time,
+/// and no without a program, with the ones to install.
+pub fn capture_ready() -> (Option<bool>, Option<String>) {
+    let tools = capture_tools();
+    match tools.iter().find(|(program, _)| installed(program)) {
+        Some((program, _)) => match session() {
+            Session::X11 => (Some(true), None),
+            Session::Wayland => (
+                None,
+                Some(format!(
+                    "{program} takes the picture; the compositor decides."
+                )),
+            ),
+        },
+        None => {
+            let names: Vec<&str> = tools.iter().map(|(program, _)| *program).collect();
+            (
+                Some(false),
+                Some(format!("Install one of {}.", names.join(", "))),
+            )
+        }
+    }
+}
+
+/// Whether clicks and keys can be sent, for the permissions list, as `capture_ready`.
+pub fn input_ready() -> (Option<bool>, Option<String>) {
+    match session() {
+        Session::X11 if installed("xdotool") => (Some(true), None),
+        Session::X11 => (Some(false), Some("Install xdotool.".into())),
+        Session::Wayland if installed("ydotool") => (
+            None,
+            Some("ydotool sends the input; ydotoold must be running.".into()),
+        ),
+        Session::Wayland => (
+            Some(false),
+            Some("Install ydotool and start ydotoold.".into()),
+        ),
+    }
+}
+
+fn capture_display(file: &Path) -> Result<()> {
+    let path = file.to_str().context("the screenshot path is not UTF-8")?;
+    let tools = capture_tools();
     let Some((program, arguments)) = tools.iter().find(|(program, _)| installed(program)) else {
         let names: Vec<&str> = tools.iter().map(|(program, _)| *program).collect();
         bail!(

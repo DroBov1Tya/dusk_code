@@ -60,20 +60,9 @@ impl Workspace {
         };
         let title = chat.title.clone().unwrap_or_else(|| "duskcode".into());
         if self.status.sound_notifications {
-            dusk_core::app::notify::sound();
+            dusk_core::app::notify::sound(self.status.notification_sound.as_deref());
         }
-        // Only an app bundle may post through the system's own center, and its click
-        // opens the chat; a bare binary, as in development, posts through a helper.
-        if bundled() {
-            cx.show_system_notification(SystemNotification {
-                tag: thread_id.to_owned().into(),
-                title: title.into(),
-                body: body.into(),
-                actions: Vec::new(),
-            });
-        } else {
-            dusk_core::app::notify::show(&title, body);
-        }
+        post(&title, body, thread_id, cx);
     }
 
     /// A click on a notification opens its chat in front.
@@ -82,8 +71,31 @@ impl Workspace {
         cx.on_system_notification_response(move |response, cx| {
             cx.activate(true);
             let thread_id = response.tag.to_string();
+            // The Permissions page's test notice is no chat's.
+            if thread_id == TEST_TAG {
+                return;
+            }
             let _ = this.update(cx, |ws, cx| ws.open_chat(&thread_id, cx));
         });
+    }
+}
+
+/// The tag of the notice the Permissions page posts to try them.
+pub const TEST_TAG: &str = "permission-test";
+
+/// Posts a notice now. Only an app bundle may post through the system's own center, and
+/// its click opens the chat `tag` names; a bare binary, as in development, posts through
+/// a helper.
+pub fn post(title: &str, body: &'static str, tag: &str, cx: &mut App) {
+    if bundled() {
+        cx.show_system_notification(SystemNotification {
+            tag: tag.to_owned().into(),
+            title: title.to_owned().into(),
+            body: body.into(),
+            actions: Vec::new(),
+        });
+    } else {
+        dusk_core::app::notify::show(title, body);
     }
 }
 

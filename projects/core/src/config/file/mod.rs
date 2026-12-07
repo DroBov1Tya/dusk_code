@@ -23,13 +23,14 @@ use anyhow::{Context, Result, anyhow, ensure};
 use dusk_protocol::config::bounds::{
     MAX_ATTEMPTS, MAX_COMPACT_TAIL_TOKENS, MAX_DROP_KEEP_TURNS, MAX_FAILURE_RUNG,
     MAX_IDLE_SCREEN_MINUTES, MAX_LOOP_JUDGE_CALLS, MAX_MODEL_TIMEOUT_SECONDS,
-    MAX_NO_PROGRESS_STEPS, MAX_RESUME_WITHIN_SECONDS, MAX_RETRY_UNREACHABLE_SECONDS,
-    MAX_STUB_KEEP_STEPS, MAX_STUB_MIN_TOKENS, MAX_TEAM_AT_ONCE, MAX_TEAM_GATE_SECONDS,
-    MAX_TEAM_MAX_GATE_RUNS, MAX_TEAM_WRAP_SECONDS, MAX_TEXT_LOOP_REPEATS, MIN_ATTEMPTS,
-    MIN_COMPACT_TAIL_TOKENS, MIN_DROP_KEEP_TURNS, MIN_FAILURE_RUNG, MIN_LOOP_JUDGE_CALLS,
-    MIN_MODEL_TIMEOUT_SECONDS, MIN_NO_PROGRESS_STEPS, MIN_RESUME_WITHIN_SECONDS,
-    MIN_RETRY_UNREACHABLE_SECONDS, MIN_STUB_KEEP_STEPS, MIN_STUB_MIN_TOKENS, MIN_TEAM_AT_ONCE,
-    MIN_TEAM_GATE_SECONDS, MIN_TEAM_MAX_GATE_RUNS, MIN_TEAM_WRAP_SECONDS, MIN_TEXT_LOOP_REPEATS,
+    MAX_NO_PROGRESS_STEPS, MAX_PLAN_TEXT_CHARS, MAX_RESUME_WITHIN_SECONDS,
+    MAX_RETRY_UNREACHABLE_SECONDS, MAX_STUB_KEEP_STEPS, MAX_STUB_MIN_TOKENS, MAX_TEAM_AT_ONCE,
+    MAX_TEAM_GATE_SECONDS, MAX_TEAM_MAX_GATE_RUNS, MAX_TEAM_WRAP_SECONDS, MAX_TEXT_LOOP_REPEATS,
+    MIN_ATTEMPTS, MIN_COMPACT_TAIL_TOKENS, MIN_DROP_KEEP_TURNS, MIN_FAILURE_RUNG,
+    MIN_LOOP_JUDGE_CALLS, MIN_MODEL_TIMEOUT_SECONDS, MIN_NO_PROGRESS_STEPS, MIN_PLAN_TEXT_CHARS,
+    MIN_RESUME_WITHIN_SECONDS, MIN_RETRY_UNREACHABLE_SECONDS, MIN_STUB_KEEP_STEPS,
+    MIN_STUB_MIN_TOKENS, MIN_TEAM_AT_ONCE, MIN_TEAM_GATE_SECONDS, MIN_TEAM_MAX_GATE_RUNS,
+    MIN_TEAM_WRAP_SECONDS, MIN_TEXT_LOOP_REPEATS,
 };
 use dusk_protocol::config::{ModelTiers, VoiceSettings};
 use serde::{Deserialize, Serialize};
@@ -69,6 +70,14 @@ pub struct Config {
     /// profile may silence the bell; off, notifications stay silent here.
     #[serde(default = "yes")]
     sound_notifications: bool,
+    /// The system sound a notification plays, by its file's name without the extension;
+    /// the default when left out or not found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notification_sound: Option<String>,
+    /// The editor a click that opens a file in a chat opens it in, by its id in the
+    /// desktop client's list; the system's own opener when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    open_files_with: Option<String>,
     /// Whether clients notify at all; off keeps them silent whatever sound says.
     #[serde(default = "yes")]
     notifications: bool,
@@ -138,7 +147,7 @@ pub struct Config {
     /// Whether tools ask before a path outside their folders and before every command.
     #[serde(default, skip_serializing_if = "ApprovalPolicy::is_ask")]
     approvals: ApprovalPolicy,
-    /// Log files, and traces for an OpenTelemetry collector.
+    /// The log files.
     #[serde(default, skip_serializing_if = "Logging::is_default")]
     logging: Logging,
     /// The speech servers: where recordings become text and text becomes sound.
@@ -418,6 +427,12 @@ impl Config {
             "limits.team_at_once must be between {MIN_TEAM_AT_ONCE} and {MAX_TEAM_AT_ONCE}"
         );
         ensure!(
+            (MIN_PLAN_TEXT_CHARS as usize..=MAX_PLAN_TEXT_CHARS as usize)
+                .contains(&limits.plan_text_chars),
+            "limits.plan_text_chars must be between {MIN_PLAN_TEXT_CHARS} and \
+             {MAX_PLAN_TEXT_CHARS}"
+        );
+        ensure!(
             (MIN_TEAM_GATE_SECONDS..=MAX_TEAM_GATE_SECONDS).contains(&limits.team_gate_seconds),
             "limits.team_gate_seconds must be between {MIN_TEAM_GATE_SECONDS} and \
              {MAX_TEAM_GATE_SECONDS}"
@@ -442,20 +457,6 @@ impl Config {
             self.previous_effort != Some(Effort::Off),
             "previous effort cannot be off"
         );
-        if let Some(traces) = &self.logging.traces {
-            // Spans name files and commands; they travel encrypted or stay on this machine.
-            let url = reqwest::Url::parse(&traces.endpoint)
-                .map_err(|_| anyhow!("logging.traces.endpoint is not a URL"))?;
-            ensure!(
-                url.scheme() == "https" && url.host_str().is_some()
-                    || crate::providers::is_loopback(&url),
-                "logging.traces.endpoint must use HTTPS, or HTTP to 127.0.0.1 or [::1]"
-            );
-            ensure!(
-                url.username().is_empty() && url.password().is_none() && url.query().is_none(),
-                "logging.traces.endpoint must not contain credentials or a query"
-            );
-        }
         for (name, policy) in &self.model_contexts {
             let valid = name.split_once('/').is_some_and(|(provider, model)| {
                 !provider.trim().is_empty() && !model.trim().is_empty()

@@ -41,7 +41,7 @@ pub fn render(
     // As wide as the sidebar it stands in for.
     let width = ws.column_width(crate::columns::edge::Side::Left, window, cx);
     let body = match kind {
-        Flyout::Chats => crate::columns::sidebar::render(ws, width, cx),
+        Flyout::Chats => crate::columns::sidebar::render(ws, width, window, cx),
         Flyout::Schedules => schedules(ws, width, cx),
     };
     let theme = cx.theme();

@@ -92,7 +92,7 @@ pub fn overthought(error: &anyhow::Error) -> Option<&Overthought> {
     error.downcast_ref::<Overthought>()
 }
 
-/// The next lower effort a call is tried again at, so it thinks less; `Minimal` and
+/// The next lower effort a call is tried again at, so it thinks less; `Low` and
 /// `Off` stay, a model that refuses `Off` would refuse the retry.
 pub fn lower(effort: Effort) -> Effort {
     match effort {
@@ -101,7 +101,7 @@ pub fn lower(effort: Effort) -> Effort {
         Effort::Xhigh => Effort::High,
         Effort::High => Effort::Medium,
         Effort::Medium => Effort::Low,
-        Effort::Low | Effort::Minimal => Effort::Minimal,
+        Effort::Low => Effort::Low,
         Effort::Off => Effort::Off,
     }
 }
@@ -188,7 +188,7 @@ mod tests {
         assert_eq!(max.time, Duration::from_secs(1440));
         assert_eq!(max.chars, STALL_CHARS * 4);
         assert_eq!(lower(Effort::High), Effort::Medium);
-        assert_eq!(lower(Effort::Minimal), Effort::Minimal);
+        assert_eq!(lower(Effort::Low), Effort::Low);
         assert_eq!(lower(Effort::Off), Effort::Off);
     }
 

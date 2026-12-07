@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 43,
-  "x-oldest": 39,
+  "x-protocol": 55,
+  "x-oldest": 43,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
     "Hello": {
@@ -451,9 +451,17 @@
           "type": "string"
         },
         {
-          "const": "GraphView",
-          "description": "The client shows its view of the project graph.",
-          "type": "string"
+          "additionalProperties": false,
+          "description": "The describe run `/graph` started, in the background.",
+          "properties": {
+            "GraphRun": {
+              "$ref": "#/$defs/GraphRun"
+            }
+          },
+          "required": [
+            "GraphRun"
+          ],
+          "type": "object"
         },
         {
           "additionalProperties": false,
@@ -607,7 +615,7 @@
       "type": "object"
     },
     "ApprovalPolicy": {
-      "description": "Ask is the default. Sandbox runs commands without asking, confined by the system to\nthe working folders; paths outside them and the screen are still asked. Full access\nanswers every request with yes. Arbiter hands each request to an agent that decides\nin the user's place. The config folder stays closed either way.",
+      "description": "Ask is the default. Sandbox runs commands without asking, confined to the working\nfolders by the plugin that wraps commands (the Workshop's Sandbox); without one it asks\nas Ask does. Paths outside the folders and the screen are still asked. Full access\nanswers every request with yes. Arbiter hands each request to an agent that decides\nin the user's place. The config folder stays closed either way.",
       "enum": [
         "ask",
         "sandbox",
@@ -848,7 +856,7 @@
           "type": "string"
         },
         "scope": {
-          "description": "What it may do: `full`, `web` or `threads`.",
+          "description": "What it may do: `full`, `web`, `interface` or `threads`.",
           "type": "string"
         },
         "since": {
@@ -930,6 +938,53 @@
       ],
       "type": "object"
     },
+    "Button": {
+      "description": "One button of a plugin that is on, as the core found it in the plugin's manifest.",
+      "properties": {
+        "clients": {
+          "default": [],
+          "description": "The clients that can show it; all when empty.",
+          "items": {
+            "$ref": "#/$defs/Client"
+          },
+          "type": "array"
+        },
+        "icon": {
+          "description": "The icon as SVG text, checked by the core: small and with nothing it loads.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Unique within the plugin.",
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/ButtonPlace"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tooltip": {
+          "description": "A longer line shown on hover; the title when none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "plugin",
+        "id",
+        "title",
+        "place"
+      ],
+      "type": "object"
+    },
     "ButtonIcon": {
       "enum": [
         "home",
@@ -939,6 +994,31 @@
       ],
       "type": "string",
       "x-open": true
+    },
+    "ButtonPlace": {
+      "description": "The places a button may show; every client has them or lists the buttons in a menu.",
+      "oneOf": [
+        {
+          "const": "header",
+          "description": "Among the header's tools.",
+          "type": "string"
+        },
+        {
+          "const": "rail",
+          "description": "In the rail of places.",
+          "type": "string"
+        },
+        {
+          "const": "composer",
+          "description": "Beside the message box.",
+          "type": "string"
+        },
+        {
+          "const": "chat_menu",
+          "description": "In the menu of the open chat.",
+          "type": "string"
+        }
+      ]
     },
     "CallHealth": {
       "description": "Whether a provider's calls are answered. Times are Unix milliseconds.",
@@ -1454,56 +1534,6 @@
       ],
       "type": "string"
     },
-    "ChatGpt": {
-      "description": "The sign-in with a ChatGPT account, which connects OpenAI without an API key.",
-      "oneOf": [
-        {
-          "enum": [
-            "SignedOut"
-          ],
-          "type": "string"
-        },
-        {
-          "const": "Waiting",
-          "description": "The browser has the sign-in page; the core waits for it to come back.",
-          "type": "string"
-        },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "SignedIn": {
-              "properties": {
-                "account": {
-                  "description": "The account's email, or a plain name when it gave none.",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "account"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "SignedIn"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "The last sign-in did not complete, and why.",
-          "properties": {
-            "Failed": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "Failed"
-          ],
-          "type": "object"
-        }
-      ]
-    },
     "Check": {
       "description": "One check of a pull request; text plain and capped by the core.",
       "properties": {
@@ -1968,11 +1998,18 @@
         },
         {
           "additionalProperties": false,
-          "description": "Asks the agent to describe the project into its graph: every file not described\nyet, the stale ones for `update`, or one file or folder. Starts a turn. With\n`show` it starts nothing: the client opens its view of the graph.",
+          "description": "Has the agent describe a project into its graph, in the background\n(`ProjectRequest::GraphDescribe`): every file not described yet, the stale ones for\n`update`, or one file or folder. The project is the one of the chat `thread_id`,\nwhich a client fills in with its open thread, and the model that chat's.",
           "properties": {
             "Graph": {
               "properties": {
                 "argument": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "thread_id": {
+                  "default": null,
                   "type": [
                     "string",
                     "null"
@@ -2218,7 +2255,7 @@
       "type": "object"
     },
     "ContextPolicy": {
-      "description": "A model's input budget. Auto is the model's own window as its provider reports it,\nand [`UNKNOWN_WINDOW`] for a model that reports none. Fixed and Manual are set by\nhand; a known window stays their ceiling.",
+      "description": "A model's input budget. Auto is the model's own window as its provider reports it,\nelse as the core knows it for the model's family, and [`UNKNOWN_WINDOW`] for any\nother. Fixed and Manual are set by hand; a reported window stays their ceiling.",
       "oneOf": [
         {
           "enum": [
@@ -2584,17 +2621,24 @@
     },
     "Effort": {
       "description": "Reasoning effort. Off is explicit; the provider default omits `reasoning_effort`.",
-      "enum": [
-        "off",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max",
-        "ultra"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "off",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "ultra"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "low",
+          "description": "`minimal` was a level of its own once; a config or a thread that still holds it\nreads as this one.",
+          "type": "string"
+        }
+      ]
     },
     "EpisodeKind": {
       "description": "What an episode the core wrote down is about.",
@@ -2875,6 +2919,19 @@
           },
           "required": [
             "ArchiveChanged"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A project's describe run started or ended; its counts in between are read with\n`ProjectRequest::GraphRun`. Given to clients that may read projects.",
+          "properties": {
+            "GraphRun": {
+              "$ref": "#/$defs/GraphRun"
+            }
+          },
+          "required": [
+            "GraphRun"
           ],
           "type": "object"
         },
@@ -4030,9 +4087,86 @@
       ],
       "type": "object"
     },
+    "GraphEdge": {
+      "description": "An edge as it is stored, with where it leads resolved: a row of\n`ProjectRequest::GraphEdges`, for a view of more than one file.",
+      "properties": {
+        "from": {
+          "description": "The node it starts at; none for the file itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "description": "The file the edge starts in.",
+          "type": "string"
+        },
+        "stale": {
+          "description": "Written against an older version of its file.",
+          "type": "boolean"
+        },
+        "to": {
+          "description": "The target as it was recorded: a node's name, `path#name` or a path.",
+          "type": "string"
+        },
+        "to_node": {
+          "description": "The node it leads to; none for a file itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to_path": {
+          "description": "The file it leads to; none when the name is in no recorded file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "to",
+        "stale"
+      ],
+      "type": "object"
+    },
+    "GraphEdges": {
+      "description": "A page of the graph's edges, in the order of the files they start in.",
+      "properties": {
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/GraphEdge"
+          },
+          "type": "array"
+        },
+        "next": {
+          "description": "The last file whose edges are all here: `after` of the next page. None when\nthis page is the last.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "edges"
+      ],
+      "type": "object"
+    },
     "GraphEntry": {
       "description": "A file of the graph in the list.",
       "properties": {
+        "bare": {
+          "default": 0,
+          "description": "Of them, nodes with no summary: recorded before every node had to have one.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "lines": {
           "format": "uint64",
           "minimum": 0,
@@ -4406,6 +4540,126 @@
       ],
       "type": "object"
     },
+    "GraphProgress": {
+      "description": "How much of the project is described, read when the run is.",
+      "properties": {
+        "described": {
+          "description": "Of them, files with a record, stale ones counted too.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "Files the graph may describe.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stale": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "described",
+        "stale"
+      ],
+      "type": "object"
+    },
+    "GraphRun": {
+      "properties": {
+        "argument": {
+          "description": "What was asked, as after `/graph`: empty for every file with no record,\n`update` for the stale ones, else a path.",
+          "type": "string"
+        },
+        "before": {
+          "$ref": "#/$defs/GraphProgress",
+          "description": "The counts as they stood when the run started, and as they stand now."
+        },
+        "ended_at": {
+          "description": "None while it runs.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "model": {
+          "description": "The model the run works on, as `provider/model`; none when it could not be told.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "now": {
+          "$ref": "#/$defs/GraphProgress"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "started_at": {
+          "description": "Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/GraphRunState"
+        }
+      },
+      "required": [
+        "project_id",
+        "argument",
+        "state",
+        "started_at",
+        "before",
+        "now"
+      ],
+      "type": "object"
+    },
+    "GraphRunState": {
+      "description": "How a run stands.",
+      "oneOf": [
+        {
+          "enum": [
+            "Running"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "Done",
+          "description": "The agent's turn ended by itself.",
+          "type": "string"
+        },
+        {
+          "const": "Stopped",
+          "description": "A client stopped it.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The turn failed, or asked for something nobody is there to allow; safe to show.",
+          "properties": {
+            "Failed": {
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Failed"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "GraphTree": {
       "properties": {
         "more": {
@@ -4594,6 +4848,67 @@
         }
       ]
     },
+    "KindAuth": {
+      "description": "How a kind's requests are let in.",
+      "oneOf": [
+        {
+          "const": "key",
+          "description": "An API key the user pastes; the core sends it as a bearer token.",
+          "type": "string"
+        },
+        {
+          "const": "sign_in",
+          "description": "A sign-in in the browser, run by the plugin's program.",
+          "type": "string"
+        }
+      ]
+    },
+    "KindSpec": {
+      "additionalProperties": false,
+      "description": "One kind of provider a plugin brings.",
+      "properties": {
+        "about": {
+          "default": "",
+          "description": "A line under the title.",
+          "type": "string"
+        },
+        "api": {
+          "$ref": "#/$defs/ProviderKind",
+          "description": "The API its server speaks: `openai_compatible` or `responses`."
+        },
+        "auth": {
+          "$ref": "#/$defs/KindAuth"
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "key_url": {
+          "description": "Where the user gets a key, for a `key` kind.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "What the connect form calls it.",
+          "type": "string"
+        },
+        "usage_url": {
+          "description": "Where the user sees what the account has used.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "api",
+        "base_url",
+        "auth"
+      ],
+      "type": "object"
+    },
     "ListItem": {
       "properties": {
         "detail": {
@@ -4618,7 +4933,7 @@
       "properties": {
         "author": {
           "default": "",
-          "description": "Who made it, one plain line; empty when the list gives none. For a Community\nlisting it is the mirror's claim, not checked by anyone.",
+          "description": "Who made it, one plain line; several authors are named in it separated by `, `,\nthe first the one the tier is earned by. Empty when the list gives none. For a\nCommunity listing it is the mirror's claim, not checked by anyone.",
           "type": "string"
         },
         "categories": {
@@ -4694,6 +5009,23 @@
         },
         "installed": {
           "description": "The version here, when this source installed it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "installs": {
+          "default": null,
+          "description": "How many times its packages were downloaded, as its signed list counts them; none\nwhen the list gives no count.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "interface": {
+          "description": "For a plugin that brings a desktop interface: its title. What the interface may\ndo is in `permissions`.",
           "type": [
             "string",
             "null"
@@ -5217,6 +5549,33 @@
         }
       ]
     },
+    "MissingPlugin": {
+      "description": "Providers of the config whose kind no plugin that is on brings: they are kept as they\nare and work again once the plugin is.",
+      "properties": {
+        "notice": {
+          "description": "What to tell the user, such as \"Install the OpenAI plugin from the Workshop to keep\nusing your ChatGPT account\".",
+          "type": "string"
+        },
+        "plugin": {
+          "description": "The Workshop's name of the plugin, when the kind is known to have moved to one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "notice",
+        "providers"
+      ],
+      "type": "object"
+    },
     "ModeInfo": {
       "properties": {
         "name": {
@@ -5473,6 +5832,11 @@
           "const": "updated",
           "description": "Latest `updated` first.",
           "type": "string"
+        },
+        {
+          "const": "installs",
+          "description": "Most `installs` first.",
+          "type": "string"
         }
       ]
     },
@@ -5655,6 +6019,180 @@
         "opens"
       ],
       "type": "object"
+    },
+    "Permission": {
+      "description": "One row of the permissions list.",
+      "properties": {
+        "can_request": {
+          "description": "Whether `PermissionsRequest::Ask` does anything here: shows the system's prompt or\nopens its settings at the right place.",
+          "type": "boolean"
+        },
+        "can_test": {
+          "default": false,
+          "description": "Whether `PermissionsRequest::Test` tries it for real.",
+          "type": "boolean"
+        },
+        "detail": {
+          "description": "What else there is to say: the program that is missing, the folder that is closed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "has_settings": {
+          "default": false,
+          "description": "Whether the system's settings have a place for it that `OpenSettings` opens.",
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/PermissionKind"
+        },
+        "needed_for": {
+          "description": "What the app does with it, in one line.",
+          "type": "string"
+        },
+        "restart_may_be_needed": {
+          "default": false,
+          "description": "Whether the app may have to start again before a grant made in the system's\nsettings shows here.",
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/PermissionStatus"
+        }
+      },
+      "required": [
+        "kind",
+        "needed_for",
+        "status",
+        "can_request"
+      ],
+      "type": "object"
+    },
+    "PermissionKind": {
+      "description": "A thing the system guards.",
+      "oneOf": [
+        {
+          "const": "screen_recording",
+          "description": "Pictures of the screen, for the `screen` tools' screenshots.",
+          "type": "string"
+        },
+        {
+          "const": "accessibility",
+          "description": "Clicks and keys in other apps.",
+          "type": "string"
+        },
+        {
+          "const": "microphone",
+          "description": "Dictation.",
+          "type": "string"
+        },
+        {
+          "const": "notifications",
+          "description": "Notices that a chat finished or waits.",
+          "type": "string"
+        },
+        {
+          "const": "files",
+          "description": "The folders of saved projects the system keeps closed until allowed.",
+          "type": "string"
+        }
+      ]
+    },
+    "PermissionStatus": {
+      "description": "What the system says about one permission.",
+      "oneOf": [
+        {
+          "enum": [
+            "granted"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "denied",
+          "description": "Refused, or switched off in the system's settings.",
+          "type": "string"
+        },
+        {
+          "const": "not_determined",
+          "description": "Never asked: asking shows the system's own prompt.",
+          "type": "string"
+        },
+        {
+          "const": "not_needed",
+          "description": "Nothing switched on uses it, and the system has not granted it.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "The system has no way to tell; a test is the only answer.",
+          "type": "string"
+        }
+      ]
+    },
+    "PermissionsReport": {
+      "description": "Every permission the app can need on this system.",
+      "properties": {
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/Permission"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "permissions"
+      ],
+      "type": "object"
+    },
+    "PermissionsRequest": {
+      "description": "What a client asks about the permissions. All but `Test` answer with the report read\nafresh.",
+      "oneOf": [
+        {
+          "enum": [
+            "Report"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Shows the system's prompt where it has one to show; otherwise opens its settings\nat this permission.",
+          "properties": {
+            "Ask": {
+              "$ref": "#/$defs/PermissionKind"
+            }
+          },
+          "required": [
+            "Ask"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Opens the system's settings at this permission.",
+          "properties": {
+            "OpenSettings": {
+              "$ref": "#/$defs/PermissionKind"
+            }
+          },
+          "required": [
+            "OpenSettings"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Tries the permission for real. Screen Recording answers with a small PNG of the\nmain display (`Response::Picture`); the others are refused, a client tests them.",
+          "properties": {
+            "Test": {
+              "$ref": "#/$defs/PermissionKind"
+            }
+          },
+          "required": [
+            "Test"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Picks": {
       "description": "Indices into `StoreList::listings`, at most `PICKS` each, best first; a listing\nwithout the date sorted on is left out. Nothing is picked by stars: a mirror writes\nits own count, so a shelf of them would rank whoever wrote the biggest number.",
@@ -5962,6 +6500,13 @@
         "enabled": {
           "type": "boolean"
         },
+        "interface": {
+          "description": "The title of the desktop interface it brings, when it brings one; the desktop app\nlists it as a choice in Settings → Appearance → Interface.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "missing_settings": {
           "description": "Settings it asks for that the config does not give.",
           "items": {
@@ -6031,6 +6576,32 @@
         "parts",
         "missing_settings",
         "secrets"
+      ],
+      "type": "object"
+    },
+    "PluginKind": {
+      "description": "A kind of provider a plugin that is on brings, for the connect form.",
+      "properties": {
+        "id": {
+          "description": "The id a provider's `kind:` names.",
+          "type": "string"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "sign_in": {
+          "$ref": "#/$defs/SignIn",
+          "default": "SignedOut",
+          "description": "How its sign-in stands; signed out for a `key` kind."
+        },
+        "spec": {
+          "$ref": "#/$defs/KindSpec"
+        }
+      },
+      "required": [
+        "id",
+        "plugin",
+        "spec"
       ],
       "type": "object"
     },
@@ -6139,6 +6710,159 @@
           },
           "required": [
             "Event"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Presses a button of a plugin that is on. The core does what the button's manifest\nsays and answers `Response::Pressed` when that is done, which for a program is\nwhen it ends: the client shows the button as running until then.",
+          "properties": {
+            "Press": {
+              "properties": {
+                "button": {
+                  "type": "string"
+                },
+                "context": {
+                  "$ref": "#/$defs/PressContext",
+                  "default": {}
+                },
+                "plugin": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "plugin",
+                "button"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Press"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Preset": {
+      "description": "One choice for the whole group, from the least the agent does alone to the most.",
+      "enum": [
+        "ask_first",
+        "balanced",
+        "full_trust"
+      ],
+      "type": "string"
+    },
+    "PressContext": {
+      "description": "What the user was looking at when the button was pressed; a client leaves out what it\ndoes not have. A program the button runs gets these, and nothing else of the window.",
+      "properties": {
+        "file": {
+          "description": "The path of the file that is selected or shown.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project": {
+          "description": "The folder of the current project.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thread": {
+          "description": "The id of the open chat.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Pressed": {
+      "description": "The answer to a press: what the core did, or what only the client can do, which the\ncore read from the manifest and checked.",
+      "oneOf": [
+        {
+          "description": "The button's program ran to its end; the note it printed, when it printed one.",
+          "properties": {
+            "kind": {
+              "const": "ran",
+              "type": "string"
+            },
+            "notice": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Open this part of the same plugin.",
+          "properties": {
+            "kind": {
+              "const": "open",
+              "type": "string"
+            },
+            "part": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "part"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Send this text to the open chat as if the user typed it; a slash command runs as\none.",
+          "properties": {
+            "kind": {
+              "const": "prompt",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Open this `http` or `https` link in the user's browser.",
+          "properties": {
+            "kind": {
+              "const": "link",
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "url"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The button's program opens a window of its own and talks to the core as a client:\nonly the desktop app starts it; another client says so.",
+          "properties": {
+            "kind": {
+              "const": "window",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
           ],
           "type": "object"
         }
@@ -6875,6 +7599,120 @@
           "type": "object"
         },
         {
+          "additionalProperties": false,
+          "description": "The graph's edges with where each leads resolved, a page at a time in the order\nof the files they start in: `after` is the `next` of the page before, none for\nthe first; `limit` is at most `project::graph::MAX_EDGES_PAGE`, which it also is\nwhen left out. Answers with `Response::GraphEdges`.",
+          "properties": {
+            "GraphEdges": {
+              "properties": {
+                "after": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "limit": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphEdges"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Has the agent describe the project into its graph, in the background: a thread of\nits own that no list of chats shows, with no chat's history. `argument` is what\nfollows `/graph`: nothing for every file with no record, `update` for the stale\nones, else a file or a folder. `model` is `provider/model`; the model new chats\nstart with when left out. Refused while a run of the project is under way.\nAnswers with `Response::GraphRun`.",
+          "properties": {
+            "GraphDescribe": {
+              "properties": {
+                "argument": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "model": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphDescribe"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The project's describe run: the one under way, else the last one since the core\nstarted; `Response::GraphRun(None)` when there was none.",
+          "properties": {
+            "GraphRun": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphRun"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stops the project's describe run; answers with it as it then stands.",
+          "properties": {
+            "GraphStop": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "GraphStop"
+          ],
+          "type": "object"
+        },
+        {
           "const": "Outputs",
           "description": "The files under the workspace and the pictures folder, newest first.",
           "type": "string"
@@ -7240,21 +8078,16 @@
       "type": "object"
     },
     "ProviderKind": {
+      "description": "An API the core speaks to a model server.",
       "oneOf": [
         {
-          "enum": [
-            "openai_compatible"
-          ],
+          "const": "openai_compatible",
+          "description": "Chat Completions, as OpenAI defined it and most servers speak it.",
           "type": "string"
         },
         {
-          "const": "openai",
-          "description": "OpenAI itself: Chat Completions with `max_completion_tokens`.",
-          "type": "string"
-        },
-        {
-          "const": "chatgpt",
-          "description": "OpenAI on a ChatGPT plan: the Responses API, signed in to in the browser.",
+          "const": "responses",
+          "description": "The Responses API, as OpenAI defined it.",
           "type": "string"
         },
         {
@@ -7308,6 +8141,11 @@
           },
           "type": "array"
         },
+        "kind": {
+          "$ref": "#/$defs/ProviderKind",
+          "default": "openai_compatible",
+          "description": "The kind of API it speaks, which says what its models take, such as the levels of\neffort; an older core that does not tell it reads as the default."
+        },
         "limits": {
           "anyOf": [
             {
@@ -7355,7 +8193,7 @@
                   "type": "string"
                 },
                 "kind": {
-                  "$ref": "#/$defs/ProviderKind"
+                  "$ref": "#/$defs/ProviderType"
                 }
               },
               "required": [
@@ -7391,6 +8229,17 @@
           "type": "object"
         }
       ]
+    },
+    "ProviderType": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProviderKind"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "What a provider's `kind:` names: an API the core speaks, or a kind a plugin brings,\nby the kind's id in the plugin's manifest."
     },
     "ProviderWaitKind": {
       "description": "A provider failure a turn may wait out because it passes by itself: the provider is\nlimited, spent or out of reach for now, not refusing this request. Named on the wire\nas the `ProviderErrorKind` it stands for.",
@@ -7905,6 +8754,11 @@
           "type": "string"
         },
         {
+          "const": "OffProject",
+          "description": "Steps went by using only tools that reach beyond the project, the screen or an\nMCP server: the model is asked whether they still serve the user's request.",
+          "type": "string"
+        },
+        {
           "const": "JudgeRedirect",
           "description": "A judge model read the turn after a rule fired and found it not stuck; its\nadvice goes to the model and the turn goes on.",
           "type": "string"
@@ -8049,6 +8903,19 @@
           },
           "required": [
             "Command"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What the operating system lets the app do, and asking it for more.",
+          "properties": {
+            "Permissions": {
+              "$ref": "#/$defs/PermissionsRequest"
+            }
+          },
+          "required": [
+            "Permissions"
           ],
           "type": "object"
         },
@@ -9228,6 +10095,38 @@
         {
           "additionalProperties": false,
           "properties": {
+            "GraphEdges": {
+              "$ref": "#/$defs/GraphEdges"
+            }
+          },
+          "required": [
+            "GraphEdges"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A project's describe run; none when there was none since the core started.",
+          "properties": {
+            "GraphRun": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GraphRun"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "GraphRun"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "Changes": {
               "items": {
                 "$ref": "#/$defs/Change"
@@ -9312,6 +10211,18 @@
         {
           "additionalProperties": false,
           "properties": {
+            "Permissions": {
+              "$ref": "#/$defs/PermissionsReport"
+            }
+          },
+          "required": [
+            "Permissions"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "UsageReport": {
               "items": {
                 "$ref": "#/$defs/UsageBucket"
@@ -9333,6 +10244,19 @@
           },
           "required": [
             "Answer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The answer to `PluginRequest::Press`.",
+          "properties": {
+            "Pressed": {
+              "$ref": "#/$defs/Pressed"
+            }
+          },
+          "required": [
+            "Pressed"
           ],
           "type": "object"
         },
@@ -9734,7 +10658,12 @@
           ]
         },
         "project_id": {
-          "type": "string"
+          "default": null,
+          "description": "`None` runs it without a project, where chats without one work: the workspace root.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "prompt": {
           "type": "string"
@@ -9745,7 +10674,6 @@
       },
       "required": [
         "id",
-        "project_id",
         "prompt",
         "repeat",
         "enabled"
@@ -9773,7 +10701,12 @@
           ]
         },
         "project_id": {
-          "type": "string"
+          "default": null,
+          "description": "`None` runs it without a project.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "prompt": {
           "type": "string"
@@ -9783,7 +10716,6 @@
         }
       },
       "required": [
-        "project_id",
         "prompt",
         "repeat",
         "enabled"
@@ -9969,7 +10901,7 @@
           "type": "integer"
         },
         "logging": {
-          "description": "Log files and traces; off writes and sends nothing.",
+          "description": "Log files; off writes nothing.",
           "type": "boolean"
         },
         "max_agents_at_work": {
@@ -10013,6 +10945,13 @@
           "description": "Whether clients notify at all; the bell is the TUI's notification. A copy of\n`Status.notifications` for clients of protocol 40 and older; read the status.",
           "type": "boolean"
         },
+        "plan_text_chars": {
+          "default": 10000,
+          "description": "Characters a task's text, its acceptance or its brief may take in a team's plan,\nwithin `bounds::MIN_PLAN_TEXT_CHARS` and `bounds::MAX_PLAN_TEXT_CHARS`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "record_changes": {
           "default": true,
           "description": "Whether the files a command changes in the project are recorded, with their diffs.",
@@ -10031,7 +10970,7 @@
           "type": "integer"
         },
         "sandbox": {
-          "description": "Commands can run confined on this machine.",
+          "description": "A plugin that confines commands is on, such as the Workshop's Sandbox: the\nSandbox mode is offered only then.",
           "type": "boolean"
         },
         "shape_output": {
@@ -10082,14 +11021,6 @@
             "$ref": "#/$defs/ToolInfo"
           },
           "type": "array"
-        },
-        "traces_endpoint": {
-          "default": null,
-          "description": "The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no\ntraces. Read when the core starts.",
-          "type": [
-            "string",
-            "null"
-          ]
         },
         "update_channel": {
           "$ref": "#/$defs/Channel"
@@ -10269,6 +11200,21 @@
         },
         {
           "additionalProperties": false,
+          "description": "Characters a task's text, its acceptance or its brief may take in a team's plan\n(`limits.plan_text_chars`). Answers with the number saved, after the bounds.",
+          "properties": {
+            "PlanTextChars": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "PlanTextChars"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Seconds within which a turn a restart cut off goes on by itself. Answers with the\nseconds saved, after the bounds.",
           "properties": {
             "ResumeWithinSeconds": {
@@ -10294,22 +11240,6 @@
           },
           "required": [
             "DropKeepTurns"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers\nstay as `config.yml` has them. Used from the next start.",
-          "properties": {
-            "TracesEndpoint": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          "required": [
-            "TracesEndpoint"
           ],
           "type": "object"
         },
@@ -10398,6 +11328,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "Sets the whole group of safety settings a preset names, in one save. Balanced\ntakes Sandbox while a plugin confines commands and Auto without one.",
+          "properties": {
+            "Preset": {
+              "$ref": "#/$defs/Preset"
+            }
+          },
+          "required": [
+            "Preset"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "How auto mode's arbiter judges; empty fields go back to the defaults.",
           "properties": {
             "Arbiter": {
@@ -10474,7 +11417,7 @@
                   "type": "string"
                 },
                 "kind": {
-                  "$ref": "#/$defs/ProviderKind"
+                  "$ref": "#/$defs/ProviderType"
                 },
                 "name": {
                   "type": [
@@ -10496,9 +11439,25 @@
           "type": "object"
         },
         {
-          "const": "SignInChatGpt",
-          "description": "Starts a sign-in with a ChatGPT account. Answers with the page to open in the\nbrowser; the status tells how it ends.",
-          "type": "string"
+          "additionalProperties": false,
+          "description": "Starts the sign-in of a plugin's kind of provider, by the kind's id. Answers with\nthe page to open in the browser; the status tells how it ends.",
+          "properties": {
+            "SignIn": {
+              "properties": {
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "SignIn"
+          ],
+          "type": "object"
         },
         {
           "additionalProperties": false,
@@ -10785,6 +11744,56 @@
           },
           "required": [
             "PluginSecret"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SignIn": {
+      "description": "How a sign-in to a kind of provider stands.",
+      "oneOf": [
+        {
+          "enum": [
+            "SignedOut"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "Waiting",
+          "description": "The browser has the sign-in page; the core waits for it to come back.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "SignedIn": {
+              "properties": {
+                "account": {
+                  "description": "The account, as the plugin names it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "account"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "SignedIn"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The last sign-in did not complete, and why.",
+          "properties": {
+            "Failed": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "Failed"
           ],
           "type": "object"
         }
@@ -11198,6 +12207,11 @@
     "Status": {
       "description": "Everything a client shows that changes without being asked: sent again whole\nwhenever any of it changes.",
       "properties": {
+        "answer_time": {
+          "default": true,
+          "description": "Whether the graphical clients show, under the pointer, when a turn's final answer\nwas received (`appearance.answer_time`).",
+          "type": "boolean"
+        },
         "approvals": {
           "$ref": "#/$defs/ApprovalPolicy"
         },
@@ -11222,14 +12236,9 @@
             "null"
           ]
         },
-        "chatgpt": {
-          "$ref": "#/$defs/ChatGpt",
-          "default": "SignedOut",
-          "description": "How the sign-in with ChatGPT stands."
-        },
-        "chatgpt_model": {
-          "default": false,
-          "description": "The selected model uses a ChatGPT plan connection.",
+        "composer_glow": {
+          "default": true,
+          "description": "Whether the graphical clients light the message box up while it is written in\n(`appearance.composer_glow`).",
           "type": "boolean"
         },
         "context_policy": {
@@ -11316,6 +12325,19 @@
         "mcp_starting": {
           "type": "boolean"
         },
+        "message_time": {
+          "default": true,
+          "description": "Whether the graphical clients show, under the pointer, when each of the user's\nmessages was sent (`appearance.message_time`).",
+          "type": "boolean"
+        },
+        "missing_plugins": {
+          "default": [],
+          "description": "Saved providers that wait for a plugin to bring their kind.",
+          "items": {
+            "$ref": "#/$defs/MissingPlugin"
+          },
+          "type": "array"
+        },
         "mode": {
           "type": "string"
         },
@@ -11344,9 +12366,49 @@
           },
           "description": "The models of the subagent tiers strong, default and weak; an unset one is the\nasking chat's model."
         },
+        "notices": {
+          "default": [],
+          "description": "Notes for the user from this start, each said once ever, such as a setting in the\nconfig that needs a plugin now.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notification_sound": {
+          "default": null,
+          "description": "The system sound a notification plays, by its file's name without the extension,\nsuch as `Glass` (`notification_sound`); `None` plays the default.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "notifications": {
           "description": "Whether clients notify at all.",
           "type": "boolean"
+        },
+        "open_files_with": {
+          "default": null,
+          "description": "The editor a click on a file in the chat opens it in, by its id, such as `vscode`\n(`open_files_with`); `None` leaves it to the system.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plugin_buttons": {
+          "default": [],
+          "description": "The buttons switched-on plugins add to the window.",
+          "items": {
+            "$ref": "#/$defs/Button"
+          },
+          "type": "array"
+        },
+        "plugin_kinds": {
+          "default": [],
+          "description": "The kinds of provider the plugins that are on bring, with how their sign-in stands.",
+          "items": {
+            "$ref": "#/$defs/PluginKind"
+          },
+          "type": "array"
         },
         "plugin_parts": {
           "default": [],
@@ -11378,12 +12440,25 @@
           "description": "The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.",
           "type": "string"
         },
+        "time_format": {
+          "$ref": "#/$defs/TimeFormat",
+          "default": "relative",
+          "description": "How the graphical clients write when a message was sent or an answer received\n(`appearance.time_format`)."
+        },
         "updated_builtin": {
           "description": "Shipped files this start brought to the build's version.",
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "usage_url": {
+          "default": null,
+          "description": "Where the account of the selected model's provider shows what it used, when its\nkind names a page.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_dir": {
           "description": "Where a chat without a project works: the root of the workspace folders.",
@@ -13452,7 +14527,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "The thread's token counts: the one figure of how full its context is, which\nevery view of it reads (`tokens.context` of `limit`). Sent when the thread starts,\nafter each model call, each group of tool results, a compaction, the turn's end\nand `/undo`, after `ModelSelected` when the window changed, and to a client that\njoins a running thread. `limit` is the largest request: the configured input\nlimit or the model window, whichever is smaller. A subagent's also comes every few\nseconds while a call streams, with what it streamed so far added to `spent` as an\nestimate.",
+          "description": "The thread's token counts: the one figure of how full its context is, which\nevery view of it reads (`tokens.context` of `limit`). Sent when the thread starts,\nwhen a step sends its request, after each model call, each group of tool results,\na compaction, the turn's end and `/undo`, after `ModelSelected` when the window\nchanged, and to a client that joins a running thread. `limit` is the largest\nrequest: the configured input limit or the model window, whichever is smaller.\nWhile a call streams it also comes about once a second with what was streamed so\nfar added as an estimate: the written text and tool arguments to `context`, those\nand the thinking to `spent`; the provider's count replaces it once the call ends.\nWhile a turn runs, the figure last sent comes again at least every 5 seconds.",
           "properties": {
             "Tokens": {
               "properties": {
@@ -15053,6 +16128,40 @@
         "weak"
       ],
       "type": "object"
+    },
+    "TimeFormat": {
+      "oneOf": [
+        {
+          "const": "relative",
+          "description": "\"5 minutes ago\", \"3 days ago\"; the date once it is more than eight weeks old.",
+          "type": "string"
+        },
+        {
+          "const": "24h",
+          "description": "`14:32` today, `Dec 5, 14:32` another day.",
+          "type": "string"
+        },
+        {
+          "const": "dd.mm.yyyy",
+          "description": "`05.12.2026 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "dd.mm.yy",
+          "description": "`05.12.26 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "yyyy-mm-dd",
+          "description": "`2026-12-05 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "mm/dd/yyyy",
+          "description": "`12/05/2026 2:32 pm`.",
+          "type": "string"
+        }
+      ]
     },
     "TokenCounts": {
       "description": "Estimated tokens by who wrote them.",

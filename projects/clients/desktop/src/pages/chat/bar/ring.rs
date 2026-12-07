@@ -1,11 +1,11 @@
 //! The rings of the message box: how full the context is, beside the box, and how much of
-//! the plan's limits is used, in the panel over it. A ring is four equal quarters, filled
-//! as what it measures fills and colored by how full it is, so its state reads at a glance.
+//! the plan's limits is used, in the panel over it and on each provider's row of the
+//! models. A ring is four equal quarters, filled as what it measures fills and colored by
+//! how full it is, so its state reads at a glance.
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use dusk_protocol::{
-    client::CHATGPT_USAGE_URL,
     model::{PlanWindow, RateLimit, RateLimits, reset_words},
     thread::duration_words_secs,
 };
@@ -136,7 +136,7 @@ pub fn limits(ws: &Workspace, size: f32, window: &mut Window, cx: &mut App) -> O
         window,
         cx,
     );
-    let usage_page = ws.status.chatgpt_model;
+    let usage_page = ws.status.usage_url.clone();
     let said = SharedString::from(format!("Plan usage limits: {:.0}% used", used * 100.));
     Some(
         HoverCard::new("plan-limits-card")
@@ -160,16 +160,57 @@ pub fn limits(ws: &Workspace, size: f32, window: &mut Window, cx: &mut App) -> O
                         track(cx),
                     )),
             )
-            .content(move |_, _, cx| limits_card(&limits, usage_page, cx))
+            .content(move |_, _, cx| limits_card(&limits, usage_page.clone(), cx))
             // The card pads its own rows, as the checks' card does.
             .p_1()
             .into_any_element(),
     )
 }
 
+/// A provider's limits as one small ring on its row of the models, filled as far as its
+/// fullest window, a quarter of the ring for each quarter of that window used; its words
+/// give every window. None without a window.
+pub fn provider(name: &str, limits: &RateLimits, size: f32, cx: &App) -> Option<Stateful<Div>> {
+    let used = plan_used(limits)?;
+    let said = SharedString::from(window_lines(limits));
+    Some(
+        div()
+            .id(SharedString::from(format!("provider-limits-{name}")))
+            .flex_none()
+            .child(render(
+                size,
+                used,
+                crate::ui::usage::fill((used * 100.).round() as u8, cx),
+                track(cx),
+            ))
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(said.clone()).build(window, cx)
+            }),
+    )
+}
+
+/// "5-hour: 62% used, resets in 2h 10m", a line for each window of the plan.
+fn window_lines(limits: &RateLimits) -> String {
+    limits
+        .plan
+        .iter()
+        .map(|window| {
+            let mut line = format!("{}: {}% used", window.name(), window.used_percent.min(100));
+            if let Some(amount) = window.amount_text() {
+                line.push_str(&format!(" ({amount})"));
+            }
+            if let Some(seconds) = window.resets_in {
+                line.push_str(&format!(", resets in {}", reset_words(seconds)));
+            }
+            line
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// "Plan usage limits": a row and a thin bar for each window of the plan, then the
 /// limits per minute as plain rows. `usage_page` adds the way to the plan's own page.
-fn limits_card(limits: &RateLimits, usage_page: bool, cx: &App) -> Div {
+fn limits_card(limits: &RateLimits, usage_page: Option<String>, cx: &App) -> Div {
     let theme = cx.theme();
     let muted = theme.muted_foreground;
     let mut card = div().w(px(264.)).flex().flex_col().gap_2().p_2().child(
@@ -185,13 +226,13 @@ fn limits_card(limits: &RateLimits, usage_page: bool, cx: &App) -> Div {
                     .font_weight(FontWeight::MEDIUM)
                     .child("Plan usage limits"),
             )
-            .children(usage_page.then(|| {
+            .children(usage_page.map(|page| {
                 Button::new("plan-limits-open")
                     .ghost()
                     .xsmall()
                     .icon(IconName::ExternalLink)
-                    .tooltip("Open ChatGPT usage settings")
-                    .on_click(|_, _, cx| cx.open_url(CHATGPT_USAGE_URL))
+                    .tooltip("Open the plan's usage page")
+                    .on_click(move |_, _, cx| cx.open_url(&page))
             })),
     );
     for window in &limits.plan {
@@ -339,6 +380,15 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    #[test]
+    fn a_provider_ring_names_every_window() {
+        let said = super::window_lines(&limits(&[(300, 22), (10_080, 140)]));
+        let lines: Vec<&str> = said.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains("22% used"), "{said}");
+        assert!(lines[1].contains("100% used"), "{said}");
     }
 
     #[test]

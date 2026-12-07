@@ -19,7 +19,7 @@ pub fn hosts<'a>(served: &'a Served, contract: &str) -> &'a [String] {
     }
 }
 
-fn rank(tier: Tier) -> u8 {
+pub(super) fn rank(tier: Tier) -> u8 {
     match tier {
         Tier::Official => 0,
         Tier::Verified => 1,

@@ -102,6 +102,6 @@ mod tests {
             panic!("the form saves");
         };
         assert_eq!(draft.prompt, "check the build");
-        assert_eq!(draft.project_id, "p");
+        assert_eq!(draft.project_id, None, "no folder here: no project");
     }
 }

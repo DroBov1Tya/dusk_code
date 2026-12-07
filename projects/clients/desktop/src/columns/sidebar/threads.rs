@@ -126,8 +126,8 @@ pub fn chat_row(
         );
     let prefix = "chat";
     let fading = ws.fading.contains(&thread.id);
-    // A chat whose agent works turns a small ring; the others rest on a dot, lit in the
-    // accent, without motion, while something in it is unread. All stand in a box of one
+    // A chat whose agent works turns a small ring in the identity; the others rest on a
+    // dot, lit in the accent, without motion, while something in it is unread. All stand in a box of one
     // size, so the titles keep one left edge.
     let mark = div()
         .size(px(MARK))
@@ -139,7 +139,7 @@ pub fn chat_row(
         mark.child(
             Icon::new(IconName::LoaderCircle)
                 .size(px(MARK))
-                .text_color(accent)
+                .text_color(crate::ui::theme::identity(cx))
                 .looping(std::time::Duration::from_millis(900), |icon, delta| {
                     icon.rotate(percentage(delta))
                 }),
@@ -275,6 +275,21 @@ impl Workspace {
         self.new_chat(project.as_deref(), window, cx);
         self.temporary_next = true;
         cx.notify();
+    }
+
+    /// The temporary chat's button: a second press on a temporary chat not started yet
+    /// makes it a chat that is kept; anywhere else it opens a new temporary one. A chat
+    /// already begun stays what it is: the core holds a temporary chat in memory, apart
+    /// from the kept ones.
+    pub fn toggle_temporary_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.center == Center::Chat && self.shown.is_none() && self.temporary_next {
+            self.temporary_next = false;
+            self.composer
+                .update(cx, |composer, cx| composer.focus(window, cx));
+            cx.notify();
+        } else {
+            self.new_temporary_chat(window, cx);
+        }
     }
 
     /// Whether the shown chat, or the one about to start, is a temporary one.

@@ -66,8 +66,8 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         Panel::Connect(form) => {
             let (lines, selected, rows) = connection(form, text);
             connection_rows = rows;
-            let hints = match form.preset {
-                None => "up/down choose  enter pick  esc cancel",
+            let hints = match &form.preset {
+                None => "up/down choose  enter pick  w workshop  esc cancel",
                 Some(preset) if preset.needs_key() => {
                     "up/down/tab focus  enter next/save  ctrl+k check  ctrl+o key  esc back"
                 }
@@ -318,7 +318,12 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         }
         Panel::Models(list) => {
             let width = text.min(72);
-            let (lines, row, rows) = models(list, &app.status.provider_health, width);
+            let (lines, row, rows) = models(
+                list,
+                &app.status.provider_health,
+                &app.status.missing_plugins,
+                width,
+            );
             model_rows = rows;
             ("model", model_hints(list), lines, Some(row))
         }
@@ -329,8 +334,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
         | Panel::Files(_)
         | Panel::ScheduleEdit(_)
         | Panel::Away(_)
-        | Panel::Contents(_)
-        | Panel::Graph(_) => return,
+        | Panel::Contents(_) => return,
     };
     let keep = match &app.panel {
         // These scroll by their top row rather than following a selection.

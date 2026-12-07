@@ -19,6 +19,10 @@ pub const HAIRLINE_CONTRAST: f32 = 1.12;
 /// The alpha a hairline starts from: the text colour at about 8%.
 const HAIRLINE_ALPHA: u8 = 0x14;
 
+/// The least contrast a colour of the name keeps against the page and the side columns:
+/// what large, heavy letters need to be read.
+pub const WORDMARK_CONTRAST: f32 = 3.;
+
 /// A theme: its palette, in `#rrggbb`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
@@ -47,6 +51,10 @@ pub struct Theme {
     pub accent: &'static str,
     /// Text on a fill of the accent.
     pub on_accent: &'static str,
+    /// Who speaks, beside the accent's what to do: the app's name, an agent's, the mark
+    /// of an agent at work. None leaves those to the accent, or in the terminal to the
+    /// theme's magenta.
+    pub identity: Option<&'static str>,
     pub success: &'static str,
     pub warning: &'static str,
     pub danger: &'static str,
@@ -128,6 +136,41 @@ impl Theme {
         format!("{}{alpha:02x}", self.foreground)
     }
 
+    /// The sunset the name "Dusk" is written in, as `count` colours from its first letter
+    /// to its last: the default theme's amber, through its rose, into its iris. They are
+    /// the same on every theme, as a name is, except where one would fade into the page
+    /// (a light theme): there it is darkened, its hue kept, by the least amount that keeps
+    /// `WORDMARK_CONTRAST` against the page and the side columns.
+    pub fn sunset(&self, count: usize) -> Vec<Rgb> {
+        let dusk = find(DEFAULT);
+        let stops = [
+            dusk.accent,
+            dusk.danger,
+            dusk.identity.unwrap_or(dusk.accent),
+        ]
+        .map(Self::rgb);
+        let (page, panel) = (Self::rgb(self.background), Self::rgb(self.panel));
+        // On a dark page the three read as they are; only a light one asks for less light.
+        let dark = Rgb::default();
+        let reads = |color: Rgb| {
+            color.contrast(page) >= WORDMARK_CONTRAST && color.contrast(panel) >= WORDMARK_CONTRAST
+        };
+        (0..count)
+            .map(|step| {
+                // Where the colour lies between the first stop and the last, 0 to 2.
+                let at = step as f32 * 2. / count.saturating_sub(1).max(1) as f32;
+                let color = match at < 1. {
+                    true => stops[0].mix(stops[1], at),
+                    false => stops[1].mix(stops[2], at - 1.),
+                };
+                (0..=32u8)
+                    .map(|toward| color.mix(dark, f32::from(toward) / 32.))
+                    .find(|color| reads(*color))
+                    .unwrap_or(color)
+            })
+            .collect()
+    }
+
     /// The few colours a list shows of the theme, from the page to its accents.
     pub fn swatches(&self) -> [&'static str; 5] {
         [
@@ -169,6 +212,7 @@ mod tests {
             s.comment,
             s.operator,
         ];
+        colors.extend(theme.identity);
         colors.extend(theme.terminal);
         colors
     }
@@ -184,6 +228,29 @@ mod tests {
         }
         assert_eq!(find("no such theme").id, DEFAULT);
         assert_eq!(find("").id, DEFAULT);
+    }
+
+    #[test]
+    fn the_sunset_is_dusk_darks_own_and_reads_on_every_theme() {
+        let dusk = find(DEFAULT);
+        let own = [dusk.accent, dusk.danger, dusk.identity.unwrap()].map(Theme::rgb);
+        assert_eq!(dusk.sunset(3), own);
+        for theme in THEMES {
+            let (page, panel) = (Theme::rgb(theme.background), Theme::rgb(theme.panel));
+            for count in [1, 3, 4] {
+                let colors = theme.sunset(count);
+                assert_eq!(colors.len(), count);
+                for color in colors {
+                    let least = color.contrast(page).min(color.contrast(panel));
+                    assert!(
+                        least >= super::WORDMARK_CONTRAST,
+                        "{}: {} at {least}",
+                        theme.id,
+                        color.hex()
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -220,11 +287,13 @@ mod tests {
                 );
             }
         }
-        // Dusk's own themes keep the line they shipped with.
-        for id in ["dusk", "dusk-light", "dark", "solar-dusk", "eclipse"] {
+        // Dusk's own themes keep the line they shipped with; Dusk Dark's side columns
+        // sit a step further below its page, so its line is a shade heavier.
+        for id in ["dusk-light", "dark", "solar-dusk", "eclipse"] {
             let theme = find(id);
             assert_eq!(theme.hairline(), format!("{}14", theme.foreground), "{id}");
         }
+        assert_eq!(find("dusk").hairline(), "#e5dbcd16");
     }
 
     #[test]

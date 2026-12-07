@@ -41,14 +41,11 @@ pub struct Settings {
     /// Whether notifications ring the terminal bell; off stays silent. A copy of
     /// `Status.sound_notifications` for clients of protocol 40 and older; read the status.
     pub sound_notifications: bool,
-    /// Commands can run confined on this machine.
+    /// A plugin that confines commands is on, such as the Workshop's Sandbox: the
+    /// Sandbox mode is offered only then.
     pub sandbox: bool,
-    /// Log files and traces; off writes and sends nothing.
+    /// Log files; off writes nothing.
     pub logging: bool,
-    /// The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no
-    /// traces. Read when the core starts.
-    #[serde(default)]
-    pub traces_endpoint: Option<String>,
     /// Whether a chat keeps the model's reasoning and tool calls (`thread.record: full`);
     /// off keeps only its answers.
     #[serde(default = "crate::config::yes")]
@@ -64,6 +61,10 @@ pub struct Settings {
     /// `bounds::MAX_TEAM_AT_ONCE`, and never above `max_agents_at_work`.
     #[serde(default = "team_at_once")]
     pub team_at_once: u32,
+    /// Characters a task's text, its acceptance or its brief may take in a team's plan,
+    /// within `bounds::MIN_PLAN_TEXT_CHARS` and `bounds::MAX_PLAN_TEXT_CHARS`.
+    #[serde(default = "plan_text_chars")]
+    pub plan_text_chars: u32,
     /// Whether teams run at all (`limits.plan_graph`); off, TEAM mode plans on a board
     /// like any other mode.
     #[serde(default = "crate::config::yes")]
@@ -118,6 +119,10 @@ fn auto_compact_percent() -> u64 {
 
 fn team_at_once() -> u32 {
     crate::config::bounds::DEFAULT_TEAM_AT_ONCE
+}
+
+fn plan_text_chars() -> u32 {
+    crate::config::bounds::DEFAULT_PLAN_TEXT_CHARS
 }
 
 fn drop_keep_turns() -> u32 {

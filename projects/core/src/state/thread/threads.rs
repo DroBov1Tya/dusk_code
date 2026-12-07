@@ -138,7 +138,7 @@ impl State {
     /// started, which would otherwise be out of reach everywhere.
     pub async fn project_threads(&self, dir: &str) -> Result<Vec<Thread>> {
         sqlx::query(select_threads!(
-            "WHERE parent_thread_id IS NULL AND source != 'arbiter'
+            "WHERE parent_thread_id IS NULL AND source NOT IN ('arbiter', 'graph')
                 AND (thread_projects.dir IS NULL OR thread_projects.dir = ?) AND ",
             shown!(),
             " ORDER BY active_at DESC, id DESC"
@@ -219,7 +219,7 @@ impl State {
     /// ones. Subagent threads are reached through `agent_threads`.
     pub async fn list_threads(&self) -> Result<Vec<Thread>> {
         sqlx::query(select_threads!(
-            "WHERE parent_thread_id IS NULL AND source != 'arbiter' AND ",
+            "WHERE parent_thread_id IS NULL AND source NOT IN ('arbiter', 'graph') AND ",
             shown!(),
             " ORDER BY active_at DESC, id DESC"
         ))

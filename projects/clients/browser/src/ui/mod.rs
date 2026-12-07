@@ -10,8 +10,8 @@ mod usage;
 mod widgets;
 
 pub use avatar::Avatar;
-pub use format::{compact, size, when};
+pub use format::{clock, compact, size, when};
 pub use icons::{Icon, IconDefinitions, IconName};
 pub use task::{run, sleep};
 pub use usage::{UsageStrip, window_tone};
-pub use widgets::{Empty, Fold, Row, Section, Switch, confirm, tone_text};
+pub use widgets::{Empty, Fold, Row, Section, Switch, Wordmark, confirm, tone_text};

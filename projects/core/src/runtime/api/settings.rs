@@ -160,6 +160,15 @@ impl Runtime {
     }
 
     /// Full access answers every approval request with yes.
+    /// Sets every setting of a preset in one save, so the file never holds half of one.
+    pub fn apply_preset(&self, preset: dusk_protocol::config::Preset) -> Result<()> {
+        let sandbox = self.config().current().command_wrapper().is_some();
+        let settings = preset.settings(sandbox);
+        self.config()
+            .update(|config| config.apply_preset(settings))?;
+        Ok(())
+    }
+
     pub fn set_approvals(&self, policy: ApprovalPolicy) -> Result<()> {
         self.config()
             .update(|config| config.set_approvals(policy))?;
@@ -205,17 +214,16 @@ impl Runtime {
         Ok(())
     }
 
-    pub fn set_resume_within_seconds(&self, seconds: u32) -> Result<()> {
+    /// The longest a task's text, acceptance or brief may be in a team's plan.
+    pub fn set_plan_text_chars(&self, chars: u32) -> Result<()> {
         self.config()
-            .update(|config| config.set_resume_within_seconds(seconds))?;
+            .update(|config| config.set_plan_text_chars(chars))?;
         Ok(())
     }
 
-    /// The collector traces go to; the exporter is built at start, so it applies then.
-    pub fn set_traces_endpoint(&self, endpoint: Option<&str>) -> Result<()> {
-        let endpoint = endpoint.unwrap_or_default();
+    pub fn set_resume_within_seconds(&self, seconds: u32) -> Result<()> {
         self.config()
-            .update(|config| config.set_traces_endpoint(endpoint))?;
+            .update(|config| config.set_resume_within_seconds(seconds))?;
         Ok(())
     }
 

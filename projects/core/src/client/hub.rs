@@ -15,7 +15,7 @@ use super::{
     connection::Link,
     serve::{Message, Server, Subscriber, Subscribers, blank_status, stopping},
 };
-use crate::runtime::Runtime;
+use crate::{plugins::interface::InterfaceSpec, runtime::Runtime};
 
 /// The running core, which any number of clients attach to. A client sees the events of
 /// the open threads its scope covers; the core stops when the last client and the hub are
@@ -27,6 +27,7 @@ pub struct Hub {
     /// What a client gets whose scope does not reach the status; kept so it stays open.
     blank: watch::Sender<Status>,
     config_root: std::path::PathBuf,
+    plugins: Arc<crate::plugins::Plugins>,
     next_client: AtomicU64,
     busy: watch::Receiver<Busy>,
     /// The version of a newer app that asked the owner to hand the core over.
@@ -37,6 +38,7 @@ pub struct Hub {
 impl Hub {
     pub fn start(runtime: Runtime) -> Arc<Self> {
         let config_root = runtime.paths().config_root().to_owned();
+        let plugins = runtime.installed_plugins();
         let (calls, inbox) = mpsc::unbounded_channel();
         let subscribers = Subscribers::default();
         let (server, status) = Server::new(runtime, Arc::clone(&subscribers));
@@ -44,6 +46,7 @@ impl Hub {
         tokio::spawn(server.run(inbox));
         Arc::new(Self {
             config_root,
+            plugins,
             calls,
             subscribers,
             status,
@@ -58,6 +61,25 @@ impl Hub {
     /// Private configuration directory of this core, for host-side interface preferences.
     pub fn config_root(&self) -> &std::path::Path {
         &self.config_root
+    }
+
+    /// What it takes to start `plugin`'s desktop interface, or why it cannot start: the
+    /// plugin is not here, brings none, is off, is not for this system or has a problem.
+    /// Asked again later, it tells whether a running interface may go on.
+    pub fn plugin_interface(&self, plugin: &str) -> Result<InterfaceSpec> {
+        self.plugins.interface(plugin)
+    }
+
+    /// What it takes to start the window `button` of `plugin` opens, with the press's
+    /// context in its words, or why it cannot start. Asked again later, it tells whether
+    /// a running window may go on.
+    pub fn plugin_window(
+        &self,
+        plugin: &str,
+        button: &str,
+        context: &dusk_protocol::plugin::PressContext,
+    ) -> Result<InterfaceSpec> {
+        self.plugins.window(plugin, button, context)
     }
 
     /// The status as it is now.

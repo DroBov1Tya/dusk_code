@@ -38,6 +38,7 @@ fn icon(page: Page) -> Option<IconName> {
         | Page::Mcp
         | Page::Plugins
         | Page::Voice
+        | Page::Permissions
         | Page::WebAccess
         | Page::StoreSources
         | Page::Keyboard => return None,
@@ -69,7 +70,7 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
                                 marks::focus().set(None);
                                 app.show(View::Settings(p));
                             }>
-                            <Icon name=icon />{p.label()}
+                            <Icon name=icon filled=Signal::derive(move || p == page) />{p.label()}
                         </button>
                     }).collect_view()}
                 })}
@@ -125,6 +126,7 @@ pub fn flip(flag: Flag, on: bool, reload: impl Fn() + 'static) {
 
 pub mod address;
 mod agent;
+pub use agent::{ConnectForm, MissingPlugins};
 mod app;
 mod marks;
 mod safety;

@@ -32,7 +32,6 @@ pub fn access(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                     .ghost()
                     .icon(IconName::CircleCheck)
                     .label(super::access_menu::current(ws).name())
-                    .dropdown_caret(true)
                     .tooltip("What this chat's tools may do without asking")
                     .on_click(cx.listener(|ws, _, _, cx| ws.toggle_picker(Picker::Access, cx))),
             )
@@ -40,7 +39,7 @@ pub fn access(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     )
 }
 
-/// The mode, under the box on the left: quiet text with a caret.
+/// The mode, under the box on the left: quiet text.
 pub fn mode(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let open = ws.picker.filter(|picker| *picker == Picker::Mode);
     let menu = shown("mode", open, window, cx)
@@ -52,7 +51,6 @@ pub fn mode(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
                 .ghost()
                 .small()
                 .label(format!("{} mode", ws.status.mode.to_lowercase()))
-                .dropdown_caret(true)
                 .tooltip("Pick a mode; Tab walks them")
                 .on_click(cx.listener(|ws, _, _, cx| {
                     if ws.settings.is_none() {
@@ -64,43 +62,41 @@ pub fn mode(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
         .children(menu)
 }
 
-/// The Models button at the right of the composer's row: one click opens the models and
-/// the effort, upward from the button.
+/// The model in use at the right of the composer's row, behind its maker's mark: one
+/// click opens the models and the effort, upward from it.
 pub fn models(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
-    let model = ws.chat_model().unwrap_or_else(|| {
+    let chosen = ws.chat_model();
+    let model = chosen.clone().unwrap_or_else(|| {
         if ws.status.discovering_model {
             "looking for a model...".to_owned()
         } else {
             "no model".to_owned()
         }
     });
-    let effort = ws.chat_effort().map_or("default".to_owned(), effort_name);
-    let open = ws.picker.filter(|picker| {
-        !matches!(
-            picker,
-            Picker::Mode | Picker::Access | Picker::DefaultModel | Picker::Tier(_)
-        )
-    });
+    let mark = match chosen.as_deref() {
+        Some(name) => {
+            let kind = name
+                .split_once('/')
+                .and_then(|(provider, _)| ws.provider_kind(provider));
+            crate::ui::brand::model(name, kind)
+        }
+        None => IconName::Cpu.into(),
+    };
+    let effort = ws.shown_effort().map_or("default", Effort::name);
+    let open = ws.picker.filter(|picker| *picker == Picker::Model);
     // The menu dresses its own panel: it is placed by the window, not by this corner.
     let menu = shown("model", open, window, cx)
-        .map(|shown| widgets::on_top(super::model_menu::render(ws, &shown, &effort, window, cx)));
+        .map(|shown| widgets::on_top(super::model_menu::render(ws, &shown, window, cx)));
     div()
         .relative()
         .child(
             Button::new("pick-model")
                 .ghost()
                 .small()
-                .icon(IconName::Cpu)
+                .icon(mark)
                 .label(short_model(&model))
-                .dropdown_caret(true)
                 .tooltip(format!("{} \u{00B7} {effort}", short_model(&model)))
-                .on_click(cx.listener(|ws, _, window, cx| {
-                    ws.toggle_picker(Picker::Model, cx);
-                    // Closed, the hidden search gives the keys back to the message.
-                    if ws.picker.is_none() {
-                        ws.leave_models_search_after_click(window, cx);
-                    }
-                })),
+                .on_click(cx.listener(|ws, _, window, cx| ws.toggle_models(window, cx))),
         )
         .children(menu)
 }
@@ -154,10 +150,6 @@ where
     widgets::on_top(shown.dress(menu, motion::RISE))
 }
 
-pub fn effort_name(effort: Effort) -> String {
-    format!("{effort:?}").to_lowercase()
-}
-
 impl Workspace {
     /// The model the shown chat answers on, its own; with no chat shown, or before the
     /// core told it, the one new chats start with.
@@ -186,7 +178,7 @@ impl Workspace {
         } else {
             if matches!(
                 picker,
-                Picker::Model | Picker::DefaultModel | Picker::Tier(_)
+                Picker::Model | Picker::DefaultModel | Picker::Tier(_) | Picker::Schedule
             ) && self.providers.is_empty()
             {
                 self.load_models(cx);
@@ -245,6 +237,7 @@ impl Workspace {
             .map(|name| {
                 known.remove(name).unwrap_or_else(|| ProviderStatus {
                     name: name.clone(),
+                    kind: Default::default(),
                     models: Ok(Vec::new()),
                     balance: None,
                     limits: None,
@@ -334,15 +327,19 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Tells the core the effort. A menu that set it stays open: the slider is tried
+    /// more than once.
     pub fn choose_effort(&mut self, level: &str, cx: &mut Context<Self>) {
-        self.picker = None;
         let (level, thread_id) = (Some(level.to_owned()), self.picked_for());
         self.core.call(
             cx,
             move |client| async move { client.command(Command::Effort { level, thread_id }).await },
             |ws, result, cx| {
                 if let Err(error) = result {
+                    // The level shown ahead of the core's word was not taken.
+                    ws.effort_pick = None;
                     ws.fail(error, cx);
+                    cx.notify();
                 }
             },
         );

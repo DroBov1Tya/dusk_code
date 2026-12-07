@@ -58,6 +58,7 @@ pub fn render(
     // The words can be selected, so the banner goes away from its own button, not from
     // a click anywhere on it, which a drag to select would end with.
     let notice = ws.notice.clone().map(|text| {
+        let permission = dusk_protocol::system::PermissionKind::named_in(&text).is_some();
         div()
             .mx_4()
             .mt_2()
@@ -78,6 +79,13 @@ pub fn render(
                     .py_1()
                     .child(gpui_kit::base::SelectableText::new("notice-text", text)),
             )
+            .when(permission, |notice| {
+                notice.child(
+                    div()
+                        .py_0p5()
+                        .child(open_permissions("notice-permissions", cx)),
+                )
+            })
             .child(
                 Button::new("notice-close")
                     .ghost()
@@ -95,6 +103,10 @@ pub fn render(
     } else {
         welcome::render(ws, cx).into_any_element()
     };
+    // The navigator's list is the shown chat's: it does not stay open over another.
+    if ws.sent_messages().len() < 2 {
+        ws.navigator_open = false;
+    }
     div()
         .id("chat-page")
         .size_full()
@@ -121,6 +133,9 @@ pub fn render(
                     window,
                     cx,
                 ))
+                // The text fades into the page as it scrolls down to the box, instead of
+                // being cut at the transcript's foot.
+                .child(foot_fade(cx))
                 .children(fireflies::render(ws, cx))
                 .children(to_bottom(ws, cx))
                 .children(pins::drawer(ws, cx)),
@@ -141,12 +156,49 @@ pub fn render(
         .child(div().h(px(12.)))
 }
 
+/// How tall the fade at the foot of the transcript is; the last row stands above it.
+pub(crate) const FADE: f32 = 28.;
+
+/// A soft fade from the page's color at the transcript's foot to nothing above it.
+fn foot_fade(cx: &App) -> Div {
+    let background = cx.theme().background;
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .bottom_0()
+        .h(px(FADE))
+        .bg(linear_gradient(
+            0.,
+            linear_color_stop(background, 0.),
+            linear_color_stop(background.opacity(0.), 1.),
+        ))
+}
+
 /// A round button over the composer while the chat is scrolled up: one click goes
 /// to the newest message and follows the chat again.
 fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
+    // The list keeps the last chat's rows while a new chat or one being opened is shown.
+    if !ws.list_is_shown_chat() {
+        return None;
+    }
+    to_end_button(
+        "to-bottom",
+        &ws.list,
+        cx.listener(|ws, _, _, cx| ws.glide_to_end(cx)),
+    )
+}
+
+/// The round button at the foot of a list that is read well above its end, and nothing
+/// while it is read near it. The chat's transcript and a subagent's chat share it.
+pub fn to_end_button(
+    id: &'static str,
+    list: &ListState,
+    to_end: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Option<Div> {
     const SHOWN_PAST: f32 = 240.;
-    let max = ws.list.max_offset_for_scrollbar().y;
-    let scrolled = -ws.list.scroll_px_offset_for_scrollbar().y;
+    let max = list.max_offset_for_scrollbar().y;
+    let scrolled = -list.scroll_px_offset_for_scrollbar().y;
     if max - scrolled < px(SHOWN_PAST) {
         return None;
     }
@@ -159,11 +211,24 @@ fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
             .flex()
             .justify_center()
             .child(
-                Button::new("to-bottom")
+                Button::new(id)
                     .rounded(gpui_kit::component::button::ButtonRounded::Size(px(999.)))
                     .icon(IconName::ArrowDown)
                     .tooltip("To the newest message")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.glide_to_end(cx))),
+                    .on_click(to_end),
             ),
     )
+}
+
+/// The way to the Permissions page, beside an error that names a missing permission.
+pub fn open_permissions(id: impl Into<ElementId>, cx: &mut Context<Workspace>) -> Button {
+    Button::new(id)
+        .outline()
+        .xsmall()
+        .label("Open Permissions")
+        .on_click(cx.listener(|ws, _, _, cx| {
+            cx.stop_propagation();
+            ws.notice = None;
+            ws.open_permissions(cx);
+        }))
 }

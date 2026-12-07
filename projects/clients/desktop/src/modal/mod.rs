@@ -42,6 +42,8 @@ pub use viewer::ViewerContent;
 
 pub enum Modal {
     Search,
+    /// The list the interface is chosen from.
+    Interface,
     /// The settings' card that connects a provider, opened from the model menu.
     ConnectProvider,
     Project(ProjectForm),
@@ -212,12 +214,17 @@ fn layer(
     let leaving = shown.leaving;
     let (title, width, body) = match ws.modal.as_ref()? {
         Modal::Search => ("Search chats".to_owned(), 640., search::render(ws, cx)),
+        Modal::Interface => (
+            "Switch interface".to_owned(),
+            crate::interface::picker::WIDTH,
+            crate::interface::picker::render(ws, cx),
+        ),
         Modal::ConnectProvider => (
             "Providers".to_owned(),
             640.,
             div()
                 .p_3()
-                .child(crate::pages::settings::providers::connect_card(ws, cx)),
+                .child(crate::pages::settings::providers::connect_window(ws, cx)),
         ),
         Modal::Project(form) => (
             if form.id.is_some() {
@@ -440,6 +447,9 @@ fn layer(
         })
         .w(px(width))
         .max_h(relative(0.86))
+        // A subagent's chat is a list that fills its window, so the window has a height
+        // of its own; any other window is as tall as what it holds.
+        .when(agent_chat, |panel| panel.h(relative(0.86)))
         .flex()
         .flex_col()
         .rounded_xl()
@@ -543,6 +553,10 @@ impl Workspace {
             let key = key.clone();
             self.close_plugin_part(key, cx);
         }
+        // The next connection starts from the kinds again.
+        if matches!(self.modal, Some(Modal::ConnectProvider)) {
+            self.providers_page.forget_connected();
+        }
         self.drop_modal();
         self.team_unpick(cx);
         cx.notify();
@@ -552,6 +566,10 @@ impl Workspace {
     /// leaves (see `render`), but for a plugin's window, whose view goes with it, and a
     /// picture, which has the whole window and no panel to see off.
     pub fn drop_modal(&mut self) {
+        // The models list of a scheduled task goes with its window.
+        if self.picker == Some(crate::workspace::Picker::Schedule) {
+            self.picker = None;
+        }
         match self.modal.take() {
             Some(Modal::Plugin(_) | Modal::Picture { .. }) | None => {}
             kept => self.modal_leaving = kept,

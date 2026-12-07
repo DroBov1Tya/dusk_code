@@ -4,14 +4,12 @@
 //! written the way `RUST_LOG` does, `info` when unset. A file over `MAX_BYTES` at start
 //! is kept as `.1` and a new one begun. Secrets never reach the logs: the config and
 //! every error that could quote one are redacted before they are logged, and every line
-//! and span goes out with the keys and tokens in it hidden (`mask`).
+//! goes out with the keys and tokens in it hidden (`mask`).
 //!
-//! With `logging.traces` in the config, the same events and their spans also go to an
-//! OpenTelemetry collector. With `logging.enabled` off, nothing is written or sent; the
-//! switch silences a running process at once.
+//! With `logging.enabled` off, nothing is written; the switch silences a running process
+//! at once.
 
 use std::{
-    collections::HashMap,
     fs::{self, File, OpenOptions},
     path::Path,
     sync::{
@@ -22,27 +20,23 @@ use std::{
 
 mod mask;
 
-use anyhow::{Context, Result, anyhow};
-use opentelemetry::trace::TracerProvider;
-use opentelemetry_otlp::{SpanExporter, WithExportConfig, WithHttpConfig};
-use opentelemetry_sdk::{Resource, trace::SdkTracerProvider};
+use anyhow::{Context, Result};
 use tracing_subscriber::{
     EnvFilter, Layer, filter::filter_fn, fmt, layer::SubscriberExt, util::SubscriberInitExt,
 };
 
 use crate::{
-    config::{Config, Traces},
+    config::Config,
     init::{create_private_dir, files::open_no_follow, paths::Paths},
 };
-use mask::{MaskedExporter, MaskedWriter};
+use mask::MaskedWriter;
 
 const MAX_BYTES: u64 = 10 * 1024 * 1024;
 const LEVEL_VARIABLE: &str = "DUSKCODE_LOG";
-const SERVICE: &str = "duskcode";
 
 static ENABLED: AtomicBool = AtomicBool::new(true);
 
-/// Silences or resumes every log and trace of this process. One that started with
+/// Silences or resumes every log of this process. One that started with
 /// logging off has nothing to resume until it starts again.
 pub fn set_enabled(enabled: bool) {
     ENABLED.store(enabled, Ordering::Relaxed);
@@ -50,20 +44,6 @@ pub fn set_enabled(enabled: bool) {
 
 fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
-}
-
-/// Sends the spans still waiting when the process ends.
-pub struct Telemetry {
-    traces: Option<SdkTracerProvider>,
-}
-
-impl Telemetry {
-    pub fn shutdown(self) {
-        if let Some(traces) = self.traces {
-            // The exporter's blocking HTTP client may not be dropped on the async runtime.
-            let _ = std::thread::spawn(move || traces.shutdown()).join();
-        }
-    }
 }
 
 /// What a process is to the core it logs for.
@@ -78,13 +58,13 @@ pub enum LogRole {
 /// Starts writing the logs of this process, as the config file has them. Events whose
 /// target is `client`, the client's crate name, go to `<file>.log`; the rest go to
 /// `core.log` for the owner and nowhere for an attached client.
-pub fn init(paths: &Paths, client: &'static str, file: &str, role: LogRole) -> Result<Telemetry> {
+pub fn init(paths: &Paths, client: &'static str, file: &str, role: LogRole) -> Result<()> {
     let logging = Config::load_from(paths.config_file())
         .map(|config| config.logging().clone())
         .unwrap_or_default();
     set_enabled(logging.enabled);
     if !logging.enabled {
-        return Ok(Telemetry { traces: None });
+        return Ok(());
     }
     let directory = paths.logs_dir();
     create_private_dir(&directory)?;
@@ -103,12 +83,6 @@ pub fn init(paths: &Paths, client: &'static str, file: &str, role: LogRole) -> R
                 .parse()
                 .expect("a valid directive"),
         );
-    let traces = logging.traces.as_ref().map(tracer_provider).transpose()?;
-    let exported = traces.as_ref().map(|provider| {
-        tracing_opentelemetry::layer()
-            .with_tracer(provider.tracer(SERVICE))
-            .with_filter(filter_fn(|_| enabled()))
-    });
     tracing_subscriber::registry()
         .with(level)
         .with(core.map(|core| {
@@ -125,31 +99,14 @@ pub fn init(paths: &Paths, client: &'static str, file: &str, role: LogRole) -> R
                 .with_writer(Mutex::new(MaskedWriter(own)))
                 .with_filter(filter_fn(move |meta| enabled() && is_client(meta.target()))),
         )
-        .with(exported)
         .try_init()
         .context("logs are already set up")?;
-    Ok(Telemetry { traces })
-}
-
-/// Batches spans for the collector on a thread of their own.
-fn tracer_provider(traces: &Traces) -> Result<SdkTracerProvider> {
-    let endpoint = format!("{}/v1/traces", traces.endpoint.trim_end_matches('/'));
-    let headers: HashMap<String, String> = traces.headers.clone().into_iter().collect();
-    // The exporter's blocking HTTP client may not be built on the async runtime.
-    std::thread::spawn(move || {
-        let exporter = SpanExporter::builder()
-            .with_http()
-            .with_endpoint(endpoint)
-            .with_headers(headers)
-            .build()
-            .map_err(|_| anyhow!("cannot set up the trace exporter"))?;
-        Ok(SdkTracerProvider::builder()
-            .with_batch_exporter(MaskedExporter(exporter))
-            .with_resource(Resource::builder().with_service_name(SERVICE).build())
-            .build())
-    })
-    .join()
-    .map_err(|_| anyhow!("cannot set up the trace exporter"))?
+    if logging.old_traces {
+        tracing::warn!(
+            "logging.traces in config.yml is ignored: Dusk Code sends no telemetry; a plugin can"
+        );
+    }
+    Ok(())
 }
 
 /// The log file to append to, private to the user, the old one set aside when large.

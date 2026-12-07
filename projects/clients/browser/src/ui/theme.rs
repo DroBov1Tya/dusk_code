@@ -30,8 +30,9 @@ pub fn legacy() -> Option<&'static str> {
     theme::legacy(&saved()?).filter(|id| *id != theme::DEFAULT)
 }
 
-/// The stylesheet's variables and the colour of the theme each one takes.
-fn variables(theme: &Theme) -> [(&'static str, &'static str); 13] {
+/// The stylesheet's variables and the colour of the theme each one takes; a theme without
+/// an identity of its own names its agents in its accent.
+fn variables(theme: &Theme) -> [(&'static str, &'static str); 14] {
     [
         ("--bg", theme.background),
         ("--panel", theme.panel),
@@ -42,12 +43,16 @@ fn variables(theme: &Theme) -> [(&'static str, &'static str); 13] {
         ("--muted", theme.muted),
         ("--accent", theme.accent),
         ("--on-accent", theme.on_accent),
+        ("--identity", theme.identity.unwrap_or(theme.accent)),
         ("--good", theme.success),
         ("--warn", theme.warning),
         ("--bad", theme.danger),
         ("--info", theme.info),
     ]
 }
+
+/// The variables of the three colours the name "Dusk" is painted across.
+const SUNSET: [&str; 3] = ["--sunset-1", "--sunset-2", "--sunset-3"];
 
 /// Shows the theme and remembers it; a browser without storage just forgets.
 pub fn apply(id: &str) {
@@ -70,6 +75,14 @@ pub fn apply(id: &str) {
                 style.remove_property(name).map(drop)
             } else {
                 style.set_property(name, value)
+            };
+        }
+        // The name's sunset: the default's is the stylesheet's own; a light theme darkens it.
+        for (name, color) in SUNSET.into_iter().zip(theme.sunset(SUNSET.len())) {
+            let _ = if theme.id == theme::DEFAULT {
+                style.remove_property(name).map(drop)
+            } else {
+                style.set_property(name, &color.hex())
             };
         }
         // The dividers: the stylesheet's mix of the text colour melts into the page of a

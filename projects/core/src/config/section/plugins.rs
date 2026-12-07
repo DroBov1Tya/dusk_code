@@ -24,6 +24,19 @@ pub struct PluginConfig {
     /// The contracts the user agreed to along with `allowed`; the same rule applies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allowed_provides: Option<dusk_protocol::plugin::Provides>,
+    /// For an interface plugin: the needs the user agreed to along with `allowed`, none
+    /// when they never agreed to an interface; the same rule applies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_needs: Option<Vec<crate::client::Need>>,
+}
+
+/// What the user agrees to by switching a plugin on: what its manifest asks for then.
+#[derive(Debug, Clone, Default)]
+pub struct Allowed {
+    pub permissions: dusk_protocol::plugin::Permissions,
+    pub provides: Option<dusk_protocol::plugin::Provides>,
+    /// Its interface's needs, when it brings an interface.
+    pub needs: Option<Vec<crate::client::Need>>,
 }
 
 /// What the plugins that are on add: kept in memory only, never written to the file.
@@ -32,4 +45,7 @@ pub struct PluginConfig {
 pub struct Plugged {
     pub providers: BTreeMap<String, ProviderConfig>,
     pub mcp: BTreeMap<String, McpServerConfig>,
+    /// The program every confined command starts through, `./` resolved to its plugin's
+    /// folder: the first plugin that is on and names one (`tools::console::wrapper`).
+    pub command_wrapper: Option<Vec<String>>,
 }

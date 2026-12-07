@@ -51,6 +51,11 @@ impl Server {
                 let saved = runtime.config().current().limits().team_at_once;
                 return Ok(Response::Number(saved as u64));
             }
+            SettingsRequest::PlanTextChars(chars) => {
+                runtime.set_plan_text_chars(chars)?;
+                let saved = runtime.config().current().limits().plan_text_chars;
+                return Ok(Response::Number(saved as u64));
+            }
             SettingsRequest::ResumeWithinSeconds(seconds) => {
                 runtime.set_resume_within_seconds(seconds)?;
                 let saved = runtime.config().current().limits().resume_within_seconds;
@@ -61,9 +66,6 @@ impl Server {
                 let saved = runtime.config().current().limits().drop_keep_turns;
                 return Ok(Response::Number(saved.into()));
             }
-            SettingsRequest::TracesEndpoint(endpoint) => {
-                runtime.set_traces_endpoint(endpoint.as_deref())?
-            }
             SettingsRequest::ClearLogs => return Ok(Response::Number(runtime.clear_logs()?)),
             SettingsRequest::Reset(keys) => runtime.reset_settings(&keys)?,
             SettingsRequest::Config { key, value } => {
@@ -71,6 +73,7 @@ impl Server {
             }
             SettingsRequest::Switch { switch, on } => self.switch(switch, on)?,
             SettingsRequest::BranchPrefix(prefix) => runtime.set_branch_prefix(&prefix)?,
+            SettingsRequest::Preset(preset) => runtime.apply_preset(preset)?,
             SettingsRequest::Arbiter(arbiter) => runtime.set_arbiter(arbiter)?,
             SettingsRequest::ModelTier { tier, model } => runtime.set_model_tier(tier, model)?,
             SettingsRequest::NextMode => return Ok(Response::Text(runtime.next_mode()?)),
@@ -85,8 +88,8 @@ impl Server {
                 let name = runtime.connect_provider(kind, name, base_url, api_key)?;
                 return Ok(Response::Text(name));
             }
-            SettingsRequest::SignInChatGpt => {
-                return Ok(Response::Text(runtime.sign_in_chatgpt().await?.to_string()));
+            SettingsRequest::SignIn { kind } => {
+                return Ok(Response::Text(runtime.sign_in(&kind).await?));
             }
             SettingsRequest::CheckProvider(target) => {
                 return Ok(Response::Provider(runtime.check_provider(target).await?));
@@ -115,7 +118,7 @@ impl Server {
             SettingsRequest::DeleteSecret { name } => runtime.delete_secret(&name).await?,
             SettingsRequest::Voice(voice) => runtime.set_voice(voice)?,
             SettingsRequest::PluginEnabled { name, enabled } => {
-                runtime.set_plugin_enabled(&name, enabled)?;
+                runtime.set_plugin_enabled(&name, enabled).await?;
             }
             SettingsRequest::SetContractPlugin {
                 contract,
@@ -149,8 +152,8 @@ impl Server {
             }),
             Switch::Approvals(ApprovalPolicy::Sandbox) if on => {
                 ensure!(
-                    runtime.platform().sandbox,
-                    "this system has no sandbox for commands"
+                    runtime.config().current().command_wrapper().is_some(),
+                    "no plugin confines commands: install Sandbox from the Workshop"
                 );
                 runtime.set_approvals(ApprovalPolicy::Sandbox)
             }

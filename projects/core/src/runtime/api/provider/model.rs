@@ -82,6 +82,8 @@ impl Runtime {
             launcher.state.set_chat_model(thread_id, &name).await?;
             if let Some(mailbox) = launcher.mailboxes.get(thread_id).await {
                 mailbox.context.model.set(choice.clone());
+                // A provider slow to list its models leaves the sizes to come later.
+                launcher.learn_sizes(thread_id, &mailbox.context.model);
             }
         }
         self.launcher

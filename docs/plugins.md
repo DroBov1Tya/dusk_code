@@ -48,6 +48,16 @@ hooks:                     # programs run on thread events
 
 platform:                  # a program the core keeps running, such as a chat bot
   command: [./bot]
+
+buttons:                   # buttons in the window's places; see "Buttons"
+  - {id: docs, title: Docs, place: rail, action: {url: "https://example.com"}}
+
+interface:                 # a whole desktop interface; see "Interfaces"
+  command: [./bin/compact]
+  title: Compact
+  needs: [terminal, file_write, mcp_config]
+
+command_wrapper: [./bin/sandbox]  # confines the agent's commands; see "Confining commands"
 ```
 
 On a system not in `platforms` the plugin is listed but cannot be switched on, and the
@@ -169,7 +179,9 @@ the keychain are out of their reach, and a plugin gets nothing it does not ask f
   `handed`, and you are told plainly that the plugin will see it. Even then it can only
   send it to the origins it may reach.
 - **Your keys.** The keys of your providers and your sign-ins are never given to a
-  plugin, by any message or setting.
+  plugin, by any message or setting. The one exception is a plugin's own sign-in: a
+  plugin that brings a kind of provider you sign in to (see Providers) is handed the
+  record of that sign-in, which it made, with each call about it, and no other.
 
 ```yaml
 permissions:
@@ -184,6 +196,8 @@ permissions:
       handed: false                      # true: the plugin reads the key itself
   project: read                      # only with provides: the folder of the project a
                                      # call is about, for that call (none | read)
+  wrap_commands: true                # only with command_wrapper: every confined command
+                                     # starts through it, outside the plugin's sandbox
 ```
 
 `project: read` exists only for a plugin that provides a contract (see Contracts): it
@@ -236,6 +250,49 @@ says why on its row; there is no weaker fallback.
 
 You see the permissions as plain lines before you switch the plugin on, and a plugin
 update that asks for more stays off until you switch it on again.
+
+## Confining commands
+
+Dusk Code runs the agent's commands with `sh -c` and your permissions; it confines none
+itself. A plugin can: its `command_wrapper` is a program of its own that every command
+starts through when the chat asks for confinement. The Workshop's Sandbox plugin is one,
+with Seatbelt on macOS and Landlock on Linux.
+
+```yaml
+command_wrapper: [./bin/sandbox]
+permissions:
+  wrap_commands: true
+```
+
+A command is confined in two cases: in the Sandbox approval mode, which lets commands
+run without asking because they can write only in the project; and, on macOS, for a
+team's member in a worktree of its own, which may not write in your checkout or another
+task's worktree. The core then starts, in the command's folder and with its
+environment,
+
+```text
+./bin/sandbox --policy '{"writable":[...],"read_only":[...],"hidden":[...]}' -- sh -c '<command>'
+```
+
+- `writable`: folders the command may write in, with what is under them; `/` is
+  anywhere.
+- `read_only`: folders it may not write in even inside a writable one; a `writable`
+  folder under one of them stays open.
+- `hidden`: folders it may neither read nor write, such as duskcode's config folder.
+
+Reading elsewhere and the network stay open. The program confines itself as the policy
+says and then runs the words after `--` in its place (`exec`), so the core keeps the
+command's process group, output and timeout. When it cannot keep the policy it exits
+with an error and the command does not run.
+
+The wrapper runs outside the plugin's own sandbox: a sandbox cannot be started inside
+another, and the command is yours. So the user is told, before switching it on, that the
+plugin is fully trusted, and a plugin that adds `wrap_commands` in an update stays off
+until switched on again. One plugin confines commands at a time, the first by name; the
+store lists such a plugin as `kind: command-wrapper`.
+
+Without such a plugin, the Sandbox mode is not offered and a chat set to it asks before
+each command, as Ask does.
 
 ## Interface parts
 
@@ -324,6 +381,472 @@ for line in sys.stdin:
         send({"type": "notice", "text": "Hi!"})
 ```
 
+## Buttons
+
+A plugin can add buttons of its own to the window, as VS Code's `contributes.commands`
+and `contributes.menus` do in one list. A button sits in a named place and does one
+thing when pressed.
+
+```yaml
+buttons:
+  - id: deploy                 # a-z, 0-9 and -, unique among the plugin's buttons
+    title: Deploy              # one line, up to 60 characters
+    tooltip: Deploy this project to staging   # optional, one line, up to 200
+    icon: icons/rocket.svg     # optional: SVG in the plugin's folder, as a part's icon
+    place: composer            # header | rail | composer | chat_menu
+    action:
+      run: [./bin/deploy, "{project}", "--chat={thread}"]
+    timeout: 120               # seconds a run may take, 1 to 600; 30 when left out
+    platforms: [macos, linux]  # narrows the plugin's platforms; theirs when left out
+  - id: panel
+    title: Simulator
+    place: header
+    action: {open: simulator}  # a part of this plugin's `ui`
+  - id: review
+    title: Review the changes
+    place: chat_menu
+    action: {prompt: /review}
+  - id: docs
+    title: Deploy docs
+    place: rail
+    action: {url: "https://example.com/deploy"}
+  - id: graph
+    title: Project Graph
+    place: rail
+    action: {window: [./bin/project-graph, "{project}"]}
+```
+
+### Places
+
+| `place` | Where |
+| --- | --- |
+| `header` | among the header's tools, before the Plugins button |
+| `rail` | in the rail of places, under the app's own |
+| `composer` | beside the message box |
+| `chat_menu` | in a chat's menu: More in the header, or a right click on the chat |
+
+The icon follows the rules of a part's icon ("Interface parts"): drawn in the theme's
+colour, at most 16 KiB, refused when it loads or runs anything. A button without one
+gets a plain mark; in a chat's menu its title is shown beside it.
+
+Many plugins stay calm: a place shows at most three pinned buttons, the first two of a
+place pinned until you say otherwise, and a "…" after them opens the Plugins menu,
+which lists every button, searchable and grouped by plugin, with its pin. A chat's menu
+lists four and then "More plugin buttons". Buttons of a plugin that is off, or not made
+for this system, are not shown.
+
+### Actions
+
+A button has exactly one action.
+
+| `action` | A press |
+| --- | --- |
+| `run: [program, args…]` | runs a program of the plugin for that press and waits for it |
+| `open: <part id>` | opens that part of the plugin's own `ui` where the part says |
+| `prompt: <text>` | sends the text to the chat as if you typed it; a slash command runs as one |
+| `url: <link>` | opens an `http` or `https` link in your browser |
+| `window: [program, args…]` | starts a program of the plugin that opens a window of its own and talks to the core as a client; see "A window of the plugin's own" |
+
+The core reads the action from `plugin.yml` and keeps it: a client only names the
+plugin and the button, so every client's press does the same, and a client cannot make
+a button do something else. `open`, `prompt` and `url` are checked when the manifest is
+read (the part exists, the text is 1 to 4000 characters, the link is `http` or `https`
+with a host and at most 2000 characters).
+
+A `run` program runs confined like every program of the plugin (see "Permissions and
+isolation"): its own folder, its data folder, no network but through its broker, the
+`DUSKCODE_PLUGIN_*` variables. `./` in its first word is the plugin's folder. A button
+adds no permission and is held by those the plugin already has.
+
+### A window of the plugin's own
+
+A plugin that is not a whole interface can still open a window: a button with
+`action: {window: [program, args…]}`. The desktop app starts the program beside its own
+window when the button is pressed, and from there it is an interface program in
+everything but its place (see "Interfaces"): confined like every program of the plugin and
+told where the display is, its stdin and stdout the pipes of "The wire" (the hello, then
+request frames and server frames), the same host lines, its stderr in the debug log, its
+process group killed when the app ends or the plugin is switched off. It is attached with
+`Scope::interface` and no needs: what a signed-in browser may ask, so chats, settings,
+projects, Git and the project graph, and never a terminal, file writes or the MCP config.
+
+- The words after the program are filled as a `run`'s (`{project}`, `{thread}`, `{file}`);
+  nothing is written to its stdin but the wire, so read the context from the arguments.
+- While its program runs the button reads as pressed and a second press starts no second
+  copy. The program exits when its window closes, and when its stdin ends.
+- The host line `use` is answered with an error: a window does not replace the interface.
+- `timeout` does not apply. A plugin may have both an `interface` and window buttons.
+- Switching the plugin on agrees to "open windows of its own from its buttons, where it
+  acts as you: it reads and writes your chats, settings, projects and Git" and "reach any
+  address on the internet from its windows", the two lines of an interface; the agreement
+  is kept as an empty `allowed_needs`, so an update that adds a window stays off until the
+  plugin is switched on again.
+- Only the desktop app starts a window: a press is answered `Pressed::Window`, and the
+  terminal says the button opens in the desktop app. The app calls
+  `dusk_server::interface::start_window` with the plugin, the button and the press's
+  context. To work on a window without the app, `cargo run -p dusk_server --example
+  window -- <plugin> <button> <data directory> [project folder]` opens it over a core of
+  its own in that directory.
+
+The Workshop's `project-graph` plugin is built this way: a rail button, a window, and the
+requests below.
+
+### The project graph for a plugin
+
+The apps draw no project graph; a plugin does, with requests of the area `Project`, which
+the interface scope holds. `id` is a saved project's id (`{"Project": "List"}` lists them
+with their folders, to find the one `{project}` named).
+
+| Request | Answer |
+| --- | --- |
+| `{"Project": {"Graph": {"id": "…"}}}` | `Graph`: the commit of the newest record, every file with its lines, its mark (`Described`, `Stale`, `Missing`), its nodes and how many of them have no summary (`bare`), and the counts |
+| `{"Project": {"GraphFile": {"id": "…", "path": "src/a.rs"}}}` | `GraphFile`: the file's summary, its nodes (name, kind, lines, summary, tags, stale) each with its edges out and in, resolved, and the file's own edges |
+| `{"Project": {"GraphEdges": {"id": "…", "after": null, "limit": 5000}}}` | `GraphEdges`: every stored edge with where it leads resolved (`path`, `from` → `to_path`, `to_node`; `to_path` is null for a name in no recorded file), whole files a page; send `next` as `after` until it is null |
+| `{"Project": {"GraphTree": {"id": "…", "path": "…", "node": "run", "callers": true, "depth": 3}}}` | `GraphTree`: who uses a node, or what it uses, level by level |
+| `{"Project": {"GraphFind": {"id": "…", "text": "parse"}}}` | `GraphFound`: files and nodes whose path, name or summary holds the text |
+| `{"Project": {"GraphFix": {"id": "…", "path": "…", "fix": {…}}}}` | `GraphFile`: the file after the user's correction of a summary, or an edge removed |
+| `{"Project": {"GraphDescribe": {"id": "…", "argument": "update", "model": null}}}` | `GraphRun`: a describe run started in the background (`argument` as after `/graph`: nothing, `update` or a path); refused while one runs |
+| `{"Project": {"GraphRun": {"id": "…"}}}` | `GraphRun`: the run under way or the last one, or null: what was asked, the model, `Running`, `Done`, `Stopped` or `Failed` with its error, when it started and ended, and the counts of files, described and stale ones before it and now |
+| `{"Project": {"GraphStop": {"id": "…"}}}` | `GraphRun`: the run, stopped |
+
+A run's start and its end also arrive as `{"Event": {"GraphRun": {…}}}`; in between, ask
+`GraphRun` for the counts (it reads the store, nothing is measured). A run is a thread of
+its own outside every chat and is erased when it ends; it is kept in memory, so a core
+that stops ends it, and after a restart `GraphRun` answers null. Its turn may read the
+project and write the graph without a yes; a step that would ask for one (a command, a
+path outside the project) fails the run with what it asked for.
+
+### Context arguments
+
+A `run` gets what you were looking at, twice. In its arguments, each of these in a word
+is replaced, by nothing when there is none:
+
+| In a word | Becomes |
+| --- | --- |
+| `{project}` | the folder of the current project |
+| `{thread}` | the id of the chat: the open one, or the one whose menu the button is in |
+| `{file}` | the path of the selected file, when the client has one (none sends one yet) |
+
+Each word stays one argument whatever the value holds; nothing is passed through a
+shell. And on stdin, one JSON object in a line:
+
+```json
+{"button": "deploy", "project": "/Users/me/app", "thread": "0198…", "file": null}
+```
+
+The program may print one JSON object back: `{"notice": "Deployed to staging"}` shows
+as a short note (300 characters at most). Printing nothing is fine. While it runs the
+button reads as pressed and is not pressed again. Exiting with an error, printing
+something other than that JSON, more than 64 KiB, or running past `timeout` shows as an
+error with the button's name.
+
+A deploy button in a line of shell:
+
+```sh
+#!/bin/sh
+# bin/deploy: $1 is the project's folder
+cd "$1" && ./scripts/deploy.sh >/dev/null && echo '{"notice": "Deployed"}'
+```
+
+### What the user agrees to
+
+Switching the plugin on shows one more line, "add buttons to: the header, the message
+box" with the places it uses, and its `run` and `window` programs are listed with its
+other programs; a `window` adds the two lines of "A window of the plugin's own". A plugin with `provides` cannot have buttons yet.
+
+### In each client
+
+- Desktop: every place above, pins, the Plugins menu and the pressed state.
+- Terminal: `/buttons` lists them and `/button <plugin>/<id>` presses one. A note
+  shows in the chat, a prompt is sent (a slash command is put in the box for Enter), a
+  link is printed, and a part or a window is named, since a terminal draws none.
+- Web: a plugin's buttons are named on its card under Customize. A browser may not
+  press them: its scope has no plugin parts, as for the panels.
+
+The status carries the buttons as `plugin_buttons`; `PluginRequest::Press` with a
+`PressContext` presses one and is answered with `Response::Pressed` when the action is
+done.
+
+## Interfaces
+
+A plugin can bring a whole desktop interface: a program that opens and owns its own
+window, menus and folder picker, and speaks the protocol to the core as a client of its
+own. Only the desktop app starts one, in place of its own window or beside it. Compact,
+the Workshop's `compact` plugin, is one.
+
+```yaml
+name: compact
+version: 1.0.0
+description: A compact desktop workbench for Dusk Code.
+platforms: [macos]
+clients: [gui]
+interface:
+  command: [./bin/compact]  # the program; ./ is the plugin's folder
+  title: Compact            # shown in Settings → Appearance → Interface
+  needs: [terminal, file_write, mcp_config]
+```
+
+Rules, checked when `plugin.yml` is read; a plugin that breaks one shows the error in
+`/plugins` and cannot be switched on:
+
+- `command` is required and has no empty word; `title` is one line of 1 to 40
+  characters, not padded, without control characters or bidi overrides.
+- `needs` is any of `terminal`, `file_write` and `mcp_config`, each at most once;
+  none when left out.
+- A plugin with `interface:` cannot also have `provides`, a `platform` or `ui`
+  ("an interface plugin cannot also have provides, a platform or ui (yet)"); `mcp`,
+  `hooks`, skills, agents and providers are allowed.
+- `clients` is empty or names `gui`.
+
+The plugins list marks such a plugin with the part `interface` and carries its title as
+`PluginInfo.interface`; Settings lists every plugin with one as a choice.
+
+### What the user agrees to
+
+Switching it on agrees to these lines, the window first, then each need:
+
+| Line | For |
+| --- | --- |
+| open its own window as a Dusk Code interface, where it acts as you: it reads and writes your chats, settings, projects and Git | every interface |
+| reach any address on the internet from its window: the system cannot hold a web view to the plugin's network rules | every interface |
+| run commands in your own shell, outside its sandbox: with this it is fully trusted | `terminal` |
+| write files in your projects | `file_write` |
+| read and change the text of your MCP servers, keys included | `mcp_config` |
+
+The needs agreed to are kept as `allowed_needs` under the plugin in `config.yml`. An
+update that brings an interface, or a need not agreed to, stays off until it is switched
+on again, as one that asks for more permissions does.
+
+### Scope
+
+The program is attached with `Scope::interface(needs)`: every request a signed-in
+browser may make (threads, settings, catalog, projects and Git, commands, system and
+usage reports, voice, store reading, updates), plus `Terminal`, `FileWrite` and
+`McpConfig` for each need. It is never given `Shutdown`, the client list, switching
+plugins on, plugin parts or store installs. A request outside the scope is answered
+with an error, as for any client.
+
+### Starting it
+
+The desktop app asks the core for the plugin's `InterfaceSpec` (`Runtime::plugin_interface`):
+its title, the command with `./` resolved, the confinement every program of the plugin
+runs under, and the needs, sorted. It is refused, with the reason, when the plugin is not
+here, brings no interface, is off, is not made for this system or has a problem.
+
+The program runs confined like every program of the plugin (see "Permissions and
+isolation"): its own folder, `DUSKCODE_PLUGIN_DATA` for what it keeps (drafts, layout),
+the config folder hidden, no network of its own but through its broker. stdin and stdout
+are pipes to the desktop app; stderr goes to the debug log (64 KiB of it a run, lines cut
+at 400 bytes); it runs in its own process group, which is killed whole when the app ends
+or stops it. The core never restarts it by itself. A program should exit when its stdin
+ends: that is the app gone or letting it go, and after 3 seconds it is killed.
+
+What the confinement means for a window, as measured with a WebView program (tao and
+wry) under the unchanged rules:
+
+- **macOS.** The window, a page served by the program itself (a custom protocol), the
+  page's messages to the program and the system's file dialog all work; nothing is
+  added to the Seatbelt profile.
+- **The network of a web view is not closed.** WebKit loads through a service of the
+  system (`com.apple.WebKit.Networking`) that runs outside the plugin's sandbox, and
+  closing that service breaks the web view. So what the window loads is not held to
+  `permissions.network`, and every interface plugin carries the line "reach any address
+  on the internet from its window". The program's own sockets stay closed as for any
+  plugin. A page should still load only what the program serves (set a
+  Content-Security-Policy), but that is the plugin's care, not a rule the system keeps.
+- **Linux.** The bare environment has no display, so an interface program, and only it,
+  is also given `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR` and `XAUTHORITY` as the
+  app has them, and `XDG_CACHE_HOME` set to `cache` in its data folder, the only place
+  it may write. The Landlock rules are unchanged. With these a WebKitGTK window was
+  seen to open under X11; Wayland and a session with an X authority file are not yet
+  tried, which is why the first interface plugins are for macOS.
+
+### The wire
+
+One JSON value per line, UTF-8, both ways, as on the shared-core socket.
+
+1. The program's first line is its hello, within 5 seconds and at most 4 KiB:
+
+   ```json
+   {"protocol": 49, "client": "compact"}
+   ```
+
+   `protocol` is the `PROTOCOL_VERSION` it was built against; `client` is 1 to 40 of
+   `A-Z a-z 0-9 space . _ -`. No `auth` and no `nonce`: the pipe is the proof.
+2. The app answers with one greeting, `{"Welcome": {"core": {...}, "client_id": 7,
+   "scope": "interface"}}`, or `{"Refused": {"code": "Version", "reason": "...",
+   "core": {...}}}` and closes the pipes. A protocol outside `oldest..=protocol` of
+   `core` is refused with `Version`, the same text the socket gives ("the core speaks 39
+   to 45, this client 38; update the client"). A program of an older protocol inside
+   the range is let in: its frames are still read. A name outside the rule is refused
+   with `BadName`; a first line that is not a hello closes the pipes with no answer.
+3. Then the program sends request frames, `{"id": 1, "request": {...}}` (`RequestFrame`),
+   and gets server frames (`ServerFrame`): `{"Response": {"id": 1, "response": {...}}}`,
+   `{"Event": {...}}` and `{"Status": {...}}`, the status first and after each change.
+   Requests are at most 1 MiB (32 MiB for a recording or a picture); at most 32 are
+   worked on at once, and one more is answered "too many requests at once". A line that
+   is neither a request nor a host line ends the connection, and so does a line over
+   32 MiB or the plugin being switched off or removed (noticed within 20 seconds): the
+   last line is then `{"Closed": {"reason": "not a request"}}`, with the reason, and
+   stdin ends. A program that does not read for 15 seconds is let go.
+
+Besides frames the program may send host lines, for what its sandbox keeps from it:
+
+```json
+{"host": {"id": 7, "op": "picture", "path": "/Users/me/p/shot.png"}}
+```
+
+answered with `{"host_reply": {"id": 7, "ok": ...}}` or `{"host_reply": {"id": 7,
+"error": "..."}}`. `id` is the program's own number, apart from request ids; a line
+without a numeric `id` and an `op` is not a host line. A host line is at most 64 KiB, at
+most 8 are answered at once (one more is answered "too many host calls at once"), and
+the answers come in any order, between the frames.
+
+| `op` | Fields | `ok` |
+| --- | --- | --- |
+| `card` | `card` (the card's id), `part` (`image`, `audio` or `thumb`) | the card's bytes, base64, as `/api/card` gives them |
+| `picture` | `path` | the picture's bytes, base64, as `/api/output` gives them |
+| `pdf` | `path` | the PDF's bytes, base64, same roots and caps as pictures |
+| `open_link` | `url` | `true`; `http` and `https` only, opened in the user's browser |
+| `reveal` | `path` | `true`; a regular file inside a saved project, shown in the file manager |
+| `edit` | `path`, `editor` | `true`; a text file inside a saved project, opened in the editor |
+| `use` | `interface`: `native` or a plugin's name | `true`; saves the choice, then the program exits |
+
+An unknown `op` is answered `{"error": "unsupported"}`, and so is one of the last four
+in an app that cannot do it. A card, picture or PDF that is not there, is too large or
+is outside the roots is answered `{"error": "not found"}`; a field that is missing or
+not text, "the host line needs the text field path". The same roots, sizes and checks
+apply as to the browser's routes; nothing here reads outside them.
+
+### Choosing it
+
+The desktop app keeps the choice in `desktop-interface.json` in the config folder, as
+`{"interface": "native"}` or `{"interface": "plugin", "name": "compact"}`; the values
+0.79.0 wrote, `"default"` and `"compact"`, read as native and the `compact` plugin.
+
+- Settings → Appearance → Interface shows the chosen one on a button that opens the list:
+  Native first, then every plugin whose interface runs here, with its authors, tier and
+  what it asks for as the store and the plugin say them, under a search (type to filter
+  by title or author, Up and Down move, Enter picks). A plugin that is off is listed
+  with "Switch it on in Plugins". The app menu's "Switch Interface..." opens the same
+  list.
+- Choosing a plugin saves it and starts the app again in it; choosing Native saves it and
+  changes nothing else, since the native window is the one open. "Open now" on a row
+  starts that interface beside the native window, to try it without a restart.
+- With a plugin chosen the app opens no window of its own and, on macOS, has no Dock
+  icon: it keeps the core and answers the interface's host lines. Starting the app again
+  while it runs so (a click on its icon) opens the native window on the list, so an
+  interface that shows nothing usable can always be left.
+- `--native` opens the native window for one launch, `--interface <name>` that plugin's
+  interface (or `native`); `--workbench` means `--interface compact` for one more release.
+  A flag does not change the saved choice.
+
+### Ending and falling back
+
+- The program exits 0 (the user closed its window or quit): the app quits, as when the
+  native window closes.
+- After `use native` the program exits and the app opens its native window in the same
+  process. After `use <plugin>`, which is answered with an error when that plugin has no
+  interface to start, the app starts that one in its place.
+- The plugin is missing, off, not for this system, refuses or fails the hello, cannot be
+  started, or exits non-zero or by a signal: the app opens its native window with one
+  line, "<title> could not start: <reason>; showing the native window", and keeps the
+  saved choice, so the next launch tries again. The exit status and the last lines of
+  stderr go to the debug log.
+- Uninstalling or switching off the plugin while it runs stops its program like any
+  other of its programs; the app then falls back as above.
+
+### Write an interface plugin
+
+The smallest one is in the repository, `projects/server/tests/fixtures/hello-interface`:
+a `plugin.yml` and one program of about a hundred lines that the tests run. It opens no
+window, so it shows only the talking; a real one does the same from its window's event
+loop. Any language works: it is JSON lines on stdin and stdout.
+
+1. **The folder.** `plugin.yml` beside the program it names:
+
+   ```yaml
+   name: hello-interface
+   version: 0.1.0
+   description: Says hello to the core, lists the chats and exits.
+   clients: [gui]
+   interface:
+     command: [./bin/hello-interface]
+     title: Hello
+   ```
+
+   Add `needs:` only for what the interface really does: a terminal, saving files, or
+   editing MCP servers. Each is a line its user must agree to.
+
+2. **The hello.** The first line the program writes, then it reads one line back:
+
+   ```json
+   {"protocol": 45, "client": "hello-interface"}
+   ```
+   ```json
+   {"Welcome": {"core": {"protocol": 55, "oldest": 43, "version": "0.80.0", "owner": "Gui", "busy": {...}}, "client_id": 3, "scope": "interface"}}
+   ```
+
+   On `Refused`, write the reason to stderr and exit with a status that is not 0: the
+   app then shows its own window and says why.
+
+3. **A request.** Every request has an id of the program's choosing; the answer names
+   it. Answers come in any order, between `Status` (first, and after each change) and
+   `Event` lines, so read lines in one place and hand them out by what they are:
+
+   ```json
+   {"id": 1, "request": {"Thread": "List"}}
+   ```
+   ```json
+   {"Response": {"id": 1, "response": {"Threads": [...]}}}
+   ```
+
+   The requests, responses and events are the protocol every client speaks:
+   `docs/api/schema.json` has their shapes. A request outside the scope is answered,
+   not punished: `{"Response": {"id": 2, "response": {"Error": "..."}}}`.
+
+4. **Host lines.** For what the sandbox keeps from the program, with ids of their own:
+
+   ```json
+   {"host": {"id": 1, "op": "open_link", "url": "https://example.com/"}}
+   ```
+   ```json
+   {"host_reply": {"id": 1, "ok": true}}
+   ```
+
+   A picture or a card comes back as base64 in `ok`; show it from memory (in a web
+   view, a `blob:` address), since the program cannot read the file itself.
+
+5. **Its own state.** Drafts, layout and anything else it keeps go into the folder in
+   `DUSKCODE_PLUGIN_DATA`, the only one it may write besides the temporary ones. Write
+   a temporary file and rename it, so a kill leaves the old one whole.
+
+6. **Leaving.** Exit with 0 when the user closes the window; exit when stdin ends.
+
+To run it, build the program into the folder and put the folder where plugins live:
+
+```sh
+cargo build -p dusk_server --bin hello-interface
+mkdir -p ~/.config/duskcode/rules/plugins/hello-interface/bin
+cp projects/server/tests/fixtures/hello-interface/plugin.yml ~/.config/duskcode/rules/plugins/hello-interface/
+cp target/debug/hello-interface ~/.config/duskcode/rules/plugins/hello-interface/bin/
+```
+
+Switch it on in `/plugins` (Settings, Plugins in the desktop app), agreeing to its
+lines, then choose it in Settings → Appearance → Interface. While working on the
+program, start it without the desktop app, over a core of its own:
+
+```sh
+cargo run -p dusk_server --example interface -- hello-interface
+```
+
+It prints `Hello is attached`, each host line a launcher would do (they are printed, not
+done) and how the program ended; what the program writes to stderr is in the debug log.
+The example plugin also writes every line it got to `transcript.jsonl` in its data
+folder, `~/.config/duskcode/plugin-data/hello-interface/`. Give the runner a second
+argument, an existing folder with `config/` and `work/` in it, to keep the trial away
+from your own chats.
+
 ## Contracts
 
 A plugin can serve a whole domain, such as the pull requests of a git host, instead of
@@ -339,7 +862,7 @@ permissions:
   project: read                  # the folder of the project a call is about, for that call
 provides:
   command: [./bin/github]        # the contract program; ./ is the plugin's folder
-  forge:                         # one field per contract; `forge` is the only one so far
+  forge:                         # one field per contract: `forge` or `provider`
     versions: [1]                # contract versions the program speaks
     hosts: [github.com]          # git remote hosts it serves
 ```
@@ -580,6 +1103,98 @@ and at most 500 bytes, else it becomes empty (never repaired).
 - Checks: at most 500 are counted and at most 50 listed, ordered failed, running,
   queued, passed, skipped; the roll-up (counts and the worst state) is the core's.
 
+## Providers
+
+A plugin can bring kinds of model provider: the contract name is `provider`, version 1.
+The core makes every model request itself, with its own streaming, retries and tool
+calls; a kind only says which API its server speaks and how its requests are let in.
+The OpenAI plugin of the Workshop brings ChatGPT (a sign-in with a ChatGPT plan) and
+OpenAI API (a key) this way.
+
+```yaml
+permissions:
+  network: [https://auth.openai.com, https://api.openai.com]
+provides:
+  command: [./bin/openai]
+  provider:
+    versions: [1]
+    kinds:
+      chatgpt:                     # what a provider's `kind:` in config.yml names
+        title: ChatGPT             # one line, 1 to 40 characters
+        about: Sign in with your ChatGPT plan; no API key   # at most 120
+        api: responses             # openai_compatible | responses
+        base_url: https://api.openai.com/v1
+        auth: sign_in              # key | sign_in
+        usage_url: https://chatgpt.com/settings/usage      # optional
+      openai:
+        title: OpenAI API
+        api: responses
+        base_url: https://api.openai.com/v1
+        auth: key
+        key_url: https://platform.openai.com/api-keys      # optional
+```
+
+Checked when the plugin loads: 1 to 8 kinds; an id is 1 to 32 characters of `a-z`,
+`0-9`, `_` and `-`, and not a name of the core's own (`openai_compatible`, `responses`,
+`anthropic`, `google`); every address is https. A kind two plugins bring goes to the
+better tier, then the first name. Before you switch the plugin on, it is shown as "brings
+the model providers ChatGPT, OpenAI API; it runs their sign-in and is handed that sign-in
+on each use". An update that brings another kind, or one that turns a `key` kind into a
+`sign_in` one, stays off until you switch it on again.
+
+Each kind is offered in the connect form of every client. A `key` kind needs no call at
+all: the core keeps the key in the keychain, sends it as `Authorization: Bearer`, and
+lists models with `GET {base_url}/models`. A `sign_in` kind is connected with a button;
+its program runs the sign-in and gives the headers each request carries. Its provider is
+saved under the kind's id, with the kind's `base_url`; the core sends the sign-in's
+headers to that address only.
+
+A provider whose kind no plugin that is on brings is kept in the config as it is, left
+out of the model menus, and every client says which plugin to install: "Install the
+OpenAI plugin from the Workshop to keep using your ChatGPT account". Once the plugin is
+on, the provider works again.
+
+### The calls
+
+As for every contract (see Contracts): one process per call, one `call` line, `log` lines,
+then one `result`, within 45 seconds. A provider call is about no project: `folder` is the
+plugin's data folder, and the program runs in its own folder with its usual permissions.
+Every `args` carries `kind`, the kind's id.
+
+The record of a sign-in, `credential`, is the plugin's own text, at most 64 KiB, which the
+core keeps in the keychain as the provider's key and hands in with each call; it is never
+in the environment. Any answer may carry a new `credential`, as after a token is renewed:
+the core saves it before anything else and hands it in from then on. The core asks about
+one provider one call at a time and reads the stored record again before each, so two
+processes of duskcode never spend the same refresh token.
+
+| Op | `args` | `ok` |
+| --- | --- | --- |
+| `sign_in` | `redirect_uri`, `earlier` (the record signed in before, or `null`) | `url` (https), `state`, `pending` |
+| `finish_sign_in` | `callback` (the whole URL the browser came back to), `pending`, `earlier` | `credential`, `account` (who signed in, one line) |
+| `headers` | `credential`, `refused` | `headers` (name to value), `expires_in` (seconds), `credential`? |
+| `models` | `credential` | `models` (`[{"id", "context_window"}]`), `usage`?, `credential`? |
+| `usage` | `credential` | `usage`, `credential`? |
+
+- `sign_in`: the core listens on `redirect_uri` (`http://127.0.0.1:<port>/auth/callback`),
+  opens `url` in the browser, and waits up to 5 minutes for a callback that carries
+  `state`. `pending` comes back unchanged in `finish_sign_in`: keep the PKCE verifier and
+  the nonce there.
+- `headers`: the core adds them to every request of the provider for `expires_in`
+  seconds (at most an hour, less a minute). `refused: true` means the server just
+  answered 401 to the headers given last: renew them now. The request is then sent once
+  more.
+- `models` and `usage` may be answered `unsupported`: the core then lists the models with
+  `GET {base_url}/models` and the headers, and shows no use. `usage` is asked when the
+  provider is checked and at most once a minute after a turn on it. A window is
+  `{"name": "weekly", "minutes": 10080, "used_percent": 12.5, "resets_in": 3600}`; 300,
+  1440 and 10080 minutes show as the five-hour, daily and weekly windows, any other by
+  its `name`.
+
+Error kinds: `signed_out` when the sign-in has ended (the settings say "sign in again"),
+`unavailable` when the service did not answer, `unsupported`, and `failed`; `not_found`
+and `refused` read as `failed`.
+
 ## The store
 
 The Workshop under Plugins lists what the store and its mirrors offer and installs a
@@ -684,7 +1299,7 @@ can only lower it, never raise it:
 | Tier | Where it comes from |
 | --- | --- |
 | Official | the official list, signed by the key built in, for the work of duskcode's maintainers |
-| Verified | the official list for somebody else's work (`badge: verified`, or an `author` who is not a maintainer), or a mirror you added whose address and key the official list names under `verified` |
+| Verified | the official list for somebody else's work (`badge: verified`, or an `author` whose first name is not a maintainer's), or a mirror you added whose address and key the official list names under `verified` |
 | Community | any other mirror you added |
 | Unverified | a source you added without a key: nobody signed its list, whatever any list says |
 | Local | a plugin in the plugins folder that no source installed; no key vouches for it |
@@ -815,8 +1430,9 @@ Format 2 (format 1, the same without the new fields and `verified`, is still rea
                "key": "..."}]}
 ```
 
-- `kind` is `plugin`, `skill`, `pack` (with `skills: [names]`) or `agent`. An entry of a
-  kind this duskcode does not know is left out alone.
+- `kind` is `plugin`, `skill`, `pack` (with `skills: [names]`), `agent`, `connector`
+  (or `release-connector`, see Connectors) or, in format 3, `interface` (below). An
+  entry of a kind this duskcode does not know is left out alone.
 - A skill, pack or agent is plain files, so it has one package with `"os": "any",
   "arch": "any"`; a plugin runs programs, so a plugin package for `any` is refused.
 - `category` and `tags` (up to 8) are `a-z`, `0-9` and `-`.
@@ -849,6 +1465,12 @@ Format 3 adds who made each entry, and every entry must give all of it:
 
 - `author` and `license` (SPDX) are one plain line of at most 64 characters, without
   control characters or bidi overrides; `source` is an https address of at most 200.
+- Several authors share `author`, separated by commas, such as `"Duskcode, fuad00"`;
+  no name between the commas may be empty. The first one earns the tier: the entry is
+  Official when it is a maintainer (`Duskcode`, `duskcode` or `DroBov1Tya`), whoever
+  follows. Clients show the whole line, "by Duskcode, fuad00". It stays one string so a
+  duskcode that reads a single name still reads the list (it shows the line and makes
+  the entry Verified); an `authors` field would refuse the whole list there.
   The listing carries `source` as `origin`, since `source` names the source there.
 - `categories` are 1 to 3 different ones of `coding`, `review`, `testing`, `security`,
   `research`, `writing`, `data`, `devops`, `design`, `productivity`, `devices`,
@@ -870,8 +1492,9 @@ exactly the same or the package is refused:
 ```
 
 - `mcp`: up to 16 servers, each a program it starts (`command`, `args`) or an `https`
-  address, as in its manifest. `programs`: the command lines of its platform, panel and
-  hooks, up to 8, sorted. `skills`: the folders under its `skills/`.
+  address, as in its manifest. `programs`: the command lines of its platform, panel,
+  contract, interface and hooks, joined by spaces, up to 8, sorted, each once.
+  `skills`: the folders under its `skills/`.
 - Each program and server is a line of what the user agrees to, before the permission
   lines, so an install that was not agreed to with them is refused and nothing of the
   plugin is placed or started. An update that adds one is left for the user, as one that
@@ -881,6 +1504,35 @@ exactly the same or the package is refused:
   is on, or "Yours is used" when a connector of the user's `config.yml` has that name. A
   plugin's servers are among the connectors only while it is on and go with it; a
   connector the user configured is never replaced.
+
+A format 3 plugin that brings a desktop interface is listed with `"kind": "interface"`
+and an `interface` object, and is otherwise a plugin entry:
+
+```json
+  "kind": "interface",
+  "programs": ["./bin/compact"],
+  "interface": {"title": "Compact", "needs": ["terminal", "file_write", "mcp_config"]}
+```
+
+- `interface` has exactly `title` (the manifest's, one line of 1 to 40 characters) and
+  `needs` (the manifest's, each of `terminal`, `file_write`, `mcp_config` once; any
+  order; `[]` or left out for none). Its command is among `programs`.
+- `kind: interface` and `interface` go together: an `interface` object on any other kind,
+  or `kind: interface` without one, refuses the list. Only a format 3 list may have it.
+- The core reads it as a plugin (`Listing.kind` is `plugin`, `Listing.interface` its
+  title) and shows the interface's lines after the program and server lines, before the
+  permission lines. The package's `plugin.yml` must name the same title and needs, or it
+  is refused; an update with a need more is left for the user.
+- A duskcode of 0.79.0 or older does not know the kind and leaves the entry out, reading the
+  rest of the list.
+
+What the Workshop's `catalog.yml` and `repo.py` must write for it: `kind: interface`,
+the `interface` object copied from the package's `plugin.yml` (title and needs), the
+interface's command line in `programs`, and for several authors one `author` line joined
+with `", "` with the owner first (a `catalog.yml` may keep them as a list, such as
+`authors: [Duskcode, fuad00]`, as long as the index gets the joined line);
+`check-index.py` checks the same rules as above, and that the joined line is at most 64
+characters.
 
 An unknown field anywhere refuses the list. `index.json.sig` beside it holds the base64
 of the signature of the file's exact bytes. `DUSKCODE_STORE_URL` points duskcode at

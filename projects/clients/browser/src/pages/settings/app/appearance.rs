@@ -5,7 +5,7 @@ use crate::{
     state::state,
     ui::{Icon, IconName, Section, Switch, run},
 };
-use dusk_protocol::config::SettingRow;
+use dusk_protocol::config::{SettingRow, TimeFormat};
 use dusk_protocol::{
     client::SettingsRequest, config::bounds::MAX_IDLE_SCREEN_MINUTES, theme::THEMES,
 };
@@ -23,6 +23,10 @@ pub fn Appearance() -> impl IntoView {
             .with(|s| s.as_ref().map(|s| s.idle_screen_minutes))
     });
     let diffs = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.edit_diffs)));
+    let answer_time = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.answer_time)));
+    let message_time = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.message_time)));
+    let glow = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.composer_glow)));
+    let time_format = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.time_format)));
     let marks = use_context::<Marks>();
     view! {
         <p class="muted">"Every client wears the theme chosen here."</p>
@@ -64,6 +68,56 @@ pub fn Appearance() -> impl IntoView {
                             marks.reload.run(());
                         }
                     });
+                } />
+            </Setting>
+        })}
+        {move || answer_time.get().map(|on| view! {
+            <Setting row=SettingRow::AnswerTime>
+                <Switch on change=move |on: bool| {
+                    let value = if on { "true" } else { "false" };
+                    run(api::config("appearance.answer_time", value), move |_| {
+                        if let Some(marks) = marks {
+                            marks.reload.run(());
+                        }
+                    });
+                } />
+            </Setting>
+        })}
+        {move || message_time.get().map(|on| view! {
+            <Setting row=SettingRow::MessageTime>
+                <Switch on change=move |on: bool| {
+                    let value = if on { "true" } else { "false" };
+                    run(api::config("appearance.message_time", value), move |_| {
+                        if let Some(marks) = marks {
+                            marks.reload.run(());
+                        }
+                    });
+                } />
+            </Setting>
+        })}
+        {move || time_format.get().map(|current| view! {
+            <Setting row=SettingRow::TimeFormat>
+                <select aria-label="Time format" on:change=move |ev| {
+                    let chosen = event_target_value(&ev);
+                    if let Some(format) = TimeFormat::ALL.into_iter().find(|f| f.name() == chosen) {
+                        run(api::config("appearance.time_format", format.name()), move |_| {
+                            if let Some(marks) = marks {
+                                marks.reload.run(());
+                            }
+                        });
+                    }
+                }>
+                    {TimeFormat::ALL.into_iter().map(|format| view! {
+                        <option value=format.name() selected=format == current>{format.label()}</option>
+                    }).collect_view()}
+                </select>
+            </Setting>
+        })}
+        {move || glow.get().map(|on| view! {
+            <Setting row=SettingRow::ComposerGlow>
+                <Switch on change=move |on: bool| {
+                    let value = if on { "true" } else { "false" };
+                    run(api::config("appearance.composer_glow", value), |_| ());
                 } />
             </Setting>
         })}

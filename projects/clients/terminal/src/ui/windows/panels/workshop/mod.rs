@@ -243,6 +243,7 @@ fn listing_rows(listing: &Listing, selected: bool, width: usize) -> Vec<Line<'st
     if !listing.category.is_empty() {
         facts.push(one_line(&listing.category));
     }
+    facts.extend(listing.installs_label());
     if listing.kind == Kind::Pack {
         facts.push(format!("{} skills, enter opens it", listing.skills.len()));
     }

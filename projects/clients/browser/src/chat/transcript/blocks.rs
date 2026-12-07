@@ -108,6 +108,8 @@ enum Block {
         steps: Vec<(u64, Part)>,
         /// From the user's message to the answer; `None` while the turn goes on.
         took: Option<i64>,
+        /// The answer of a finished turn, which says how long the turn worked.
+        answer: Option<u64>,
     },
 }
 
@@ -200,6 +202,7 @@ fn blocks(chat: &ChatLog) -> Vec<Block> {
                 opener: chat.id(at),
                 steps,
                 took,
+                answer: answer.map(|index| chat.id(index)),
             });
         }
         for (index, item) in items.iter().enumerate().take(end).skip(at + 1) {
@@ -341,7 +344,19 @@ fn BlockView(
                 Some(Block::One(_, part)) => part,
                 _ => Part::Whole,
             });
-            view! { <ItemView id part source thread read_only /> }.into_any()
+            // How long the turn this item answers worked, from its fold.
+            let took = Memo::new(move |_| {
+                let at = index.with(|index| index.get(&key).copied())?;
+                all.with(|all| match all.get(at.checked_sub(1)?) {
+                    Some(Block::Turn {
+                        answer: Some(answer),
+                        took,
+                        ..
+                    }) if *answer == id => *took,
+                    _ => None,
+                })
+            });
+            view! { <ItemView id part took source thread read_only /> }.into_any()
         }
     }
 }
@@ -377,6 +392,7 @@ fn answer_text(source: Source, id: u64, rev: Memo<Option<u64>>, said: bool) -> S
 fn ItemView(
     id: u64,
     part: Signal<Part>,
+    took: Memo<Option<i64>>,
     source: Source,
     thread: Option<String>,
     read_only: bool,
@@ -394,19 +410,8 @@ fn ItemView(
     let thread = StoredValue::new(thread);
     move || match answer.get() {
         Some(true) => {
-            let text = answer_text(source, id, rev, true);
-            let reasoning = answer_text(source, id, rev, false);
             let thinking = Signal::derive(move || part.get() == Part::Whole);
-            assistant_view(
-                id,
-                text,
-                reasoning,
-                thinking,
-                rev,
-                source,
-                thread.get_value(),
-            )
-            .into_any()
+            assistant_view(id, thinking, rev, took, source, thread.get_value()).into_any()
         }
         Some(false) => (move || {
             rev.track();
@@ -440,13 +445,20 @@ fn item_view(
             </div></div>
         }
         .into_any(),
-        Item::User { text, .. } => view! {
-            <div class="msg user">
+        Item::User { text, .. } => {
+            let sent = sent(source, id);
+            let fresh = RwSignal::new(());
+            view! {
+            <div class="msg user" on:mouseenter=move |_| fresh.set(())>
                 <div class="bubble"><Fold text=user_text(&text)><KeyedText text=user_text(&text) /></Fold></div>
-                <div class="msg-actions">{fork_button(id, source, thread.clone())}</div>
+                <div class="msg-actions">
+                    <Stamp time=sent fresh />
+                    {fork_button(id, source, thread.clone())}
+                </div>
             </div>
+            }
+            .into_any()
         }
-        .into_any(),
         Item::Job(result) => {
             let title = result.title();
             let class = if result.failed() {
@@ -525,13 +537,14 @@ fn fork_button(id: u64, source: Source, thread: Option<String>) -> Option<impl I
 
 fn assistant_view(
     id: u64,
-    text: Signal<String>,
-    reasoning: Signal<String>,
     thinking: Signal<bool>,
     rev: Memo<Option<u64>>,
+    took: Memo<Option<i64>>,
     source: Source,
     thread: Option<String>,
 ) -> impl IntoView {
+    let text = answer_text(source, id, rev, true);
+    let reasoning = answer_text(source, id, rev, false);
     let thread = StoredValue::new(thread);
     // The answer's ID comes as its turn ends; the fork button with it.
     let fork = move || {
@@ -540,8 +553,10 @@ fn assistant_view(
     };
     // The answer being written has a soft caret at its growing end.
     let writing = writing(source, id);
+    let received = received(source, id);
+    let fresh = RwSignal::new(());
     view! {
-        <div class="msg assistant" class:writing=writing>
+        <div class="msg assistant" class:writing=writing on:mouseenter=move |_| fresh.set(())>
             <Show when=move || thinking.get() && !reasoning.with(String::is_empty)>
                 <details class="reasoning">
                     <summary>"Thinking"</summary>
@@ -549,15 +564,57 @@ fn assistant_view(
                 </details>
             </Show>
             <Markdown text=text marks=true growing=writing />
+            <div class="msg-foot">
             <div class="msg-actions">
                 <CopyButton text label="Copy the answer" />
                 // A key read aloud is as good as shown, so it is read hidden.
-                <button class="icon" title="Read aloud" on:click=move |_| voice::speak(text.with_untracked(|t| masked(t)))>
-                    <Icon name=IconName::Play />"Listen"
+                <button class="icon" title="Listen" aria-label="Listen" on:click=move |_| voice::speak(text.with_untracked(|t| masked(t)))>
+                    <Icon name=IconName::Play />
                 </button>
                 {fork}
+                <Stamp time=received fresh />
+            </div>
+            {move || took.get().map(|ms| view! { <span class="worked">{format!("Worked for {}", duration(ms))}</span> })}
             </div>
         </div>
+    }
+}
+
+/// When the answer `id` was received, as the user asked times written, when it is its
+/// turn's final answer and the setting shows it.
+fn received(source: Source, id: u64) -> Signal<Option<(String, Option<String>)>> {
+    let status = state().status;
+    Signal::derive(move || {
+        let format =
+            status.with(|s| s.as_ref().filter(|s| s.answer_time).map(|s| s.time_format))?;
+        source
+            .with(|c| c.index_of(id).and_then(|at| c.answered_at(at)))
+            .map(|at| crate::ui::clock(at, format))
+    })
+}
+
+/// When the user's message `id` was sent, as the user asked times written, when the
+/// setting shows it.
+fn sent(source: Source, id: u64) -> Signal<Option<(String, Option<String>)>> {
+    let status = state().status;
+    Signal::derive(move || {
+        let format =
+            status.with(|s| s.as_ref().filter(|s| s.message_time).map(|s| s.time_format))?;
+        source
+            .with(|c| c.index_of(id).and_then(|at| c.sent_at(at)))
+            .map(|at| crate::ui::clock(at, format))
+    })
+}
+
+/// A time beside a message's actions, the whole date under the pointer when it says how
+/// long ago. Written again when `fresh` is set, as the pointer comes over the message,
+/// so how long ago stays true with no timer.
+#[component]
+fn Stamp(time: Signal<Option<(String, Option<String>)>>, fresh: RwSignal<()>) -> impl IntoView {
+    move || {
+        fresh.track();
+        time.get()
+            .map(|(words, full)| view! { <span class="msg-time" title=full>{words}</span> })
     }
 }
 
@@ -613,8 +670,7 @@ pub(in crate::chat) fn copy(text: &str) {
     }
 }
 
-/// What a turn's fold line says: how long it took or what it does now, the tools by
-/// name, and how many failed.
+/// What a turn's fold line says: its latest step, the tools by name, and how many failed.
 #[derive(Clone, PartialEq)]
 struct Heading {
     running: bool,
@@ -633,21 +689,18 @@ fn heading(chat: &ChatLog, steps: &[(u64, Part)], took: Option<i64>) -> Heading 
             },
         )
         .collect();
-    let title = match took {
-        Some(ms) => format!("Worked for {}", duration(ms)),
-        None => tools
-            .iter()
-            .rev()
-            .map(
-                |tool| match (&tool.description, tool.detail.trim().is_empty()) {
-                    (Some(description), _) => masked(description),
-                    (None, true) => tool.name.clone(),
-                    (None, false) => masked(&tool.detail),
-                },
-            )
-            .next()
-            .unwrap_or_else(|| "Thinking".to_owned()),
-    };
+    // The latest step's command or path, as the program read it, finished or not: the
+    // line unfolds the rest. What the model said the step does is on the step's own row,
+    // inside the fold; how long a finished turn worked, under its answer.
+    let title = tools
+        .iter()
+        .rev()
+        .map(|tool| match tool.detail.trim().is_empty() {
+            true => tool.name.clone(),
+            false => masked(&tool.detail),
+        })
+        .next()
+        .unwrap_or_else(|| "Thinking".to_owned());
     Heading {
         // A step that runs marks the turn's line; what else the turn does, the row
         // below says.
@@ -663,7 +716,14 @@ fn heading(chat: &ChatLog, steps: &[(u64, Part)], took: Option<i64>) -> Heading 
     }
 }
 
-/// A turn's way to its answer: one line that says how long it took, or what it does now,
+fn head_of(block: Memo<Option<Block>>, source: Source) -> Memo<Heading> {
+    Memo::new(move |_| match block.get() {
+        Some(Block::Turn { steps, took, .. }) => source.with(|c| heading(c, &steps, took)),
+        _ => source.with(|c| heading(c, &[], None)),
+    })
+}
+
+/// A turn's way to its answer: one line that says its latest step,
 /// and under it every step, thought and remark. The fold is drawn once: steps come and
 /// change under it, and the reader's open or closed stays.
 #[component]
@@ -672,14 +732,7 @@ fn TurnView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
         Some(Block::Turn { steps, .. }) => steps,
         _ => Vec::new(),
     });
-    let took = Memo::new(move |_| match block.get() {
-        Some(Block::Turn { took, .. }) => took,
-        _ => None,
-    });
-    let head = Memo::new(move |_| {
-        let took = took.get();
-        steps.with(|steps| source.with(|c| heading(c, steps, took)))
-    });
+    let head = head_of(block, source);
     let title = Memo::new(move |_| head.with(|h| h.title.clone()));
     let drawn = StoredValue::new(false);
     // A folded turn still shows what its steps changed in files and skills, as the
@@ -1008,7 +1061,14 @@ mod tests {
         chat.apply(ThreadEvent::Model(ModelEvent::Text("done".into())), 0);
         let blocks = blocks(&chat);
         assert_eq!(blocks.len(), 3);
-        assert!(matches!(&blocks[1], Block::Turn { .. }));
+        // The fold stands before the answer, which says how long the turn worked.
+        assert!(matches!(
+            &blocks[1],
+            Block::Turn {
+                answer: Some(_),
+                ..
+            }
+        ));
         assert_eq!(said(&chat, &blocks[2]).as_deref(), Some("done"));
         assert!(matches!(blocks[2], Block::One(_, Part::Said)));
         assert_ne!(blocks[1].key(), blocks[2].key());

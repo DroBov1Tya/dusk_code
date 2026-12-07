@@ -17,7 +17,8 @@ mod work;
 
 pub use conversation::{
     CallEnd, Compaction, Delivery, Ended, LocalUnsent, Message, MessageRole, NewStub,
-    PendingMessage, ShapedResult, Source, Stub, UndoPoint, calls_of, estimate_tokens, saved_tokens,
+    PendingMessage, ShapedResult, Source, Stub, UndoPoint, calls_of, estimate_bytes,
+    estimate_tokens, saved_tokens,
 };
 pub use git::ThreadWorktree;
 pub use git::slim_pull;
@@ -32,9 +33,9 @@ pub use work::{
 };
 pub use work::{
     BlockedOn, Claim, Duty, LEASE_MS, MAX_ATTEMPTS, MAX_DEPENDENCIES, MAX_FILES, MAX_GOAL,
-    MAX_NOTE, MAX_OPEN_TASKS, MAX_RESULT, MAX_REWORKS, MAX_TASKS_AN_ADD, NewTask, PassedBy,
-    PlanError, PlanStatus, PlanTask, TaskEdit, TaskFiles, Unclaimable, WaitsOn, current_wave,
-    overlaps, short_task_id, waves,
+    MAX_NOTE, MAX_OPEN_TASKS, MAX_PLAN_TEXT, MAX_RESULT, MAX_REWORKS, MAX_TASKS_AN_ADD, NewTask,
+    PassedBy, PlanError, PlanStatus, PlanTask, TaskEdit, TaskFiles, Unclaimable, WaitsOn,
+    current_wave, overlaps, short_task_id, waves,
 };
 pub use work::{QUEUE_TRIES, QueueStep, SentBack, queued};
 pub use work::{

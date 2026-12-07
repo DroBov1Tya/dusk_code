@@ -1,7 +1,8 @@
 //! The last row of the transcript while a turn runs: the mark of what the turn does now
 //! and its words (`pages/chat/activity` draws both, the protocol chooses them), then how
 //! long it has run, the tokens it used and which step it is on, in tabular figures so
-//! nothing moves as the numbers tick. The core counts the tokens and steps.
+//! nothing moves as the numbers tick. The core counts the tokens and steps. When the
+//! group the turn works in is the last row, this line is that group's heading instead.
 
 use dusk_protocol::{
     system::now_ms,
@@ -84,6 +85,24 @@ pub fn render(chat: &Transcript, cx: &App) -> AnyElement {
     let Some(status) = status(chat, now_ms()) else {
         return row.into_any_element();
     };
+    row.child(activity::mark_swapping(
+        PLACE,
+        &status.work,
+        &chat.swaps,
+        cx,
+    ))
+    .child(line(&status, chat, cx))
+    .into_any_element()
+}
+
+/// Where the live line's mark and words swap, whether it stands alone or in the heading
+/// of the group the turn works in: one place, so the swap runs on as the line moves.
+pub const PLACE: &str = "working";
+
+/// The live words (the kind's own, or a counted line; cut with an ellipsis first on a
+/// narrow row), then how long the turn has run, its tokens and its step, which stay in
+/// sight; the clock ticks while the mark stands still.
+pub fn line(status: &Status, chat: &Transcript, cx: &App) -> Div {
     // Every count is as wide as its own text and the dots stand at one distance from
     // both neighbours. Nothing moves as the numbers tick: the digits are tabular, and
     // the second part of a time keeps two of them (`steady`).
@@ -93,34 +112,36 @@ pub fn render(chat: &Transcript, cx: &App) -> AnyElement {
         .flex_none()
         .flex_row()
         .items_center()
+        .meta()
+        .text_color(cx.theme().muted_foreground)
         .font_features(tabular());
     let fields = [
-        status.elapsed.map(|time| steady(&time)),
-        status.tokens,
-        status.step,
+        status.elapsed.as_deref().map(steady),
+        status.tokens.clone(),
+        status.step.clone(),
     ];
     for text in fields.into_iter().flatten() {
         counts = counts.child(dot()).child(div().flex_none().child(text));
     }
-    row.child(activity::mark_swapping(&status.work, &chat.swaps, cx))
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .min_w_0()
         .child(
             div()
-                .flex()
-                .flex_row()
-                .items_center()
                 .min_w_0()
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .font_features(tabular())
-                        .child(activity::words_swapping(&status.work, &chat.swaps, cx)),
-                )
-                .child(counts),
+                .truncate()
+                .font_features(tabular())
+                .child(activity::words_swapping(
+                    PLACE,
+                    &status.work,
+                    &chat.swaps,
+                    cx,
+                )),
         )
-        // The clock and a countdown tick while the mark stands still.
+        .child(counts)
         .child(activity::second_tick())
-        .into_any_element()
 }
 
 #[cfg(test)]
@@ -177,6 +198,52 @@ mod tests {
         let now = status(&chat, 135_000).unwrap();
         assert_eq!(now.tokens.as_deref(), Some("18.4k tokens"));
         assert_eq!(now.step.as_deref(), Some("step 7"));
+    }
+
+    #[test]
+    fn the_line_says_the_kind_of_the_step_and_none_of_the_models_words() {
+        use dusk_protocol::model::{ModelEvent, ToolCall};
+        let mut chat = Transcript::default();
+        chat.apply(ThreadEvent::TurnStarted(turn(None)));
+        let label = |chat: &Transcript| status(chat, 2_000).unwrap().work.label;
+        chat.apply(ThreadEvent::Model(ModelEvent::Reasoning(
+            "**Tracing the cache**\n\nLet me look.".into(),
+        )));
+        assert_eq!(label(&chat), "Thinking");
+        chat.apply(ThreadEvent::ToolStarted(ToolCall {
+            id: "a".into(),
+            name: "run_command".into(),
+            arguments: serde_json::json!({
+                "command": "cargo test",
+                "description": "Run the cache tests",
+            }),
+        }));
+        let running = status(&chat, 2_000).unwrap();
+        assert_eq!(running.work.kind, WorkKind::Steps);
+        assert_eq!(running.work.label, "Running a command");
+        chat.apply(ThreadEvent::ToolFinished {
+            call_id: "a".into(),
+            result: dusk_protocol::tools::ToolResult::text("ok".into()),
+        });
+        // A file the model writes for minutes: its kind from the call's first piece,
+        // and nothing of the description that streams in with its arguments.
+        chat.apply(ThreadEvent::Model(ModelEvent::ToolCall {
+            index: 0,
+            id: "w".into(),
+            name: "write_file".into(),
+        }));
+        chat.apply(ThreadEvent::Model(ModelEvent::ToolArguments {
+            index: 0,
+            fragment: r#"{"description":"Write 3D city driving game HTML","path":"game.html"#
+                .into(),
+        }));
+        assert_eq!(label(&chat), "Editing");
+        chat.apply(ThreadEvent::ToolStarted(ToolCall {
+            id: "b".into(),
+            name: "tool_of_next_year".into(),
+            arguments: serde_json::json!({ "description": "Do something new" }),
+        }));
+        assert_eq!(label(&chat), "Working");
     }
 
     #[test]

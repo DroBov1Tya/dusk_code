@@ -110,3 +110,15 @@ pub fn tone_text(tone: dusk_protocol::thread::Tone) -> &'static str {
         Tone::Accent => "tone-accent",
     }
 }
+
+/// The app's name as it is drawn wherever it stands as a name: "Dusk" in the colours of a
+/// sunset, amber through rose into iris, with "code" quiet beside it. The stylesheet paints
+/// the gradient across the word (`.wordmark`); the size is that of what holds it.
+#[component]
+pub fn Wordmark() -> impl IntoView {
+    view! {
+        <span class="wordmark" role="img" aria-label="Duskcode">
+            <span aria-hidden="true"><b>"Dusk"</b>"code"</span>
+        </span>
+    }
+}

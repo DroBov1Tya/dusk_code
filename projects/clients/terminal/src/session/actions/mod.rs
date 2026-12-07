@@ -12,7 +12,7 @@
 //! - `files`: the files the app edits in place: @me, snippets, skills, agents, MCP servers;
 //! - `panels`: commands answered in a panel, and the update window;
 //! - `browser`: pages opened in the system's browser;
-//! - `folders`: projects, git on the diff, the files panel (`browse`) and the project graph.
+//! - `folders`: projects, git on the diff and the files panel (`browse`).
 
 mod browser;
 mod chats;
@@ -25,11 +25,10 @@ mod store;
 mod thread;
 mod work;
 
-use folders::{browse, git, graph, projects};
+use folders::{browse, git, projects};
 use store::contents;
 
 pub use folders::here;
-pub use graph::open as open_graph;
 pub use panels::set_update_note;
 pub use settings::load_wanted;
 
@@ -68,6 +67,9 @@ pub async fn apply(
         }
         Action::Quit => return Ok(Flow::Quit),
         Action::TogglePlugin(name) => settings::toggle_plugin(client, app, name).await,
+        Action::PressButton { plugin, button } => {
+            settings::press_button(client, app, open, terminal, plugin, button).await?
+        }
         Action::SetPluginSecret { plugin, key, value } => {
             settings::set_plugin_secret(client, app, plugin, key, value).await
         }
@@ -118,7 +120,6 @@ pub async fn apply(
         Action::Project(action) => projects::apply(client, app, open, action).await,
         Action::Git(action) => git::apply(client, app, action).await,
         Action::Files(action) => browse::apply(client, app, action).await,
-        Action::Graph(action) => graph::apply(client, app, action).await,
         Action::Contents(path) => contents::apply(client, app, path).await,
         Action::SavePlan(text) => work::save_plan(client, app, text).await,
         Action::Access(name) => thread::access(client, app, name).await,
@@ -135,7 +136,6 @@ pub async fn apply(
             settings::set_resume_minutes(client, app, minutes).await
         }
         Action::SetDropKeepTurns(turns) => settings::set_drop_keep_turns(client, app, turns).await,
-        Action::SetTraces(endpoint) => settings::set_traces(client, app, endpoint).await,
         Action::ResetSettings(keys) => settings::reset(client, app, open, keys).await,
         Action::SetConfig { key, value } => {
             settings::set_config(client, app, open, key, value).await
@@ -160,7 +160,7 @@ pub async fn apply(
         }
         Action::OpenMcp(name) => files::open_mcp(client, app, name).await,
         Action::SaveMcp { old, text } => files::save_mcp(client, app, open, old, text).await,
-        Action::SignInChatGpt => browser::sign_in_chatgpt(client, app).await,
+        Action::SignIn(kind) => browser::sign_in(client, app, kind).await,
         Action::SignInMcp(name) => browser::sign_in_mcp(client, app, name).await,
         Action::RestartMcp(name) => settings::restart_mcp(client, app, open, name).await,
         Action::Resend(id) => thread::resend(client, app, open, id).await,

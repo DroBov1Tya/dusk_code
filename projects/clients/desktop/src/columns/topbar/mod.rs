@@ -7,7 +7,7 @@ mod sky;
 
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, Icon, IconName,
+        ActiveTheme, Disableable, Icon, IconName, IconNamed,
         button::{Button, ButtonVariants},
         tooltip::Tooltip,
     },
@@ -120,11 +120,7 @@ fn tool_of(
         Part::Plugins => crate::plugins::place::header(ws, cx)?,
         Part::SidePanel if ws.side_panel_allowed() => tool(
             "top-panel",
-            if ws.right_hidden || ws.quiet {
-                IconName::PanelRightOpen
-            } else {
-                IconName::PanelRightClose
-            },
+            crate::ui::icons::filled(IconName::PanelRight.path(), !(ws.right_hidden || ws.quiet)),
             "Show or hide the side panel",
         )
         .on_click(cx.listener(|ws, _, _, cx| ws.toggle_side_panel(cx)))
@@ -165,11 +161,7 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
         .child(
             tool(
                 "top-sidebar",
-                if ws.left_hidden || ws.quiet {
-                    IconName::PanelLeftOpen
-                } else {
-                    IconName::PanelLeftClose
-                },
+                crate::ui::icons::filled(IconName::PanelLeft.path(), !(ws.left_hidden || ws.quiet)),
                 "Show or hide the chats",
             )
             .on_click(cx.listener(|ws, _, _, cx| ws.toggle_sidebar(cx))),
@@ -188,37 +180,13 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
         // is none, and it steps aside.
         .when(width >= px(NAV_MIN + 110.), |nav| {
             nav.child(div().flex_1())
-                .child(wordmark(cx))
+                .child(
+                    div()
+                        .text_size(rems(1.02))
+                        .child(widgets::wordmark::wordmark(cx)),
+                )
                 .child(div().w_4())
         })
-}
-
-/// "Dusk" in sunset colors, with "code" quiet beside it.
-fn wordmark(cx: &App) -> Div {
-    const DUSK: [(f32, f32, f32); 4] = [
-        (268., 0.72, 0.68),
-        (300., 0.62, 0.66),
-        (338., 0.76, 0.66),
-        (24., 0.92, 0.62),
-    ];
-    let mut name = div()
-        .flex()
-        .flex_row()
-        .text_size(rems(1.02))
-        .font_weight(FontWeight::BOLD);
-    for (letter, (hue, saturation, lightness)) in "Dusk".chars().zip(DUSK) {
-        name = name.child(
-            div()
-                .text_color(hsla(hue / 360., saturation, lightness, 1.))
-                .child(letter.to_string()),
-        );
-    }
-    name.child(
-        div()
-            .font_weight(FontWeight::NORMAL)
-            .text_color(cx.theme().foreground.opacity(0.72))
-            .child("code"),
-    )
 }
 
 /// Where you are: the page, or the chat under a folder icon that names its project on
@@ -235,7 +203,6 @@ fn title(ws: &Workspace, muted: Hsla, cx: &App) -> Stateful<Div> {
         Center::Overview => Some("Overview"),
         Center::Team => Some("Team"),
         Center::Archive => Some("Archive"),
-        Center::Graph => Some("Project graph"),
     };
     let base = div()
         .id("top-title")

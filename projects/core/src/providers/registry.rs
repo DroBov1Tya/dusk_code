@@ -10,15 +10,19 @@ use anyhow::Result;
 use super::{
     anthropic::Anthropic,
     google::Google,
-    openai::{ChatGpt, OpenAiCompatible},
+    openai::OpenAiCompatible,
     output::{ChatStream, ModelEvent},
+    plugged::{self, SignedIn},
     request::ChatRequest,
+    responses::Responses,
+    transport::auth::Auth,
 };
 use crate::{
     BoxFuture,
-    config::{Config, Price, ProviderConfig, ProviderKind},
+    config::{Config, Price, ProviderConfig, ProviderKind, ProviderType},
     providers::output::inline_tags::TagSplitter,
 };
+use dusk_protocol::plugin::KindAuth;
 
 pub use dusk_protocol::model::Model;
 
@@ -41,11 +45,13 @@ pub struct Provider {
     prices: BTreeMap<String, Price>,
     rate: Option<super::rate::TokenBucket>,
     account: super::Account,
+    /// The sign-in of a plugin's kind, which may list the models and the plan's use.
+    signed_in: Option<SignedIn>,
 }
 
 enum ProviderAdapter {
     OpenAiCompatible(OpenAiCompatible),
-    ChatGpt(ChatGpt),
+    Responses(Responses),
     Anthropic(Anthropic),
     Google(Google),
 }
@@ -60,14 +66,21 @@ struct ProviderStream {
 
 impl ProviderRegistry {
     /// Builds adapters without making any network requests. A provider switched off is
-    /// left out, so nothing can ask it, choose it or discover a model on it.
+    /// left out, so nothing can ask it, choose it or discover a model on it; so is one of a
+    /// plugin's kind while no plugin that is on brings it, and it is kept for when one does.
     pub fn from_config(config: &Config) -> Result<Self> {
         let mut providers = BTreeMap::new();
         for (name, settings) in &config.all_providers() {
             if !settings.enabled {
                 continue;
             }
-            providers.insert(name.clone(), Arc::new(Provider::new(settings)?));
+            if let ProviderType::Plugin(id) = &settings.kind
+                && plugged::kind(id).is_none()
+            {
+                tracing::debug!("provider {name} waits for a plugin that brings {id}");
+                continue;
+            }
+            providers.insert(name.clone(), Arc::new(Provider::new(name, settings)?));
         }
         Ok(Self { providers })
     }
@@ -82,12 +95,13 @@ impl ProviderRegistry {
 }
 
 /// Validates endpoint security and optional credentials without a network request.
-pub fn validate_provider(settings: &ProviderConfig) -> Result<()> {
-    Provider::new(settings).map(drop)
+pub fn validate_provider(name: &str, settings: &ProviderConfig) -> Result<()> {
+    Provider::new(name, settings).map(drop)
 }
 
 impl Provider {
-    pub fn new(settings: &ProviderConfig) -> Result<Self> {
+    /// The provider saved as `name`; a sign-in's session goes by that name.
+    pub fn new(name: &str, settings: &ProviderConfig) -> Result<Self> {
         for (model, price) in &settings.prices {
             super::cost::check(model, price)?;
         }
@@ -97,11 +111,43 @@ impl Provider {
                 .is_none_or(|limit| (1..=100_000).contains(&limit)),
             "requests_per_minute must be from 1 to 100000"
         );
-        let adapter = match settings.kind {
-            ProviderKind::OpenAiCompatible | ProviderKind::OpenAi => {
-                ProviderAdapter::OpenAiCompatible(OpenAiCompatible::new(settings)?)
+        let account = super::Account::of(settings);
+        let (api, auth) = match &settings.kind {
+            ProviderType::Builtin(api) => (*api, Auth::key(settings)?),
+            ProviderType::Plugin(id) => {
+                let kind =
+                    plugged::kind(id).ok_or_else(|| anyhow::anyhow!(plugged::missing(id).1))?;
+                let auth = match kind.spec.auth {
+                    KindAuth::Key => Auth::key(settings)?,
+                    KindAuth::SignIn => {
+                        // The sign-in's headers are for the kind's own server alone.
+                        anyhow::ensure!(
+                            settings.base_url.trim_end_matches('/')
+                                == kind.spec.base_url.trim_end_matches('/'),
+                            "a sign-in to {} works only with {}",
+                            kind.spec.title,
+                            kind.spec.base_url
+                        );
+                        Auth::SignedIn(Box::new(SignedIn::new(
+                            kind.clone(),
+                            name,
+                            &settings.api_key.0,
+                            account,
+                        )))
+                    }
+                };
+                (kind.spec.api, auth)
             }
-            ProviderKind::ChatGpt => ProviderAdapter::ChatGpt(ChatGpt::new(settings)?),
+        };
+        let signed_in = match &auth {
+            Auth::SignedIn(signed_in) => Some((**signed_in).clone()),
+            Auth::Key(_) => None,
+        };
+        let adapter = match api {
+            ProviderKind::OpenAiCompatible => {
+                ProviderAdapter::OpenAiCompatible(OpenAiCompatible::new(settings, auth)?)
+            }
+            ProviderKind::Responses => ProviderAdapter::Responses(Responses::new(settings, auth)?),
             ProviderKind::Anthropic => ProviderAdapter::Anthropic(Anthropic::new(settings)?),
             ProviderKind::Google => ProviderAdapter::Google(Google::new(settings)?),
         };
@@ -112,7 +158,8 @@ impl Provider {
             rate: settings
                 .requests_per_minute
                 .map(super::rate::TokenBucket::new),
-            account: super::Account::of(settings),
+            account,
+            signed_in,
         })
     }
 
@@ -125,9 +172,14 @@ impl Provider {
 impl ModelProvider for Provider {
     fn list_models(&self) -> BoxFuture<'_, Vec<Model>> {
         Box::pin(async move {
+            if let Some(signed_in) = &self.signed_in
+                && let Some(models) = signed_in.models().await?
+            {
+                return Ok(models);
+            }
             match &self.adapter {
                 ProviderAdapter::OpenAiCompatible(adapter) => adapter.list_models().await,
-                ProviderAdapter::ChatGpt(adapter) => adapter.list_models().await,
+                ProviderAdapter::Responses(adapter) => adapter.list_models().await,
                 ProviderAdapter::Anthropic(adapter) => adapter.list_models().await,
                 ProviderAdapter::Google(adapter) => adapter.list_models().await,
             }
@@ -144,12 +196,17 @@ impl ModelProvider for Provider {
                 ProviderAdapter::OpenAiCompatible(adapter) => {
                     Box::new(adapter.stream_chat(request).await?)
                 }
-                ProviderAdapter::ChatGpt(adapter) => Box::new(adapter.stream_chat(request).await?),
+                ProviderAdapter::Responses(adapter) => {
+                    Box::new(adapter.stream_chat(request).await?)
+                }
                 ProviderAdapter::Anthropic(adapter) => {
                     Box::new(adapter.stream_chat(request).await?)
                 }
                 ProviderAdapter::Google(adapter) => Box::new(adapter.stream_chat(request).await?),
             };
+            if let Some(signed_in) = &self.signed_in {
+                signed_in.after_turn();
+            }
             let stream = ProviderStream {
                 adapter,
                 tags: self.inline_tags.then(TagSplitter::default),

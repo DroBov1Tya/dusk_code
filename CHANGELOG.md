@@ -6,6 +6,202 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.80.0 - 2026-12-07
+
+The first full release since 0.79.0: it also carries everything in the 0.79.1 and
+0.79.2-beta.1 pre-releases, listed under them below.
+
+### Added
+
+- The Linux desktop app run as its AppImage updates itself as the macOS app does: Settings → Updates offers the release on the chosen channel, downloads `Duskcode-<version>-linux-<arch>.AppImage`, checks it against GitHub's digest and its own version, puts it in place of the running file with one rename, and restarts from it; a folder that cannot be written is named. The terminal client's update brings the AppImage along too. At its first start, and after each update or move, the AppImage puts Duskcode in the applications list (`~/.local/share/applications/duskcode.desktop`) with its icon in every theme size and as SVG; Settings → Updates can remove it from the list and add it back. The AppImage carries the icon in all sizes and `.DirIcon`, and on X11 the window shows it too.
+
+- The Workshop shows how many times each plugin and pack was installed ("1.2k installs") on its card and its page, in the desktop app, the web client and the terminal, and the store sorts by it as "Most installed". The count is an optional `installs` field of a list's entry (the official list sums GitHub's download counts of each item's released packages when it is signed) and `Listing.installs` in the protocol, with `Order::Installs`; a list without a key cannot set it. Protocol 50.
+
+### Changed
+
+- The core accepts external clients from protocol 43 (the 0.79.0 apps, and the Compact, Slate and Project Graph windows) and refuses older ones with the version answer: since 0.79.0 the protocol dropped the ChatGPT sign-in, the traces setting and the `minimal` effort, and a scheduled task's project became optional.
+
+- The answer's read-aloud button shows only its icon; "Listen" is its tooltip.
+
+- The agent stays on the user's task. The chat and agent prompts now say to check work in the project with its own tests, build and commands, to use tools that reach beyond the project (the screen, a browser, a phone, a TV or another device, an MCP server's app) only for requests about them, and to stop and say what blocks it instead of exploring. A turn whose steps use only such tools for 8 steps in a row gets a note asking whether they still serve the request, since every new screenshot or page looked like progress to the loop checks (`RepeatRung::OffProject`). Protocol 51.
+
+- The chat reads more calmly. The message box no longer takes an accent edge, by itself or
+  while it is written in: focused, a soft glow comes up over a moment and fades as it is left
+  (`appearance.composer_glow` still turns it off). The box is exactly as wide as the text
+  column, and the text fades out as it scrolls down to it. A group of steps shows its latest
+  step, which unfolds the rest; a finished turn says how long it worked as plain text beside
+  its answer's buttons. Times in the chat read "5 minutes ago" by default, with the whole date
+  under the pointer; `appearance.time_format` (Settings > Appearance > Time format) picks a
+  24-hour clock, `dd.mm.yyyy`, `dd.mm.yy`, `yyyy-mm-dd` or `mm/dd/yyyy` instead. In the
+  desktop app a right click on a picture in the chat saves it or copies it. Protocol 49:
+  `Status.time_format`.
+
+- The Project graph view moved out of the apps into the Workshop plugin Project Graph (`project-graph`): the desktop page, the web page and the terminal panel are gone, and the plugin draws the graph in a window of its own. `/graph`, `/graph update` and `/graph <path>` no longer send a prompt into the chat: the agent describes the project in a background run outside every chat, which a client starts, stops and reads (`ProjectRequest::GraphDescribe`, `GraphStop`, `GraphRun`, `Event::GraphRun`). `project_graph` now refuses a `record` that leaves the file or any node without a one-line summary, and `status` lists the files whose nodes have none. For plugins: a button action `window` starts a program of the plugin that opens its own window and talks to the core as a client, and `ProjectRequest::GraphEdges` reads the graph's edges resolved, a page at a time. Protocol 48.
+
+- The models menu shows each provider's name whole: its usage limits are a ring of four
+  quarters beside it, filled as far as its fullest window, with every window in the ring's
+  tooltip, and its balance and limit bars sit at the top of its unfolded section. A scheduled
+  task picks its model from the same list as the message box, with its search, providers,
+  logos and favourites, and may run without a project, in the folder where chats without
+  one work (protocol 53).
+
+- Connecting a provider is redone in every client: the kinds come first as a short list (Custom, Anthropic, Google AI, and the kinds plugins bring), the chosen kind shows only the fields it needs, the address and key are checked as they are typed, the connection is tested by itself and says how many models it found, and Connect stays off until the form is complete. OpenAI moved out of the core into the Workshop plugin OpenAI (`openai`): the sign-in with a ChatGPT plan, its token renewal and plan usage, and the OpenAI API kind. A custom provider still reaches `api.openai.com` with a key. A provider saved as `kind: chatgpt` or `kind: openai` is kept as it is, and every client says "Install the OpenAI plugin from the Workshop to keep using your ChatGPT account" with a button to it; it works again once the plugin is on. For plugins: the `provider` contract lets a plugin bring kinds of model provider, each speaking `openai_compatible` or the new built-in `responses` API, with a key or with a sign-in its program runs (`sign_in`, `finish_sign_in`, `headers`, `models`, `usage`); see docs/plugins.md, Providers. Protocol: `ProviderKind` is the API (`OpenAi` and `ChatGpt` removed, `Responses` added), `ProviderType` names a provider's kind, `SettingsRequest::SignIn { kind }` replaces `SignInChatGpt`, and `Status` has `plugin_kinds`, `missing_plugins` and `usage_url` in place of `chatgpt` and `chatgpt_model`. Protocol 55.
+
+  ### Fixed
+
+  - A local model server can be named `http://localhost:<port>`, as Ollama and LM Studio print it; plain HTTP was allowed only to `127.0.0.1` and `::1`.
+
+- The command sandbox moved out of Dusk Code into the Workshop's Sandbox plugin. Commands
+  run unconfined unless a plugin confines them: a plugin's `command_wrapper` (with
+  `permissions: {wrap_commands: true}`) gets every command the Sandbox mode or a team's
+  worktree guard confines, with the folders it may write in, and runs it confined. The
+  Sandbox mode is offered only while such a plugin is on; a chat set to it without one asks
+  before each command, and a config that chooses it says once where to get the plugin. The
+  plugins' own sandbox stays in the core. Protocol 54.
+
+- Settings and sidebar polish in the desktop app. A project row's new-chat and edit buttons fade in only under the pointer or the keyboard (the web app too). Collapse all projects turns its icon between folding and opening arrows, and a project's chats fade in and out as it opens and folds. Settings > Limits keeps changes waiting until Apply, with Discard beside it; leaving the page keeps them waiting. The Screen Recording test's picture fades after 5 seconds; testing again shows a fresh one. Settings > Notifications chooses the notification sound from the system's sounds (`notification_sound`), with a button that plays it. Settings > Advanced chooses where Cmd+click opens a text file from a chat: the system, or an editor found on this machine (VS Code, VSCodium, Cursor, Zed, Xcode, Sublime Text, Nova, JetBrains IDEs), at its line where the editor takes one (`open_files_with`). Protocol 52.
+
+### Removed
+
+- Telemetry export is gone: the OpenTelemetry crates, the `logging.traces` collector setting, its row in Settings > Advanced on desktop, web and terminal, and `SettingsRequest::TracesEndpoint` and `Settings.traces_endpoint` from the protocol. Logging stays the plain log files under `logs/`, with their switch, `DUSKCODE_LOG` level and rotation. A `config.yml` that still has `logging.traces` loads as before; the key is ignored, said once in `core.log`, and dropped the next time the file is saved. Whoever wants telemetry can bring it in a plugin. Protocol 50.
+
+## 0.79.2 - 2026-12-06
+
+### Added
+
+- Desktop and browser: each of your own messages shows when it was sent, in the computer's
+  local time, beside its buttons under the pointer: `14:32`, or `Dec 5, 14:32` for another
+  day. Settings, Appearance, "Show my message time on hover" (`appearance.message_time`)
+  switches it off; it is on by default.
+
+### Changed
+
+- The desktop composer's model button opens one menu: favourite models on top (star a model to keep it there), then the models by provider in sections that fold, a `custom` section at the bottom for a model typed by name, and under them an effort slider from low to max that marks only the levels the model's provider takes. Models and providers carry their maker's mark, in the menu and under the composer. The carets beside the access, the mode and the model are gone. The `minimal` effort is no longer offered; a config or a chat that holds it reads as `low`. `custom` is a reserved name: a new provider or a typed model may not take it, and every client says so in its form; a provider already named `custom` keeps working. The composer's glow on focus fades in and out, and Settings → Appearance can turn it off (`appearance.composer_glow`, on by default).
+
+- A team's plan takes detailed tasks: a task's text, its acceptance and its brief may each
+  be 10000 characters long, where they were held to 600, 600 and 1200. Settings, Limits,
+  "Plan text limit, characters" (`limits.plan_text_chars`, 1000 to 50000) changes it, and
+  the refusal the lead reads for a longer text names the limit as it stands.
+
+- The sidebar's head holds its icons: the Archive moved up from the foot to stand beside the temporary chat, and both light in a rounded square under the pointer and stay lit, filled, while on. A second press of the temporary chat's button before the first message makes the chat a kept one again. A project is edited through a pencil instead of three dots. The name "Duskcode" is drawn the same everywhere it stands as a name (the header, the setup assistant, What's new, the browser's sign-in), with "Dusk" in a sunset of amber, rose and iris that is darkened on light themes.
+
+- Desktop and browser: a finished turn's "Worked for …" line now stands under the answer,
+  at the end of its row of actions, and stays in sight. A click opens the turn's steps
+  right under that row. While a turn runs its line stays above, as before; a turn that ends
+  without an answer keeps it there.
+
+### Fixed
+
+- Desktop: a subagent's chat window scrolls up while the agent works. Read near its end,
+  it used to take the reader back to the newest line on every redraw. It follows the end
+  only while it is read at the end, and a round button goes back there, as in the chat.
+  The window now keeps one height instead of growing with the chat.
+
+- The live line of a running turn says only what kind of step the model opened last and still runs, in fixed words with that kind's mark: Thinking, Answering, Reading, Editing, Searching, Running a command, Browsing the web, Using the screen, Working with agents, Updating the plan, and Working for a tool it does not know. The model's own words (a call's description, the title of its reasoning, a file's path from a call still being written) no longer stand there in any client, nor on the heading of a running turn or an agent's line in the agents window; a call's description stays on its step's own row. On the desktop this gives the running turn's row back its look of a row that unfolds: the description had taken the place of its heading. A call the model is still writing, such as a file that takes minutes, now has its step's row from its first piece in every client, where before nothing stood in the chat for it until it was written to the end.
+
+  Desktop: a sent message with a list, a quote or a table no longer runs under the row after it. Its bubble took its width from its words, a list's rows were given their height with the words on one line, and so the message was drawn taller than its place in the chat: the live line of the running turn stood over its last lines. Such a message now takes the full width of a sent message.
+
+- Desktop: the message history beside the composer belongs to the open chat. A new chat, or
+  one still being opened, no longer shows the previous chat's entries as dead "Message"
+  rows, and the button to the newest message no longer stays over a new chat.
+
+## 0.79.1 - 2026-12-06
+
+### Added
+
+- Desktop and browser: the final answer of a turn shows when it was received, in the
+  computer's local time, beside its buttons under the pointer: `14:32`, or `Dec 5, 14:32`
+  for another day. Settings, Appearance, "Show answer time on hover"
+  (`appearance.answer_time`) switches it off; it is on by default.
+
+- Desktop: the first run is a setup assistant of six short pages, each with one decision and
+  each skippable: a model, how much freedom the agent has, what it may use, and the
+  permissions of your system. Freedom is one choice of three presets (Ask first, Balanced,
+  Full trust), each saying exactly which settings it sets, with Customize for the settings one
+  by one; Full trust is a choice like the others. A new Permissions page (Settings, under
+  Safety, and the fifth page of the setup) lists Screen Recording, Accessibility, Microphone,
+  Notifications and Files and Folders with what each is for, whether it is granted, a button
+  that shows the system's prompt or opens the right pane of System Settings, and a test where
+  one is cheap (a thumbnail of a screenshot, a second of the microphone, a notice). The list
+  checks itself while it is open, marks as needed only what you switched on, and never holds
+  you up; "Run setup again" is on the same page. A screen tool or a dictation that fails for
+  a missing permission now says so with an "Open Permissions" button. The protocol is 45: with
+  interface plugins and plugin buttons it gained the permissions report and its requests,
+  and the presets, for the other clients to use.
+
+- The desktop app can open with a plugin's interface in place of its own window. Settings →
+  Appearance → Interface shows the chosen one and opens a searchable list of them (Native
+  first, then each interface plugin with its authors, tier and what it asks for; type to
+  filter, Up and Down move, Enter picks); the app menu's "Switch Interface..." opens the
+  same list. Choosing a plugin starts the app again in it, "Open now" starts it beside the
+  native window. With a plugin's interface the app shows no window or Dock icon of its
+  own, answers the interface's `open_link`, `reveal`, `edit` and `use` host lines, and
+  opens the native window with one line when the interface cannot start or ends badly;
+  starting the app again while it runs so opens the native window on the list.
+  `--native` and `--interface <name>` choose for one launch (`--workbench` is
+  `--interface compact` for one more release). The choice is kept in
+  `desktop-interface.json`; what 0.79.0 saved there still counts, so a Compact user lands
+  in the `compact` plugin once it is installed.
+
+- Interface plugins: a plugin can bring a whole desktop interface with `interface:` in its
+  `plugin.yml` (a command, a title, and the needs `terminal`, `file_write`, `mcp_config`).
+  Switching it on agrees to a line for its window and one per need; an update with a need
+  more stays off until switched on again. The Workshop lists such a plugin as
+  `kind: interface`, which older apps leave out. A listing may name several authors in its
+  author line, such as "Duskcode, fuad00"; it is Official when the first is a maintainer,
+  and the card shows them all.
+
+- Interface plugins can be started: the server starts a plugin's interface program
+  confined, lets it in by its hello (protocols 39 to 45, refused with the versions
+  otherwise), attaches it with the interface scope and carries the protocol over its
+  stdin and stdout, with the caps of the shared-core socket. Its host lines `card`,
+  `picture` and `pdf` are answered with the checks of the browser's routes; `open_link`,
+  `reveal`, `edit` and `use` are handed to the app that started it. `docs/plugins.md` has
+  a walkthrough, "Write an interface plugin", with an example plugin in the repository
+  and a runner, `cargo run -p dusk_server --example interface -- <plugin>`.
+- Switching on an interface plugin also agrees to the line "reach any address on the
+  internet from its window": a web view loads through a system service outside the
+  plugin's sandbox, so its network rules do not hold for what the window loads. On Linux
+  an interface program is told where the display is.
+
+- Plugins can add their own buttons to the window. A `buttons:` list in `plugin.yml` puts a button in the header, the rail, beside the message box or in a chat's menu, and a press runs one of the plugin's programs with the current project and chat, opens one of its panels, sends a prompt or slash command to the chat, or opens a link. The desktop app draws them with pins and a menu for the rest; the terminal has `/buttons` and `/button plugin/id`. See "Buttons" in docs/plugins.md.
+
+### Changed
+
+- The context ring beside the message box and the Overview's context follow a running turn live. The request is counted when it is sent, a streaming answer adds its estimated size about once a second until the provider's count replaces it, and a running turn tells the figure again at least every 5 seconds, so a long tool run or a wait no longer leaves it stale. In the browser the ring now runs to a new value instead of jumping, and the desktop Overview asks for the context's parts at most once every 3 seconds while the headline figure stays live.
+
+- A browser may now read a project's Git history and a commit's patch, stash and pop, add and
+  remove remotes, delete a merged branch, and read the usage report: these are ordinary
+  project and report requests, no longer held for the Compact window. The core has a scope for
+  desktop interfaces brought by plugins: what a browser may do, plus the terminal, file
+  writing or MCP config text for each need the user agreed to.
+
+- Desktop: while Settings is open, its pages and search stand in the sidebar in place of the chats, and the page uses the freed width. The Home button at the top of that sidebar, or Escape, goes back to the chats and the last page shown. With the sidebar hidden, the page still draws its own menu.
+
+- Desktop and web: the icons are Phosphor's Regular weight (MIT) in place of Lucide's, one 1.5 px stroke with round caps and joins at every size, and what is chosen or on (the shown place in the rail, the open settings page, the inspector's tab, the open side panels, the Archive, the Plugins menu, quiet mode) draws the same icon filled, beside its highlight.
+
+- The default Dusk Dark theme is now "embers at dusk" in the desktop app, the web page and the terminal alike: an indigo evening sky a little lighter than before, warm paper-white text, and an amber accent for what you act on (buttons, focus, selection, links). A muted iris marks who speaks: the Dusk name, agent names and the mark of an agent at work; on the web page the caret of an answer being written fades from amber into iris. Warnings are a greener straw so they no longer look like a button, red and green are further apart for colour-blind eyes, and every text colour reads at WCAG AA or better on every surface, including the terminal's two that fell short.
+
+### Fixed
+
+- Desktop: scrolling up a long chat no longer stalls on each long answer it reaches. The rows above the reader are parsed, highlighted and laid out once in idle frames before they scroll in, so the worst frame drops from about 33 ms to about 13 ms.
+
+- Desktop: a plain click on a link in the chat works again. A web or mail link opens in the
+  default browser or mail app; a file, in backticks or as a link, and a file attached in the
+  composer are shown in Finder, selected in their folder (Cmd+click still opens a project's
+  text file in the viewer). Before, a click on a file did nothing, and a right click opened
+  a link.
+
+- A model whose provider does not list its context window, such as OpenAI's gpt-4.1 (1M) or the GPT-5 family (272k), no longer falls back to 128k and compacts too early: the window of known model families is used, and a size set in the settings still wins over it. Window sizes are read from more model lists (vLLM, Mistral, LM Studio, numbers sent as text), and a model list that names a size twice is no longer lost whole. A request a provider refuses as past the model's window with a plain 400 (OpenAI, Anthropic, Gemini, llama.cpp) now compacts and retries instead of failing the turn, and the window it names is taken for that model from then on. A model chosen while its provider was slow to list models gets its window once the list comes.
+
+- Updates understand pre-release versions such as `0.79.1-beta.1`. The dev channel now offers a pre-release by its tag, and a pre-release build no longer takes every release for a newer one: versions order as semver has them, so `0.79.1-beta.1` is newer than `0.79.0`, older than `0.79.1-beta.2`, and older than `0.79.1` itself. The stable channel still follows full releases only. A pre-release can install its resources, and the packaging scripts take its version.
+
+- Desktop: a running turn shows one live line instead of two. The heading of the group the turn works in now carries the working row's mark, the model's words for what it does, time, tokens and step, and unfolds its steps; the words are cut first so the time and step stay in sight. The steps and the To background button of a running command show only when the turn is unfolded, where the button no longer blinks as the words change. Before any step, after an answer's text, and in a subagent's window while its step runs, there is still only one line.
+
+### Removed
+
+- The Compact desktop interface leaves the Dusk Code repository: it is moving to the Workshop as the official `compact` interface plugin by fuad00 and Duskcode, and the desktop app opens its native window until that plugin is installed. The desktop app no longer links a WebView (wry, tao, muda, rfd) and the `compact` cargo features are gone; `~/.config/duskcode/compact-ui.sqlite3` is no longer read and can be deleted.
+
 ## 0.79.0 - 2026-12-05
 
 ### Added

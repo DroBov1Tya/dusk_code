@@ -34,7 +34,7 @@ impl App {
         let trimmed = text.trim();
         match trimmed {
             "/connect" => {
-                self.panel = Some(Panel::Connect(Connection::default()));
+                self.panel = Some(Panel::Connect(Connection::of(&self.status)));
                 return Action::None;
             }
             "/resend" => {
@@ -95,6 +95,10 @@ impl App {
                 self.panel = Some(Panel::Workshop(Box::default()));
                 return Action::LoadStore;
             }
+            "/buttons" | "/button" => {
+                self.list_plugin_buttons();
+                return Action::None;
+            }
             "/plugins" => {
                 self.panel = Some(Panel::Plugins {
                     selected: 0,
@@ -114,6 +118,9 @@ impl App {
             };
             self.panel = Some(Panel::Workshop(Box::new(view)));
             return Action::LoadStore;
+        }
+        if let Some(name) = trimmed.strip_prefix("/button ") {
+            return self.press_plugin_button(name.trim());
         }
         if trimmed == "/tab" || trimmed.starts_with("/tab ") {
             return match TabMove::parse(&trimmed["/tab".len()..]) {
@@ -228,7 +235,7 @@ impl App {
         }
         // Connection secrets belong only in the masked form, never in recall/history.
         if trimmed.split_whitespace().next() == Some("/connect") {
-            self.panel = Some(Panel::Connect(Connection::default()));
+            self.panel = Some(Panel::Connect(Connection::of(&self.status)));
             self.flash = Some("Enter connection details in the form".into());
             return Action::None;
         }
@@ -274,6 +281,42 @@ impl App {
 
     /// Runs a `!` line in the chat's folder as an answer's shell block runs: no queue and
     /// no approval, as the user typed it. Without a chat, one opens first.
+    /// The buttons plugins add, which a window draws in its places: here a list, each
+    /// with the name `/button` presses it by.
+    fn list_plugin_buttons(&mut self) {
+        let mut lines = Vec::new();
+        for button in self.status.plugin_buttons.iter() {
+            if button.shown_in(dusk_protocol::plugin::Client::Tui) {
+                let (plugin, id, tip) = (&button.plugin, &button.id, button.tip());
+                lines.push(format!("/button {plugin}/{id}  {tip}"));
+            }
+        }
+        let text = match lines.is_empty() {
+            true => "No plugin that is on adds a button".to_owned(),
+            false => lines.join("\n"),
+        };
+        self.transcript.notice(text, Tone::Info);
+    }
+
+    fn press_plugin_button(&mut self, name: &str) -> Action {
+        let listed = |(plugin, id): &(&str, &str)| {
+            let buttons = self.status.plugin_buttons.iter();
+            buttons
+                .into_iter()
+                .any(|b| b.plugin == *plugin && b.id == *id)
+        };
+        match name.split_once('/').filter(listed) {
+            Some((plugin, button)) => Action::PressButton {
+                plugin: plugin.to_owned(),
+                button: button.to_owned(),
+            },
+            None => {
+                self.flash = Some(format!("No button {name}; /buttons lists them"));
+                Action::None
+            }
+        }
+    }
+
     fn run_shell(&mut self, command: String) -> Action {
         self.scroll = 0;
         let run = self.transcript.start_run(command.clone());
@@ -411,6 +454,29 @@ mod tests {
 
     /// What a Workshop card in the chat tells the user to type opens the Workshop
     /// narrowed to the name; installing still waits for Enter and its box.
+    #[test]
+    fn a_plugin_button_is_listed_and_pressed_by_its_name() {
+        let mut app = test_app();
+        let button = dusk_protocol::plugin::Button {
+            plugin: "ship".into(),
+            id: "deploy".into(),
+            title: "Deploy".into(),
+            tooltip: Some("Deploy this project".into()),
+            icon: None,
+            place: dusk_protocol::plugin::ButtonPlace::Composer,
+            clients: Vec::new(),
+        };
+        app.status.plugin_buttons = std::sync::Arc::new(vec![button]);
+        app.input.set("/button ship/deploy".into());
+        assert!(matches!(
+            app.submit(false),
+            Action::PressButton { plugin, button } if plugin == "ship" && button == "deploy"
+        ));
+        app.input.set("/button ship/none".into());
+        assert!(matches!(app.submit(false), Action::None));
+        assert!(app.flash.take().unwrap().contains("No button ship/none"));
+    }
+
     #[test]
     fn plugins_store_with_a_name_opens_the_workshop_narrowed_to_it() {
         let mut app = test_app();

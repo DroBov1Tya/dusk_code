@@ -4,9 +4,10 @@
 pub(super) mod advanced;
 pub mod arbiter;
 pub mod compaction;
-pub(super) mod default_model;
+pub mod default_model;
 pub(super) mod economy;
 pub(super) mod limits;
+mod sound;
 pub mod tiers;
 
 use dusk_protocol::{
@@ -100,6 +101,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                         CoreSwitch::SoundNotifications,
                         cx,
                     ),
+                    sound::line(ws, cx),
                 ],
                 cx,
             ))
@@ -214,6 +216,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
         | SettingsPage::Updates
         | SettingsPage::Usage
         | SettingsPage::Secrets
+        | SettingsPage::Permissions
         | SettingsPage::StoreSources
         | SettingsPage::Plugins => body,
     }
@@ -258,23 +261,32 @@ pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             SettingRow::ModelByName.hint(),
                             div()
                                 .flex()
-                                .items_center()
-                                .gap_2()
+                                .flex_col()
+                                .gap_1()
                                 .child(
                                     div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .child(Input::new(&ws.model_input).fit(Height::Form)),
-                                )
-                                .child(
-                                    Button::new("model-use")
-                                        .fit(Height::Form)
-                                        .outline()
-                                        .label("Use")
-                                        .on_click(
-                                            cx.listener(|ws, _, _, cx| ws.use_typed_model(cx)),
+                                        .flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            div().flex_1().min_w_0().child(
+                                                Input::new(&ws.model_input).fit(Height::Form),
+                                            ),
+                                        )
+                                        .child(
+                                            Button::new("model-use")
+                                                .fit(Height::Form)
+                                                .outline()
+                                                .label("Use")
+                                                .on_click(cx.listener(|ws, _, _, cx| {
+                                                    ws.use_typed_model(cx)
+                                                })),
                                         ),
-                                ),
+                                )
+                                .children(widgets::reserved_name(
+                                    ws.typed_reserved(ws.model_input.read(cx).value().trim()),
+                                    cx,
+                                )),
                             cx,
                         ),
                     ],
@@ -366,12 +378,13 @@ fn size_line(
     setting_hinted(ws, row, &hint, cx).child(choices)
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Limit {
     Agents,
     Timeout,
     Attempts,
     TeamAtOnce,
+    PlanText,
     /// Kept in seconds, shown and typed in minutes.
     ResumeMinutes,
     IdleMinutes,
@@ -386,9 +399,33 @@ impl Limit {
             Self::Timeout => "The model timeout",
             Self::Attempts => "Tries per call",
             Self::TeamAtOnce => "Team members at once",
+            Self::PlanText => "The plan text limit",
             Self::ResumeMinutes => "Resume within",
             Self::IdleMinutes => "The mist",
             Self::DropKeepTurns => "Turns kept whole",
+        }
+    }
+
+    /// The number saved now, for a limit of the Limits page, whose changes wait for
+    /// Apply; `None` for one saved at once, or before the settings have come.
+    fn saved(self, settings: Option<&dusk_protocol::config::Settings>) -> Option<u64> {
+        let settings = settings?;
+        Some(match self {
+            Self::Agents => settings.max_agents_at_work as u64,
+            Self::Timeout => settings.model_timeout_seconds.into(),
+            Self::Attempts => settings.max_attempts.into(),
+            Self::TeamAtOnce => settings.team_at_once.into(),
+            Self::PlanText => settings.plan_text_chars.into(),
+            Self::ResumeMinutes => (settings.resume_within_seconds / 60).into(),
+            Self::IdleMinutes | Self::DropKeepTurns => return None,
+        })
+    }
+
+    /// What the minus and the plus change the number by.
+    fn step(self) -> u64 {
+        match self {
+            Self::PlanText => 1_000,
+            _ => 1,
         }
     }
 }
@@ -402,9 +439,13 @@ pub(super) fn stepper(
     limit: Limit,
     cx: &mut Context<Workspace>,
 ) -> Div {
-    let less =
-        cx.listener(move |ws, _, _, cx| ws.set_limit(limit, value.saturating_sub(1).max(min), cx));
-    let more = cx.listener(move |ws, _, _, cx| ws.set_limit(limit, (value + 1).min(max), cx));
+    let step = limit.step();
+    // A limit of the Limits page shows the number waiting for Apply.
+    let value = ws.limit_edit.pending_limit(limit).unwrap_or(value);
+    let less = cx.listener(move |ws, _, _, cx| {
+        ws.edit_limit(limit, value.saturating_sub(step).max(min), cx)
+    });
+    let more = cx.listener(move |ws, _, _, cx| ws.edit_limit(limit, (value + step).min(max), cx));
     let middle = if ws.limit_edit.limit == Some((limit, (min, max))) {
         div()
             .w(px(64.))
@@ -443,10 +484,12 @@ pub(super) fn stepper(
     controls::stepper(id, value, (min, max), middle, less, more, cx)
 }
 
-/// The limit whose number is being typed, with its bounds, and the box it is typed in.
+/// The limit whose number is being typed, with its bounds, and the box it is typed in;
+/// and the changes on the Limits page that wait for Apply.
 pub struct LimitEdit {
     pub limit: Option<(Limit, (u64, u64))>,
     pub input: Entity<InputState>,
+    pub(super) pending: super::limits::Pending,
 }
 
 impl LimitEdit {
@@ -454,7 +497,31 @@ impl LimitEdit {
         Self {
             limit: None,
             input: cx.new(|cx| InputState::new(window, cx)),
+            pending: Default::default(),
         }
+    }
+}
+
+/// Saves one limit through the core.
+pub(super) async fn save_limit(
+    client: &dusk_core::client::Client,
+    limit: Limit,
+    value: u64,
+) -> anyhow::Result<()> {
+    let settings = client.settings();
+    match limit {
+        Limit::Agents => settings.max_agents_at_work(value as usize).await,
+        Limit::Timeout => settings.model_timeout(value as u32).await,
+        Limit::Attempts => settings.max_attempts(value as u32).await,
+        Limit::TeamAtOnce => settings.team_at_once(value as u32).await.map(drop),
+        Limit::PlanText => settings.plan_text_chars(value as u32).await.map(drop),
+        Limit::ResumeMinutes => settings
+            .resume_within_seconds(value as u32 * 60)
+            .await
+            .map(drop),
+        Limit::DropKeepTurns => settings.drop_keep_turns(value as u32).await.map(drop),
+        // The status carries the minutes back.
+        Limit::IdleMinutes => settings.idle_screen_minutes(value as u32).await.map(drop),
     }
 }
 
@@ -700,32 +767,26 @@ impl Workspace {
         cx.notify();
         let typed = self.limit_edit.input.read(cx).value();
         match typed_limit(typed.as_ref(), bounds, limit.name()) {
-            Ok(value) => self.set_limit(limit, value, cx),
+            Ok(value) => self.edit_limit(limit, value, cx),
             Err(reason) => self.fail(anyhow::anyhow!(reason), cx),
+        }
+    }
+
+    /// A limit of the Limits page waits for Apply; any other is saved at once.
+    fn edit_limit(&mut self, limit: Limit, value: u64, cx: &mut Context<Self>) {
+        match limit.saved(self.settings.as_ref()) {
+            Some(saved) => {
+                self.limit_edit.pending.set_limit(limit, value, saved);
+                cx.notify();
+            }
+            None => self.set_limit(limit, value, cx),
         }
     }
 
     fn set_limit(&mut self, limit: Limit, value: u64, cx: &mut Context<Self>) {
         self.core.call(
             cx,
-            move |client| async move {
-                let settings = client.settings();
-                match limit {
-                    Limit::Agents => settings.max_agents_at_work(value as usize).await,
-                    Limit::Timeout => settings.model_timeout(value as u32).await,
-                    Limit::Attempts => settings.max_attempts(value as u32).await,
-                    Limit::TeamAtOnce => settings.team_at_once(value as u32).await.map(drop),
-                    Limit::ResumeMinutes => settings
-                        .resume_within_seconds(value as u32 * 60)
-                        .await
-                        .map(drop),
-                    Limit::DropKeepTurns => settings.drop_keep_turns(value as u32).await.map(drop),
-                    // The status carries the minutes back.
-                    Limit::IdleMinutes => {
-                        settings.idle_screen_minutes(value as u32).await.map(drop)
-                    }
-                }
-            },
+            move |client| async move { save_limit(&client, limit, value).await },
             |ws, result, cx| match result {
                 Ok(()) => ws.load_settings(cx),
                 Err(error) => ws.fail(error, cx),
@@ -753,6 +814,13 @@ impl Workspace {
             .is_none_or(|(p, m)| p.is_empty() || m.is_empty())
         {
             self.fail(anyhow::anyhow!("write the model as provider/model"), cx);
+            return;
+        }
+        if self.typed_reserved(&name) {
+            self.fail(
+                anyhow::anyhow!(dusk_protocol::config::RESERVED_NAME_WARNING),
+                cx,
+            );
             return;
         }
         self.choose_model(name, cx);

@@ -1,18 +1,18 @@
-//! The menu of every part, behind the Plugins button in the header: a search on top,
-//! then a fold per plugin with its parts, each with its icon, its title, where it opens
-//! and a pin. Few plugins start unfolded, many folded, and a search unfolds what it finds.
+//! The menu of every part and button, behind the Plugins button in the header: a search
+//! on top, then a fold per plugin with its parts and buttons, each with its icon, its
+//! title, where it opens or shows and a pin. Few plugins start unfolded, many folded, and a search unfolds what it finds.
 
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::press::Press;
 use std::time::{Duration, Instant};
 
-use dusk_protocol::plugin::{Part, Place};
+use dusk_protocol::plugin::{Button, ButtonPlace, Part, Place};
 use gpui_kit::{
     component::{ActiveTheme, Icon, IconName, input::Input, tooltip::Tooltip},
     *,
 };
 
-use super::{Key, place};
+use super::{Key, buttons, place};
 use crate::{
     ui::{
         Type,
@@ -65,14 +65,17 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Deferred> {
         .flex()
         .flex_col();
     if groups.is_empty() {
-        list = list.child(widgets::muted("No plugin part matches.", cx));
+        list = list.child(widgets::muted("No plugin part or button matches.", cx));
     }
-    for (plugin, parts) in groups {
+    for (plugin, parts, pressed) in groups {
         let open = !query.is_empty() || (many == ws.plugins.turned.contains(plugin));
-        list = list.child(fold(plugin, parts.len(), open, cx));
+        list = list.child(fold(plugin, parts.len() + pressed.len(), open, cx));
         if open {
             for part in parts {
                 list = list.child(row(ws, part, cx));
+            }
+            for button in pressed {
+                list = list.child(button_row(ws, button, cx));
             }
         }
     }
@@ -99,19 +102,32 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Deferred> {
     Some(widgets::on_top(widgets::appear("plugins-menu-open", panel)))
 }
 
-/// The offered parts that match the search, by plugin in the status's order.
-fn groups<'a>(ws: &'a Workspace, query: &str) -> Vec<(&'a str, Vec<&'a Part>)> {
-    let mut groups: Vec<(&str, Vec<&Part>)> = Vec::new();
-    let matches = |part: &Part| {
+/// A plugin's parts and buttons in the menu.
+type Group<'a> = (&'a str, Vec<&'a Part>, Vec<&'a Button>);
+
+/// The offered parts and buttons that match the search, by plugin in the status's order.
+fn groups<'a>(ws: &'a Workspace, query: &str) -> Vec<Group<'a>> {
+    let mut groups: Vec<Group> = Vec::new();
+    let matches = |title: &str, plugin: &str| {
         query.is_empty()
-            || part.title.to_lowercase().contains(query)
-            || part.plugin.to_lowercase().contains(query)
+            || title.to_lowercase().contains(query)
+            || plugin.to_lowercase().contains(query)
     };
-    for part in place::offered(ws).filter(|part| matches(part)) {
-        match groups.iter_mut().find(|(plugin, _)| *plugin == part.plugin) {
-            Some((_, parts)) => parts.push(part),
-            None => groups.push((part.plugin.as_str(), vec![part])),
-        }
+    fn group<'g, 'a>(groups: &'g mut Vec<Group<'a>>, plugin: &'a str) -> &'g mut Group<'a> {
+        let at = match groups.iter().position(|(name, ..)| *name == plugin) {
+            Some(at) => at,
+            None => {
+                groups.push((plugin, Vec::new(), Vec::new()));
+                groups.len() - 1
+            }
+        };
+        &mut groups[at]
+    }
+    for part in place::offered(ws).filter(|part| matches(&part.title, &part.plugin)) {
+        group(&mut groups, &part.plugin).1.push(part);
+    }
+    for button in buttons::offered(ws).filter(|b| matches(&b.title, &b.plugin)) {
+        group(&mut groups, &button.plugin).2.push(button);
     }
     groups
 }
@@ -147,65 +163,107 @@ fn fold(plugin: &str, count: usize, open: bool, cx: &mut Context<Workspace>) -> 
         }))
 }
 
+/// The pin of a row: whether what it stands for shows in its place.
+fn pin_mark(
+    name: String,
+    pinned: bool,
+    cx: &mut Context<Workspace>,
+    toggle: impl Fn(&Workspace, &mut App) + 'static,
+) -> Stateful<Div> {
+    let theme = cx.theme();
+    let (muted, accent, hover) = (theme.muted_foreground, theme.primary, theme.list_hover);
+    let tip = if pinned {
+        "Unpin: reach it from this menu only"
+    } else {
+        "Pin its icon to its place"
+    };
+    div()
+        .id(ElementId::Name(format!("plugins-pin:{name}").into()))
+        .size(px(24.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_md()
+        .cursor_pointer()
+        .hover(move |pin| pin.bg(hover))
+        .press(hover, cx)
+        .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
+        .child(
+            Icon::default()
+                .path(icons::PIN)
+                .size(px(14.))
+                .text_color(if pinned { accent } else { muted.opacity(0.6) }),
+        )
+        .on_click(cx.listener(move |ws, _, _, cx| {
+            cx.stop_propagation();
+            toggle(ws, cx);
+            cx.notify();
+        }))
+}
+
+/// What every row shows: an icon, a title, a quiet word at the right and its pin.
+fn entry(
+    name: String,
+    icon: AnyElement,
+    title: String,
+    word: &'static str,
+    pin: Option<Stateful<Div>>,
+    cx: &mut Context<Workspace>,
+) -> Stateful<Div> {
+    let muted = cx.theme().muted_foreground;
+    widgets::menu_item(ElementId::Name(name.into()), cx)
+        .pl(px(size::ICON + 12.))
+        .child(icon)
+        .child(div().flex_1().min_w_0().truncate().body().child(title))
+        .child(div().flex_none().meta().text_color(muted).child(word))
+        .child(div().flex_none().w(px(24.)).children(pin))
+}
+
 /// One part: a click opens it; the pin keeps its icon in its place.
 fn row(ws: &Workspace, part: &Part, cx: &mut Context<Workspace>) -> Stateful<Div> {
-    let theme = cx.theme();
-    let (muted, foreground) = (theme.muted_foreground, theme.foreground);
+    let foreground = cx.theme().foreground;
     let key = Key::of(part);
     let pinned = place::is_pinned(ws, part, cx);
-    let (accent, hover) = (theme.primary, theme.list_hover);
     let pin = (part.place != Place::Settings).then(|| {
         let part = part.clone();
-        let tip = if pinned {
-            "Unpin: reach it from this menu only"
-        } else {
-            "Pin its icon to its place"
-        };
-        div()
-            .id(ElementId::Name(format!("plugins-pin:{}", key.pin()).into()))
-            .size(px(24.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_md()
-            .cursor_pointer()
-            .hover(move |pin| pin.bg(hover))
-            .press(hover, cx)
-            .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
-            .child(
-                Icon::default()
-                    .path(icons::PIN)
-                    .size(px(14.))
-                    .text_color(if pinned { accent } else { muted.opacity(0.6) }),
-            )
-            .on_click(cx.listener(move |ws, _, _, cx| {
-                cx.stop_propagation();
-                place::toggle_pin(ws, &part, cx);
-                cx.notify();
-            }))
+        pin_mark(key.pin(), pinned, cx, move |ws, cx| {
+            place::toggle_pin(ws, &part, cx)
+        })
     });
     let open = key.clone();
-    widgets::menu_item(
-        ElementId::Name(format!("plugins-part:{}", key.pin()).into()),
+    entry(
+        format!("plugins-part:{}", key.pin()),
+        place::icon(part, size::ICON, foreground),
+        part.title.clone(),
+        place::opens_label(part),
+        pin,
         cx,
     )
-    .pl(px(size::ICON + 12.))
-    .child(place::icon(part, size::ICON, foreground))
-    .child(
-        div()
-            .flex_1()
-            .min_w_0()
-            .truncate()
-            .body()
-            .child(part.title.clone()),
-    )
-    .child(
-        div()
-            .flex_none()
-            .meta()
-            .text_color(muted)
-            .child(place::opens_label(part)),
-    )
-    .child(div().flex_none().w(px(24.)).children(pin))
     .on_click(cx.listener(move |ws, _, _, cx| ws.open_plugin_part(open.clone(), cx)))
+}
+
+/// One button: a click presses it; the pin keeps it in its place. A chat's menu shows
+/// its buttons without pins.
+fn button_row(ws: &Workspace, button: &Button, cx: &mut Context<Workspace>) -> Stateful<Div> {
+    let foreground = cx.theme().foreground;
+    let name = buttons::pin(button);
+    let pinned = buttons::is_pinned(ws, button, cx);
+    let pin = (button.place != ButtonPlace::ChatMenu).then(|| {
+        let button = button.clone();
+        pin_mark(name.clone(), pinned, cx, move |ws, cx| {
+            buttons::toggle_pin(ws, &button, cx)
+        })
+    });
+    let id = buttons::id(button);
+    entry(
+        format!("plugins-button:{name}"),
+        buttons::icon(button, size::ICON, foreground),
+        button.title.clone(),
+        buttons::place_label(button.place),
+        pin,
+        cx,
+    )
+    .on_click(
+        cx.listener(move |ws, _, window, cx| ws.press_plugin_button(id.clone(), None, window, cx)),
+    )
 }

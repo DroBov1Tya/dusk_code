@@ -1,8 +1,5 @@
 //! The routes, and starting and stopping the server.
 
-#[cfg(feature = "compact")]
-pub(crate) mod compact;
-
 use crate::{
     auth::{Auth, Login},
     bridge,
@@ -113,14 +110,6 @@ struct Shared {
 
 /// Starts serving the web client of `hub` on `config.bind`.
 pub async fn start(hub: Arc<Hub>, config: Config) -> Result<WebServer> {
-    start_with(hub, config, browser_router).await
-}
-
-async fn start_with(
-    hub: Arc<Hub>,
-    config: Config,
-    router: impl FnOnce(Arc<Shared>) -> Router,
-) -> Result<WebServer> {
     let listener = TcpListener::bind(config.bind).await.with_context(|| {
         format!(
             "port {} is busy or not allowed on {}; choose another port",
@@ -139,7 +128,19 @@ async fn start_with(
         browsers: Arc::new(Semaphore::new(MAX_BROWSERS)),
         stop: stopped.clone(),
     });
-    let app = router(shared);
+    let app = Router::new()
+        .route(
+            "/api/login",
+            post(login).layer(DefaultBodyLimit::max(LOGIN_BODY_LIMIT)),
+        )
+        .route("/api/logout", post(logout))
+        .route("/api/session", get(session))
+        .route("/api/ws", get(socket))
+        .route("/api/card/{id}/{part}", get(card))
+        .route("/api/output", get(output))
+        .fallback(get(file))
+        .layer(middleware::from_fn_with_state(Arc::clone(&shared), gate))
+        .with_state(shared);
     let mut shutdown = stopped;
     let task = tokio::spawn(async move {
         let serve = axum::serve(
@@ -159,27 +160,6 @@ async fn start_with(
         stop,
         task,
     })
-}
-
-/// These four authenticated routes use the original web scope on both listeners.
-fn session_routes() -> Router<Arc<Shared>> {
-    Router::new()
-        .route("/api/session", get(session))
-        .route("/api/ws", get(socket))
-        .route("/api/card/{id}/{part}", get(card))
-        .route("/api/output", get(output))
-}
-
-fn browser_router(shared: Arc<Shared>) -> Router {
-    session_routes()
-        .route(
-            "/api/login",
-            post(login).layer(DefaultBodyLimit::max(LOGIN_BODY_LIMIT)),
-        )
-        .route("/api/logout", post(logout))
-        .fallback(get(file))
-        .layer(middleware::from_fn_with_state(Arc::clone(&shared), gate))
-        .with_state(shared)
 }
 
 /// Every request: the host must be ours, a request that changes anything or opens the
@@ -215,10 +195,7 @@ async fn login(
     headers: HeaderMap,
     Json(body): Json<LoginBody>,
 ) -> Response {
-    exchange_token(&shared, peer, body, prefixed_cookie(&headers))
-}
-
-fn exchange_token(shared: &Shared, peer: SocketAddr, body: LoginBody, secure: bool) -> Response {
+    let secure = prefixed_cookie(&headers);
     match shared
         .auth
         .login(&body.token, &peer.ip().to_string(), secure)
@@ -316,11 +293,7 @@ async fn output(
 }
 
 async fn file(uri: axum::http::Uri) -> Response {
-    serve_asset(assets::get(uri.path()))
-}
-
-fn serve_asset(asset: Option<assets::Asset>) -> Response {
-    match asset {
+    match assets::get(uri.path()) {
         Some(asset) => {
             let mut response = Response::new(Body::from(asset.body));
             response.headers_mut().insert(

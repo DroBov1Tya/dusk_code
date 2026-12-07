@@ -19,7 +19,7 @@ use parking_lot::Mutex;
 
 use crate::BoxFuture;
 use crate::config::ApprovalPolicy;
-use crate::platform::{self, Confinement};
+use crate::platform;
 use crate::tools::tool::printable;
 use crate::tools::{
     schema,
@@ -30,6 +30,7 @@ use crate::tools::{
 
 use super::super::shape::Shaped;
 use super::process::{CommandEnv, Running, exit_line, report};
+use super::wrapper::{CommandPolicy, Confined};
 use crate::runtime::jobs::Launch;
 
 const DEFAULT_TIMEOUT_SECONDS: u64 = 120;
@@ -371,7 +372,7 @@ async fn run(
     script: &str,
     dir: &Path,
     env: &CommandEnv,
-    confinement: Option<&Confinement>,
+    confinement: Option<&Confined>,
     timeout_seconds: u64,
     detach: Option<watch::Receiver<bool>>,
 ) -> Result<Ran> {
@@ -442,10 +443,11 @@ pub async fn run_check_under(
     command: &str,
     context: &ToolContext,
     timeout_seconds: u64,
-    guard: Option<Confinement>,
+    guard: Option<CommandPolicy>,
 ) -> Result<crate::tools::ToolResult> {
     platform::login_path::load().await;
-    let confinement = confinement(context).await.or(guard);
+    let policy = policy(context).await.or(guard);
+    let confinement = Confined::new(context.config.command_wrapper(), policy);
     let scope = &*context.scope;
     let ran = run(
         command,
@@ -474,31 +476,37 @@ async fn project_env(context: &ToolContext) -> Result<Vec<(String, String)>> {
     state.project_env_for_dir(dir).await
 }
 
-/// How the command is confined, by the scope it runs in: in sandbox mode to the folders
-/// the thread works in; in any other mode a team's member in a worktree of its own is
-/// kept from writing in the user's checkout and the other tasks' worktrees, where the
-/// system can do that.
-pub async fn confinement(context: &ToolContext) -> Option<Confinement> {
+/// How the command is confined, when a plugin wraps commands (`wrapper`).
+pub async fn confinement(context: &ToolContext) -> Option<Confined> {
+    Confined::new(context.config.command_wrapper(), policy(context).await)
+}
+
+/// What the scope asks of a command: in sandbox mode to write only in the folders the
+/// thread works in; in any other mode a team's member in a worktree of its own is kept
+/// from writing in the user's checkout and the other tasks' worktrees, where a wrapper
+/// can do that.
+async fn policy(context: &ToolContext) -> Option<CommandPolicy> {
     let scope = &*context.scope;
     if context.approvals_policy().await != ApprovalPolicy::Sandbox {
         let closed = crate::runtime::team::closed_checkouts(context).await?;
         return closed.guard(scope);
     }
-    let mut confinement = Confinement::around(scope.cwd(), scope.workspace(), scope.protected());
+    let mut policy = CommandPolicy::around(scope.cwd(), scope.workspace(), scope.protected());
     // In a worktree a commit writes objects and refs in the repository's shared data.
-    confinement
-        .writable
-        .extend(scope.git_writable().iter().cloned());
-    Some(confinement)
+    policy.writable.extend(scope.git_writable().iter().cloned());
+    Some(policy)
 }
 
 /// The command ready to start, with the user's shell PATH when it was read.
 pub(super) fn shell_command(
     command: &str,
     cwd: &Path,
-    confinement: Option<&Confinement>,
+    confinement: Option<&Confined>,
 ) -> Result<Command> {
-    let mut shell = platform::shell(command, confinement)?;
+    let mut shell = match confinement {
+        Some(confined) => confined.shell(command)?,
+        None => platform::shell(command),
+    };
     if let Some(path) = platform::login_path::get() {
         shell.env("PATH", path);
     }

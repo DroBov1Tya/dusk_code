@@ -74,6 +74,18 @@ fn names_the_model(body: &Value) -> bool {
         || provider_words(body).is_some_and(|words| words.to_ascii_lowercase().contains("model"))
 }
 
+/// Whether a refusal's code, type or words say the request is past the model's window.
+fn says_too_large(body: &Value) -> bool {
+    let said = ["/error/code", "/error/type", "/code", "/type"]
+        .iter()
+        .filter_map(|at| body.pointer(at)?.as_str())
+        .map(str::to_owned)
+        .chain(provider_words(body))
+        .collect::<Vec<_>>()
+        .join(" ");
+    crate::providers::windows::says_too_large(&said)
+}
+
 /// What a failed status says, given its body: the kind and the headline. A refusal that
 /// names the model is the model's, whatever the status calls it.
 pub fn classify(
@@ -82,6 +94,11 @@ pub fn classify(
     body: Option<&Value>,
 ) -> (ProviderErrorKind, String) {
     let about_model = matches!(status.as_u16(), 403 | 404) && body.is_some_and(names_the_model);
+    // Most APIs refuse a request past the window with a plain 400; its words say so, and
+    // compaction can then make it fit.
+    if matches!(status.as_u16(), 400 | 422) && body.is_some_and(says_too_large) {
+        return (ProviderErrorKind::TooLong, refused(what, status));
+    }
     match about_model {
         true => (
             ProviderErrorKind::Refused,
@@ -155,13 +172,17 @@ pub fn models(catalogue: BTreeMap<String, (Option<u64>, Option<u64>)>) -> Vec<Mo
 }
 
 /// Plain HTTP is allowed only to a server on this machine, such as a local model, named
-/// by its address: a name could be made to resolve elsewhere.
+/// by its address or as `localhost`, which local model servers print in their own docs.
 pub fn is_loopback(url: &Url) -> bool {
-    let address = url
-        .host_str()
-        .map(|host| host.trim_start_matches('[').trim_end_matches(']'))
-        .and_then(|host| host.parse::<std::net::IpAddr>().ok());
-    url.scheme() == "http" && address.is_some_and(|address| address.is_loopback())
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let local = host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|address| address.is_loopback());
+    url.scheme() == "http" && local
 }
 
 /// Plain HTTP to an address of a private network, such as a model server on the LAN
@@ -412,6 +433,8 @@ mod tests {
         let url = |text: &str| Url::parse(text).unwrap();
         assert!(is_loopback(&url("http://127.0.0.1:8080/v1")));
         assert!(is_loopback(&url("http://[::1]:8080/v1")));
+        assert!(is_loopback(&url("http://localhost:11434/v1")));
+        assert!(base_url("http://localhost:1234/v1", false).is_ok());
         for private in [
             "http://10.0.0.1/v1",
             "http://192.168.1.20:8080/v1",
@@ -420,12 +443,8 @@ mod tests {
         ] {
             assert!(base_url(private, false).is_ok(), "{private}");
         }
-        // Names may resolve anywhere, and public addresses are the open internet.
-        for public in [
-            "http://localhost/v1",
-            "http://example.com/v1",
-            "http://8.8.8.8/v1",
-        ] {
+        // Other names may resolve anywhere, and public addresses are the open internet.
+        for public in ["http://example.com/v1", "http://8.8.8.8/v1"] {
             assert!(base_url(public, false).is_err(), "{public}");
             assert!(base_url(public, true).is_ok(), "{public}");
         }
@@ -519,6 +538,23 @@ mod tests {
             classify("completion", status(400), None).0,
             ProviderErrorKind::Refused
         );
+        // A request past the window is too long, however the provider words it.
+        for body in [
+            serde_json::json!({ "error": { "code": "context_length_exceeded",
+                "message": "Your input exceeds the context window of this model." } }),
+            serde_json::json!({ "type": "error", "error": { "type": "invalid_request_error",
+                "message": "prompt is too long: 215000 tokens > 200000 maximum" } }),
+            serde_json::json!({ "error": { "code": 400, "status": "INVALID_ARGUMENT",
+                "message": "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576)." } }),
+            serde_json::json!({ "error": { "code": 400, "type": "exceed_context_size_error",
+                "message": "the request exceeds the available context size (8192 tokens)" } }),
+        ] {
+            assert_eq!(
+                classify("completion", status(400), Some(&body)).0,
+                ProviderErrorKind::TooLong,
+                "{body}"
+            );
+        }
 
         // A key the provider echoes is never shown, and a long message is cut.
         let echoed = serde_json::json!({ "error": { "message":

@@ -13,25 +13,8 @@ path = "src/main.rs"
 # A development tool: the window can save pictures of its pages from a script, with no
 # screen-recording permission. See `dev/screenshot.rs`.
 screenshot = ["dep:gpui_pre", "dep:gpui_pre_platform"]
-# The Compact interface: a web UI in a system WebView. Off by default so a Linux build does
-# not link WebKitGTK; the macOS release turns it on, where WKWebView ships with the system.
-compact = [
-    "dep:getrandom",
-    "dep:muda",
-    "dep:open",
-    "dep:rfd",
-    "dep:tao",
-    "dep:wry",
-    "dusk_server/compact",
-]
 
 [dependencies]
-getrandom = { workspace = true, optional = true }
-muda = { version = "=0.22.2", optional = true }
-open = { version = "5", optional = true }
-rfd = { version = "=0.18.0", default-features = false, features = ["gtk3"], optional = true }
-tao = { version = "=0.38.0", optional = true }
-wry = { version = "=0.58.2", optional = true }
 base64.workspace = true
 chrono.workspace = true
 anyhow.workspace = true
@@ -63,7 +46,7 @@ tracing.workspace = true
 block2 = "=0.6.2"
 objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["std", "block2", "UNUserNotificationCenter"] }
 objc2 = "=0.6.5"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSDockTile", "NSWindow", "NSImage", "NSResponder", "NSWorkspace"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSDockTile", "NSWindow", "NSImage", "NSResponder", "NSRunningApplication", "NSWorkspace"] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSData", "NSBundle", "NSError", "NSOperation", "block2"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

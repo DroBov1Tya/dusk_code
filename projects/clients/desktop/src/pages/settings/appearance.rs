@@ -1,14 +1,17 @@
 //! How the window looks: the theme, and the fonts with their sizes.
 
 use gpui_kit::{
-    component::{ActiveTheme, Colorize, IconName, Sizable, button::Button, input::Input},
+    component::{
+        ActiveTheme, Colorize, IconName, Sizable,
+        button::Button,
+        input::Input,
+        menu::{DropdownMenu, PopupMenuItem},
+    },
     prelude::FluentBuilder,
     *,
 };
 
 use super::{section, section_hint_color};
-#[cfg(feature = "compact")]
-use crate::interface::{Interface, Preference};
 use crate::{
     ui::{
         Type,
@@ -17,7 +20,7 @@ use crate::{
     },
     workspace::Workspace,
 };
-use dusk_protocol::config::{SettingRow, bounds::MAX_IDLE_SCREEN_MINUTES};
+use dusk_protocol::config::{SettingRow, TimeFormat, bounds::MAX_IDLE_SCREEN_MINUTES};
 
 pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let prefs = theme::prefs(cx).clone();
@@ -107,8 +110,8 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         .flex()
         .flex_col()
         .gap_4()
-        .children(interface_section(cx))
         .child(section("Theme", "", cx).child(themes))
+        .child(section("Interface", "", cx).child(interface_row(ws, cx)))
         .child(
             section("Atmosphere", "", cx)
                 .child(type_size(
@@ -179,18 +182,61 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         )
         .child(
             // Kept in the core's config, so the browser client follows the same switch.
-            section("Chat", "", cx).child(type_size(
-                ws,
-                SettingRow::EditDiffs,
-                div().child(
-                    gpui_kit::component::switch::Switch::new("appearance-edit-diffs")
-                        .checked(ws.status.edit_diffs)
-                        .on_click(cx.listener(|ws, on: &bool, _, cx| {
-                            ws.set_config("appearance.edit_diffs", on.to_string(), cx)
-                        })),
-                ),
-                cx,
-            )),
+            section("Chat", "", cx)
+                .child(type_size(
+                    ws,
+                    SettingRow::EditDiffs,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-edit-diffs")
+                            .checked(ws.status.edit_diffs)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.edit_diffs", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::AnswerTime,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-answer-time")
+                            .checked(ws.status.answer_time)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.answer_time", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::MessageTime,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-message-time")
+                            .checked(ws.status.message_time)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.message_time", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::TimeFormat,
+                    time_format(ws, cx),
+                    cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::ComposerGlow,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-composer-glow")
+                            .checked(ws.status.composer_glow)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.composer_glow", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
+                )),
         )
         .child(
             section("Typography", "", cx)
@@ -208,6 +254,63 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                 ))
                 .child(font_controls),
         )
+}
+
+/// How times in the chat are written, on a button that opens the formats.
+fn time_format(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    let current = ws.status.time_format;
+    let workspace = cx.weak_entity();
+    let button = Button::new("appearance-time-format")
+        .fit(Height::Form)
+        .outline()
+        .label(current.label())
+        .dropdown_caret(true)
+        .tooltip("How times in the chat are written")
+        .dropdown_menu(move |mut menu, _, _| {
+            for format in TimeFormat::ALL {
+                let workspace = workspace.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(format.label())
+                        .checked(format == current)
+                        .on_click(move |_, _, cx| {
+                            let _ = workspace.update(cx, |ws, cx| {
+                                ws.set_config(
+                                    "appearance.time_format",
+                                    format.name().to_owned(),
+                                    cx,
+                                )
+                            });
+                        }),
+                );
+            }
+            menu
+        });
+    div().child(button)
+}
+
+/// The interface the app opens with: the chosen one on a button that opens the list of
+/// them. It is this app's own choice, not a row of the core's config.
+fn interface_row(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .child(div().body().child("Interface"))
+                .child(
+                    div()
+                        .small()
+                        .text_color(section_hint_color(cx))
+                        .child("The window Dusk Code opens with: its own, or one a plugin brings."),
+                ),
+        )
+        .child(crate::interface::picker::button(ws, cx))
 }
 
 fn theme_row(
@@ -246,7 +349,7 @@ impl Workspace {
     }
 
     /// Sets a key of the core's config; the status brings the new value back.
-    fn set_config(&mut self, key: &'static str, value: String, cx: &mut Context<Self>) {
+    pub(super) fn set_config(&mut self, key: &'static str, value: String, cx: &mut Context<Self>) {
         self.core.call(
             cx,
             move |client| async move { client.settings().config(key, &value).await },
@@ -344,68 +447,4 @@ impl WhenFont for Div {
 
 fn hex(color: &str) -> Hsla {
     Hsla::parse_hex(color).unwrap_or_default()
-}
-
-/// The choice between the native workspace and Compact; a build without Compact has none.
-#[cfg(not(feature = "compact"))]
-fn interface_section(_: &mut Context<Workspace>) -> Option<Div> {
-    None
-}
-
-#[cfg(feature = "compact")]
-fn interface_section(cx: &mut Context<Workspace>) -> Option<Div> {
-    let mut interfaces = div().flex().gap_1();
-    for (choice, label) in [
-        (Interface::Default, "Default"),
-        (Interface::Compact, "Compact"),
-    ] {
-        interfaces = interfaces.child(
-            crate::ui::controls::choice(
-                Button::new(label).compact(),
-                choice == Interface::Default,
-                cx,
-            )
-            .label(label)
-            .on_click(cx.listener(move |ws, _, _, cx| {
-                if choice != Interface::Default {
-                    if ws.unsaved_file(cx) {
-                        return;
-                    }
-                    let has_draft = !ws.composer.read(cx).value().is_empty()
-                        || !ws.attachments.is_empty()
-                        || !ws.pastes.is_empty()
-                        || !ws.fill_composer.is_empty()
-                        || ws.drafts.has_stored_text();
-                    if has_draft
-                        && rfd::MessageDialog::new()
-                            .set_title("Restart Duskcode?")
-                            .set_description(
-                                "Restarting will discard unsent drafts in the native workspace.",
-                            )
-                            .set_buttons(rfd::MessageButtons::OkCancel)
-                            .show()
-                            != rfd::MessageDialogResult::Ok
-                    {
-                        return;
-                    }
-                }
-                match cx
-                    .global_mut::<Preference>()
-                    .switch(Interface::Default, choice)
-                {
-                    Ok(true) => cx.quit(),
-                    Ok(false) => {}
-                    Err(error) => ws.toast(format!("Could not change the interface: {error}"), cx),
-                }
-            })),
-        );
-    }
-    Some(
-        section(
-            "Interface",
-            "Switching interfaces restarts Duskcode and stops running turns.",
-            cx,
-        )
-        .child(interfaces),
-    )
 }

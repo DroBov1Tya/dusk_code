@@ -18,7 +18,7 @@ use ratatui::{Terminal, backend::TestBackend, layout::Rect};
 
 use crate::app::{
     Activity, AgentWindow, App, Connection, DiffView, EventLog, FilesView, GitBar, JobsView,
-    ModelList, OverviewView, Panel, PasteEditor, Preset, ProjectRow, ProjectsView, PullList,
+    ModelList, OverviewView, Panel, PasteEditor, ProjectRow, ProjectsView, PullList,
     ScheduleEditor, TaskList, ThreadList, Transcript, ViewTarget, Viewer, WorkPanel,
     approval_batch,
     settings::tests::view as settings_view,
@@ -245,6 +245,7 @@ fn with(panel: Panel) -> App {
 fn providers() -> Vec<ProviderStatus> {
     vec![ProviderStatus {
         name: "openai".into(),
+        kind: Default::default(),
         models: Ok(vec![
             Model {
                 id: "gpt-large".into(),
@@ -575,34 +576,6 @@ fn screens() -> Vec<(&'static str, Make)> {
             }),
         ),
         (
-            "project graph",
-            panel(|| {
-                use dusk_protocol::project::{GraphEntry, GraphMark, GraphOverview};
-                let entry = |path: &str, mark| GraphEntry {
-                    path: path.into(),
-                    lines: 100,
-                    mark,
-                    nodes: 2,
-                };
-                Panel::Graph(Box::new(crate::app::GraphView {
-                    project: Some(("a".into(), "a project with a long name".into())),
-                    overview: Some(GraphOverview {
-                        commit: None,
-                        files: vec![
-                            entry(
-                                "src/a/rather/deep/folder/of/the/project/main.rs",
-                                GraphMark::Described,
-                            ),
-                            entry("README.md", GraphMark::Missing),
-                        ],
-                        described: 1,
-                        stale: 0,
-                    }),
-                    ..Default::default()
-                }))
-            }),
-        ),
-        (
             "files",
             panel(|| {
                 Panel::Files(Box::new(FilesView {
@@ -669,7 +642,7 @@ fn screens() -> Vec<(&'static str, Make)> {
             "connect form",
             panel(|| {
                 let mut form = Connection::default();
-                form.pick(Preset::OpenAi);
+                form.pick(form.preset_at(2).expect("Anthropic"));
                 Panel::Connect(form)
             }),
         ),

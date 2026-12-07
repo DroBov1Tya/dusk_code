@@ -135,12 +135,14 @@ pub enum ThreadEvent {
     },
     /// The thread's token counts: the one figure of how full its context is, which
     /// every view of it reads (`tokens.context` of `limit`). Sent when the thread starts,
-    /// after each model call, each group of tool results, a compaction, the turn's end
-    /// and `/undo`, after `ModelSelected` when the window changed, and to a client that
-    /// joins a running thread. `limit` is the largest request: the configured input
-    /// limit or the model window, whichever is smaller. A subagent's also comes every few
-    /// seconds while a call streams, with what it streamed so far added to `spent` as an
-    /// estimate.
+    /// when a step sends its request, after each model call, each group of tool results,
+    /// a compaction, the turn's end and `/undo`, after `ModelSelected` when the window
+    /// changed, and to a client that joins a running thread. `limit` is the largest
+    /// request: the configured input limit or the model window, whichever is smaller.
+    /// While a call streams it also comes about once a second with what was streamed so
+    /// far added as an estimate: the written text and tool arguments to `context`, those
+    /// and the thinking to `spent`; the provider's count replaces it once the call ends.
+    /// While a turn runs, the figure last sent comes again at least every 5 seconds.
     Tokens {
         tokens: ThreadTokens,
         limit: u64,
@@ -310,6 +312,9 @@ pub enum RepeatRung {
     NoProgress,
     /// Still no progress: the model is asked for a different plan.
     NoProgressReplan,
+    /// Steps went by using only tools that reach beyond the project, the screen or an
+    /// MCP server: the model is asked whether they still serve the user's request.
+    OffProject,
     /// A judge model read the turn after a rule fired and found it not stuck; its
     /// advice goes to the model and the turn goes on.
     JudgeRedirect,

@@ -8,7 +8,7 @@
 //! - `settings=PAGE` (appearance, llm, voice, image, video, chat, safety, me, notifications, vcs, memory,
 //!   advanced, updates, usage), `shelf=NAME` (connectors, skills, plugins, tools, agents),
 //!   `artifacts`: open the page as a click would, with its data;
-//! - `modal=search|project|schedule|agents|arbiter|whatsnew|none`, `right=all|lower`: open a window; unfold the right column, or only its lower modules;
+//! - `modal=search|connect|project|schedule|agents|arbiter|whatsnew|none`, `right=all|lower`: open a window; unfold the right column, or only its lower modules;
 //! - `screen=team|overview|git|files|plan`: open that module as the right column's screen
 //!   (`screen=` goes back to the list);
 //! - `fake=plans`: the shown chat's plan with three earlier plans, one finished, under it
@@ -63,12 +63,18 @@
 //! - `fake=models`: the chatgpt provider with seven models and one in use, for the model
 //!   menu; `fake=sentpicture`: a user's message with a picture thumbnail under it;
 //!   `viewer=picture`: the same picture large over the window;
-//! - `picker=model|mode|access|effort|more|new` (`new` the models list of Settings > LLM), `attach`, `menu=chat|path|delete|rename|run`:
+//! - `picker=model|custom|mode|access|new|schedule` (`custom` the models with their `custom` section unfolded, `new` the models list of Settings > LLM, `schedule` the scheduled task's, after `modal=schedule`), `attach`, `menu=chat|path|delete|rename|run`:
 //!   open a menu or window of the chat;
 //! - `hover=X,Y`: move the pointer to a point of the window; `down=X,Y`, `move=X,Y`,
 //!   `up=X,Y`: press the left button there, move with it held, let it go, as a click
 //!   (`down` then `up`) or a drag (`down`, a few `move`, `up`) would;
 //!   `press=X,Y` is `down` alone, for the pressed look;
+//! - `fake=permissions[-fresh|-mixed|-granted|-linux]`: the Permissions list of a system in
+//!   that state, for `settings=permissions` and the welcome's fifth page;
+//!   `welcome=customize:` unfolds the freedom page's settings;
+//! - `fake=connect|connect-waiting`: plugin kinds (a sign-in one, out in the browser with
+//!   `-waiting`) and a provider waiting for a plugin; `connect=KIND[:ADDRESS]`: that kind
+//!   chosen in the connect form, the address typed and checked;
 //! - `fake=welcome`: no providers, so the chat page shows the welcome; `welcome=page:N`:
 //!   its Nth page; `welcome=form`: the Model page; `welcome=address:URL`: type the address
 //!   in it; `welcome=connected:NAME`: the Model page as after a connection;
@@ -265,9 +271,12 @@ pub fn run(opened: (AnyWindowHandle, Entity<Workspace>), cx: &mut App) {
                     took.sort();
                     if let (Some(first), Some(last)) = (took.first(), took.last()) {
                         let mean = took.iter().sum::<Duration>() / took.len() as u32;
+                        // Frames past 8 ms miss a 120 Hz screen's refresh.
+                        let slow = took.iter().filter(|took| took.as_millis() >= 8).count();
                         eprintln!(
-                            "frames {value}: mean {mean:.2?}, median {:.2?}, min {first:.2?}, max {last:.2?}",
-                            took[took.len() / 2]
+                            "frames {value}: mean {mean:.2?}, median {:.2?}, p95 {:.2?}, min {first:.2?}, max {last:.2?}, {slow} over 8 ms",
+                            took[took.len() / 2],
+                            took[took.len() * 95 / 100]
                         );
                     }
                 }
@@ -320,10 +329,6 @@ fn act(
                 "artifacts" => Center::Artifacts,
                 "schedules" => Center::Schedules,
                 "archive" => Center::Archive,
-                "graph" => {
-                    ws.open_graph(cx);
-                    Center::Graph
-                }
                 "overview" => {
                     ws.overview.back = Some(Center::Chat);
                     Center::Overview
@@ -376,6 +381,7 @@ fn act(
                 "voice" => SettingsPage::Voice,
                 "chat" => SettingsPage::Chat,
                 "safety" | "approvals" => SettingsPage::Approvals,
+                "permissions" => SettingsPage::Permissions,
                 "web" => SettingsPage::WebAccess,
                 "secrets" => SettingsPage::Secrets,
                 "limits" => SettingsPage::Limits,
@@ -434,6 +440,7 @@ fn act(
                 super::sources::open(ws, &kind["source-".len()..], cx)
             }
             "search" => ws.modal = Some(Modal::Search),
+            "connect" => ws.modal = Some(Modal::ConnectProvider),
             "project" => ws.open_form(None, window, cx),
             "schedule" => ws.open_schedule_editor(None, window, cx),
             // After `fake=team`: the yes Stop team asks for, members at once and a task's card.
@@ -535,6 +542,11 @@ fn act(
             if value == "new" {
                 ws.picker = None;
                 ws.toggle_default_models(window, cx);
+            } else if value == "schedule" {
+                // The models list of the scheduled task's window, after `modal=schedule`.
+                ws.picker = None;
+                let chosen = ws.schedule_model();
+                ws.toggle_models_list(Picker::Schedule, Some(&chosen), window, cx);
             } else if let Some(tier) = value
                 .strip_prefix("tier:")
                 .and_then(dusk_protocol::config::ModelTier::parse)
@@ -543,18 +555,18 @@ fn act(
                 let chosen = ws.status.model_tiers.get(tier).chosen.clone();
                 ws.toggle_models_list(Picker::Tier(tier), chosen.as_deref(), window, cx);
             } else {
-                ws.picker = Some(match value {
-                    "mode" => Picker::Mode,
-                    "access" => Picker::Access,
-                    "effort" => Picker::Effort,
-                    "more" => Picker::MoreModels,
-                    _ => Picker::Model,
-                });
-                // As a click opens it: the provider in use unfolded and the search has the
-                // keys, so `key=` steps type into it.
-                if ws.picker == Some(Picker::MoreModels) {
-                    ws.picker = Some(Picker::Model);
-                    ws.open_submenu(Picker::MoreModels, window, cx);
+                ws.picker = None;
+                ws.picker_closed = None;
+                match value {
+                    "mode" => ws.picker = Some(Picker::Mode),
+                    "access" => ws.picker = Some(Picker::Access),
+                    // As a click opens it: the provider in use unfolded and the search
+                    // has the keys, so `key=` steps type into it. `custom` unfolds the
+                    // section at the list's end too.
+                    other => {
+                        ws.custom_open = other == "custom";
+                        ws.toggle_models(window, cx);
+                    }
                 }
             }
             cx.notify();
@@ -734,27 +746,6 @@ fn act(
         "fake" if value == "chat-pulls" => fake_chat_pulls(ws, cx),
         "fake" if value == "unread" => fake_unread(ws, cx),
         "fake" if value == "archive" => super::archive::fake(ws, cx),
-        "fake" if value == "graph" || value == "graph-empty" => {
-            super::graph::fake(ws, value == "graph-empty", cx)
-        }
-        // `graph=focus:PATH[#NODE]` walks the fake graph to a file; `tree` and `comb`
-        // switch the middle.
-        "graph" => {
-            match value.split_once(':') {
-                Some(("focus", place)) => {
-                    let (path, node) = match place.split_once('#') {
-                        Some((path, node)) => (path, Some(node.to_owned())),
-                        None => (place, None),
-                    };
-                    ws.graph_focus(path.to_owned(), node, cx);
-                }
-                _ => {
-                    ws.graph.trees = value == "tree";
-                    ws.graph_trees(cx);
-                }
-            }
-            cx.notify();
-        }
         // Four jobs of the shown chat in the Jobs module, one in each state; `-open`
         // unfolds the failed one with its output.
         "fake" if value == "jobs" || value == "jobs-open" => {
@@ -789,6 +780,7 @@ fn act(
         }
         "fake" if value == "plugins" => {
             ws.status.plugin_parts = std::sync::Arc::new(super::plugins::parts());
+            ws.status.plugin_buttons = std::sync::Arc::new(super::plugins::buttons());
             cx.notify();
         }
         "plugins" => {
@@ -836,7 +828,12 @@ fn act(
         "fake"
             if matches!(
                 value,
-                "retry" | "unreachable" | "busy-threads" | "limits-high" | "agent-tree"
+                "retry"
+                    | "unreachable"
+                    | "busy-threads"
+                    | "limits-high"
+                    | "agent-tree"
+                    | "long-prompt"
             ) || value.starts_with("activity-") =>
         {
             super::polish::state(ws, value, cx)
@@ -902,12 +899,70 @@ fn act(
             });
             cx.notify();
         }
+        // The Permissions list as a system in that state would give it.
+        "fake" if value.starts_with("permissions") => {
+            let state = value.strip_prefix("permissions-").unwrap_or("fresh");
+            ws.fake_permissions(state);
+            cx.notify();
+        }
         "fake" if value == "welcome" => {
             ws.providers.clear();
             ws.center = Center::Chat;
             ws.welcome.page = Some(crate::pages::welcome::Page::Hello);
             ws.load_settings(cx);
             cx.notify();
+        }
+        // Kinds two plugins bring, one signed in to and one with a key, and a saved
+        // provider waiting for a plugin, for the connect form; `-waiting`: the sign-in out
+        // in the browser.
+        "fake" if value.starts_with("connect") => {
+            use dusk_protocol::{
+                client::{MissingPlugin, PluginKind, SignIn},
+                config::ProviderKind,
+                plugin::{KindAuth, KindSpec},
+            };
+            let kind = |id: &str, plugin: &str, title: &str, about: &str, auth| PluginKind {
+                id: id.into(),
+                plugin: plugin.into(),
+                spec: KindSpec {
+                    title: title.into(),
+                    about: about.into(),
+                    api: ProviderKind::Responses,
+                    base_url: "https://api.example.com/v1".into(),
+                    auth,
+                    key_url: Some("https://example.com/keys".into()),
+                    usage_url: None,
+                },
+                sign_in: match value {
+                    "connect-waiting" => SignIn::Waiting,
+                    _ => SignIn::SignedOut,
+                },
+            };
+            ws.status.plugin_kinds = vec![
+                kind(
+                    "chatgpt",
+                    "openai",
+                    "ChatGPT",
+                    "The models of your ChatGPT plan",
+                    KindAuth::SignIn,
+                ),
+                kind("openrouter", "openrouter", "OpenRouter", "", KindAuth::Key),
+            ];
+            ws.status.missing_plugins = vec![MissingPlugin {
+                plugin: Some("openai".into()),
+                notice:
+                    "Install the OpenAI plugin from the Workshop to keep using your ChatGPT account"
+                        .into(),
+                providers: vec!["chatgpt".into()],
+            }];
+            cx.notify();
+        }
+        // The connect form with a kind chosen, by its id, and an address typed:
+        // `connect=openai_compatible:http://localhost:11434/v1`, `connect=chatgpt`.
+        "connect" => {
+            let (kind, address) = value.split_once(':').unwrap_or((value, ""));
+            let kind = serde_json::from_value(kind.into()).unwrap_or_default();
+            ws.fill_connect_form(kind, address, window, cx);
         }
         // Two providers, to look at a row's switch and buttons.
         "fake" if value == "providers" => {
@@ -916,6 +971,7 @@ fn act(
                 .into_iter()
                 .map(|name| ProviderStatus {
                     name: name.into(),
+                    kind: Default::default(),
                     models: Ok(Vec::new()),
                     balance: None,
                     limits: None,
@@ -926,8 +982,8 @@ fn act(
                 .collect();
             cx.notify();
         }
-        // The chatgpt provider with a list of models and one in use, to look at the model
-        // menu: the menu alone shows only the model in use; `picker=more` opens the rest.
+        // The chatgpt provider with a list of models and one in use at medium effort, to
+        // look at the model menu (`picker=model`).
         "fake" if value == "models" => {
             use dusk_protocol::model::{Model, ProviderStatus};
             let model = |id: &str| Model {
@@ -965,6 +1021,7 @@ fn act(
             ws.providers = vec![
                 ProviderStatus {
                     name: "chatgpt".into(),
+                    kind: dusk_protocol::config::ProviderKind::Responses,
                     models: Ok(names.into_iter().map(model).collect()),
                     balance: None,
                     limits: None,
@@ -974,6 +1031,7 @@ fn act(
                 },
                 ProviderStatus {
                     name: "openrouter".into(),
+                    kind: Default::default(),
                     models: Ok(routed.into_iter().map(model).collect()),
                     balance: None,
                     limits: None,
@@ -983,6 +1041,7 @@ fn act(
                 },
             ];
             ws.status.model = Some("chatgpt/gpt-6.1-sol".into());
+            ws.status.effort = Some(dusk_protocol::model::Effort::Medium);
             cx.notify();
         }
         // Two providers with models and the subagent tiers in each state: strong chosen,
@@ -992,6 +1051,7 @@ fn act(
             use dusk_protocol::model::{Model, ProviderStatus};
             let provider = |name: &str, ids: &[&str]| ProviderStatus {
                 name: name.into(),
+                kind: Default::default(),
                 models: Ok(ids
                     .iter()
                     .map(|id| Model {
@@ -1061,7 +1121,7 @@ fn act(
         // The ChatGPT plan's windows, as its sign-in reports them.
         "fake" if value == "plan-limits" => {
             use dusk_protocol::model::{PlanWindow, RateLimits};
-            ws.status.chatgpt_model = true;
+            ws.status.usage_url = Some("https://chatgpt.com/codex/settings/usage".into());
             ws.status.model = Some("chatgpt/gpt-6.1-sol".into());
             ws.status.limits = Some(RateLimits {
                 requests: None,
@@ -1133,6 +1193,7 @@ fn act(
             };
             let provider = |name: &str, balance: &str, limits: RateLimits| ProviderStatus {
                 name: name.into(),
+                kind: Default::default(),
                 models: Ok(vec![Model {
                     id: "zai-org/glm-5".into(),
                     context_window: Some(200_000),
@@ -1156,7 +1217,7 @@ fn act(
             cx.notify();
         }
         "fake" if value == "plan-unavailable" => {
-            ws.status.chatgpt_model = true;
+            ws.status.usage_url = Some("https://chatgpt.com/codex/settings/usage".into());
             ws.status.model = Some("chatgpt/gpt-6.1-sol".into());
             ws.status.limits = None;
             cx.notify();
@@ -1493,6 +1554,7 @@ fn act(
                     }
                 }
                 Some(("connected", name)) => ws.welcome_joined(name),
+                Some(("customize", _)) => ws.welcome_customize(),
                 _ => ws.welcome_go(Page::Model, window, cx),
             }
         }
@@ -1892,7 +1954,7 @@ fn fake_pulls(ws: &mut Workspace, cx: &mut Context<Workspace>) {
 }
 
 /// `fake=agentchat-N`: a subagent of the shown chat at work, whose chat holds N steps,
-/// each after a thought and a short answer, with code, paths and a long thought unfolded:
+/// each after a thought and a short answer, with code and paths, and long wrapped lines last:
 /// the window to scroll fast and to time with `frames=`.
 fn long_agent_chat(ws: &mut Workspace, count: &str, cx: &mut Context<Workspace>) {
     use crate::pages::chat::transcript::{Item, Log};
@@ -1958,6 +2020,22 @@ fn long_agent_chat(ws: &mut Workspace, count: &str, cx: &mut Context<Workspace>)
             0,
         );
     }
+    // Long lines that wrap, as a stack trace does: the row a reader scrolls up inside.
+    let trace: Vec<String> = (0..60)
+        .map(|line| {
+            format!(
+                "{line}: 0x108f15734 Builtins_CEntry_Return1_ArgvOnStack_NoBuiltinExit \
+                 [/opt/homebrew/Cellar/node/25.9.0_2/lib/libnode.141.dylib] frame {line} of the trace"
+            )
+        })
+        .collect();
+    inner.push(
+        Item::Assistant {
+            text: trace.join("\n\n"),
+            reasoning: String::new(),
+        },
+        0,
+    );
     inner.working = true;
     chat.agent_chats.insert(agent.clone(), inner);
     ws.modal = Some(Modal::AgentChat {

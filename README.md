@@ -24,7 +24,7 @@ open the browser client. [Connect a model](#connect-a-model) to start a chat.
 
 `/update` installs a newer release; `duskcode remove` uninstalls and asks first.
 
-See the [web client guide](docs/web.md) for building the browser client from source, browser sign-in and permissions. The Compact interface is a cargo feature, `-p dusk_desktop --features compact`; the macOS release has it, and on Linux it needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` on Ubuntu).
+See the [web client guide](docs/web.md) for building the browser client from source, browser sign-in and permissions.
 
 <p align="center">
   <img src="docs/screenshots/desktop.png" alt="The Duskcode desktop app showing a project chat and its task list" width="900">
@@ -32,8 +32,8 @@ See the [web client guide](docs/web.md) for building the browser client from sou
 
 - **One core, thin clients.** The desktop window, the terminal client and the web client
   draw the same threads over one protocol. A feature lands in the core once.
-- **Choice of model.** OpenAI, Anthropic, Google, any OpenAI-compatible server,
-  local models, or your ChatGPT plan with no API key.
+- **Choice of model.** Anthropic, Google, any OpenAI-compatible server, local
+  models, and OpenAI or your ChatGPT plan through the OpenAI plugin.
 - **Local by default.** Chats are saved in SQLite on your machine. Duskcode needs no
   account, and tracing is off by default. Model requests go to the provider you configure.
 - **Readable.** MIT, about one binary per client, agents and skills as Markdown you can edit.
@@ -43,7 +43,7 @@ See the [web client guide](docs/web.md) for building the browser client from sou
 | Desktop | Terminal | Web |
 | --- | --- | --- |
 | <img src="docs/screenshots/desktop.png" alt="The native Duskcode desktop workspace" width="290"> | <img src="docs/screenshots/terminal.png" alt="The terminal client: the rail, the steps of a turn and the answer" width="290"> | <img src="docs/screenshots/web.png" alt="The Duskcode browser client" width="290"> |
-| `duskcode-gui` opens the native **Default** workspace with chats, projects, a terminal panel and dedicated subagent and arbiter windows. Select **Compact** under **Settings → Appearance → Interface** to restart in the desktop workbench. `--native` and `--workbench` override the choice for one launch. Compact ships in the macOS release; on Linux it needs a build with `--features compact`. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
+| `duskcode-gui` opens the native workspace with chats, projects, a terminal panel and dedicated subagent and arbiter windows. Other interfaces come as plugins; Compact moves to the Workshop. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
 
 ## Connect a model
 
@@ -51,31 +51,23 @@ See the [web client guide](docs/web.md) for building the browser client from sou
 
 | How | What it needs |
 | --- | --- |
-| **Sign in with ChatGPT** | A ChatGPT plan. No API key. |
-| OpenAI, Anthropic, Google AI | An API key from the provider's console. |
-| Custom | The address of any server that speaks the OpenAI Chat Completions API, and its key if it has one. |
+| Custom | The address of any server that speaks the OpenAI Chat Completions API, and its key if it has one. OpenAI's own API works this way with a key. |
+| Anthropic, Google AI | An API key from the provider's console. |
 | Local | Ollama, LM Studio, vLLM and the like on `http://localhost`; nothing leaves the machine. |
+| Plugins | Kinds a Workshop plugin brings: the OpenAI plugin adds **ChatGPT** (sign in with a ChatGPT plan, no API key) and **OpenAI API**. |
 
 Several providers can be connected at once; `/model` lists the models of each.
 
 ### Sign in with ChatGPT
 
-OpenAI offers this to open-source and locally run apps, and duskcode uses it as
-documented:
-
-1. duskcode starts a listener on `127.0.0.1` and opens OpenAI's sign-in page in your
-   browser. You sign in there; duskcode never sees your password.
-2. OpenAI issues this install a client ID of its own and sends the browser back to the
-   listener with a one-time code (authorization code with PKCE; there is no client secret).
-3. duskcode exchanges the code for tokens and checks the identity token: its signature
-   against OpenAI's published keys, its issuer, audience, expiry and nonce. It also
-   checks that use of the plan was granted.
-4. Requests go to OpenAI's Responses API with `store: false`, so the conversation is
-   not kept there. Usage counts against your plan; you can cap it per app at
-   [chatgpt.com/settings/usage](https://chatgpt.com/settings/usage).
-
-The sign-in record is kept where API keys are kept, in the system keychain. It works
-only with `api.openai.com`, and removing the provider forgets it.
+Install the OpenAI plugin from the Workshop (Settings → Plugins). Its program runs
+OpenAI's sign-in for open-source and locally run apps: duskcode listens on `127.0.0.1`
+and opens OpenAI's page in your browser, the plugin exchanges the code (PKCE, no client
+secret) and checks the identity token, and requests go to OpenAI's Responses API with
+`store: false`. The sign-in record is kept in the system keychain and handed to the
+plugin with each call about it; it works only with `api.openai.com`. If you signed in
+before the plugin existed, your provider is kept as it was and works again once the
+plugin is on.
 
 A Claude subscription cannot be used this way: Anthropic allows signing in with a Claude
 account only in its own apps. Claude models work here with an API key.
@@ -90,8 +82,9 @@ account only in its own apps. Claude models work here with an API key.
   jobs, look at pictures, and on a desktop see the screen and use the mouse and keyboard.
 - **Subagents**: specialist agents by role, several at once, each in its own thread. An
   arbiter can answer their approval requests under rules you set.
-- **Approvals**: ask, sandbox, arbiter or full access, per chat. A command that needs an
-  approval nobody can give is denied.
+- **Approvals**: ask, sandbox, arbiter or full access, per chat; sandbox comes with the
+  Sandbox plugin from the Workshop. A command that needs an approval nobody can give is
+  denied.
 - **Skills, MCP servers and plugins**: skills are loaded when a task needs them; MCP
   servers add tools, with OAuth where the server asks; plugins bring skills, agents,
   providers, hooks, platforms and panels. Each runs in a sandbox, never sees your keys
@@ -141,7 +134,7 @@ uncommitted or untracked files.
 | `projects/protocol` | Requests, responses, events and status every client shares |
 | `projects/core` | All logic and state: providers, runtime, tools, agents, config |
 | `projects/server` | The way into the core from outside its process: the web server today |
-| `projects/clients/terminal`, `desktop`, `browser` | What a person sees: they draw and call the core; the browser uses Leptos and WebAssembly, and the optional Compact desktop window embeds its own workbench |
+| `projects/clients/terminal`, `desktop`, `browser` | What a person sees: they draw and call the core; the browser uses Leptos and WebAssembly |
 | `projects/evals` | Tasks that measure the engine, and their runner |
 | `resources/` | Shipped modes, agents, skills, plugins and prompts |
 
@@ -164,7 +157,7 @@ uncommitted or untracked files.
   token of the run, checks `Host` and `Origin` on every request, and says plainly that
   the traffic is not encrypted when opened to a network.
 - **Shell commands run with your permissions.** Approvals control what is asked first;
-  the sandbox mode restricts commands where the system offers a sandbox.
+  the Sandbox plugin from the Workshop confines them to the project in sandbox mode.
 
 Report a vulnerability as [SECURITY.md](SECURITY.md) says.
 
@@ -175,7 +168,6 @@ Report a vulnerability as [SECURITY.md](SECURITY.md) says.
 | `~/.config/duskcode/config.yml` | Providers, model, limits, tools, agents, skills, MCP servers, logging |
 | `~/.config/duskcode/rules/` | Agents, skills, modes, prompts, plugins and memory, as Markdown |
 | `~/.config/duskcode/session/` | The chat database and artifacts |
-| `~/.config/duskcode/compact-ui.sqlite3` | Compact desktop drafts and window preferences |
 | `~/.config/duskcode/logs/` | Logs; `logging.enabled: false` switches them off |
 | `~/Documents/duskcode/` | Chat workspaces; `projects/` holds project memory |
 | `~/.local/share/duskcode/` | The installed program and its resources |

@@ -18,8 +18,8 @@ use anyhow::{Context, Result, anyhow, ensure};
 use tokio::task::JoinSet;
 
 use crate::{
-    config::Config,
-    providers::{Model, ModelProvider, ProviderRegistry},
+    config::{Config, ContextPolicy},
+    providers::{Model, ModelProvider, ProviderRegistry, known_window},
 };
 
 pub use dusk_protocol::model::ProviderStatus;
@@ -44,6 +44,8 @@ struct Shared {
     vision_failed: RwLock<HashMap<String, Instant>>,
     /// The threads' own selections, which a provider reconnected or removed reaches too.
     own: Mutex<Vec<Weak<ModelChoice>>>,
+    /// Windows providers named in refusals, by `provider/model`, for the chats to come.
+    refused_windows: RwLock<HashMap<String, u64>>,
 }
 
 struct Selection {
@@ -64,12 +66,18 @@ pub struct Choice {
 }
 
 impl Choice {
+    /// The largest request this model takes under `config`: the window its provider
+    /// reports, else the known window of its family, else `UNKNOWN_WINDOW`, under the
+    /// size set for it in the settings. Only a reported window caps a size set by hand:
+    /// the table may lag behind a model that grew.
     pub fn input_limit(&self, config: &Config) -> u64 {
-        config.input_limit(
-            &self.provider_name,
-            &self.model.id,
-            self.model.context_window,
-        )
+        let policy = config.context_policy(&self.provider_name, &self.model.id);
+        match (policy, self.model.context_window) {
+            (ContextPolicy::Auto, None) => {
+                known_window(&self.model.id).unwrap_or(crate::config::UNKNOWN_WINDOW)
+            }
+            (policy, window) => policy.input_limit(window),
+        }
     }
 
     /// How the config and clients write it: `provider/model`.
@@ -140,11 +148,24 @@ impl Choice {
     /// `name` as `provider/model`, and whether the provider listed its models without
     /// that one: a name it does not list is still taken, as providers have unlisted
     /// models, but the user is told.
+    ///
+    /// The pickers keep the name `custom` for their own section, so a model typed under
+    /// it is refused; one a provider itself lists is still chosen, and so is any model of
+    /// a provider an older config already names so.
     pub async fn pick_named(config: &Config, name: &str) -> Result<(Choice, bool)> {
-        Self::by_name(&ProviderRegistry::from_config(config)?, name).await
+        let (choice, unlisted, listed) =
+            Self::by_name(&ProviderRegistry::from_config(config)?, name).await?;
+        ensure!(
+            listed || !dusk_protocol::config::is_reserved_name(&choice.model.id),
+            "{}",
+            dusk_protocol::config::RESERVED_NAME_WARNING
+        );
+        Ok((choice, unlisted))
     }
 
-    async fn by_name(registry: &ProviderRegistry, name: &str) -> Result<(Choice, bool)> {
+    /// The choice, whether the provider listed its models without that one, and whether
+    /// it listed that one.
+    async fn by_name(registry: &ProviderRegistry, name: &str) -> Result<(Choice, bool, bool)> {
         let (provider_name, id) = name
             .split_once('/')
             .with_context(|| format!("{name} is not provider/model"))?;
@@ -159,6 +180,7 @@ impl Choice {
             .unwrap_or_default();
         let listed = catalogue.iter().find(|model| model.id == id).cloned();
         let unlisted = listed.is_none() && !catalogue.is_empty();
+        let is_listed = listed.is_some();
         let model = listed.unwrap_or_else(|| Model {
             id: id.to_owned(),
             context_window: None,
@@ -171,6 +193,7 @@ impl Choice {
                 model,
             },
             unlisted,
+            is_listed,
         ))
     }
 
@@ -223,6 +246,12 @@ impl ModelChoice {
     /// A thread's own selection, starting at `choice`: setting it changes no other
     /// thread, while a provider reconnected or removed reaches it as it reaches this one.
     pub fn own(&self, choice: Option<Choice>) -> Arc<Self> {
+        let choice = choice.map(|mut choice| {
+            if let Some(window) = self.shared.refused_windows.read().get(&choice.name()) {
+                choice.model.context_window = Some(*window);
+            }
+            choice
+        });
         let own = Arc::new(Self::with(choice, Arc::clone(&self.shared)));
         let mut all = self.shared.own.lock();
         all.retain(|weak| weak.strong_count() > 0);
@@ -422,6 +451,43 @@ impl ModelChoice {
         Some(choice.clone())
     }
 
+    /// The provider refused a request to `expected` as past a `window` it named: every
+    /// selection on that model takes it, when it is below what they took. The model as
+    /// this selection has it then, when it changed.
+    pub fn learn_window(&self, expected: &Choice, window: u64) -> Option<Choice> {
+        // A thread's own selection is among the owned ones too.
+        let mut learned = self.learn_own_window(expected, window).is_some();
+        for own in self.owned() {
+            learned |= own.learn_own_window(expected, window).is_some();
+        }
+        if learned {
+            self.shared
+                .refused_windows
+                .write()
+                .insert(expected.name(), window);
+        }
+        self.current()
+            .filter(|choice| learned && choice.name() == expected.name())
+    }
+
+    fn learn_own_window(&self, expected: &Choice, window: u64) -> Option<Choice> {
+        let mut current = self.current.write();
+        let choice = current
+            .choice
+            .as_mut()
+            .filter(|choice| choice.name() == expected.name())?;
+        let taken = choice
+            .model
+            .context_window
+            .or_else(|| known_window(&choice.model.id))
+            .unwrap_or(crate::config::UNKNOWN_WINDOW);
+        if window >= taken {
+            return None;
+        }
+        choice.model.context_window = Some(window);
+        Some(choice.clone())
+    }
+
     /// Takes the chosen model's sizes from a catalogue of its provider when they are not
     /// known yet: the start asks once, and a provider that was down then must not leave
     /// the model at the unknown window for good. The threads' own selections learn as
@@ -515,11 +581,16 @@ pub async fn check_provider(
             Some(dusk_protocol::model::CheckFailure::Unreachable),
         ),
     };
+    let kind = settings
+        .as_ref()
+        .map(|settings| crate::providers::plugged::api(&settings.kind))
+        .unwrap_or_default();
     let hidden = settings
         .map(|settings| settings.hidden_models.into_iter().collect())
         .unwrap_or_default();
     ProviderStatus {
         name,
+        kind,
         models,
         balance,
         limits: provider.limits(),
@@ -545,6 +616,7 @@ mod tests {
         let selected = ModelChoice::new(Choice::configured(&config).unwrap().unwrap());
         let status = ProviderStatus {
             name: "fixture".into(),
+            kind: Default::default(),
             models: Ok(vec![Model {
                 id: "model".into(),
                 context_window: None,
@@ -559,6 +631,61 @@ mod tests {
         assert!(selected.learn(&[status]));
         assert_eq!(selected.current().unwrap().model.max_output, Some(262144));
         assert_eq!(selected.current().unwrap().model.context_window, None);
+    }
+
+    #[test]
+    fn the_window_is_the_reported_one_then_the_known_one_then_the_default() {
+        use crate::config::UNKNOWN_WINDOW;
+        use dusk_protocol::config::ContextPreset;
+        let mut config =
+            Config::parse(b"providers:\n  fixture:\n    base_url: https://127.0.0.1:1/v1\n")
+                .unwrap();
+        let named = |name: &str, window: Option<u64>| {
+            let mut choice = Choice::named(&config, name).unwrap().unwrap();
+            choice.model.context_window = window;
+            choice
+        };
+        // OpenAI lists no sizes: gpt-4.1 is a 1M model all the same.
+        let listed_bare = named("fixture/gpt-4.1", None);
+        let reported = named("fixture/gpt-4.1", Some(500_000));
+        let local = named("fixture/qwen3-coder:30b", None);
+        assert_eq!(listed_bare.input_limit(&config), 1_047_576);
+        assert_eq!(reported.input_limit(&config), 500_000);
+        assert_eq!(local.input_limit(&config), UNKNOWN_WINDOW);
+        assert_eq!(
+            named("fixture/claude-sonnet-4-6", None).input_limit(&config),
+            1_000_000
+        );
+
+        // A size set by hand wins over the table; a reported window still caps it.
+        config.set_context_policy("fixture", "gpt-4.1", ContextPolicy::Manual(2_000_000));
+        assert_eq!(listed_bare.input_limit(&config), 2_000_000);
+        assert_eq!(reported.input_limit(&config), 500_000);
+        config.set_context_policy(
+            "fixture",
+            "gpt-4.1",
+            ContextPolicy::Fixed(ContextPreset::K256),
+        );
+        assert_eq!(listed_bare.input_limit(&config), 256_000);
+    }
+
+    #[test]
+    fn a_window_a_refusal_names_lowers_every_selection_on_that_model() {
+        let config =
+            Config::parse(b"providers:\n  fixture:\n    base_url: https://127.0.0.1:1/v1\n")
+                .unwrap();
+        let choice = Choice::named(&config, "fixture/gpt-4.1").unwrap().unwrap();
+        let runtime = ModelChoice::new(choice.clone());
+        let chat = runtime.own(Some(choice.clone()));
+        // Above what was taken: nothing to learn.
+        assert!(chat.learn_window(&choice, 2_000_000).is_none());
+        let learned = chat.learn_window(&choice, 300_000).unwrap();
+        assert_eq!(learned.input_limit(&config), 300_000);
+        assert_eq!(chat.current_input_limit(&config), 300_000);
+        // A chat opened later on that model starts from it.
+        let later = runtime.own(runtime.current());
+        assert_eq!(later.current_input_limit(&config), 300_000);
+        assert!(chat.learn_window(&choice, 400_000).is_none());
     }
 
     #[tokio::test]

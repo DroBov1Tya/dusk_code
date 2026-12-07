@@ -93,6 +93,18 @@ pub fn is_model_name(name: &str) -> bool {
     named && !name.chars().any(char::is_control)
 }
 
+/// The name the model pickers keep for their own section, where a model no provider
+/// lists is typed: no provider and no model may take it.
+pub const RESERVED_NAME: &str = "custom";
+
+/// What a form says when the name typed is the reserved one.
+pub const RESERVED_NAME_WARNING: &str = "\"custom\" is a reserved system name; choose another name";
+
+/// Whether `name` is the reserved one, however it is cased or padded.
+pub fn is_reserved_name(name: &str) -> bool {
+    name.trim().eq_ignore_ascii_case(RESERVED_NAME)
+}
+
 /// How one tier stands now.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

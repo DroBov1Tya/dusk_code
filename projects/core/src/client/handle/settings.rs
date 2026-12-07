@@ -4,7 +4,7 @@ use super::super::{Client, unexpected};
 use anyhow::Result;
 use dusk_protocol::{
     client::{Request, Response, Secret, SettingsRequest, Switch},
-    config::{ContextPolicy, ProviderKind},
+    config::{ContextPolicy, ProviderType},
 };
 
 /// The calls that change `/settings`.
@@ -56,6 +56,11 @@ impl Settings<'_> {
         self.number(SettingsRequest::TeamAtOnce(at_once)).await
     }
 
+    /// Returns the characters saved, after the bounds.
+    pub async fn plan_text_chars(&self, chars: u32) -> Result<u64> {
+        self.number(SettingsRequest::PlanTextChars(chars)).await
+    }
+
     /// Returns the seconds saved, after the bounds.
     pub async fn resume_within_seconds(&self, seconds: u32) -> Result<u64> {
         self.number(SettingsRequest::ResumeWithinSeconds(seconds))
@@ -66,12 +71,6 @@ impl Settings<'_> {
     /// saved.
     pub async fn drop_keep_turns(&self, turns: u32) -> Result<u64> {
         self.number(SettingsRequest::DropKeepTurns(turns)).await
-    }
-
-    /// The collector traces go to, from the next start; `None` sends none.
-    pub async fn traces_endpoint(&self, endpoint: Option<&str>) -> Result<()> {
-        self.done(SettingsRequest::TracesEndpoint(endpoint.map(str::to_owned)))
-            .await
     }
 
     /// Empties the log files; returns the bytes freed.
@@ -98,6 +97,11 @@ impl Settings<'_> {
 
     pub async fn switch(&self, switch: Switch, on: bool) -> Result<()> {
         self.done(SettingsRequest::Switch { switch, on }).await
+    }
+
+    /// Sets the whole group of safety settings a preset names.
+    pub async fn preset(&self, preset: dusk_protocol::config::Preset) -> Result<()> {
+        self.done(SettingsRequest::Preset(preset)).await
     }
 
     /// The version control branch prefix; empty adds none.
@@ -136,17 +140,18 @@ impl Settings<'_> {
         self.done(SettingsRequest::Mode(name.to_owned())).await
     }
 
-    /// Saves a provider and returns the name it was saved under.
-    /// The page to open in the browser to sign in with ChatGPT.
-    pub async fn sign_in_chatgpt(&self) -> Result<String> {
-        self.0
-            .text(Request::Settings(SettingsRequest::SignInChatGpt))
-            .await
+    /// The page to open in the browser to sign in to a plugin's kind of provider.
+    pub async fn sign_in(&self, kind: &str) -> Result<String> {
+        let request = SettingsRequest::SignIn {
+            kind: kind.to_owned(),
+        };
+        self.0.text(Request::Settings(request)).await
     }
 
+    /// Saves a provider and returns the name it was saved under.
     pub async fn connect(
         &self,
-        kind: ProviderKind,
+        kind: ProviderType,
         name: Option<String>,
         base_url: String,
         api_key: Option<String>,

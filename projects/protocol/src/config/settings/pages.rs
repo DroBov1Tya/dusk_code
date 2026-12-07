@@ -41,6 +41,8 @@ pub enum SettingsPage {
     Plugins,
     Voice,
     Approvals,
+    /// What the operating system lets the app do.
+    Permissions,
     WebAccess,
     Secrets,
     Limits,
@@ -59,7 +61,7 @@ pub enum SettingsPage {
 
 impl SettingsPage {
     /// Every page in the order of the menu, group after group.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Models,
         Self::Chat,
         Self::Agents,
@@ -69,6 +71,7 @@ impl SettingsPage {
         Self::Plugins,
         Self::Voice,
         Self::Approvals,
+        Self::Permissions,
         Self::WebAccess,
         Self::Secrets,
         Self::Limits,
@@ -94,9 +97,11 @@ impl SettingsPage {
             | Self::Mcp
             | Self::Plugins
             | Self::Voice => SettingsGroup::Agent,
-            Self::Approvals | Self::WebAccess | Self::Secrets | Self::Limits => {
-                SettingsGroup::Safety
-            }
+            Self::Approvals
+            | Self::Permissions
+            | Self::WebAccess
+            | Self::Secrets
+            | Self::Limits => SettingsGroup::Safety,
             Self::Memory | Self::AboutMe | Self::VersionControl | Self::StoreSources => {
                 SettingsGroup::Workspace
             }
@@ -121,6 +126,7 @@ impl SettingsPage {
             Self::Plugins => "Plugins",
             Self::Voice => "Voice",
             Self::Approvals => "Approvals",
+            Self::Permissions => "Permissions",
             Self::WebAccess => "Web access",
             Self::Secrets => "Secrets",
             Self::Limits => "Limits",
@@ -141,6 +147,7 @@ impl SettingsPage {
     pub fn keywords(self) -> &'static str {
         match self {
             Self::Approvals => "access permissions",
+            Self::Permissions => "screen recording accessibility microphone privacy setup",
             Self::WebAccess => "browser server network",
             Self::Secrets => "keys tokens keychain",
             Self::Memory => "personalize",
@@ -162,6 +169,7 @@ impl SettingsPage {
             Self::Plugins => "Settings the switched-on plugins add.",
             Self::Voice => "Speech to text and text to speech.",
             Self::Approvals => "What the agents may do without asking.",
+            Self::Permissions => "What your system lets duskcode do, checked as you watch.",
             Self::WebAccess => "Open the chats in a browser, on this machine or your network.",
             Self::Secrets => "Keys and tokens, kept in the system keychain.",
             Self::Limits => "How many agents run at once, and how long a model call may take.",
@@ -177,7 +185,7 @@ impl SettingsPage {
             Self::Updates => "The version you run and the newest one.",
             Self::Usage => "What duskcode takes from this machine.",
             Self::Advanced => {
-                "Logs, telemetry and what a chat records. The defaults suit most work."
+                "Logs, what a chat records and where files open. The defaults suit most work."
             }
         }
     }

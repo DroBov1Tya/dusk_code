@@ -36,6 +36,11 @@ pub async fn command(
     let command = match command {
         Command::Model { name, .. } => Command::Model { name, thread_id },
         Command::Effort { level, .. } => Command::Effort { level, thread_id },
+        // The graph run is started from the open chat, when there is one.
+        Command::Graph { argument, .. } => Command::Graph {
+            argument,
+            thread_id,
+        },
         command => command,
     };
     if matches!(command, Command::Model { name: None, .. }) {

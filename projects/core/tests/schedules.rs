@@ -1,5 +1,5 @@
-//! Scheduled tasks against a real core: a task is kept only for a saved project, and a
-//! run opens a new chat that the timetable remembers.
+//! Scheduled tasks against a real core: a task is kept only for a saved project or for
+//! none, and a run opens a new chat that the timetable remembers.
 
 use dusk_core::app::{Paths, start_hub};
 use dusk_protocol::{
@@ -10,7 +10,7 @@ use dusk_protocol::{
 fn draft(project_id: &str) -> ScheduleDraft {
     ScheduleDraft {
         id: None,
-        project_id: project_id.to_owned(),
+        project_id: Some(project_id.to_owned()),
         prompt: "say hello".to_owned(),
         repeat: Repeat::Daily {
             at: Clock { hour: 9, minute: 0 },
@@ -73,6 +73,20 @@ async fn a_task_runs_only_in_a_saved_project_and_remembers_its_chat() {
 
     projects.delete_schedule(saved[0].id.clone()).await.unwrap();
     assert!(projects.schedules().await.unwrap().is_empty());
+
+    // Without a project it runs where chats without one work.
+    let loose = projects
+        .save_schedule(ScheduleDraft {
+            project_id: None,
+            ..draft("")
+        })
+        .await
+        .unwrap();
+    assert_eq!(loose[0].project_id, None);
+    let thread_id = projects.run_schedule(loose[0].id.clone()).await.unwrap();
+    let after = projects.schedules().await.unwrap();
+    assert_eq!(after[0].last_thread_id.as_deref(), Some(thread_id.as_str()));
+    projects.delete_schedule(loose[0].id.clone()).await.unwrap();
     client.shutdown().await;
     let _ = std::fs::remove_dir_all(&root);
 }

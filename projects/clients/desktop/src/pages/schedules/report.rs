@@ -74,11 +74,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
         );
     for (index, task) in ran.into_iter().enumerate() {
         let title = task.prompt.lines().next().unwrap_or_default().to_owned();
-        let project = ws
-            .projects
-            .iter()
-            .find(|project| project.id == task.project_id)
-            .map_or("a removed project", |project| project.name.as_str());
+        let project = super::project_name(ws, task);
         let when = task.last_run_at.map(super::moment).unwrap_or_default();
         let thread = task.last_thread_id.clone();
         card = card.child(

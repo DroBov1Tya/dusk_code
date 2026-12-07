@@ -21,6 +21,9 @@ pub const KINDS: [(RepeatKind, &str); 7] = [
     (RepeatKind::Custom, "Custom"),
 ];
 
+/// The project choice of a task that runs without one.
+pub const NO_PROJECT: &str = "No project";
+
 pub const INTERVALS: [u32; 9] = [15, 30, 60, 120, 180, 360, 720, 1440, 2880];
 
 /// How many days ahead a single run may be placed, today first.
@@ -41,8 +44,8 @@ pub enum Field {
 pub struct ScheduleEditor {
     /// `None` makes a new task.
     pub id: Option<String>,
-    /// Every saved project, as (id, name).
-    pub projects: Vec<(String, String)>,
+    /// "No project" first, then every saved project, as (id, name).
+    pub projects: Vec<(Option<String>, String)>,
     pub project: usize,
     pub prompt: Input,
     pub kind: RepeatKind,
@@ -64,10 +67,17 @@ pub struct ScheduleEditor {
 }
 
 impl ScheduleEditor {
-    /// A new task in `here`, or the first project.
+    /// A new task in `here`, or without a project.
     pub fn new(projects: Vec<(String, String)>, here: Option<&str>) -> Self {
+        let projects: Vec<(Option<String>, String)> = std::iter::once((None, NO_PROJECT.into()))
+            .chain(projects.into_iter().map(|(id, name)| (Some(id), name)))
+            .collect();
         let project = here
-            .and_then(|here| projects.iter().position(|(id, _)| id == here))
+            .and_then(|here| {
+                projects
+                    .iter()
+                    .position(|(id, _)| id.as_deref() == Some(here))
+            })
             .unwrap_or(0);
         Self {
             id: None,
@@ -91,7 +101,7 @@ impl ScheduleEditor {
 
     /// The form filled with `task`; a single run in the past is placed today.
     pub fn editing(projects: Vec<(String, String)>, task: &Schedule) -> Self {
-        let mut editor = Self::new(projects, Some(&task.project_id));
+        let mut editor = Self::new(projects, task.project_id.as_deref());
         if !editor.projects.iter().any(|(id, _)| *id == task.project_id) {
             editor
                 .projects
@@ -171,9 +181,7 @@ impl ScheduleEditor {
             false => (at + len - 1) % len,
         };
         match self.focus {
-            Field::Project if !self.projects.is_empty() => {
-                self.project = turn(self.project, self.projects.len())
-            }
+            Field::Project => self.project = turn(self.project, self.projects.len()),
             Field::Repeat => {
                 let at = KINDS.iter().position(|(kind, _)| *kind == self.kind);
                 self.kind = KINDS[turn(at.unwrap_or(0), KINDS.len())].0;
@@ -212,10 +220,10 @@ impl ScheduleEditor {
 
     /// What the core is sent, or why the form cannot be saved yet.
     pub fn draft(&self) -> Result<ScheduleDraft, String> {
-        let (project_id, _) = self
+        let project_id = self
             .projects
             .get(self.project)
-            .ok_or("add a project first: /projects")?;
+            .and_then(|(id, _)| id.clone());
         let prompt = self.prompt.text.trim().to_owned();
         if prompt.is_empty() {
             return Err("write what the agent does each time".into());
@@ -241,7 +249,7 @@ impl ScheduleEditor {
             .repeat(&self.time.text, self.interval, self.day, self.days, once)?;
         Ok(ScheduleDraft {
             id: self.id.clone(),
-            project_id: project_id.clone(),
+            project_id,
             prompt,
             repeat,
             enabled: self.enabled,
@@ -297,7 +305,12 @@ mod tests {
         editor.prompt.insert("sum up the day");
         editor.time = Input::holding("18:30".into());
         let draft = editor.draft().unwrap();
-        assert_eq!(draft.project_id, "b");
+        assert_eq!(draft.project_id.as_deref(), Some("b"));
+        assert_eq!(
+            ScheduleEditor::new(projects(), None).projects[0],
+            (None, NO_PROJECT.to_owned()),
+            "a task may run without a project"
+        );
         assert_eq!(
             draft.repeat,
             Repeat::Daily {
@@ -324,7 +337,7 @@ mod tests {
 
         let task = Schedule {
             id: "t".into(),
-            project_id: "a".into(),
+            project_id: Some("a".into()),
             prompt: "look".into(),
             repeat: Repeat::Custom {
                 days: 0b101,

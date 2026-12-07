@@ -314,8 +314,13 @@ impl NewMessage {
 /// Providers report token usage per request, not per message, so each message carries an
 /// estimate: about four bytes of UTF-8 per token.
 pub fn estimate_tokens(text: &str) -> u64 {
+    estimate_bytes(text.len())
+}
+
+/// `estimate_tokens` of a text known only by its length, such as a stream's deltas summed.
+pub fn estimate_bytes(bytes: usize) -> u64 {
     const BYTES_PER_TOKEN: usize = 4;
-    text.len().div_ceil(BYTES_PER_TOKEN) as u64
+    bytes.div_ceil(BYTES_PER_TOKEN) as u64
 }
 
 /// The role markup around each message in a request.

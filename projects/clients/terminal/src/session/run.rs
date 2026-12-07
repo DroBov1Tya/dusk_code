@@ -90,6 +90,10 @@ pub async fn run(
             Tone::Info,
         );
     }
+    // What this start of the core has to say once.
+    for notice in &status.notices {
+        app.transcript.notice(notice.clone(), Tone::Info);
+    }
     let mut greeting = super::welcome::Greeting::start(client, &mut app).await;
     let mut runs_ended = super::runs::start(client);
     let mut keys = EventStream::new();
@@ -110,7 +114,7 @@ pub async fn run(
     let mut terminal_status = crate::host::terminal::TerminalStatus::new();
     let title_turns = !crate::host::terminal::embedded();
     let mut known_model = status.model.clone();
-    let mut known_chatgpt = status.chatgpt.clone();
+    let mut known_sign_ins = sign_ins(&status);
     let mut update: Option<InstallingUpdate> = None;
     let mut idle_since = Instant::now();
     loop {
@@ -139,20 +143,32 @@ pub async fn run(
             app.effort = own.effort;
         }
         // A sign-in ends in the browser; say here how it went.
-        if known_chatgpt != status.chatgpt {
-            use dusk_protocol::client::ChatGpt;
-            match &status.chatgpt {
-                ChatGpt::SignedIn { account } => app.transcript.notice(
-                    format!("Signed in with ChatGPT as {account}; /model lists its models"),
-                    Tone::Success,
-                ),
-                ChatGpt::Failed(error) => app
-                    .transcript
-                    .notice(format!("Sign-in with ChatGPT failed: {error}"), Tone::Error),
-                ChatGpt::SignedOut | ChatGpt::Waiting => {}
+        let now_sign_ins = sign_ins(&status);
+        for (title, sign_in) in &now_sign_ins {
+            let before = known_sign_ins.iter().find(|(known, _)| known == title);
+            // A kind that just came is not a sign-in that just ended.
+            if before.is_none_or(|(_, known)| known == sign_in) {
+                continue;
             }
-            known_chatgpt = status.chatgpt.clone();
+            use dusk_protocol::client::SignIn;
+            match sign_in {
+                SignIn::SignedIn { account } => {
+                    let who = match account.is_empty() {
+                        true => String::new(),
+                        false => format!(" as {account}"),
+                    };
+                    app.transcript.notice(
+                        format!("Signed in with {title}{who}; /model lists its models"),
+                        Tone::Success,
+                    )
+                }
+                SignIn::Failed(error) => app
+                    .transcript
+                    .notice(format!("Sign-in with {title} failed: {error}"), Tone::Error),
+                SignIn::SignedOut | SignIn::Waiting => {}
+            }
         }
+        known_sign_ins = now_sign_ins;
         app.mode = status.mode.clone();
         if let Some(Panel::Settings(view)) = &mut app.panel {
             view.selected_model = status.model.clone();
@@ -444,4 +460,15 @@ pub fn wakes(event: &Event) -> bool {
         Event::Mouse(mouse) => !matches!(mouse.kind, MouseEventKind::Moved),
         _ => false,
     }
+}
+
+/// How the sign-in of each kind plugins bring stands, by the kind's title.
+fn sign_ins(
+    status: &dusk_protocol::client::Status,
+) -> Vec<(String, dusk_protocol::client::SignIn)> {
+    status
+        .plugin_kinds
+        .iter()
+        .map(|kind| (kind.spec.title.clone(), kind.sign_in.clone()))
+        .collect()
 }

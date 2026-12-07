@@ -1,6 +1,7 @@
 //! The working row under a running turn: the mark of what the turn does now and its
-//! words, then how long it has taken. The protocol chooses the kind of work
-//! (`thread::activity`); here each kind has its look: thinking is a spark that eases from
+//! words, then how long it has taken. The protocol chooses the kind of work and its
+//! fixed words (`thread::activity`, `thread::LIVE_KINDS`); nothing the model wrote is
+//! shown here. Each kind has its look: thinking is a spark that eases from
 //! shape to shape beside a word with a light passing through it, writing stands still
 //! (the caret at the end of the growing text is the sign), planning writes three lines,
 //! a running step is a dot with a ring going out from it, agents are a dot each, waiting
@@ -61,10 +62,7 @@ fn swap_key(work: &Work) -> String {
     match work.kind {
         WorkKind::Held => "held".to_owned(),
         WorkKind::Agents { .. } => "agents".to_owned(),
-        kind => format!(
-            "{kind:?} {}",
-            work.description.as_ref().unwrap_or(&work.label)
-        ),
+        kind => format!("{kind:?} {}", work.label),
     }
 }
 
@@ -122,13 +120,10 @@ pub fn Working(chat: Chat) -> impl IntoView {
     let look =
         Memo::new(move |_| current.with(|r| r.as_ref().map(|r| (r.work.kind, r.work.stalled))));
     let words = Memo::new(move |_| {
-        // What the model said it does, else the phrase of the kind. Either may quote a
-        // command; there is no room for an eye here.
+        // The kind's own words, or a line the program counted: never the model's.
         current.with(|r| {
             r.as_ref()
-                .map(|r| {
-                    crate::chat::keys::masked(r.work.description.as_ref().unwrap_or(&r.work.label))
-                })
+                .map(|r| crate::chat::keys::masked(&r.work.label))
                 .unwrap_or_default()
         })
     });
@@ -192,7 +187,7 @@ pub fn Working(chat: Chat) -> impl IntoView {
                         // Drawn anew for each swap, so its coming in plays once.
                         let coming = swaps.get() > 0;
                         view! {
-                            <span class="working-words" class:coming=coming node_ref=shown title=words
+                            <span class="working-words" class:coming=coming node_ref=shown
                                 class:act-shimmer=move || look.get().is_some_and(|(kind, stalled)| kind == WorkKind::Thinking && !stalled)
                                 class:clear=move || look.get().is_some_and(|(kind, _)| kind == WorkKind::WaitingForUser)>
                                 {words}
@@ -301,7 +296,6 @@ mod tests {
             kind,
             label: label.into(),
             stalled: false,
-            description: None,
         };
         assert_eq!(
             swap_key(&work(WorkKind::Held, "Rate limited; continues in 12s")),
@@ -315,15 +309,25 @@ mod tests {
             swap_key(&work(WorkKind::Thinking, "Thinking")),
             swap_key(&work(WorkKind::Writing, "Writing"))
         );
-        // The model's words for the call are what the row says, so a new call swaps.
-        let described = |description: &str| Work {
-            description: Some(description.into()),
-            ..work(WorkKind::Steps, "Running a command")
-        };
-        assert_ne!(
-            swap_key(&described("Find where sessions are created")),
-            swap_key(&described("Run the protocol tests"))
-        );
+    }
+
+    #[test]
+    fn the_row_says_the_kind_of_the_call_and_never_its_description() {
+        use dusk_protocol::model::ToolCall;
+        let mut chat = ChatData::default();
+        chat.apply(ThreadEvent::TurnStarted(turn(None)));
+        chat.apply(ThreadEvent::ToolStarted(ToolCall {
+            id: "a".into(),
+            name: "search_files".into(),
+            arguments: serde_json::json!({
+                "query": "session",
+                "description": "Find where sessions are created",
+            }),
+        }));
+        let shown = row(&chat, 2_000).unwrap();
+        assert_eq!(shown.work.kind, WorkKind::Steps);
+        assert_eq!(shown.work.label, "Searching");
+        assert_eq!(swap_key(&shown.work), "Steps Searching");
     }
 
     #[test]

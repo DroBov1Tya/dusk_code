@@ -3,33 +3,35 @@
 //! and providers; hooks apply from the next event; platforms start and stop.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fmt,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
 };
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use parking_lot::{Mutex, RwLock};
 use serde_json::json;
 use tracing::{info, warn};
 
-use dusk_protocol::plugin::{Part, Permissions, ProjectAccess, Provides};
+use dusk_protocol::plugin::{Button, Part, Permissions, ProjectAccess, Provides};
 
 use super::super::{
     broker::{self, Broker, Key, Origin, Policy},
+    buttons::{ButtonSpec, Buttons},
     contract::{Contracts, Served},
     hooks::{Hook, Hooks},
     install,
+    interface::{self, InterfaceSpec, Need},
     isolation::Isolation,
-    manifest::{MANIFEST_FILE, Manifest},
+    manifest::{ButtonAction, MANIFEST_FILE, Manifest},
     platform::{PlatformSpec, Platforms},
     store::Record,
     ui::{UiHost, UiSpec},
 };
 use crate::{
-    config::{McpServerConfig, Plugged, PluginConfig, live::LiveConfig},
+    config::{Allowed, McpServerConfig, Plugged, PluginConfig, live::LiveConfig},
     init::paths::{Paths, is_plain_folder_name},
     mcp::McpServers,
 };
@@ -58,12 +60,15 @@ pub struct Plugins {
     hooks: Arc<Hooks>,
     platforms: Arc<Platforms>,
     ui: Arc<UiHost>,
+    buttons: Arc<Buttons>,
     /// The plugins that serve contracts, while `plugin_contracts` is on.
     contracts: Arc<Contracts>,
     /// The broker of each plugin that is on and may connect; kept across scans, so its
     /// port and token stay while the plugin runs.
     brokers: Mutex<BTreeMap<String, Broker>>,
     found: RwLock<Vec<PluginInfo>>,
+    /// The desktop interfaces of the plugins that are on and may run here, by plugin.
+    interfaces: RwLock<BTreeMap<String, InterfaceSpec>>,
     /// Secret settings by (plugin, key), typed in this session; never saved.
     secrets: Mutex<BTreeMap<(String, String), Secret>>,
     /// The MCP servers plugins started, as last applied, to tell what changed.
@@ -90,9 +95,11 @@ impl Plugins {
             hooks,
             platforms,
             ui: Arc::default(),
+            buttons: Arc::default(),
             contracts: Arc::default(),
             brokers: Mutex::default(),
             found: RwLock::default(),
+            interfaces: RwLock::default(),
             secrets: Mutex::default(),
             started_mcp: Mutex::default(),
         })
@@ -102,16 +109,60 @@ impl Plugins {
         &self.ui
     }
 
+    /// The buttons of the plugins that are on, and the way to press one.
+    pub fn buttons(&self) -> &Arc<Buttons> {
+        &self.buttons
+    }
+
     /// The plugins that serve contracts, and the way to call them.
     pub fn contracts(&self) -> &Arc<Contracts> {
         &self.contracts
     }
 
     /// What `plugin`'s manifest asks for now, to keep as allowed when it is switched on.
-    pub fn permissions(&self, plugin: &str) -> Result<(Permissions, Option<Provides>)> {
+    pub fn permissions(&self, plugin: &str) -> Result<Allowed> {
         ensure!(is_plain_folder_name(plugin), "invalid plugin name");
         let manifest = Manifest::load(&folder(&self.paths).join(plugin))?;
-        Ok((manifest.permissions, manifest.provides))
+        Ok(Allowed {
+            // A window a button opens is agreed to as an interface with no needs.
+            needs: match &manifest.interface {
+                Some(wanted) => Some(wanted.sorted_needs()),
+                None => manifest.opens_windows().then(Vec::new),
+            },
+            permissions: manifest.permissions,
+            provides: manifest.provides,
+        })
+    }
+
+    /// What the desktop app needs to start `plugin`'s interface; refused, with why, when
+    /// the plugin is not here, brings no interface, is off, is not for this system or
+    /// has a problem.
+    pub fn interface(&self, plugin: &str) -> Result<InterfaceSpec> {
+        let found = self.list();
+        let Some(info) = found.iter().find(|info| info.name == plugin) else {
+            anyhow::bail!("there is no plugin named {plugin}");
+        };
+        ensure!(info.interface.is_some(), "{plugin} brings no interface");
+        if let Some(problem) = &info.problem {
+            anyhow::bail!("{plugin}: {problem}");
+        }
+        ensure!(info.enabled, "{plugin} is off; switch it on in Plugins");
+        self.interfaces
+            .read()
+            .get(plugin)
+            .cloned()
+            .with_context(|| format!("{plugin} cannot start here"))
+    }
+
+    /// What the desktop app needs to start the window `button` of `plugin` opens, with
+    /// the press's context in its words; refused, with why, as a press is.
+    pub fn window(
+        &self,
+        plugin: &str,
+        button: &str,
+        context: &dusk_protocol::plugin::PressContext,
+    ) -> Result<InterfaceSpec> {
+        self.buttons.window(plugin, button, context)
     }
 
     pub fn list(&self) -> Vec<PluginInfo> {
@@ -146,6 +197,8 @@ impl Plugins {
         let mut hooks = Vec::new();
         let mut platforms = Vec::new();
         let mut interfaces = Vec::new();
+        let mut buttons = Vec::new();
+        let mut desktops = BTreeMap::new();
         let mut connecting = Vec::new();
         let mut served = Vec::new();
         let record = match Record::load(&self.paths) {
@@ -222,8 +275,16 @@ impl Plugins {
             if let Err(error) = install::sync(&self.paths, &name, enabled.then_some(&*folder)) {
                 warn!("cannot install the files of plugin {name}: {error:#}");
             }
+            if let (true, Some(wrapper)) = (enabled, &manifest.command_wrapper) {
+                match &plugged.command_wrapper {
+                    // One program confines a command: the first plugin by name.
+                    Some(_) => problem = Some("another plugin already confines commands".into()),
+                    None => plugged.command_wrapper = Some(resolve(wrapper, &folder)),
+                }
+            }
             if enabled {
                 plugged.providers.extend(manifest.providers.clone());
+                buttons.extend(button_specs(&manifest, &folder, isolation.as_ref()));
             }
             if let (true, Some(isolation)) = (enabled, isolation) {
                 for (server, mcp) in &manifest.mcp {
@@ -253,6 +314,16 @@ impl Plugins {
                         isolation.clone(),
                     ));
                 }
+                if let Some(wanted) = &manifest.interface {
+                    let spec = InterfaceSpec {
+                        plugin: name.clone(),
+                        title: wanted.title.clone(),
+                        command: resolve(&wanted.command, &folder),
+                        isolation: isolation.for_interface(),
+                        needs: wanted.sorted_needs(),
+                    };
+                    desktops.insert(name.clone(), spec);
+                }
                 if let Some(ui) = &manifest.ui {
                     interfaces.push(ui_spec(&manifest, ui, &folder, isolation));
                 }
@@ -271,7 +342,10 @@ impl Plugins {
         self.hooks.set(hooks);
         self.platforms.set(platforms);
         self.ui.set(interfaces);
+        self.buttons.set(buttons);
         self.contracts.set(served);
+        crate::providers::plugged::set(&self.contracts);
+        *self.interfaces.write() = desktops;
         for info in &mut found {
             info.choose = self.choices(&config, &info.name);
         }
@@ -455,7 +529,15 @@ pub(in crate::plugins) fn allowed(settings: &PluginConfig, manifest: &Manifest) 
             .as_ref()
             .is_some_and(|agreed| agreed.covers(wanted))
     });
-    permissions && provides
+    let needs = match &manifest.interface {
+        Some(wanted) => settings.allowed_needs.as_ref().is_some_and(|agreed| {
+            let agreed: BTreeSet<&Need> = agreed.iter().collect();
+            wanted.needs.iter().all(|need| agreed.contains(need))
+        }),
+        // A window a button opens: agreed to as an interface with no needs.
+        None => !manifest.opens_windows() || settings.allowed_needs.is_some(),
+    };
+    permissions && provides && needs
 }
 
 /// Whether what the user allowed covers all that `wanted` asks for.
@@ -466,6 +548,7 @@ pub(in crate::plugins) fn covers(allowed: &Permissions, wanted: &Permissions) ->
         && within(&allowed.read, &wanted.read)
         && within(&allowed.sockets, &wanted.sockets)
         && (wanted.project == ProjectAccess::None || allowed.project == wanted.project)
+        && (!wanted.wrap_commands || allowed.wrap_commands)
         && wanted.keys.iter().all(|key| {
             allowed.keys.iter().any(|had| {
                 had.name == key.name
@@ -530,6 +613,34 @@ fn ui_spec(
     }
 }
 
+/// The plugin's buttons, each with its action ready: a program's `./` resolved.
+fn button_specs(
+    manifest: &Manifest,
+    folder: &Path,
+    isolation: Option<&Isolation>,
+) -> Vec<ButtonSpec> {
+    let made = manifest.buttons.iter().map(|button| ButtonSpec {
+        shown: Button {
+            plugin: manifest.name.clone(),
+            id: button.id.clone(),
+            title: button.title.clone(),
+            tooltip: button.tooltip.clone(),
+            icon: button.svg.clone(),
+            place: button.place,
+            clients: manifest.clients.clone(),
+        },
+        offered: button.offered_here(),
+        action: match &button.action {
+            ButtonAction::Run(command) => ButtonAction::Run(resolve(command, folder)),
+            ButtonAction::Window(command) => ButtonAction::Window(resolve(command, folder)),
+            other => other.clone(),
+        },
+        timeout: button.timeout,
+        isolation: isolation.cloned(),
+    });
+    made.collect()
+}
+
 fn info(
     manifest: &Manifest,
     folder: &Path,
@@ -546,7 +657,10 @@ fn info(
         (!manifest.hooks.is_empty(), "hooks"),
         (manifest.platform.is_some(), "platform"),
         (manifest.ui.is_some(), "ui"),
+        (!manifest.buttons.is_empty(), "buttons"),
         (manifest.provides.is_some(), "provides"),
+        (manifest.interface.is_some(), "interface"),
+        (manifest.command_wrapper.is_some(), "command_wrapper"),
     ] {
         if has {
             parts.push(part.to_owned());
@@ -564,11 +678,18 @@ fn info(
         missing_settings,
         secrets,
         permissions: manifest
-            .provides
+            .interface
             .iter()
-            .flat_map(Provides::lines)
+            .flat_map(|wanted| interface::consent(&wanted.needs))
+            .chain(manifest.window_consent())
+            .chain(manifest.provides.iter().flat_map(Provides::lines))
             .chain(manifest.permissions.lines())
+            .chain(manifest.button_consent())
             .collect(),
+        interface: manifest
+            .interface
+            .as_ref()
+            .map(|wanted| wanted.title.clone()),
         platforms: manifest.platforms.clone(),
         clients: manifest.clients.clone(),
         choose: Vec::new(),
@@ -606,6 +727,7 @@ fn broken(name: String, enabled: bool, error: &anyhow::Error) -> PluginInfo {
         platforms: Vec::new(),
         clients: Vec::new(),
         choose: Vec::new(),
+        interface: None,
         problem: Some(format!("{error:#}")),
     }
 }
@@ -676,6 +798,7 @@ mod tests {
             "read: [~/Library]\n",
             "keys: [{name: token, origins: [https://a.example.com], handed: true}]\n",
             "keys: [{name: other, origins: [https://a.example.com]}]\n",
+            "wrap_commands: true\n",
         ] {
             assert!(!covers(&allowed, &read(more)), "{more}");
         }

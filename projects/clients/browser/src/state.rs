@@ -31,8 +31,6 @@ pub enum View {
     Artifacts,
     Schedules,
     Project(String),
-    /// The project graph of the project with this id.
-    Graph(String),
     /// The chats and projects put away.
     Archive,
 }
@@ -89,6 +87,9 @@ pub struct AppState {
     pub settings_query: RwSignal<String>,
     /// The settings row a search hit opened; it outlives the page, which is drawn anew.
     pub settings_focus: RwSignal<Option<dusk_protocol::config::SettingRow>>,
+    /// What the Workshop of plugins opens searched for, such as a plugin saved providers
+    /// wait for; taken by the Workshop as it opens.
+    pub workshop_query: RwSignal<Option<String>>,
 }
 
 thread_local! {
@@ -100,6 +101,14 @@ thread_local! {
 pub fn state() -> AppState {
     APP.with(|app| app.get())
         .expect("the shell installs the state first")
+}
+
+impl AppState {
+    /// The Workshop of plugins, searched for `plugin` when one is named.
+    pub fn open_workshop(self, plugin: Option<String>) {
+        self.workshop_query.set(Some(plugin.unwrap_or_default()));
+        self.show(View::Customize(crate::pages::customize::Tab::Plugins));
+    }
 }
 
 pub fn install(app: AppState) {
@@ -136,6 +145,7 @@ impl AppState {
             inspector_asked: RwSignal::new(0),
             model_chat: RwSignal::new(None),
             settings_query: RwSignal::new(String::new()),
+            workshop_query: RwSignal::new(None),
             settings_focus: RwSignal::new(None),
         }
     }
@@ -170,6 +180,12 @@ impl AppState {
                     .with_untracked(|was| was.as_ref().is_some_and(|was| was.mode != status.mode));
                 if moved {
                     self.plan_reopened.set(false);
+                }
+                // What this start of the core has to say once: on the first status only.
+                if self.status.with_untracked(Option::is_none) {
+                    for notice in &status.notices {
+                        self.tell(notice.clone());
+                    }
                 }
                 self.status.set(Some(status));
             }),
@@ -363,6 +379,8 @@ impl AppState {
             | Event::PluginView { .. }
             | Event::PluginFrame { .. }
             | Event::PluginNotice { .. }
+            // A describe run is shown by the Project Graph plugin, in the desktop app.
+            | Event::GraphRun(_)
             // The page notices the closing socket itself.
             | Event::CoreStopping { .. }
             // The project page reads the repository when it opens.
@@ -445,6 +463,25 @@ impl AppState {
         self.new_chat(self.project.get_untracked());
         self.temporary_next.set(true);
         self.tell("Temporary chat: kept in memory only");
+    }
+
+    /// Whether the chat about to start is a temporary one and is the page shown.
+    pub fn temporary_shown(self) -> bool {
+        self.temporary_next.get() && matches!(self.view.get(), View::Chat(None))
+    }
+
+    /// The temporary chat's button: a second press on a temporary chat not started yet
+    /// makes it a chat that is kept; anywhere else it opens a new temporary one. A chat
+    /// already begun stays what it is: the core holds it in memory, apart from the kept.
+    pub fn toggle_temporary_chat(self) {
+        if self.temporary_next.get_untracked()
+            && matches!(self.view.get_untracked(), View::Chat(None))
+        {
+            self.temporary_next.set(false);
+            self.tell("A chat that is kept");
+        } else {
+            self.new_temporary_chat();
+        }
     }
 
     /// The unsent message of a chat, handed to the box that shows it.

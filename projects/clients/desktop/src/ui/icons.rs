@@ -1,54 +1,28 @@
-//! The app's own icons, served beside the kit's bundle.
+//! The app's icons: Phosphor's Regular weight in place of the kit's Lucide outlines, and
+//! the same glyph in Phosphor's Fill weight for what is chosen or on.
+//!
+//! Phosphor draws every glyph with one stroke of 1.5 px on a 24 px grid, round caps and
+//! joins, as the chat apps people know draw theirs; its fill weight has the same shapes
+//! solid, which Lucide does not have. The files are in `assets/icons` with Phosphor's
+//! license (MIT); the kit's paths keep their names, so a call site names an icon as before.
 
 use std::borrow::Cow;
 
-use gpui_kit::*;
+use gpui_kit::{component::Icon, *};
 
-/// The moon as a crescent: a disc with a part of it covered by a shadow of its own
-/// size, as the system draws the one of Do Not Disturb. Outlined while quiet mode is
-/// off, filled while it is on.
+/// The moon as a crescent: quiet mode, filled while it is on.
 pub const MOON: &str = "icons/dusk/moon.svg";
-pub const MOON_FILL: &str = "icons/dusk/moon-fill.svg";
-
-const MOON_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M8.915 3.546A9 9 0 1 0 20.085 15.954A9 9 0 0 1 8.915 3.546Z" /></svg>"#;
-
-const MOON_FILL_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.75" stroke-linejoin="round"><path d="M8.915 3.546A9 9 0 1 0 20.085 15.954A9 9 0 0 1 8.915 3.546Z" /></svg>"#;
 
 /// A speech bubble drawn in dashes: a temporary chat, kept only while the app runs.
 pub const TEMPORARY: &str = "icons/dusk/temporary.svg";
 
-const TEMPORARY_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.1c-.5 0-1-.1-1.5-.1s-1 .1-1.5.1" /><path d="M19.3 6.8a10.45 10.45 0 0 0-2.1-2.1" /><path d="M20.9 13.5c.1-.5.1-1 .1-1.5s-.1-1-.1-1.5" /><path d="M17.2 19.3a10.45 10.45 0 0 0 2.1-2.1" /><path d="M10.5 20.9c.5.1 1 .1 1.5.1s1-.1 1.5-.1" /><path d="M3.5 17.5 2 22l4.5-1.5" /><path d="M3.1 10.5c0 .5-.1 1-.1 1.5s.1 1 .1 1.5" /><path d="M6.8 4.7a10.45 10.45 0 0 0-2.1 2.1" /></svg>"#;
-
-/// Lucide's outline, the kit's own style, around the shapes of an icon.
-macro_rules! lucide {
-    ($shapes:literal) => {
-        concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">"#,
-            $shapes,
-            "</svg>"
-        )
-        .as_bytes()
-    };
-}
-
 /// Two arrows chasing each other round: ask again.
 pub const REFRESH: &str = "icons/dusk/refresh.svg";
-
-const REFRESH_SVG: &[u8] = lucide!(
-    r#"<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" />"#
-);
 
 /// Plugins: the one button their parts wait behind, and the pin that keeps a part's icon
 /// in its place.
 pub const PUZZLE: &str = "icons/dusk/puzzle.svg";
 pub const PIN: &str = "icons/dusk/pin.svg";
-
-const PUZZLE_SVG: &[u8] = lucide!(
-    r#"<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" />"#
-);
-const PIN_SVG: &[u8] = lucide!(
-    r#"<path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />"#
-);
 
 /// Git: a branch and a compare of two, for the branch and for the changes against the
 /// last commit; the GitHub mark stays for GitHub itself. Blocks: what the app can be
@@ -59,15 +33,6 @@ pub const GIT_COMPARE: &str = "icons/dusk/git-compare.svg";
 pub const GIT_FORK: &str = "icons/dusk/git-fork.svg";
 pub const BLOCKS: &str = "icons/dusk/blocks.svg";
 
-const GIT_BRANCH_SVG: &[u8] = lucide!(
-    r#"<path d="M15 6a9 9 0 0 0-9 9V3" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" />"#
-);
-const GIT_FORK_SVG: &[u8] = lucide!(
-    r#"<circle cx="12" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><circle cx="18" cy="6" r="3" /><path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9" /><path d="M12 12v3" />"#
-);
-const GIT_COMPARE_SVG: &[u8] = lucide!(
-    r#"<circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M13 6h3a2 2 0 0 1 2 2v7" /><path d="M11 18H8a2 2 0 0 1-2-2V9" />"#
-);
 /// A pull request as it stands: open, a draft, merged or closed.
 pub const GIT_PULL: &str = "icons/dusk/git-pull-request.svg";
 pub const GIT_PULL_DRAFT: &str = "icons/dusk/git-pull-request-draft.svg";
@@ -78,67 +43,13 @@ pub const GIT_MERGE: &str = "icons/dusk/git-merge.svg";
 pub const CHECK_QUEUED: &str = "icons/dusk/circle-dashed.svg";
 pub const CHECK_SKIPPED: &str = "icons/dusk/circle-minus.svg";
 
-const CHECK_QUEUED_SVG: &[u8] = lucide!(
-    r#"<path d="M10.1 2.182a10 10 0 0 1 3.8 0" /><path d="M13.9 21.818a10 10 0 0 1-3.8 0" /><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7" /><path d="M2.182 13.9a10 10 0 0 1 0-3.8" /><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69" /><path d="M21.818 10.1a10 10 0 0 1 0 3.8" /><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69" /><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7" />"#
-);
-const CHECK_SKIPPED_SVG: &[u8] =
-    lucide!(r#"<circle cx="12" cy="12" r="10" /><path d="M8 12h8" />"#);
-
-const GIT_PULL_SVG: &[u8] = lucide!(
-    r#"<circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M13 6h3a2 2 0 0 1 2 2v7" /><line x1="6" x2="6" y1="9" y2="21" />"#
-);
-const GIT_PULL_DRAFT_SVG: &[u8] = lucide!(
-    r#"<circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M18 6V5" /><path d="M18 11v-1" /><line x1="6" x2="6" y1="9" y2="21" />"#
-);
-const GIT_PULL_CLOSED_SVG: &[u8] = lucide!(
-    r#"<circle cx="6" cy="6" r="3" /><path d="M6 9v12" /><path d="m21 3-6 6" /><path d="m21 9-6-6" /><path d="M18 11.5V15" /><circle cx="18" cy="18" r="3" />"#
-);
-const GIT_MERGE_SVG: &[u8] = lucide!(
-    r#"<circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M6 21V9a9 9 0 0 0 9 9" />"#
-);
-const BLOCKS_SVG: &[u8] = lucide!(
-    r#"<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" /><rect x="14" y="2" width="8" height="8" rx="1" />"#
-);
-
-pub const IMAGE: &str = "icons/dusk/image.svg";
-pub const VIDEO: &str = "icons/dusk/video.svg";
-
-const IMAGE_SVG: &[u8] = lucide!(
-    r#"<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>"#
-);
-const VIDEO_SVG: &[u8] =
-    lucide!(r#"<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>"#);
-
 /// The marks of the Workshop's tiers, the same shapes as the browser's: a filled shield
-/// with its check cut out for Official, a badge with a check for Verified, people for
+/// with its check cut out for Official, a seal with a check for Verified, people for
 /// Community and a folder for Local. The browser draws them from `assets/icons.svg`.
 pub const TIER_OFFICIAL: &str = "icons/dusk/tier-official.svg";
 pub const TIER_VERIFIED: &str = "icons/dusk/tier-verified.svg";
 pub const TIER_COMMUNITY: &str = "icons/dusk/tier-community.svg";
 pub const TIER_LOCAL: &str = "icons/dusk/tier-local.svg";
-
-const TIER_OFFICIAL_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M10.6 15.4 7.5 12.3l1.4-1.4 1.7 1.7 4.5-4.5 1.4 1.4z" /></svg>"#;
-const TIER_VERIFIED_SVG: &[u8] = lucide!(
-    r#"<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" /><path d="m9 12 2 2 4-4" />"#
-);
-const TIER_COMMUNITY_SVG: &[u8] = lucide!(
-    r#"<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />"#
-);
-const TIER_LOCAL_SVG: &[u8] = lucide!(
-    r#"<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />"#
-);
-
-/// Lucide's shapes drawn thin, for a glyph shown large: 2 px at 40 px.
-macro_rules! lucide_thin {
-    ($shapes:literal) => {
-        concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">"#,
-            $shapes,
-            "</svg>"
-        )
-        .as_bytes()
-    };
-}
 
 /// The kinds of a Workshop listing in the place of a missing cover: the puzzle for a
 /// plugin, layers for a pack, an open book for a skill, a robot for an agent, a plug for a
@@ -151,150 +62,284 @@ pub const KIND_AGENT: &str = "icons/dusk/kind-agent.svg";
 pub const KIND_CONNECTOR: &str = "icons/dusk/kind-connector.svg";
 pub const CLOUD_OFF: &str = "icons/dusk/cloud-off.svg";
 
-const KIND_PLUGIN_SVG: &[u8] = lucide_thin!(
-    r#"<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" />"#
-);
-const KIND_PACK_SVG: &[u8] = lucide_thin!(
-    r#"<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />"#
-);
-const KIND_SKILL_SVG: &[u8] = lucide_thin!(
-    r#"<path d="M12 5v16" /><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" />"#
-);
-const KIND_AGENT_SVG: &[u8] = lucide_thin!(
-    r#"<path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" />"#
-);
-const KIND_CONNECTOR_SVG: &[u8] = lucide_thin!(
-    r#"<path d="M12 22v-5" /><path d="M9 8V2" /><path d="M15 8V2" /><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />"#
-);
-const CLOUD_OFF_SVG: &[u8] = lucide!(
-    r#"<path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057" /><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78" /><path d="m2 2 20 20" />"#
-);
-
 /// A funnel: the Workshop's filters, the same shape as the browser's.
 pub const FILTER: &str = "icons/dusk/filter.svg";
 
-const FILTER_SVG: &[u8] = lucide!(
-    r#"<path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" />"#
-);
-
-/// Six dots: the handle a module is dragged by. The kit's catalog has it, but not its
-/// default bundle that the app serves.
+/// Six dots: the handle a module is dragged by.
 pub const GRIP: &str = "icons/dusk/grip-vertical.svg";
-
-const GRIP_SVG: &[u8] = lucide!(
-    r#"<circle cx="9" cy="12" r="1" /><circle cx="9" cy="5" r="1" /><circle cx="9" cy="19" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="15" cy="5" r="1" /><circle cx="15" cy="19" r="1" />"#
-);
 
 /// Two arrows apart: a small module opened into its full view.
 pub const MAXIMIZE: &str = "icons/dusk/maximize.svg";
-
-const MAXIMIZE_SVG: &[u8] = lucide!(
-    r#"<path d="M15 3h6v6" /><path d="m21 3-7 7" /><path d="m3 21 7-7" /><path d="M9 21H3v-6" />"#
-);
 
 pub const HOME: &str = "icons/dusk/home.svg";
 pub const LOCK: &str = "icons/dusk/lock.svg";
 pub const POWER: &str = "icons/dusk/power.svg";
 
-const HOME_SVG: &[u8] = lucide!(
-    r#"<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>"#
-);
-const LOCK_SVG: &[u8] = lucide!(
-    r#"<rect x="4" y="11" width="16" height="11" rx="2"/><path d="M8 11V6a4 4 0 1 1 8 0v5"/>"#
-);
-const POWER_SVG: &[u8] = lucide!(r#"<path d="M12 2v10M6 5a9 9 0 1 0 12 0"/>"#);
-
 /// The settings pages of the Safety group and the store's sources.
 pub const SHIELD: &str = "icons/dusk/shield.svg";
+/// The Permissions page and its rows: a shield with a check, a display, a pointer.
+pub const SHIELD_CHECK: &str = "icons/dusk/shield-check.svg";
+pub const MONITOR: &str = "icons/dusk/monitor.svg";
+pub const POINTER: &str = "icons/dusk/mouse-pointer.svg";
 pub const KEY: &str = "icons/dusk/key-round.svg";
 pub const GAUGE: &str = "icons/dusk/gauge.svg";
 pub const STORE: &str = "icons/dusk/store.svg";
-const SHIELD_SVG: &[u8] = lucide!(
-    r#"<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>"#
-);
-const KEY_SVG: &[u8] = lucide!(
-    r#"<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>"#
-);
-const GAUGE_SVG: &[u8] =
-    lucide!(r#"<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>"#);
-const STORE_SVG: &[u8] = lucide!(
-    r#"<path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/>"#
-);
 
 /// An eye open and struck out: a hidden key in a chat is shown, or hidden again.
 pub const EYE: &str = "icons/dusk/eye.svg";
 pub const EYE_OFF: &str = "icons/dusk/eye-off.svg";
-
-const EYE_SVG: &[u8] = lucide!(
-    r#"<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>"#
-);
-const EYE_OFF_SVG: &[u8] = lucide!(
-    r#"<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>"#
-);
 
 /// A box with its lid: the archive, and putting a chat or a project in it.
 pub const ARCHIVE: &str = "icons/dusk/archive.svg";
 /// The box with an arrow out of it: restoring from the archive.
 pub const RESTORE: &str = "icons/dusk/archive-restore.svg";
 
-const ARCHIVE_SVG: &[u8] = lucide!(
-    r#"<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>"#
+/// A pencil: editing what the row names, such as a project.
+pub const PENCIL: &str = "icons/dusk/pencil.svg";
+
+/// Arrows meeting at a line and leaving it: folding every project, and opening them all.
+pub const FOLD_ALL: &str = "icons/dusk/fold-all.svg";
+pub const UNFOLD_ALL: &str = "icons/dusk/unfold-all.svg";
+
+/// The glyphs Phosphor has none of, drawn with its stroke on the same grid.
+macro_rules! own {
+    ($shapes:literal) => {
+        concat!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">"#,
+            $shapes,
+            "</svg>"
+        )
+        .as_bytes()
+    };
+}
+
+const TEMPORARY_SVG: &[u8] = own!(
+    r#"<path d="M13.5 3.1c-.5 0-1-.1-1.5-.1s-1 .1-1.5.1" /><path d="M19.3 6.8a10.45 10.45 0 0 0-2.1-2.1" /><path d="M20.9 13.5c.1-.5.1-1 .1-1.5s-.1-1-.1-1.5" /><path d="M17.2 19.3a10.45 10.45 0 0 0 2.1-2.1" /><path d="M10.5 20.9c.5.1 1 .1 1.5.1s1-.1 1.5-.1" /><path d="M3.5 17.5 2 22l4.5-1.5" /><path d="M3.1 10.5c0 .5-.1 1-.1 1.5s.1 1 .1 1.5" /><path d="M6.8 4.7a10.45 10.45 0 0 0-2.1 2.1" />"#
 );
-const RESTORE_SVG: &[u8] = lucide!(
-    r#"<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>"#
+const GIT_PULL_DRAFT_SVG: &[u8] = own!(
+    r#"<circle cx="18" cy="18" r="2.5" /><circle cx="6" cy="6" r="2.5" /><path d="M18 6V5" /><path d="M18 11v-1" /><path d="M6 8.5V21" />"#
 );
+const GIT_PULL_CLOSED_SVG: &[u8] = own!(
+    r#"<circle cx="6" cy="6" r="2.5" /><path d="M6 8.5V21" /><path d="m21 3-6 6" /><path d="m21 9-6-6" /><path d="M18 11.5V15.5" /><circle cx="18" cy="18" r="2.5" />"#
+);
+
+/// A file of `assets/icons`.
+macro_rules! svg {
+    ($file:literal) => {
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/icons/",
+            $file,
+            ".svg"
+        ))
+        .as_slice()
+    };
+}
+
+/// Each path the app or the kit asks for, without `icons/` and `.svg`, with its outline
+/// and its filled form. The names on the left are Lucide's, the kit's own.
+#[rustfmt::skip]
+const TABLE: &[(&str, &[u8], &[u8])] = &[
+    ("a-large-small", svg!("regular/text-aa"), svg!("fill/text-aa")),
+    ("arrow-down", svg!("regular/arrow-down"), svg!("fill/arrow-down")),
+    ("arrow-left", svg!("regular/arrow-left"), svg!("fill/arrow-left")),
+    ("arrow-right", svg!("regular/arrow-right"), svg!("fill/arrow-right")),
+    ("arrow-up", svg!("regular/arrow-up"), svg!("fill/arrow-up")),
+    ("asterisk", svg!("regular/asterisk"), svg!("fill/asterisk")),
+    ("ban", svg!("regular/prohibit"), svg!("fill/prohibit")),
+    ("battery-charging", svg!("regular/battery-charging"), svg!("fill/battery-charging")),
+    ("battery-full", svg!("regular/battery-full"), svg!("fill/battery-full")),
+    ("battery-low", svg!("regular/battery-low"), svg!("fill/battery-low")),
+    ("battery-medium", svg!("regular/battery-medium"), svg!("fill/battery-medium")),
+    ("battery-warning", svg!("regular/battery-warning"), svg!("fill/battery-warning")),
+    ("battery", svg!("regular/battery-empty"), svg!("fill/battery-empty")),
+    ("bell", svg!("regular/bell"), svg!("fill/bell")),
+    ("book-open", svg!("regular/book-open"), svg!("fill/book-open")),
+    ("bot", svg!("regular/robot"), svg!("fill/robot")),
+    ("building-2", svg!("regular/buildings"), svg!("fill/buildings")),
+    ("calendar", svg!("regular/calendar-blank"), svg!("fill/calendar-blank")),
+    ("case-sensitive", svg!("regular/text-aa"), svg!("fill/text-aa")),
+    ("chart-pie", svg!("regular/chart-pie-slice"), svg!("fill/chart-pie-slice")),
+    ("check", svg!("regular/check"), svg!("fill/check")),
+    ("chevron-down", svg!("regular/caret-down"), svg!("fill/caret-down")),
+    ("chevron-left", svg!("regular/caret-left"), svg!("fill/caret-left")),
+    ("chevron-right", svg!("regular/caret-right"), svg!("fill/caret-right")),
+    ("chevron-up", svg!("regular/caret-up"), svg!("fill/caret-up")),
+    ("chevrons-up-down", svg!("regular/caret-up-down"), svg!("fill/caret-up-down")),
+    ("circle-alert", svg!("regular/warning-circle"), svg!("fill/warning-circle")),
+    ("circle-check", svg!("regular/check-circle"), svg!("fill/check-circle")),
+    ("circle-user", svg!("regular/user-circle"), svg!("fill/user-circle")),
+    ("circle-x", svg!("regular/x-circle"), svg!("fill/x-circle")),
+    ("close", svg!("regular/x"), svg!("fill/x")),
+    ("copy", svg!("regular/copy"), svg!("fill/copy")),
+    ("cpu", svg!("regular/cpu"), svg!("fill/cpu")),
+    ("dash", svg!("regular/minus"), svg!("fill/minus")),
+    ("delete", svg!("regular/trash"), svg!("fill/trash")),
+    ("ellipsis-vertical", svg!("regular/dots-three-vertical"), svg!("fill/dots-three-vertical")),
+    ("ellipsis", svg!("regular/dots-three"), svg!("fill/dots-three")),
+    ("external-link", svg!("regular/arrow-square-out"), svg!("fill/arrow-square-out")),
+    ("eye-off", svg!("regular/eye-slash"), svg!("fill/eye-slash")),
+    ("eye", svg!("regular/eye"), svg!("fill/eye")),
+    ("file-text", svg!("regular/file-text"), svg!("fill/file-text")),
+    ("file", svg!("regular/file"), svg!("fill/file")),
+    ("folder-closed", svg!("regular/folder"), svg!("fill/folder")),
+    ("folder-open", svg!("regular/folder-open"), svg!("fill/folder-open")),
+    ("folder", svg!("regular/folder"), svg!("fill/folder")),
+    ("frame", svg!("regular/frame-corners"), svg!("fill/frame-corners")),
+    ("gallery-vertical-end", svg!("regular/cards"), svg!("fill/cards")),
+    ("github", svg!("regular/github-logo"), svg!("fill/github-logo")),
+    ("globe", svg!("regular/globe"), svg!("fill/globe")),
+    ("hard-drive", svg!("regular/hard-drive"), svg!("fill/hard-drive")),
+    ("heart-off", svg!("regular/heart-break"), svg!("fill/heart-break")),
+    ("heart", svg!("regular/heart"), svg!("fill/heart")),
+    ("inbox", svg!("regular/tray"), svg!("fill/tray")),
+    ("info", svg!("regular/info"), svg!("fill/info")),
+    ("inspector", svg!("regular/cursor"), svg!("fill/cursor")),
+    ("layout-dashboard", svg!("regular/squares-four"), svg!("fill/squares-four")),
+    ("loader-circle", svg!("regular/circle-notch"), svg!("fill/circle-notch")),
+    ("loader", svg!("regular/spinner"), svg!("fill/spinner")),
+    ("map", svg!("regular/map-trifold"), svg!("fill/map-trifold")),
+    ("maximize", svg!("regular/corners-out"), svg!("fill/corners-out")),
+    ("memory-stick", svg!("regular/memory"), svg!("fill/memory")),
+    ("menu", svg!("regular/list"), svg!("fill/list")),
+    ("mic", svg!("regular/microphone"), svg!("fill/microphone")),
+    ("minimize", svg!("regular/corners-in"), svg!("fill/corners-in")),
+    ("minus", svg!("regular/minus"), svg!("fill/minus")),
+    ("moon", svg!("regular/moon"), svg!("fill/moon")),
+    ("network", svg!("regular/tree-structure"), svg!("fill/tree-structure")),
+    ("palette", svg!("regular/palette"), svg!("fill/palette")),
+    ("panel-bottom-open", svg!("regular/square-half-bottom"), svg!("fill/square-half-bottom")),
+    ("panel-bottom", svg!("regular/square-half-bottom"), svg!("fill/square-half-bottom")),
+    ("panel-left-close", svg!("regular/sidebar-simple"), svg!("fill/sidebar-simple")),
+    ("panel-left-open", svg!("regular/sidebar-simple"), svg!("fill/sidebar-simple")),
+    ("panel-left", svg!("regular/sidebar-simple"), svg!("fill/sidebar-simple")),
+    ("panel-right-close", svg!("regular/sidebar-simple-right"), svg!("fill/sidebar-simple-right")),
+    ("panel-right-open", svg!("regular/sidebar-simple-right"), svg!("fill/sidebar-simple-right")),
+    ("panel-right", svg!("regular/sidebar-simple-right"), svg!("fill/sidebar-simple-right")),
+    ("pause", svg!("regular/pause"), svg!("fill/pause")),
+    ("play", svg!("regular/play"), svg!("fill/play")),
+    ("plus", svg!("regular/plus"), svg!("fill/plus")),
+    ("redo-2", svg!("regular/arrow-u-up-right"), svg!("fill/arrow-u-up-right")),
+    ("redo", svg!("regular/arrow-clockwise"), svg!("fill/arrow-clockwise")),
+    ("refresh-cw", svg!("regular/arrows-clockwise"), svg!("fill/arrows-clockwise")),
+    ("replace", svg!("regular/swap"), svg!("fill/swap")),
+    ("rotate-cw", svg!("regular/arrow-clockwise"), svg!("fill/arrow-clockwise")),
+    ("search", svg!("regular/magnifying-glass"), svg!("fill/magnifying-glass")),
+    ("settings-2", svg!("regular/sliders-horizontal"), svg!("fill/sliders-horizontal")),
+    ("settings", svg!("regular/gear-six"), svg!("fill/gear-six")),
+    ("sort-ascending", svg!("regular/sort-ascending"), svg!("fill/sort-ascending")),
+    ("sort-descending", svg!("regular/sort-descending"), svg!("fill/sort-descending")),
+    ("square-terminal", svg!("regular/terminal-window"), svg!("fill/terminal-window")),
+    ("square", svg!("regular/square"), svg!("fill/square")),
+    ("star-fill", svg!("fill/star"), svg!("fill/star")),
+    ("star-off", svg!("regular/star"), svg!("fill/star")),
+    ("star", svg!("regular/star"), svg!("fill/star")),
+    ("sun", svg!("regular/sun"), svg!("fill/sun")),
+    ("thumbs-down", svg!("regular/thumbs-down"), svg!("fill/thumbs-down")),
+    ("thumbs-up", svg!("regular/thumbs-up"), svg!("fill/thumbs-up")),
+    ("triangle-alert", svg!("regular/warning"), svg!("fill/warning")),
+    ("undo-2", svg!("regular/arrow-u-up-left"), svg!("fill/arrow-u-up-left")),
+    ("undo", svg!("regular/arrow-counter-clockwise"), svg!("fill/arrow-counter-clockwise")),
+    ("user", svg!("regular/user"), svg!("fill/user")),
+    ("window-close", svg!("regular/x"), svg!("fill/x")),
+    ("window-maximize", svg!("regular/square"), svg!("fill/square")),
+    ("window-minimize", svg!("regular/minus"), svg!("fill/minus")),
+    ("window-restore", svg!("regular/copy-simple"), svg!("fill/copy-simple")),
+    // The makers' marks of `ui::brand`: one form each.
+    ("brand/anthropic", svg!("brand/anthropic"), svg!("brand/anthropic")),
+    ("brand/deepseek", svg!("brand/deepseek"), svg!("brand/deepseek")),
+    ("brand/google", svg!("brand/google"), svg!("brand/google")),
+    ("brand/groq", svg!("brand/groq"), svg!("brand/groq")),
+    ("brand/lmstudio", svg!("brand/lmstudio"), svg!("brand/lmstudio")),
+    ("brand/meta", svg!("brand/meta"), svg!("brand/meta")),
+    ("brand/mistral", svg!("brand/mistral"), svg!("brand/mistral")),
+    ("brand/moonshot", svg!("brand/moonshot"), svg!("brand/moonshot")),
+    ("brand/ollama", svg!("brand/ollama"), svg!("brand/ollama")),
+    ("brand/openai", svg!("brand/openai"), svg!("brand/openai")),
+    ("brand/openrouter", svg!("brand/openrouter"), svg!("brand/openrouter")),
+    ("brand/qwen", svg!("brand/qwen"), svg!("brand/qwen")),
+    ("brand/xai", svg!("brand/xai"), svg!("brand/xai")),
+    ("brand/zai", svg!("brand/zai"), svg!("brand/zai")),
+    ("dusk/moon", svg!("regular/moon"), svg!("fill/moon")),
+    ("dusk/refresh", svg!("regular/arrows-clockwise"), svg!("fill/arrows-clockwise")),
+    ("dusk/puzzle", svg!("regular/puzzle-piece"), svg!("fill/puzzle-piece")),
+    ("dusk/pin", svg!("regular/push-pin"), svg!("fill/push-pin")),
+    ("dusk/git-branch", svg!("regular/git-branch"), svg!("fill/git-branch")),
+    ("dusk/git-compare", svg!("regular/git-diff"), svg!("fill/git-diff")),
+    ("dusk/git-fork", svg!("regular/git-fork"), svg!("fill/git-fork")),
+    ("dusk/blocks", svg!("regular/cube"), svg!("fill/cube")),
+    ("dusk/git-pull-request", svg!("regular/git-pull-request"), svg!("fill/git-pull-request")),
+    ("dusk/git-merge", svg!("regular/git-merge"), svg!("fill/git-merge")),
+    ("dusk/circle-dashed", svg!("regular/circle-dashed"), svg!("fill/circle-dashed")),
+    ("dusk/circle-minus", svg!("regular/minus-circle"), svg!("fill/minus-circle")),
+    ("dusk/tier-official", svg!("fill/shield-check"), svg!("fill/shield-check")),
+    ("dusk/tier-verified", svg!("regular/seal-check"), svg!("fill/seal-check")),
+    ("dusk/tier-community", svg!("regular/users"), svg!("fill/users")),
+    ("dusk/tier-local", svg!("regular/folder"), svg!("fill/folder")),
+    ("dusk/kind-plugin", svg!("light/puzzle-piece"), svg!("fill/puzzle-piece")),
+    ("dusk/kind-pack", svg!("light/stack"), svg!("fill/stack")),
+    ("dusk/kind-skill", svg!("light/book-open"), svg!("fill/book-open")),
+    ("dusk/kind-agent", svg!("light/robot"), svg!("fill/robot")),
+    ("dusk/kind-connector", svg!("light/plug"), svg!("fill/plug")),
+    ("dusk/cloud-off", svg!("regular/cloud-slash"), svg!("fill/cloud-slash")),
+    ("dusk/filter", svg!("regular/funnel"), svg!("fill/funnel")),
+    ("dusk/grip-vertical", svg!("regular/dots-six-vertical"), svg!("fill/dots-six-vertical")),
+    ("dusk/maximize", svg!("regular/arrows-out-simple"), svg!("fill/arrows-out-simple")),
+    ("dusk/home", svg!("regular/house"), svg!("fill/house")),
+    ("dusk/lock", svg!("regular/lock"), svg!("fill/lock")),
+    ("dusk/power", svg!("regular/power"), svg!("fill/power")),
+    ("dusk/shield", svg!("regular/shield"), svg!("fill/shield")),
+    ("dusk/shield-check", svg!("regular/shield-check"), svg!("fill/shield-check")),
+    ("dusk/monitor", svg!("regular/monitor"), svg!("fill/monitor")),
+    ("dusk/mouse-pointer", svg!("regular/cursor"), svg!("fill/cursor")),
+    ("dusk/key-round", svg!("regular/key"), svg!("fill/key")),
+    ("dusk/gauge", svg!("regular/gauge"), svg!("fill/gauge")),
+    ("dusk/store", svg!("regular/storefront"), svg!("fill/storefront")),
+    ("dusk/eye", svg!("regular/eye"), svg!("fill/eye")),
+    ("dusk/eye-off", svg!("regular/eye-slash"), svg!("fill/eye-slash")),
+    ("dusk/archive", svg!("regular/archive"), svg!("fill/archive")),
+    ("dusk/archive-restore", svg!("regular/box-arrow-up"), svg!("fill/box-arrow-up")),
+    ("dusk/pencil", svg!("regular/pencil"), svg!("fill/pencil")),
+    ("dusk/fold-all", svg!("regular/arrows-in-line-vertical"), svg!("fill/arrows-in-line-vertical")),
+    ("dusk/unfold-all", svg!("regular/arrows-out-line-vertical"), svg!("fill/arrows-out-line-vertical")),
+    ("dusk/temporary", TEMPORARY_SVG, svg!("fill/chat-circle")),
+    ("dusk/git-pull-request-draft", GIT_PULL_DRAFT_SVG, GIT_PULL_DRAFT_SVG),
+    ("dusk/git-pull-request-closed", GIT_PULL_CLOSED_SVG, GIT_PULL_CLOSED_SVG),
+];
+
+/// Where the filled form of the icon at `path` is served.
+const FILL: &str = "icons/fill/";
+
+/// The icon at `path`, filled while `on`: a chosen place, an open panel, a switch that is on.
+pub fn filled(path: impl Into<SharedString>, on: bool) -> Icon {
+    let path = path.into();
+    let path = match path.strip_prefix("icons/") {
+        Some(rest) if on => format!("{FILL}{rest}").into(),
+        _ => path,
+    };
+    Icon::default().path(path)
+}
 
 /// The kit's icons, with ours answered first.
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        match path {
-            MOON => return Ok(Some(Cow::Borrowed(MOON_SVG))),
-            MOON_FILL => return Ok(Some(Cow::Borrowed(MOON_FILL_SVG))),
-            TEMPORARY => return Ok(Some(Cow::Borrowed(TEMPORARY_SVG))),
-            REFRESH => return Ok(Some(Cow::Borrowed(REFRESH_SVG))),
-            ARCHIVE => return Ok(Some(Cow::Borrowed(ARCHIVE_SVG))),
-            EYE => return Ok(Some(Cow::Borrowed(EYE_SVG))),
-            EYE_OFF => return Ok(Some(Cow::Borrowed(EYE_OFF_SVG))),
-            RESTORE => return Ok(Some(Cow::Borrowed(RESTORE_SVG))),
-            IMAGE => return Ok(Some(Cow::Borrowed(IMAGE_SVG))),
-            VIDEO => return Ok(Some(Cow::Borrowed(VIDEO_SVG))),
-            HOME => return Ok(Some(Cow::Borrowed(HOME_SVG))),
-            LOCK => return Ok(Some(Cow::Borrowed(LOCK_SVG))),
-            POWER => return Ok(Some(Cow::Borrowed(POWER_SVG))),
-            SHIELD => return Ok(Some(Cow::Borrowed(SHIELD_SVG))),
-            KEY => return Ok(Some(Cow::Borrowed(KEY_SVG))),
-            GAUGE => return Ok(Some(Cow::Borrowed(GAUGE_SVG))),
-            STORE => return Ok(Some(Cow::Borrowed(STORE_SVG))),
-            PUZZLE => return Ok(Some(Cow::Borrowed(PUZZLE_SVG))),
-            GIT_BRANCH => return Ok(Some(Cow::Borrowed(GIT_BRANCH_SVG))),
-            GIT_FORK => return Ok(Some(Cow::Borrowed(GIT_FORK_SVG))),
-            GIT_COMPARE => return Ok(Some(Cow::Borrowed(GIT_COMPARE_SVG))),
-            GIT_PULL => return Ok(Some(Cow::Borrowed(GIT_PULL_SVG))),
-            CHECK_QUEUED => return Ok(Some(Cow::Borrowed(CHECK_QUEUED_SVG))),
-            CHECK_SKIPPED => return Ok(Some(Cow::Borrowed(CHECK_SKIPPED_SVG))),
-            GIT_PULL_DRAFT => return Ok(Some(Cow::Borrowed(GIT_PULL_DRAFT_SVG))),
-            GIT_PULL_CLOSED => return Ok(Some(Cow::Borrowed(GIT_PULL_CLOSED_SVG))),
-            GIT_MERGE => return Ok(Some(Cow::Borrowed(GIT_MERGE_SVG))),
-            BLOCKS => return Ok(Some(Cow::Borrowed(BLOCKS_SVG))),
-            PIN => return Ok(Some(Cow::Borrowed(PIN_SVG))),
-            TIER_OFFICIAL => return Ok(Some(Cow::Borrowed(TIER_OFFICIAL_SVG))),
-            TIER_VERIFIED => return Ok(Some(Cow::Borrowed(TIER_VERIFIED_SVG))),
-            TIER_COMMUNITY => return Ok(Some(Cow::Borrowed(TIER_COMMUNITY_SVG))),
-            TIER_LOCAL => return Ok(Some(Cow::Borrowed(TIER_LOCAL_SVG))),
-            FILTER => return Ok(Some(Cow::Borrowed(FILTER_SVG))),
-            GRIP => return Ok(Some(Cow::Borrowed(GRIP_SVG))),
-            MAXIMIZE => return Ok(Some(Cow::Borrowed(MAXIMIZE_SVG))),
-            KIND_PLUGIN => return Ok(Some(Cow::Borrowed(KIND_PLUGIN_SVG))),
-            KIND_PACK => return Ok(Some(Cow::Borrowed(KIND_PACK_SVG))),
-            KIND_SKILL => return Ok(Some(Cow::Borrowed(KIND_SKILL_SVG))),
-            KIND_AGENT => return Ok(Some(Cow::Borrowed(KIND_AGENT_SVG))),
-            KIND_CONNECTOR => return Ok(Some(Cow::Borrowed(KIND_CONNECTOR_SVG))),
-            CLOUD_OFF => return Ok(Some(Cow::Borrowed(CLOUD_OFF_SVG))),
-            _ => {}
+        let (stem, fill) = match path.strip_prefix(FILL) {
+            Some(rest) => (rest, true),
+            None => (path.strip_prefix("icons/").unwrap_or(path), false),
+        };
+        let stem = stem.strip_suffix(".svg").unwrap_or(stem);
+        if let Some((_, outline, solid)) = TABLE.iter().find(|(name, _, _)| *name == stem) {
+            return Ok(Some(Cow::Borrowed(if fill { solid } else { outline })));
         }
-        gpui_kit::assets::Assets.load(path)
+        // A glyph with no filled form here is drawn as its outline.
+        let path = if fill {
+            format!("icons/{stem}.svg")
+        } else {
+            path.to_owned()
+        };
+        gpui_kit::assets::Assets.load(&path)
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {

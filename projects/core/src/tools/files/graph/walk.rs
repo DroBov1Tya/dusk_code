@@ -164,6 +164,28 @@ pub(super) async fn status(
             );
         }
     }
+    // Every node has a line saying what it does; one recorded without is work left.
+    let bare: Vec<(&str, u32)> = overview
+        .files
+        .iter()
+        .filter(|file| file.bare > 0 && under(&file.path))
+        .map(|file| (file.path.as_str(), file.bare))
+        .collect();
+    if !bare.is_empty() {
+        let nodes: u32 = bare.iter().map(|(_, count)| count).sum();
+        let _ = writeln!(
+            text,
+            "nodes without a summary ({nodes} in {} files; record each file again with a \
+             one-line `summary` for every node):",
+            bare.len()
+        );
+        for (path, count) in bare.iter().take(LISTED) {
+            let _ = writeln!(text, "  {path} ({count})");
+        }
+        if bare.len() > LISTED {
+            let _ = writeln!(text, "  [{} more]", bare.len() - LISTED);
+        }
+    }
     if graph.pending > 0 {
         let _ = writeln!(
             text,

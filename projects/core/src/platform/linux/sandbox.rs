@@ -77,7 +77,13 @@ fn file_rights(abi: i32) -> Result<ABI> {
 }
 
 pub fn available() -> bool {
-    rules(&Confinement::around(Path::new("/"), Path::new("/"), None)).is_ok()
+    let probe = Confinement {
+        writable: vec![PathBuf::from("/")],
+        network: Network::Open,
+        programs: None,
+        ..Confinement::default()
+    };
+    rules(&probe).is_ok()
 }
 
 pub fn command(program: &Path, arguments: &[String], confinement: &Confinement) -> Result<Command> {
@@ -222,7 +228,9 @@ mod tests {
         let confinement = Confinement {
             writable: vec![open.clone()],
             hidden: vec![closed.clone()],
-            ..Confinement::around(&open, &open, None)
+            network: Network::Open,
+            programs: None,
+            ..Confinement::default()
         };
         let run = |script: String| {
             let confinement = confinement.clone();
@@ -270,8 +278,10 @@ mod tests {
         let confinement = |every_file_right| Confinement {
             writable: vec![open.clone()],
             hidden: vec![closed.clone()],
+            network: Network::Open,
+            programs: None,
             every_file_right,
-            ..Confinement::around(&open, &open, None)
+            ..Confinement::default()
         };
         let perl = |code: &str, file: &Path, every| {
             let mut command = command(

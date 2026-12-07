@@ -8,7 +8,7 @@
 //! place shows at most `SHOWN` pinned icons; the rest are reached from the menu.
 
 use crate::ui::press::Press;
-use dusk_protocol::plugin::{Client, Opens, Part, Place};
+use dusk_protocol::plugin::{ButtonPlace, Client, Opens, Part, Place};
 use gpui_kit::{
     component::{
         ActiveTheme, Icon, IconName,
@@ -19,7 +19,7 @@ use gpui_kit::{
     *,
 };
 
-use super::Key;
+use super::{Key, buttons};
 use crate::{
     ui::{icons, size, widgets::Focusable},
     workspace::Workspace,
@@ -48,12 +48,11 @@ fn ranked(ws: &Workspace, place: Place) -> Vec<&Part> {
     parts
 }
 
-/// Whether the part is pinned, given its rank among the offered parts of its place.
-fn pinned_at(part: &Part, rank: usize, cx: &App) -> bool {
+/// Whether what is kept under `pin` is pinned, given its rank among the offered of its
+/// place.
+pub(super) fn pinned_at(pin: &str, rank: usize, cx: &App) -> bool {
     let pins = &crate::ui::theme::prefs(cx).plugin_pins;
-    pins.get(&Key::of(part).pin())
-        .copied()
-        .unwrap_or(rank < PINNED_FIRST)
+    pins.get(pin).copied().unwrap_or(rank < PINNED_FIRST)
 }
 
 /// Whether the part is pinned now.
@@ -62,7 +61,7 @@ pub fn is_pinned(ws: &Workspace, part: &Part, cx: &App) -> bool {
         .iter()
         .position(|other| *other == part)
         .unwrap_or(usize::MAX);
-    pinned_at(part, rank, cx)
+    pinned_at(&Key::of(part).pin(), rank, cx)
 }
 
 /// The pinned parts a place shows, at most `SHOWN`, in their rank.
@@ -70,7 +69,7 @@ pub fn pinned<'a>(ws: &'a Workspace, place: Place, cx: &App) -> Vec<&'a Part> {
     ranked(ws, place)
         .into_iter()
         .enumerate()
-        .filter(|(rank, part)| pinned_at(part, *rank, cx))
+        .filter(|(rank, part)| pinned_at(&Key::of(part).pin(), *rank, cx))
         .map(|(_, part)| part)
         .take(SHOWN)
         .collect()
@@ -146,17 +145,32 @@ fn square(
         .on_click(cx.listener(move |ws, _, _, cx| ws.open_plugin_part(key.clone(), cx)))
 }
 
-/// The header's pinned icons, then the button of the menu of all parts. Nothing while no
-/// plugin adds a part.
+/// The header's pinned icons and buttons, then the button of the menu of all of them.
+/// Nothing while no plugin adds a part or a button.
 pub fn header(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
-    offered(ws).next()?;
-    let icons: Vec<_> = pinned(ws, Place::Header, cx)
+    if offered(ws).next().is_none() && buttons::offered(ws).next().is_none() {
+        return None;
+    }
+    let mut icons: Vec<_> = pinned(ws, Place::Header, cx)
         .into_iter()
         .map(|part| square(ws, part, "top-plugin", size::CONTROL, size::ICON, cx))
         .collect();
+    // The Plugins button beside them is this place's way to the rest.
+    let (pressed, _) = buttons::pinned(ws, ButtonPlace::Header, cx);
+    for button in pressed {
+        let prefix = "top-plugin-button";
+        icons.push(buttons::square(
+            ws,
+            button,
+            prefix,
+            size::CONTROL,
+            size::ICON,
+            cx,
+        ));
+    }
     let button = Button::new("top-plugins")
         .ghost()
-        .icon(Icon::default().path(icons::PUZZLE))
+        .icon(icons::filled(icons::PUZZLE, ws.plugins.menu))
         .tooltip("Plugins")
         .when(ws.plugins.menu, |button| {
             use gpui_kit::component::Selectable;
@@ -175,25 +189,31 @@ pub fn header(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement>
     )
 }
 
-/// The rail's pinned icons, as large as its own places.
+/// The rail's pinned icons and buttons, as large as its own places.
 pub fn rail(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
     let parts = pinned(ws, Place::Rail, cx);
-    if parts.is_empty() {
+    let (pressed, more) = buttons::pinned(ws, ButtonPlace::Rail, cx);
+    if parts.is_empty() && pressed.is_empty() && !more {
         return None;
     }
-    let icons: Vec<_> = parts
+    let (side, glyph) = (size::CONTROL + 8., size::ICON_LARGE);
+    let mut icons: Vec<_> = parts
         .into_iter()
-        .map(|part| {
-            square(
-                ws,
-                part,
-                "rail-plugin",
-                size::CONTROL + 8.,
-                size::ICON_LARGE,
-                cx,
-            )
-        })
+        .map(|part| square(ws, part, "rail-plugin", side, glyph, cx))
         .collect();
+    for button in pressed {
+        icons.push(buttons::square(
+            ws,
+            button,
+            "rail-plugin-button",
+            side,
+            glyph,
+            cx,
+        ));
+    }
+    if more {
+        icons.push(buttons::more("rail-plugin-button", side, glyph, cx));
+    }
     Some(
         div()
             .flex()
@@ -205,16 +225,31 @@ pub fn rail(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
     )
 }
 
-/// The icons beside the message box.
+/// The icons and buttons beside the message box.
 pub fn composer(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement> {
     let parts = pinned(ws, Place::Composer, cx);
-    if parts.is_empty() {
+    let (pressed, more) = buttons::pinned(ws, ButtonPlace::Composer, cx);
+    if parts.is_empty() && pressed.is_empty() && !more {
         return None;
     }
-    let icons: Vec<_> = parts
+    let (side, glyph) = (size::CONTROL, size::ICON);
+    let mut icons: Vec<_> = parts
         .into_iter()
-        .map(|part| square(ws, part, "box-plugin", size::CONTROL, size::ICON, cx))
+        .map(|part| square(ws, part, "box-plugin", side, glyph, cx))
         .collect();
+    for button in pressed {
+        icons.push(buttons::square(
+            ws,
+            button,
+            "box-plugin-button",
+            side,
+            glyph,
+            cx,
+        ));
+    }
+    if more {
+        icons.push(buttons::more("box-plugin-button", side, glyph, cx));
+    }
     Some(
         div()
             .flex()

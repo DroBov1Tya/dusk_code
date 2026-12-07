@@ -26,13 +26,13 @@ pub const LEASE_MS: i64 = 120_000;
 /// Tasks one task depends on. Not in the design: a bound for the walk of the graph.
 pub const MAX_DEPENDENCIES: usize = 32;
 
-// In characters, as the CHECKs of migration 0036 count them. The description has no
-// CHECK (the column is older); its cap is the store's own.
-pub const MAX_DESCRIPTION: usize = 600;
+/// A task's text, its acceptance and its brief, in characters: the top of the setting
+/// `limits.plan_text_chars`, as the CHECKs of migration 0072 count it. The lead's tool
+/// holds them to the setting itself. The description has no CHECK (the column is older).
+pub const MAX_PLAN_TEXT: usize = dusk_protocol::config::bounds::MAX_PLAN_TEXT_CHARS as usize;
+// In characters, as the CHECKs of migration 0036 count them.
 pub const MAX_ROLE: usize = 128;
 pub const MAX_PHASE: usize = 32;
-pub const MAX_ACCEPTANCE: usize = 600;
-pub const MAX_BRIEF: usize = 1200;
 pub const MAX_NOTE: usize = 600;
 pub const MAX_KEY: usize = 64;
 pub const MAX_MODEL: usize = 200;
@@ -375,7 +375,7 @@ pub(super) fn check_texts(
         if description.trim().is_empty() {
             return Err(PlanError::Empty("the task's text"));
         }
-        capped("the task's text", description.trim(), MAX_DESCRIPTION)?;
+        capped("the task's text", description.trim(), MAX_PLAN_TEXT)?;
     }
     if let Some(role) = role {
         if role.is_empty() {
@@ -387,7 +387,7 @@ pub(super) fn check_texts(
     capped(
         "the acceptance",
         acceptance.unwrap_or_default(),
-        MAX_ACCEPTANCE,
+        MAX_PLAN_TEXT,
     )?;
-    capped("the brief", brief.unwrap_or_default(), MAX_BRIEF)
+    capped("the brief", brief.unwrap_or_default(), MAX_PLAN_TEXT)
 }

@@ -148,7 +148,7 @@ fn welcome_key(app: &mut App, key: KeyEvent, up: bool, down: bool) -> Action {
         }
         (Page::Model, KeyCode::Enter) if welcome.model.is_none() => {
             // The connect form opens over it; the welcome comes back once it closes.
-            app.panel = Some(Panel::Connect(Connection::default()));
+            app.panel = Some(Panel::Connect(Connection::of(&app.status)));
         }
         (Page::Access, _) if up || down => {
             step(&mut welcome.selected, ApprovalPolicy::ALL.len(), down);

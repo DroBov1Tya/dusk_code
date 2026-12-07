@@ -73,23 +73,28 @@ fn an_mcp_server_is_edited_as_its_own_yaml() {
 }
 
 #[test]
-fn traces_go_encrypted_or_stay_on_this_machine() {
-    let traces = |endpoint: &str| {
-        parse(&format!(
-            "logging:\n  traces:\n    endpoint: '{endpoint}'\n"
-        ))
-    };
-    assert!(traces("https://otel.example.com").is_ok());
-    assert!(traces("http://127.0.0.1:4318").is_ok());
-    for wrong in [
-        "http://otel.example.com",
-        "https://k:s@otel.example.com",
-        "otel",
-    ] {
-        assert!(traces(wrong).is_err(), "{wrong}");
-    }
-    let off = parse("logging:\n  enabled: false\n").unwrap();
-    assert!(!off.logging().enabled);
+fn a_file_with_the_removed_traces_still_loads() {
+    let old = parse(
+        "logging:
+  enabled: false
+  traces:
+    endpoint: 'http://otel.example.com'
+    headers:
+      x-key: k
+",
+    )
+    .unwrap();
+    assert!(!old.logging().enabled && old.logging().old_traces);
+    // Saved again, the file no longer has it.
+    let saved = old.to_yaml().unwrap();
+    assert!(!saved.contains("traces"), "{saved}");
+    let off = parse(
+        "logging:
+  enabled: false
+",
+    )
+    .unwrap();
+    assert!(!off.logging().enabled && !off.logging().old_traces);
 }
 
 #[test]
@@ -188,6 +193,24 @@ fn notifications_default_to_on_and_stay_off_when_set() {
     assert!(!off.notifications() && off.sound_notifications());
     let silent = parse("sound_notifications: false\n").unwrap();
     assert!(silent.notifications() && !silent.sound_notifications());
+}
+
+#[test]
+fn the_notification_sound_and_the_editor_are_set_by_key() {
+    let plain = parse(PROVIDERS).unwrap();
+    assert_eq!(plain.notification_sound(), None);
+    assert_eq!(plain.open_files_with(), None);
+    let (chosen, shown) = plain.set_key("notification_sound", "\"Ping\"").unwrap();
+    assert_eq!(
+        (chosen.notification_sound(), shown.as_str()),
+        (Some("Ping"), "Ping")
+    );
+    let (chosen, _) = chosen.set_key("open_files_with", "\"zed\"").unwrap();
+    assert_eq!(chosen.open_files_with(), Some("zed"));
+    let again = parse(&chosen.to_yaml().unwrap()).unwrap();
+    assert_eq!(again.notification_sound(), Some("Ping"));
+    let (back, _) = again.set_key("notification_sound", "null").unwrap();
+    assert_eq!(back.notification_sound(), None);
 }
 
 #[test]
@@ -735,4 +758,47 @@ fn a_file_saved_by_a_newer_version_is_told_as_such() {
         )
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), written);
+}
+
+/// A preset sets its three settings, whatever they were, and leaves the rest of the file
+/// as it found it.
+#[test]
+fn a_preset_sets_exactly_its_settings() {
+    use dusk_protocol::config::{Preset, PresetSettings};
+    let odd = format!(
+        "{PROVIDERS}hide_keys: false\napprovals: arbiter\nnotifications: false\n\
+         limits:\n  record_changes: false\n  max_attempts: 3\ntools:\n  screen: true\n"
+    );
+    let encoded = |config: &Config| serde_saphyr::to_string(config).unwrap();
+    for sandbox in [true, false] {
+        for preset in Preset::ALL {
+            let mut config = parse(&odd).unwrap();
+            let wanted = preset.settings(sandbox);
+            config.apply_preset(wanted);
+            assert_eq!(config.preset_settings(), wanted, "{preset:?}");
+            assert_eq!(
+                Preset::matching(config.preset_settings(), sandbox),
+                Some(preset)
+            );
+            // Put the three back: nothing else may have moved.
+            let mut back = config.clone();
+            back.apply_preset(PresetSettings {
+                approvals: ApprovalPolicy::Arbiter,
+                hide_keys: false,
+                record_changes: false,
+            });
+            assert_eq!(encoded(&back), encoded(&parse(&odd).unwrap()), "{preset:?}");
+            assert!(!config.notifications());
+            assert_eq!(config.limits().max_attempts, 3);
+            assert!(config.tool_enabled("screen"));
+        }
+    }
+    let ask = |sandbox| Preset::AskFirst.settings(sandbox).approvals;
+    assert_eq!(
+        (ask(true), ask(false)),
+        (ApprovalPolicy::Ask, ApprovalPolicy::Ask)
+    );
+    let full = Preset::FullTrust.settings(false);
+    assert_eq!(full.approvals, ApprovalPolicy::FullAccess);
+    assert!(full.hide_keys && full.record_changes);
 }

@@ -3,7 +3,7 @@
 use super::EFFORTS;
 use crate::app::{
     Action, App, Panel,
-    panels::{AtOnceEdit, Connection, ModelRow, PlansAsk, Preset, SecretEntry, step},
+    panels::{AtOnceEdit, Connection, ModelRow, PlansAsk, SecretEntry, step},
     schedule::ScheduleAction,
 };
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -46,17 +46,32 @@ impl App {
         match panel {
             Panel::Connect(form) if form.preset.is_none() => match key.code {
                 KeyCode::Esc => self.panel = None,
-                KeyCode::Enter if Preset::ALL[form.choice] == Preset::ChatGpt => {
-                    self.panel = None;
-                    return Action::SignInChatGpt;
+                KeyCode::Enter => match form.preset_at(form.choice) {
+                    Some(preset) if preset.signs_in() => {
+                        self.panel = None;
+                        return Action::SignIn(preset.kind.id());
+                    }
+                    Some(preset) => form.pick(preset),
+                    None => {}
+                },
+                // The Workshop, at the plugin saved providers wait for when there is one.
+                KeyCode::Char('w') => {
+                    let filter = form.missing_plugin().unwrap_or_default();
+                    let view = crate::app::Workshop {
+                        filter,
+                        ..crate::app::Workshop::default()
+                    };
+                    self.panel = Some(Panel::Workshop(Box::new(view)));
+                    return Action::LoadStore;
                 }
-                KeyCode::Enter => form.pick(Preset::ALL[form.choice]),
-                _ if up || down => step(&mut form.choice, Preset::ALL.len(), down),
+                _ if up || down => step(&mut form.choice, form.presets.len(), down),
                 _ => {}
             },
             Panel::Connect(form) => {
                 let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-                let preset = form.preset.unwrap_or(Preset::Custom);
+                let Some(preset) = form.preset.clone() else {
+                    return Action::None;
+                };
                 match key.code {
                     KeyCode::Esc => form.back(),
                     KeyCode::Char('o') if ctrl => {
@@ -84,9 +99,16 @@ impl App {
                     KeyCode::Enter if form.selected + 1 < Connection::FIELDS => form.selected += 1,
                     KeyCode::Enter => {
                         let base_url = form.fields[1].text.trim().to_owned();
-                        if base_url.is_empty() {
-                            form.error = Some("Provider URL is required".into());
+                        let address = match preset.own_url() && base_url.is_empty() {
+                            true => Ok(base_url),
+                            false => dusk_protocol::client::connect::check_address(&base_url),
+                        };
+                        if let Err(why) = &address {
+                            form.error = Some((*why).into());
                             form.selected = 1;
+                        } else if dusk_protocol::config::is_reserved_name(&form.fields[0].text) {
+                            form.error = Some(dusk_protocol::config::RESERVED_NAME_WARNING.into());
+                            form.selected = 0;
                         } else if preset.needs_key() && form.fields[2].is_empty() {
                             form.error = Some("This provider needs an API key".into());
                             form.selected = 2;
@@ -98,7 +120,7 @@ impl App {
                             return Action::Connect {
                                 kind: preset.kind(),
                                 name: given(0),
-                                base_url,
+                                base_url: address.unwrap_or_default(),
                                 api_key: given(2),
                             };
                         }
@@ -470,7 +492,9 @@ impl App {
                         .any(|status| status.name == provider && status.enabled);
                     return Action::ProviderEnabled(provider.to_owned(), !on);
                 }
-                KeyCode::Char('c') => self.panel = Some(Panel::Connect(Connection::default())),
+                KeyCode::Char('c') => {
+                    self.panel = Some(Panel::Connect(Connection::of(&self.status)))
+                }
                 KeyCode::Char('r') => {
                     return Action::Command(Command::Model {
                         name: None,
@@ -637,8 +661,7 @@ impl App {
             | Panel::Files(_)
             | Panel::ScheduleEdit(_)
             | Panel::Away(_)
-            | Panel::Contents(_)
-            | Panel::Graph(_) => {}
+            | Panel::Contents(_) => {}
         }
         Action::None
     }
@@ -741,6 +764,7 @@ mod tests {
         };
         let provider = ProviderStatus {
             name: "or".into(),
+            kind: Default::default(),
             models: Ok(vec![model("qwen-max"), model("qwen-coder"), model("glm")]),
             balance: None,
             limits: None,

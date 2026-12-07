@@ -32,7 +32,13 @@ use crate::workspace::Workspace;
 use attach::{PASTE_THRESHOLD, attach_menu, strip};
 use mention::mention_menu;
 
+/// The widest the chat's text column is: the transcript's rows and the box over them.
 pub const WIDTH: f32 = 780.;
+/// Beside the text column on each side: a side column of the composer and its gap. The
+/// transcript keeps the same room, so the box stands exactly under the text.
+pub const MARGIN: f32 = SIDE + crate::ui::size::GAP_S;
+/// The box's glow coming up as it takes the keys, and going as it gives them back.
+const LIGHT: std::time::Duration = std::time::Duration::from_millis(220);
 /// The width of the columns beside the box.
 const SIDE: f32 = crate::ui::size::BAR;
 /// From the foot of the composer to the middle of the box's lower row of buttons: the
@@ -51,21 +57,28 @@ fn side() -> Div {
         .pb(px(SIDE_LIFT))
 }
 
-/// The lane the dock's cards stand in: the box's own edges at every window width, so the
-/// plan strip, a request for approval and a question line up with the box under them.
-pub fn dock_lane(content: impl IntoElement) -> Div {
-    div()
-        .px_4()
-        .max_w(px(WIDTH + 2. * SIDE))
-        .mx_auto()
-        .w_full()
-        // A side column and the gap between it and the box.
-        .child(div().px(px(SIDE + crate::ui::size::GAP_S)).child(content))
+/// The chat's text column, centered: the transcript's rows, the box and the dock's cards
+/// all stand in it, so their edges line up at every window width.
+pub fn text_column(content: impl IntoElement) -> Div {
+    div().w_full().flex().justify_center().px(px(MARGIN)).child(
+        div()
+            .w_full()
+            .max_w(px(WIDTH))
+            .flex()
+            .flex_col()
+            .child(content),
+    )
 }
 
-/// How wide a card in the dock lane is, in a chat column `chat` wide.
+/// The lane the dock's cards stand in: the text column, so the plan strip, a request for
+/// approval and a question line up with the box under them.
+pub fn dock_lane(content: impl IntoElement) -> Div {
+    text_column(content)
+}
+
+/// How wide the text column is, in a chat column `chat` wide.
 pub fn lane_width(chat: f32) -> f32 {
-    chat.min(WIDTH + 2. * SIDE) - 2. * (16. + SIDE + crate::ui::size::GAP_S)
+    (chat - 2. * MARGIN).clamp(0., WIDTH)
 }
 
 /// Puts the shown chat's draft in the composer when another chat's is there. Called as the
@@ -135,14 +148,16 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     let mentions = mention_menu(ws, cx).or_else(|| super::commands::menu(ws, cx));
     let chips = strip(ws, cx);
     let hint = suggest::tab_hint(ws, cx);
-    // The box itself marks a suggestion: its edge takes the accent while one is offered,
-    // and flares once as Tab takes it in.
-    let light = suggest::edge_light(ws, window, cx);
-    let edge = match light {
-        Some(strength) => accent.opacity(strength),
-        None if writing => accent.opacity(0.5),
-        None => cx.theme().border,
-    };
+    // Written in, the box takes on a soft glow that comes and goes over a moment; its edge
+    // keeps the plain border, so nothing lights up by itself.
+    let lit = crate::ui::motion::toward(
+        "composer-lit",
+        if writing { 1. } else { 0. },
+        LIGHT,
+        window,
+        cx,
+    );
+    let edge = cx.theme().border;
     let band = panel::panel(ws, edge, window, cx);
     let tab = panel::tab(ws, edge, window, cx);
     // One card: what goes with the message on top, the text under it across the whole
@@ -153,13 +168,10 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     if band.is_some() {
         lift.retain(|shadow| !shadow.inset);
     }
-    // The box lights up a little while it is written in, more while it flares.
-    if writing || light.is_some() {
-        let glow = light.map_or(0.14, |strength| {
-            0.14 + 0.16 * (strength - 0.5).max(0.) / 0.5
-        });
+    // The glow is the user's to switch off (`appearance.composer_glow`).
+    if ws.status.composer_glow && lit > 0. {
         lift.push(BoxShadow {
-            color: accent.opacity(glow),
+            color: accent.opacity(0.14 * lit),
             offset: point(px(0.), px(0.)),
             blur_radius: px(18.),
             spread_radius: px(0.),
@@ -201,11 +213,11 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 .children(rate)
                 .children(box_right),
         );
+    // The box is as wide as the text column; the side columns stand in the room beside it.
     div()
         .relative()
-        .px_4()
         .pt_2()
-        .max_w(px(WIDTH + 2. * SIDE))
+        .max_w(px(WIDTH + 2. * MARGIN))
         .mx_auto()
         .w_full()
         .children(queued)

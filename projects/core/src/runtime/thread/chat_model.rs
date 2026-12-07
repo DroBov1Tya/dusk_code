@@ -108,7 +108,7 @@ impl Launcher {
 
     /// A model whose sizes no thread knows yet is asked for them in the background, and
     /// the chat told its window once they come.
-    fn learn_sizes(&self, thread_id: &str, own: &Arc<ModelChoice>) {
+    pub(crate) fn learn_sizes(&self, thread_id: &str, own: &Arc<ModelChoice>) {
         let Some(choice) = own.current() else {
             return;
         };

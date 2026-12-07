@@ -7,7 +7,7 @@ mod turn;
 pub use job::{
     JobInfo, JobResult, MAX_JOB_NAME_CHARS, check_job_name, job_message, job_name_from_command,
 };
-pub use live::{LiveTurn, STALLED_AFTER_MS, Work, WorkKind, activity};
+pub use live::{LIVE_KINDS, LiveKind, LiveTurn, STALLED_AFTER_MS, Work, WorkKind, activity};
 pub use turn::{
     Turn, TurnFailure, TurnStatus, TurnWait, age_words, ago_words, clock_words, duration_words,
     duration_words_secs,

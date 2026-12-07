@@ -2,7 +2,7 @@
 
 use dusk_protocol::{
     client::{COMMANDS, Command},
-    config::{ContextPolicy, ModelTier, ProviderKind},
+    config::{ContextPolicy, ModelTier, ProviderType},
     tools::Decision,
 };
 
@@ -28,6 +28,11 @@ pub enum Action {
     },
     /// Switches the plugin named on or off.
     TogglePlugin(String),
+    /// Presses a plugin's button, named `plugin/id` as `/buttons` lists it.
+    PressButton {
+        plugin: String,
+        button: String,
+    },
     /// Keeps a plugin's secret setting for this session; it is never saved.
     SetPluginSecret {
         plugin: String,
@@ -51,7 +56,7 @@ pub enum Action {
     /// Switches a skill pack or a skill of one from the Workshop.
     PackSwitch(dusk_protocol::client::Switch, bool),
     Connect {
-        kind: ProviderKind,
+        kind: ProviderType,
         /// `None` takes the next free `provider-N`.
         name: Option<String>,
         base_url: String,
@@ -71,8 +76,6 @@ pub enum Action {
     SetResumeMinutes(u32),
     /// Turns whose tool outputs stay whole while old ones are dropped.
     SetDropKeepTurns(u32),
-    /// The collector traces go to from the next start; empty sends none.
-    SetTraces(String),
     /// Removes these keys of `config.yml`, so they take their defaults.
     ResetSettings(Vec<String>),
     /// `/config key=value`: sets one key of `config.yml` as typed.
@@ -105,8 +108,6 @@ pub enum Action {
     Git(super::GitAction),
     /// `/files`: the project's files, this chat's changes and the outputs.
     Files(super::FilesAction),
-    /// The project graph's panel: a file, who uses a node, a search.
-    Graph(super::GraphAction),
     /// A store listing's files, or one of them by path, for the contents panel.
     Contents(Option<String>),
     /// `/me`: what `@me` says about the user, in the editor.
@@ -180,8 +181,9 @@ pub enum Action {
     RestartMcp(String),
     /// Opens the OAuth sign-in of a remote MCP server in the browser.
     SignInMcp(String),
-    /// Open OpenAI's sign-in page; the provider is saved once the browser comes back.
-    SignInChatGpt,
+    /// Open the sign-in page of a plugin's kind of provider; the provider is saved once
+    /// the browser comes back.
+    SignIn(String),
     Resend(String),
     /// A command the core answers for the client, such as the threads for /resume.
     Command(Command),
@@ -230,6 +232,10 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/plugins",
             "the plugins found, to switch on or off; /plugins store [name] installs more",
+        ),
+        (
+            "/buttons",
+            "the buttons plugins add; /button plugin/id presses one",
         ),
         (
             "/tab",

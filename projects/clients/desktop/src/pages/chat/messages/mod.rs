@@ -6,7 +6,8 @@
 //! cards and notes beside them; `sent_picture` the pictures a user's message carries;
 //! `block` what the model showed with `show`; `working_row` the last row while a turn runs;
 //! `texts` the parsed words of the rows, kept while the chat is shown; `run_card` a team
-//! or subagents the chat started, where it started them.
+//! or subagents the chat started, where it started them; `warm` the rows above the reader
+//! drawn once out of sight before they scroll in.
 
 mod block;
 mod command;
@@ -18,6 +19,7 @@ mod run_card;
 mod steps;
 mod texts;
 mod turn;
+mod warm;
 
 use pictures::{picture, sent_picture};
 use steps::{file_diff, skill_change, step};
@@ -33,6 +35,7 @@ pub use sent_picture::SentPicture;
 pub use skill_change::SkillRow;
 pub use step::{run, steps};
 pub use texts::{Texts, row_of};
+pub use warm::Warm;
 
 use gpui_kit::*;
 
@@ -47,7 +50,7 @@ pub(crate) const SKILL: usize = 1 << 43;
 pub(crate) const FILE: usize = 1 << 44;
 
 /// One row of the list: a visible item, a turn disclosure, or the working figure.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Row {
     Item(usize),
     Activity {
@@ -57,17 +60,23 @@ pub enum Row {
         span: Option<super::timing::Span>,
         /// What it spent, as tokens and micro-dollars, when that was seen.
         spent: Option<(u64, u64)>,
+        /// The group the turn works in now, last in the list: its heading is the
+        /// working row, so there is no other.
+        live: bool,
     },
     Working,
 }
 
 pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
-    // Rows stand in a lane at most 780 px wide, with 24 px beside it. An open right dock
+    // Rows stand in the text column, as wide as the box under them. An open right dock
     // takes its width from the chat too, or a diagram is laid out wider than its room.
     let room = ws.chat_width(window, cx) - crate::plugins::right_width(ws);
-    ws.reading_width = (room - 48.).clamp(0., 780.);
+    ws.reading_width = super::composer::lane_width(room);
     let shown = ws.shown.clone().unwrap_or_default();
     let Some(chat) = ws.chats.get(&shown) else {
+        // Read again, the chat may be the one the rows were built from: they are not its
+        // rows until it is drawn.
+        ws.rows_key = None;
         return widgets::muted("Opening...", cx).into_any_element();
     };
     // The rows change only with the chat's shape: streamed text and timers keep them.
@@ -78,21 +87,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         false => std::mem::take(&mut ws.rows),
     };
     if fresh {
-        ws.sent_rows = rows
-            .iter()
-            .enumerate()
-            .filter_map(|(row, entry)| match *entry {
-                Row::Item(index) => matches!(
-                    chat.items[index],
-                    Item::User {
-                        sequence: Some(_),
-                        ..
-                    }
-                )
-                .then_some((row, index)),
-                _ => None,
-            })
-            .collect();
+        ws.sent_rows = sent_rows(&rows, chat);
     }
     // A chat opened from a found message shows that message, not its end.
     let jump = ws
@@ -128,12 +123,64 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     }
     ws.rows = rows;
     ws.rows_key = Some(key);
-    list(
-        ws.list.clone(),
-        cx.processor(|ws, ix: usize, _window, cx| ws.transcript_row(ix, cx)),
-    )
-    .size_full()
-    .into_any_element()
+    div()
+        .relative()
+        .size_full()
+        .child(
+            list(
+                ws.list.clone(),
+                cx.processor(|ws, ix: usize, _window, cx| ws.transcript_row(ix, cx)),
+            )
+            .size_full(),
+        )
+        .child(warm::element(cx))
+        .into_any_element()
+}
+
+/// The user's sent messages among `rows`: each one's row and its item.
+fn sent_rows(rows: &[Row], chat: &Transcript) -> Vec<(usize, usize)> {
+    rows.iter()
+        .enumerate()
+        .filter_map(|(row, entry)| match *entry {
+            Row::Item(index) => matches!(
+                chat.items[index],
+                Item::User {
+                    sequence: Some(_),
+                    ..
+                }
+            )
+            .then_some((row, index)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// `sent` while it was built from the chat shown now, and nothing otherwise. The rows
+/// are built only when a chat's transcript is drawn, so over a new chat or one still
+/// being opened they are still those of the chat shown before.
+fn sent_of<'a>(
+    sent: &'a [(usize, usize)],
+    built_from: Option<&str>,
+    shown: Option<&str>,
+) -> &'a [(usize, usize)] {
+    match shown {
+        Some(shown) if built_from == Some(shown) => sent,
+        _ => &[],
+    }
+}
+
+impl Workspace {
+    /// The shown chat's sent messages, by transcript row and item, for the navigator.
+    pub fn sent_messages(&self) -> &[(usize, usize)] {
+        let built_from = self.rows_key.as_ref().map(|(chat, ..)| chat.as_str());
+        sent_of(&self.sent_rows, built_from, self.shown.as_deref())
+    }
+
+    /// Whether the transcript's list holds the shown chat's rows, not those of a chat
+    /// shown before.
+    pub fn list_is_shown_chat(&self) -> bool {
+        self.shown.is_some() && self.list_chat == self.shown
+    }
 }
 
 fn transcript_rows(chat: &Transcript) -> Vec<Row> {
@@ -178,11 +225,43 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
         }
         start = end;
     }
-    // Agents below the chat may work on after its own turn: the row stays for them.
+    // The group the turn works in, when nothing follows it, says what the turn does on
+    // its own heading, as one line. Before any step, after an answer's text, and for
+    // agents that work on after the chat's own turn, the working row stands alone.
     if chat.work(dusk_protocol::system::now_ms()).is_some() {
-        rows.push(Row::Working);
+        match rows.last_mut() {
+            Some(Row::Activity {
+                end, span, live, ..
+            }) if chat.working
+                && *end == chat.items.len()
+                && !matches!(span, Some((_, Some(_)))) =>
+            {
+                *live = true
+            }
+            _ => rows.push(Row::Working),
+        }
     }
     rows
+}
+
+/// The last group of a finished turn whose answer (of `items`) is at row `ix`: the row before it,
+/// when that holds the turn's span. The answer says how long the turn worked.
+pub(crate) fn worked_of(rows: &[Row], items: &[Item], ix: usize) -> Option<Row> {
+    let Row::Item(at) = *rows.get(ix)? else {
+        return None;
+    };
+    if !matches!(items.get(at), Some(Item::Assistant { .. })) {
+        return None;
+    }
+    rows.get(ix.checked_sub(1)?).copied().filter(|before| {
+        matches!(
+            *before,
+            Row::Activity {
+                span: Some((_, Some(_))),
+                ..
+            }
+        )
+    })
 }
 
 fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
@@ -193,6 +272,7 @@ fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
             end,
             span: None,
             spent: None,
+            live: false,
         });
     } else {
         for (offset, item) in group.iter().enumerate() {
@@ -227,6 +307,11 @@ fn sync(
     }
     // Rows kept from the last frame are the rows the list has.
     let previous = if fresh { ws.rows.as_slice() } else { rows };
+    // Rows only added at the end leave the ones above as they were drawn; any other
+    // change, as going back to a message, may put other words under the same row.
+    if !rows.starts_with(&previous[..previous.len().saturating_sub(1)]) {
+        ws.warm = Warm::default();
+    }
     sync_list(
         &ws.list,
         previous,
@@ -334,7 +419,7 @@ mod tests {
         tools::ToolResult,
     };
 
-    use super::{Item, Row, Transcript, find, sync_list, transcript_rows};
+    use super::{Item, Row, Transcript, find, sent_of, sent_rows, sync_list, transcript_rows};
     use gpui_kit::{FollowMode, ListAlignment, ListOffset, ListState, px};
 
     fn call(id: &str) -> ToolCall {
@@ -371,6 +456,172 @@ mod tests {
         chat.apply(ThreadEvent::Model(ModelEvent::Text("final".into())));
         chat.apply(ThreadEvent::Idle);
         assert_eq!(layout(&chat), [(0, 2), (1, 1), (2, 3), (3, 3)]);
+    }
+
+    #[test]
+    fn the_live_group_is_the_working_row_and_earlier_ones_are_not() {
+        let mut chat = Transcript::default();
+        chat.working = true;
+        let tail = |chat: &Transcript| {
+            transcript_rows(chat)
+                .iter()
+                .rev()
+                .take(2)
+                .map(|row| match *row {
+                    Row::Activity { live, .. } => {
+                        if live {
+                            "live"
+                        } else {
+                            "group"
+                        }
+                    }
+                    Row::Item(_) => "item",
+                    Row::Working => "working",
+                })
+                .collect::<Vec<_>>()
+        };
+        // Before any step there is no group: the working row stands alone.
+        assert_eq!(tail(&chat), ["working"]);
+        chat.apply(ThreadEvent::ToolStarted(call("a")));
+        assert_eq!(tail(&chat), ["live"]);
+        // Text after the group: the group is earlier, the working row comes back.
+        chat.apply(ThreadEvent::Model(ModelEvent::Text("intermediate".into())));
+        assert_eq!(tail(&chat), ["working", "item"]);
+        chat.apply(ThreadEvent::ToolStarted(call("b")));
+        assert_eq!(tail(&chat), ["live", "item"]);
+        chat.apply(ThreadEvent::Idle);
+        assert_eq!(tail(&chat), ["group", "item"]);
+    }
+
+    /// The owner's case: the model says a line, then writes a file for minutes. The call
+    /// being written is a step of the group that unfolds, and the live line says its
+    /// kind, never the description the model gave it.
+    #[test]
+    fn a_file_being_written_has_its_row_and_the_line_says_editing() {
+        let mut chat = Transcript::default();
+        chat.working = true;
+        chat.apply(ThreadEvent::Model(ModelEvent::Text(
+            "Writing the file:".into(),
+        )));
+        chat.apply(ThreadEvent::Model(ModelEvent::ToolCall {
+            index: 0,
+            id: "w".into(),
+            name: "write_file".into(),
+        }));
+        chat.apply(ThreadEvent::Model(ModelEvent::ToolArguments {
+            index: 0,
+            fragment: r#"{"description":"Write 3D city driving game HTML","path":"game.html","content":"<html>"#
+                .into(),
+        }));
+        let rows = transcript_rows(&chat);
+        let Some(Row::Activity {
+            start,
+            end,
+            live: true,
+            ..
+        }) = rows.last()
+        else {
+            panic!("the live line is the heading of the group the step is in");
+        };
+        assert!(chat.items[*start..*end].iter().any(
+            |item| matches!(item, Item::Tool(tool) if tool.call_id == "w" && tool.description.is_none())
+        ));
+    }
+
+    #[test]
+    fn a_finished_turns_answer_says_how_long_it_worked() {
+        use super::worked_of;
+        let answer_to = |id: &str| Message {
+            tool_call_id: Some(id.into()),
+            ..message(MessageRole::Tool, "ok", Vec::new())
+        };
+        let chat = Transcript::from_history(&[
+            message(MessageRole::User, "go", Vec::new()),
+            message(MessageRole::Assistant, "", vec![call("a")]),
+            answer_to("a"),
+            message(MessageRole::Assistant, "Now the rest.", vec![call("b")]),
+            answer_to("b"),
+            message(MessageRole::Assistant, "Done.", Vec::new()),
+            // A turn that ends on a step says it under its group.
+            message(MessageRole::User, "again", Vec::new()),
+            message(MessageRole::Assistant, "Looking.", vec![call("c")]),
+            answer_to("c"),
+        ]);
+        let rows = transcript_rows(&chat);
+        // The groups stay where they were done, before the words that followed them.
+        let [
+            Row::Item(_),
+            Row::Activity { span: None, .. },
+            Row::Item(_),
+            Row::Activity {
+                span: Some((_, Some(_))),
+                ..
+            },
+            Row::Item(answer),
+            Row::Item(_),
+            Row::Item(_),
+            Row::Activity { .. },
+        ] = rows.as_slice()
+        else {
+            panic!("the steps stay in order: {:?}", layout(&chat));
+        };
+        assert!(matches!(&chat.items[*answer], Item::Assistant { text, .. } if text == "Done."));
+        assert!(worked_of(&rows, &chat.items, 4) == Some(rows[3]));
+        assert!((0..rows.len()).all(|ix| ix == 4 || worked_of(&rows, &chat.items, ix).is_none()));
+    }
+
+    #[test]
+    fn a_described_step_keeps_its_row_in_the_group_that_unfolds() {
+        let described = |id: &str| ToolCall {
+            id: id.into(),
+            name: "run_command".into(),
+            arguments: serde_json::json!({
+                "command": "cargo test",
+                "description": "Run the cache tests with their output",
+            }),
+        };
+        let mut chat = Transcript::default();
+        chat.working = true;
+        chat.apply(ThreadEvent::Model(ModelEvent::Reasoning(
+            "**Tracing the cache**\n\nLet me look.".into(),
+        )));
+        chat.apply(ThreadEvent::ToolStarted(described("a")));
+        // While it runs: one group that unfolds, holding the thought and the step; its
+        // heading is the live line (`working_row` tests what that says).
+        let live = [Row::Activity {
+            start: 0,
+            end: chat.items.len(),
+            span: None,
+            spent: None,
+            live: true,
+        }];
+        assert!(transcript_rows(&chat) == live);
+        let steps = |chat: &Transcript| {
+            chat.items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Tool(tool) => Some((tool.call_id.clone(), tool.description.clone())),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let said = Some("Run the cache tests with their output".to_owned());
+        assert_eq!(steps(&chat), [("a".to_owned(), said.clone())]);
+        // After the turn: the same group, no longer live, the step still in it.
+        chat.apply(ThreadEvent::ToolFinished {
+            call_id: "a".into(),
+            result: dusk_protocol::tools::ToolResult::text("ok".into()),
+        });
+        chat.apply(ThreadEvent::Idle);
+        assert!(matches!(
+            transcript_rows(&chat).as_slice(),
+            [Row::Activity {
+                start: 0,
+                live: false,
+                ..
+            }]
+        ));
+        assert_eq!(steps(&chat), [("a".to_owned(), said)]);
     }
 
     #[test]
@@ -443,6 +694,7 @@ mod tests {
                 end: 1,
                 span: None,
                 spent: None,
+                live: false,
             },
             Row::Item(0),
         ];
@@ -714,5 +966,97 @@ mod tests {
         assert!(list_state.is_following_tail());
         assert_eq!(list_state.logical_scroll_top().item_ix, 1);
         assert_eq!(list_state.logical_scroll_top().offset_in_item, px(1500.));
+    }
+
+    /// A row of wrapped content, read from inside while it grows, as a long output does
+    /// in a subagent's chat. A list sized by its rows (`ListSizingBehavior::Infer`)
+    /// measures them once more with no width, where nothing wraps: the short row looks
+    /// read to its end and the list follows the tail again. Given its size, it stays.
+    #[cfg(feature = "screenshot")]
+    #[gpui_pre::test]
+    fn a_reader_inside_a_wrapped_row_stays_while_it_is_measured_again(
+        cx: &mut gpui_pre::TestAppContext,
+    ) {
+        use gpui::{
+            AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, list,
+            point, size,
+        };
+        let cx = cx.add_empty_window();
+        struct View {
+            list: ListState,
+            infer: bool,
+        }
+        impl Render for View {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                // Sixty squares of 100 in a width of 300: twenty lines, or one unwrapped.
+                let rows = list(self.list.clone(), move |_, _, _| {
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_wrap()
+                        .children((0..60).map(|_| div().size(px(100.))))
+                        .into_any_element()
+                });
+                let rows = match self.infer {
+                    true => rows
+                        .with_sizing_behavior(gpui::ListSizingBehavior::Infer)
+                        .flex_1()
+                        .min_h_0(),
+                    false => rows.size_full(),
+                };
+                div().size_full().flex().flex_col().child(rows)
+            }
+        }
+        let rows = [Row::Item(0), Row::Item(1)];
+        for infer in [false, true] {
+            let list_state = ListState::new(2, ListAlignment::Top, px(0.));
+            let view = cx.update(|_, cx| {
+                cx.new(|_| View {
+                    list: list_state.clone(),
+                    infer,
+                })
+            });
+            let draw = |cx: &mut gpui::VisualTestContext| {
+                cx.draw(point(px(0.), px(0.)), size(px(300.), px(400.)), |_, _| {
+                    view.clone().into_any_element()
+                });
+            };
+            list_state.set_follow_mode(FollowMode::Tail);
+            draw(cx);
+            list_state.scroll_to(ListOffset {
+                item_ix: 1,
+                offset_in_item: px(1200.),
+            });
+            draw(cx);
+            for _ in 0..3 {
+                sync_list(&list_state, &rows, &rows, Some(1), &mut false);
+                draw(cx);
+            }
+            // Should the list sized by its rows keep the place one day, this says so.
+            assert_eq!(list_state.is_following_tail(), infer);
+            let top = list_state.logical_scroll_top().offset_in_item;
+            assert_eq!(top == px(1200.), !infer);
+        }
+    }
+
+    #[test]
+    fn sent_messages_belong_to_the_chat_they_were_built_from() {
+        let chat = Transcript::from_history(&[
+            message(MessageRole::User, "first", Vec::new()),
+            message(MessageRole::Assistant, "answer", Vec::new()),
+            message(MessageRole::User, "second", Vec::new()),
+        ]);
+        let sent = sent_rows(&transcript_rows(&chat), &chat);
+        assert_eq!(sent.len(), 2);
+        for &(_, item) in &sent {
+            assert!(matches!(chat.items[item], Item::User { .. }));
+        }
+
+        assert_eq!(sent_of(&sent, Some("a"), Some("a")), sent.as_slice());
+        // Another chat shown before its transcript was drawn, as one still being opened.
+        assert!(sent_of(&sent, Some("a"), Some("b")).is_empty());
+        // A new chat, which has no thread until its first message is sent.
+        assert!(sent_of(&sent, Some("a"), None).is_empty());
+        assert!(sent_of(&sent, None, None).is_empty());
     }
 }

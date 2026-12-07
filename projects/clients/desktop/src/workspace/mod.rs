@@ -56,8 +56,6 @@ pub enum Center {
     Team,
     /// The chats and projects put away.
     Archive,
-    /// What agents recorded about the shown project's files, to walk.
-    Graph,
 }
 
 /// The modules of the right column, in their default order top to bottom.
@@ -146,13 +144,14 @@ impl Right {
 pub enum Picker {
     Mode,
     Access,
+    /// The models over the model bar, with the effort at their foot.
     Model,
-    Effort,
-    MoreModels,
     /// The models list of Settings, for the model new chats start with.
     DefaultModel,
     /// The same list, for a subagent tier's model.
     Tier(dusk_protocol::config::ModelTier),
+    /// The same list, for the model of the scheduled task being edited.
+    Schedule,
 }
 
 pub struct Workspace {
@@ -209,8 +208,6 @@ pub struct Workspace {
     pub model_input: Entity<InputState>,
     /// A new branch prefix, typed in the version control settings.
     pub branch_input: Entity<InputState>,
-    /// The collector for traces, typed in the advanced settings.
-    pub traces_input: Entity<InputState>,
     /// The port the web server listens on, typed beside its switch.
     pub web_port: Entity<InputState>,
     pub outputs: Vec<OutputFile>,
@@ -265,8 +262,10 @@ pub struct Workspace {
     pub expanded: HashSet<String>,
     pub context: Option<ContextReport>,
     pub context_load: crate::columns::inspector::context::ContextLoad,
-    /// The Project graph page.
-    pub graph: crate::pages::graph::GraphPage,
+    /// When the last report was asked for, and whether a later ask is already waiting
+    /// (`context_counted`).
+    pub context_asked_at: Option<std::time::Instant>,
+    pub context_due: bool,
     /// What the Team page keeps of its own.
     pub team_page: crate::pages::team::TeamPage,
     /// The core's answers the Overview draws.
@@ -310,6 +309,8 @@ pub struct Workspace {
     /// The search at the top of More models; while it holds text, every provider with a
     /// match is unfolded.
     pub models_search: Entity<InputState>,
+    /// The list the interface is chosen from, and the one opened beside this window.
+    pub interface: crate::interface::picker::Picking,
     /// Pictures of the user's messages, by thread and source name, as the core gave them.
     pub sent_pictures: HashMap<(String, String), chat::messages::SentPicture>,
     /// The last click or key, for the mist that rises when the window is left alone.
@@ -335,6 +336,14 @@ pub struct Workspace {
     /// Counts model loads, so answers from a load a newer one replaced are dropped.
     pub models_round: u64,
     pub picker: Option<Picker>,
+    /// The `custom` section at the end of the models' menu is unfolded.
+    pub custom_open: bool,
+    /// The effort slider while its thumb is held.
+    pub effort_drag: Option<crate::pages::chat::model_menu::EffortDrag>,
+    /// An effort picked on the slider and not yet told back by the core.
+    pub effort_pick: Option<crate::pages::chat::model_menu::EffortPick>,
+    /// The slider's place in the keys' order: focused, the arrows step it.
+    pub effort_focus: FocusHandle,
     pub picker_closed: Option<std::time::Instant>,
     /// Options marked in the shown chat's question.
     pub picked: Vec<usize>,
@@ -371,10 +380,8 @@ pub struct Workspace {
     pub suggestions: HashMap<String, dusk_protocol::thread::Suggestion>,
     /// What the composer's empty box says now: the placeholder or a suggestion.
     pub placeholder_shown: String,
-    /// When Tab last took a suggestion in, for the box's flare.
-    pub suggestion_taken: Option<std::time::Instant>,
-    /// The shown chat's sent messages, by transcript row, for the navigator.
-    /// The rows of the user's sent messages: their row and their item.
+    /// The sent messages of the chat `rows_key` names, by transcript row and item. Read
+    /// through `sent_messages`, which gives none while another chat or none is shown.
     pub sent_rows: Vec<(usize, usize)>,
     /// What `rows` were built from: the chat, its shape and whether a turn ran.
     pub rows_key: Option<(String, u64, bool)>,
@@ -421,6 +428,8 @@ pub struct Workspace {
     pub list_chat: Option<String>,
     /// The parsed words of that chat's rows, so a row scrolled back comes at its height.
     pub texts: crate::pages::chat::messages::Texts,
+    /// The rows above the reader already drawn out of sight, so they scroll in made.
+    pub warm: crate::pages::chat::messages::Warm,
     /// A row changed height, as when folded: measure every row again.
     pub measure_again: bool,
     /// Proposed sessions whose whole brief is shown, by chat and call.
@@ -437,9 +446,18 @@ pub struct Workspace {
     pub pins: chat::pins::PinsView,
     /// The first screen while no provider is connected.
     pub welcome: crate::pages::welcome::Welcome,
+    /// What the operating system lets the app do, as the Permissions list shows it.
+    pub permissions: crate::pages::settings::permissions::Permissions,
 }
 
 impl Workspace {
+    /// The workspace of a window. The window's root is the kit's `Root`, which holds the
+    /// workspace as its view, so `window.root::<Workspace>()` never finds it.
+    pub fn of(window: &Window, cx: &App) -> Option<Entity<Workspace>> {
+        let root = window.root::<gpui_kit::base::Root>().flatten()?;
+        root.read(cx).view().clone().downcast::<Workspace>().ok()
+    }
+
     /// Shows an error until it is dismissed; also kept in the log.
     pub fn fail(&mut self, error: anyhow::Error, cx: &mut Context<Self>) {
         tracing::warn!("{error:#}");

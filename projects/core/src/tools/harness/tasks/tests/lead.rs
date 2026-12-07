@@ -208,8 +208,9 @@ async fn the_plan_form_costs_what_the_design_says() {
     // several ids at once and retrying in place: 167 more; a branch of its own for a
     // task, and as the team's default: 293 more; the merge queue and the one delivery
     // at the end: 184 more; isolation as the rule with its opt-out and reason, and the
-    // delivery as the user's alone with `deliver`: 137 more.
-    assert_eq!(plan, (5, 2179, 1003));
+    // delivery as the user's alone with `deliver`: 137 more; 10 fewer for the effort
+    // level `minimal`, which is gone.
+    assert_eq!(plan, (5, 2179, 993));
     let main = ToolContext {
         config: tool_context_with(&f.context.scope, "limits:\n  plan_graph: true\n").config,
         ..f.context.clone()
@@ -218,7 +219,7 @@ async fn the_plan_form_costs_what_the_design_says() {
     let growth = (plan.0 + plan.1 + plan.2) - (board.0 + board.1 + board.2);
     println!("board {board:?}, plan {plan:?}, growth {growth}");
     assert_eq!(board.0 + board.1 + board.2, 1274);
-    assert_eq!(growth, 1913);
+    assert_eq!(growth, 1903);
 }
 
 fn seven() -> Value {
@@ -365,19 +366,45 @@ async fn files_must_stay_inside_the_project() {
 #[tokio::test]
 async fn text_over_its_cap_a_bad_gate_and_unknown_fields_are_refused() {
     let f = fixture("plan_caps").await;
-    let long = "x".repeat(601);
-    let refused = f
-        .refused(json!({ "action": "add", "tasks": [{ "text": long }] }))
-        .await;
+    // What the old caps refused, 600 and 1200 characters, fits the default limit.
+    let add = |text: String, brief: String| json!({ "action": "add", "tasks": [{ "text": text, "brief": brief }] });
+    f.call(add("x".repeat(601), "b".repeat(1201)))
+        .await
+        .unwrap();
+    let refused = f.refused(add("x".repeat(10_001), "b".into())).await;
     assert_eq!(
         refused,
-        "the task's text is longer than 600 characters; write it shorter"
+        "task 1: the text is longer than 10000 characters, the limit of a plan's texts now \
+         (limits.plan_text_chars in the settings); write it shorter"
     );
-    let refused = f
-        .refused(json!({ "action": "add", "tasks": [
-            { "text": "one", "brief": "b".repeat(1201) }] }))
+    let refused = f.refused(add("one".into(), "b".repeat(10_001))).await;
+    assert!(
+        refused.contains("the brief is longer than 10000"),
+        "{refused}"
+    );
+    // The refusal names the limit as the settings have it now, in an edit too.
+    let narrow = fixture_with(
+        "plan_caps_set",
+        &format!("{ON}limits:\n  plan_text_chars: 2000\n"),
+    )
+    .await;
+    let refused = narrow.refused(add("one".into(), "b".repeat(2001))).await;
+    assert!(
+        refused.contains("the brief is longer than 2000"),
+        "{refused}"
+    );
+    narrow
+        .call(add("one".into(), "b".repeat(2000)))
+        .await
+        .unwrap();
+    let id = narrow.ids().await.remove(0);
+    let refused = narrow
+        .refused(json!({ "action": "edit", "id": id, "text": "x".repeat(2001) }))
         .await;
-    assert!(refused.contains("1200 characters"), "{refused}");
+    assert!(
+        refused.contains("the text is longer than 2000"),
+        "{refused}"
+    );
     for gate in ["  ".to_owned(), "x".repeat(16 * 1024 + 1)] {
         let refused = f
             .refused(json!({ "action": "add", "tasks": [{ "text": "one", "gate": gate }] }))
@@ -411,7 +438,7 @@ async fn text_over_its_cap_a_bad_gate_and_unknown_fields_are_refused() {
     ] {
         assert!(f.call(wrong).await.is_err());
     }
-    assert!(f.ids().await.is_empty());
+    assert_eq!(f.ids().await.len(), 1);
 }
 
 #[tokio::test]

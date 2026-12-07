@@ -5,11 +5,11 @@
 
 mod branch;
 mod call;
+mod history;
 mod read;
 mod remote;
 #[cfg(test)]
 mod tests;
-mod workbench;
 mod write;
 
 use self::branch::{branches, worktree};
@@ -19,15 +19,13 @@ pub use branches::{
     Repository, apart, files_between, merges_between, merges_cleanly, merging, names,
     remove_merged, repository, unsaved,
 };
+pub use history::{commit_patch, history};
 pub use read::{changes, info, summary};
-pub use remote::{fetch, pull, push};
-pub use workbench::{
-    add_remote, commit_patch, delete_merged_branch, history, remove_remote, stash,
-};
+pub use remote::{add_remote, fetch, pull, push, remove_remote};
 pub use worktree::{add as add_worktree, remove as remove_worktree};
 pub use write::{
-    abort_merge, commit, create_branch, discard, fast_forward, merge, merge_recorded, merge_titled,
-    stage, stage_all, switch_branch, unstage,
+    abort_merge, commit, create_branch, delete_merged_branch, discard, fast_forward, merge,
+    merge_recorded, merge_titled, stage, stage_all, stash, switch_branch, unstage,
 };
 
 pub(crate) use check::{branch as check_branch, message as check_message};

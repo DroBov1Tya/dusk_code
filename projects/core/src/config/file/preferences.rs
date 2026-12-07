@@ -3,16 +3,16 @@
 use super::Config;
 use crate::config::{
     Appearance, ApprovalPolicy, Arbiter, Limits, Logging, Memory, RecordMode, Team, ThreadConfig,
-    Traces, VersionControl, WorkHistory,
+    VersionControl, WorkHistory,
 };
 use crate::release::update::Channel;
 use dusk_protocol::client::Saver;
 use dusk_protocol::config::VoiceSettings;
 use dusk_protocol::config::bounds::{
     MAX_AGENTS_AT_WORK, MAX_ATTEMPTS, MAX_DROP_KEEP_TURNS, MAX_IDLE_SCREEN_MINUTES,
-    MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS, MAX_RESUME_WITHIN_SECONDS, MAX_TEAM_AT_ONCE,
-    MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_DROP_KEEP_TURNS, MIN_MEMORY_CHARS,
-    MIN_MODEL_TIMEOUT_SECONDS, MIN_RESUME_WITHIN_SECONDS, MIN_TEAM_AT_ONCE,
+    MAX_MEMORY_CHARS, MAX_MODEL_TIMEOUT_SECONDS, MAX_PLAN_TEXT_CHARS, MAX_RESUME_WITHIN_SECONDS,
+    MAX_TEAM_AT_ONCE, MIN_AGENTS_AT_WORK, MIN_ATTEMPTS, MIN_DROP_KEEP_TURNS, MIN_MEMORY_CHARS,
+    MIN_MODEL_TIMEOUT_SECONDS, MIN_PLAN_TEXT_CHARS, MIN_RESUME_WITHIN_SECONDS, MIN_TEAM_AT_ONCE,
 };
 
 impl Config {
@@ -47,6 +47,16 @@ impl Config {
 
     pub fn set_sound_notifications(&mut self, on: bool) {
         self.sound_notifications = on;
+    }
+
+    /// The sound a notification plays; `None` is the default.
+    pub fn notification_sound(&self) -> Option<&str> {
+        self.notification_sound.as_deref()
+    }
+
+    /// The editor files are opened in; `None` is the system's opener.
+    pub fn open_files_with(&self) -> Option<&str> {
+        self.open_files_with.as_deref()
     }
 
     /// Whether clients hide the keys found in a chat until clicked.
@@ -134,25 +144,6 @@ impl Config {
         self.logging.enabled = enabled;
     }
 
-    /// The collector traces go to; empty sends none. Headers set by hand stay with it.
-    pub fn set_traces_endpoint(&mut self, endpoint: &str) {
-        let endpoint = endpoint.trim();
-        if endpoint.is_empty() {
-            self.logging.traces = None;
-            return;
-        }
-        let headers = self
-            .logging
-            .traces
-            .take()
-            .map(|traces| traces.headers)
-            .unwrap_or_default();
-        self.logging.traces = Some(Traces {
-            endpoint: endpoint.to_owned(),
-            headers,
-        });
-    }
-
     pub fn set_approvals(&mut self, policy: ApprovalPolicy) {
         self.approvals = policy;
     }
@@ -178,6 +169,11 @@ impl Config {
         self.limits.team_at_once = at_once.clamp(MIN_TEAM_AT_ONCE, MAX_TEAM_AT_ONCE) as usize;
     }
 
+    pub fn set_plan_text_chars(&mut self, chars: u32) {
+        self.limits.plan_text_chars =
+            chars.clamp(MIN_PLAN_TEXT_CHARS, MAX_PLAN_TEXT_CHARS) as usize;
+    }
+
     pub fn set_resume_within_seconds(&mut self, seconds: u32) {
         self.limits.resume_within_seconds =
             seconds.clamp(MIN_RESUME_WITHIN_SECONDS, MAX_RESUME_WITHIN_SECONDS);
@@ -189,6 +185,22 @@ impl Config {
 
     pub fn set_skill_nudges(&mut self, on: bool) {
         self.limits.skill_nudges = on;
+    }
+
+    /// Sets the group of safety settings a preset names, each of them and nothing else.
+    pub fn apply_preset(&mut self, settings: dusk_protocol::config::PresetSettings) {
+        self.set_approvals(settings.approvals);
+        self.set_hide_keys(settings.hide_keys);
+        self.set_record_changes(settings.record_changes);
+    }
+
+    /// The group as it stands, for a client to tell which preset it is, if any.
+    pub fn preset_settings(&self) -> dusk_protocol::config::PresetSettings {
+        dusk_protocol::config::PresetSettings {
+            approvals: self.approvals(),
+            hide_keys: self.hide_keys(),
+            record_changes: self.limits.record_changes,
+        }
     }
 
     pub fn set_record_changes(&mut self, on: bool) {

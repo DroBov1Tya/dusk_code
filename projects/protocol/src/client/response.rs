@@ -101,6 +101,9 @@ pub enum Response {
     GraphFile(Option<Box<crate::project::GraphFile>>),
     GraphTree(crate::project::GraphTree),
     GraphFound(Vec<crate::project::GraphHit>),
+    GraphEdges(crate::project::GraphEdges),
+    /// A project's describe run; none when there was none since the core started.
+    GraphRun(Option<Box<crate::project::GraphRun>>),
     Changes(Vec<Change>),
     /// A thread's change ledger, newest first.
     FileChanges(Vec<FileChange>),
@@ -110,8 +113,11 @@ pub enum Response {
     /// What a file is on disk after a write.
     Stamp(FileStamp),
     System(SystemReport),
+    Permissions(crate::system::PermissionsReport),
     UsageReport(Vec<crate::system::UsageBucket>),
     Answer(Box<Answer>),
+    /// The answer to `PluginRequest::Press`.
+    Pressed(crate::plugin::Pressed),
     Store(crate::plugin::StoreList),
     StoreUpdates(crate::plugin::UpdateReport),
     /// The files of a store listing.

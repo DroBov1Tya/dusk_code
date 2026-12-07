@@ -27,12 +27,15 @@ pub use connection::Client;
 pub use hub::Hub;
 pub use plugins::Plugins;
 pub use projects::Projects;
-pub use scope::{Area, Scope};
+pub use scope::{Area, Need, Scope};
 pub use serve::Shown;
 pub use settings::Settings;
 pub use terminal::Terminal;
 pub use threads::Threads;
 pub use work::Work;
+
+/// What the server is handed to start a plugin's desktop interface, and how it runs.
+pub use crate::plugins::{Isolation, interface::InterfaceSpec};
 
 /// How the web server reads a card by its id, by the core's own rule.
 pub use crate::state::artifacts::ArtifactStore;

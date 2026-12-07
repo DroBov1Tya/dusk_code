@@ -177,7 +177,9 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .label("Open")
                     .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&notes))),
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(applications_list(cx)),
         cx,
     ));
     // The terminal client shares the config and the database: an install brings it along.
@@ -220,8 +222,9 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                 .child(div().small().text_color(muted).child(stage)),
         );
     } else if update.to_install() && dusk_core::app::running_bundle().is_some() {
-        // The app replaces itself: the release's app is checked against its digest and
-        // its signature, put in place beside this one, and taken on the next start.
+        // The app replaces itself: the release's app (its AppImage on Linux) is checked
+        // against its digest, on macOS its signature too, put in place beside this one,
+        // and taken on the next start.
         let install = tag.clone();
         body = body.child(
             div().flex().child(
@@ -244,20 +247,55 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
     } else if update.newer {
         // Not run from the app bundle, as in development: the release page has the app.
         let page = format!("{RELEASES}{tag}");
-        body = body.child(
-            div().flex().child(
-                Button::new("update-download")
-                    .fit(Height::Form)
-                    .primary()
-                    .icon(IconName::ExternalLink)
-                    .label(format!("Get {tag}"))
-                    .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&page))),
-            ),
+        let mut row = div().flex().items_center().gap_3().child(
+            Button::new("update-download")
+                .fit(Height::Form)
+                .primary()
+                .icon(IconName::ExternalLink)
+                .label(format!("Get {tag}"))
+                .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&page))),
         );
+        if cfg!(target_os = "linux") {
+            row = row.child(
+                div()
+                    .small()
+                    .text_color(muted)
+                    .child("Updates install from the AppImage; this build is not run as one."),
+            );
+        }
+        body = body.child(row);
     } else {
         body = body.child(widgets::muted("This is the newest version.", cx).px_1());
     }
     body
+}
+
+/// The row that takes the AppImage off the applications list on Linux, or puts it back.
+fn applications_list(cx: &mut Context<Workspace>) -> Option<Div> {
+    if !dusk_core::app::desktop_entry::offered() {
+        return None;
+    }
+    let listed = dusk_core::app::Paths::from_home()
+        .is_ok_and(|paths| dusk_core::app::desktop_entry::listed(&paths));
+    let (label, hint) = match listed {
+        true => (
+            "Remove from applications",
+            "Duskcode is in the desktop's app menu",
+        ),
+        false => (
+            "Add to applications",
+            "Duskcode is not in the desktop's app menu",
+        ),
+    };
+    Some(
+        line("Applications list", hint, cx).child(
+            Button::new("applications-list")
+                .fit(Height::Form)
+                .outline()
+                .label(label)
+                .on_click(cx.listener(move |ws, _, _, cx| ws.set_listed(!listed, cx))),
+        ),
+    )
 }
 
 /// A measured value at a row's right end, in the medium weight so it reads as the answer.
@@ -302,6 +340,7 @@ impl Workspace {
                 self.load_voice_models(cx);
             }
             SettingsPage::Secrets => self.load_secrets(cx),
+            SettingsPage::Permissions => self.watch_permissions(cx),
             SettingsPage::StoreSources => self.load_repositories(cx),
             _ => {}
         }
@@ -329,6 +368,25 @@ impl Workspace {
                 Err(error) => ws.fail(error, cx),
             },
         );
+    }
+
+    /// Puts the app in the applications list or takes it off, off the main thread.
+    fn set_listed(&mut self, listed: bool, cx: &mut Context<Self>) {
+        let done = cx.background_spawn(async move {
+            let paths = dusk_core::app::Paths::from_home()?;
+            match listed {
+                true => dusk_core::app::desktop_entry::add(&paths),
+                false => dusk_core::app::desktop_entry::remove(&paths),
+            }
+        });
+        cx.spawn(async move |ws, cx| {
+            let result = done.await;
+            let _ = ws.update(cx, |ws, cx| match result {
+                Ok(()) => cx.notify(),
+                Err(error) => ws.fail(error, cx),
+            });
+        })
+        .detach();
     }
 
     /// Opens the folder the records and logs are kept in.

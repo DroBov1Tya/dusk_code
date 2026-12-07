@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::client::Secret;
 use crate::config::{
-    ApprovalPolicy, Arbiter, ContextPolicy, ModelTier, ProviderKind, VoiceSettings,
+    ApprovalPolicy, Arbiter, ContextPolicy, ModelTier, ProviderType, VoiceSettings,
 };
 /// What `/settings` changes.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -28,15 +28,15 @@ pub enum SettingsRequest {
     WorkHistoryChars(usize),
     /// Members of one team at work at once. Answers with the number saved, after the bounds.
     TeamAtOnce(u32),
+    /// Characters a task's text, its acceptance or its brief may take in a team's plan
+    /// (`limits.plan_text_chars`). Answers with the number saved, after the bounds.
+    PlanTextChars(u32),
     /// Seconds within which a turn a restart cut off goes on by itself. Answers with the
     /// seconds saved, after the bounds.
     ResumeWithinSeconds(u32),
     /// Turns whose tool outputs stay whole while old ones are dropped
     /// (`limits.drop_keep_turns`). Answers with the number saved, after the bounds.
     DropKeepTurns(u32),
-    /// The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers
-    /// stay as `config.yml` has them. Used from the next start.
-    TracesEndpoint(Option<String>),
     /// Deletes the log files. Answers with the bytes freed.
     ClearLogs,
     /// Removes these keys of `config.yml`, each a `SettingRow` key, so each takes its
@@ -54,6 +54,9 @@ pub enum SettingsRequest {
     },
     /// The version control branch prefix; empty adds none.
     BranchPrefix(String),
+    /// Sets the whole group of safety settings a preset names, in one save. Balanced
+    /// takes Sandbox while a plugin confines commands and Auto without one.
+    Preset(crate::config::Preset),
     /// How auto mode's arbiter judges; empty fields go back to the defaults.
     Arbiter(Arbiter),
     /// Chooses the model of a subagent tier as `provider/model` of a connected provider;
@@ -68,14 +71,16 @@ pub enum SettingsRequest {
     Mode(String),
     /// Saves a provider; a model is chosen with `/model`.
     Connect {
-        kind: ProviderKind,
+        kind: ProviderType,
         name: Option<String>,
         base_url: String,
         api_key: Option<Secret>,
     },
-    /// Starts a sign-in with a ChatGPT account. Answers with the page to open in the
-    /// browser; the status tells how it ends.
-    SignInChatGpt,
+    /// Starts the sign-in of a plugin's kind of provider, by the kind's id. Answers with
+    /// the page to open in the browser; the status tells how it ends.
+    SignIn {
+        kind: String,
+    },
     /// Asks a provider for its models and balance, to see whether it answers; nothing is
     /// saved. Answers with `Response::Provider`.
     CheckProvider(ProviderTarget),
@@ -197,7 +202,7 @@ pub enum Saver {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProviderTarget {
     New {
-        kind: ProviderKind,
+        kind: ProviderType,
         base_url: String,
         api_key: Option<Secret>,
     },

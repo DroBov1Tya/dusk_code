@@ -4,10 +4,12 @@
 //!
 //! - `call`: one call, from the confinement to the result line;
 //! - `forge`: a forge answer checked against the remote it is about;
+//! - `provider`: the calls about a plugin's kinds of model provider, which have no project;
 //! - `untrusted`: text from a program made plain and capped.
 
 mod call;
 pub mod forge;
+pub mod provider;
 pub mod route;
 pub mod untrusted;
 
@@ -187,7 +189,18 @@ impl Contracts {
             folder: text.to_owned(),
             args,
         };
-        let answer = call::run(served, &call, &folder, others).await;
+        let answer = call::run(served, &call, Some((&folder, others))).await;
+        self.answer(served, op, asked, answer)
+    }
+
+    /// The `ok` of an answer, or its error made plain and capped.
+    fn answer(
+        &self,
+        served: &Served,
+        op: &str,
+        asked: (String, String),
+        answer: Result<dusk_protocol::plugin::contract::Answer, ContractError>,
+    ) -> Result<serde_json::Value, ContractError> {
         let (mut error, said) = match answer {
             Ok(answer) => match (answer.ok, answer.error) {
                 (Some(ok), None) => return Ok(ok),
@@ -229,13 +242,18 @@ impl Contracts {
 /// The highest version of `contract` both the plugin and this core speak.
 fn version(provides: &Provides, contract: &str) -> Option<u32> {
     use dusk_protocol::plugin::contract::forge::VERSIONS;
-    let spoken = match contract {
-        "forge" => &provides.forge.as_ref()?.versions,
+    use dusk_protocol::plugin::contract::provider;
+    let (spoken, known) = match contract {
+        "forge" => (&provides.forge.as_ref()?.versions, &VERSIONS[..]),
+        "provider" => (
+            &provides.provider.as_ref()?.versions,
+            &provider::VERSIONS[..],
+        ),
         _ => return None,
     };
     spoken
         .iter()
-        .filter(|version| VERSIONS.contains(version))
+        .filter(|version| known.contains(version))
         .max()
         .copied()
 }

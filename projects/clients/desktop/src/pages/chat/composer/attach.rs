@@ -71,15 +71,28 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
                 .rounded_xl()
                 .bg(raised)
                 .meta()
-                .child(crate::ui::widgets::icon(
-                    if path.is_dir() {
-                        IconName::Folder
-                    } else {
-                        IconName::File
-                    },
-                    muted,
-                ))
-                .child(name)
+                .child({
+                    // A click on the name shows the file in Finder, as a file link does.
+                    let shown = path.clone();
+                    div()
+                        .id(("attached", index))
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_1()
+                        .cursor_pointer()
+                        .hover(|name| name.underline())
+                        .child(crate::ui::widgets::icon(
+                            if path.is_dir() {
+                                IconName::Folder
+                            } else {
+                                IconName::File
+                            },
+                            muted,
+                        ))
+                        .child(name)
+                        .on_click(move |_, _, cx| cx.reveal_path(&shown))
+                })
                 .child(remove)
         });
     }

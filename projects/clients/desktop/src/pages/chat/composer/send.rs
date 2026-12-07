@@ -5,6 +5,29 @@ use gpui_kit::*;
 use crate::{pages::chat::transcript::Transcript, workspace::Workspace};
 
 impl Workspace {
+    /// Sends `text` as if the user typed and sent it, a slash command run as one, for a
+    /// plugin's button: to `thread`, brought forward when another chat shows. What the
+    /// user is writing, and what they attached, stays in the box.
+    pub fn send_as_typed(
+        &mut self,
+        thread: Option<String>,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(thread) = thread.filter(|id| self.shown.as_ref() != Some(id)) {
+            self.open_chat(&thread, cx);
+        }
+        let written = self.composer.read(cx).value().to_string();
+        let attachments = std::mem::take(&mut self.attachments);
+        let pastes = std::mem::take(&mut self.pastes);
+        self.write_composer(text, window, cx);
+        self.send(window, cx);
+        self.attachments = attachments;
+        self.pastes = pastes;
+        self.write_composer(&written, window, cx);
+    }
+
     /// Sends the composer's text to the shown chat, or to a new chat of the selected
     /// project when none is shown.
     pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -9,6 +9,7 @@ use dusk_protocol::{
         WorkRequest as Work,
     },
     plugin::StoreRequest as Store,
+    system::PermissionsRequest as Permissions,
 };
 
 use super::Area;
@@ -78,7 +79,8 @@ pub fn classify(request: &Request) -> Access<'_> {
             Plugin::Open { .. }
             | Plugin::Redetect { .. }
             | Plugin::Close { .. }
-            | Plugin::Event { .. },
+            | Plugin::Event { .. }
+            | Plugin::Press { .. },
         ) => apart(Area::PluginParts),
         Request::Store(
             Store::List { .. }
@@ -97,8 +99,13 @@ pub fn classify(request: &Request) -> Access<'_> {
             | Store::AddSource { .. }
             | Store::RemoveSource { .. },
         ) => apart(Area::StoreInstall),
-        Request::SystemReport => apart(Area::System),
-        Request::UsageReport { .. } => apart(Area::DesktopWorkbench),
+        Request::SystemReport | Request::UsageReport { .. } => apart(Area::System),
+        Request::Permissions(Permissions::Report) => apart(Area::System),
+        // Asking shows a prompt on this machine and a test looks at its screen: what a
+        // client that may change the settings may do anyway.
+        Request::Permissions(
+            Permissions::Ask(_) | Permissions::OpenSettings(_) | Permissions::Test(_),
+        ) => apart(Area::Settings),
         Request::InstallUpdate { .. } => apart(Area::Update),
         Request::Shutdown => apart(Area::Shutdown),
         Request::Clients | Request::Disconnect { .. } => apart(Area::Clients),
@@ -238,20 +245,21 @@ fn settings(request: &Settings) -> Area {
         | Settings::MemoryChars(_)
         | Settings::WorkHistoryChars(_)
         | Settings::TeamAtOnce(_)
+        | Settings::PlanTextChars(_)
         | Settings::ResumeWithinSeconds(_)
         | Settings::DropKeepTurns(_)
-        | Settings::TracesEndpoint(_)
         | Settings::ClearLogs
         | Settings::Reset(_)
         | Settings::Config { .. }
         | Settings::Switch { .. }
         | Settings::BranchPrefix(_)
+        | Settings::Preset(_)
         | Settings::Arbiter(_)
         | Settings::ModelTier { .. }
         | Settings::NextMode
         | Settings::Mode(_)
         | Settings::Connect { .. }
-        | Settings::SignInChatGpt
+        | Settings::SignIn { .. }
         | Settings::CheckProvider(_)
         | Settings::ReconnectProvider { .. }
         | Settings::RemoveProvider { .. }
@@ -294,13 +302,8 @@ fn catalog(request: &Catalog) -> Area {
 
 fn project(request: &Project) -> Area {
     match request {
-        Project::GitHistory { .. } | Project::CommitPatch { .. } => Area::DesktopWorkbench,
+        Project::GitHistory { .. } | Project::CommitPatch { .. } => Area::Project,
         Project::Repository { request, .. } => match request {
-            Git::Stash
-            | Git::PopStash
-            | Git::AddRemote { .. }
-            | Git::RemoveRemote { .. }
-            | Git::DeleteMergedBranch { .. } => Area::DesktopWorkbench,
             Git::CreateBranch { .. }
             | Git::Stage { .. }
             | Git::StageAll
@@ -313,7 +316,12 @@ fn project(request: &Project) -> Area {
             | Git::RemoveWorktree { .. }
             | Git::Fetch
             | Git::Pull
-            | Git::Push => Area::Project,
+            | Git::Push
+            | Git::Stash
+            | Git::PopStash
+            | Git::AddRemote { .. }
+            | Git::RemoveRemote { .. }
+            | Git::DeleteMergedBranch { .. } => Area::Project,
         },
         Project::WriteFile { .. } => Area::FileWrite,
         Project::List
@@ -337,6 +345,10 @@ fn project(request: &Project) -> Area {
         | Project::GraphTree { .. }
         | Project::GraphFind { .. }
         | Project::GraphFix { .. }
+        | Project::GraphEdges { .. }
+        | Project::GraphDescribe { .. }
+        | Project::GraphRun { .. }
+        | Project::GraphStop { .. }
         | Project::Outputs
         | Project::Env { .. }
         | Project::SetEnv { .. }

@@ -23,6 +23,11 @@ impl Runtime {
         self.plugins.ui().parts()
     }
 
+    /// The buttons plugins that are on add to the window, and the way to press one.
+    pub fn plugin_buttons(&self) -> Arc<crate::plugins::Buttons> {
+        Arc::clone(self.plugins.buttons())
+    }
+
     /// The user's terminals, which the server opens for clients and the agent reaches.
     pub fn terminals(&self) -> Arc<crate::terminal::Terminals> {
         Arc::clone(&self.launcher.terminals)
@@ -31,6 +36,30 @@ impl Runtime {
     /// The interfaces of plugins, for the server to open parts in.
     pub fn plugin_ui(&self) -> std::sync::Arc<crate::plugins::UiHost> {
         std::sync::Arc::clone(self.plugins.ui())
+    }
+
+    /// What the desktop app needs to start `plugin`'s interface, or why it cannot.
+    pub fn plugin_interface(
+        &self,
+        plugin: &str,
+    ) -> Result<crate::plugins::interface::InterfaceSpec> {
+        self.plugins.interface(plugin)
+    }
+
+    /// What the desktop app needs to start the window a button of `plugin` opens.
+    pub fn plugin_window(
+        &self,
+        plugin: &str,
+        button: &str,
+        context: &dusk_protocol::plugin::PressContext,
+    ) -> Result<crate::plugins::interface::InterfaceSpec> {
+        self.plugins.window(plugin, button, context)
+    }
+
+    /// The plugins as found, for the hub: it answers the desktop app about an interface
+    /// without a round trip through the core's task.
+    pub(crate) fn installed_plugins(&self) -> Arc<crate::plugins::Plugins> {
+        Arc::clone(&self.plugins)
     }
 
     pub async fn scan_plugins(&self) -> Result<()> {
@@ -92,7 +121,7 @@ impl Runtime {
                     store::Placed::Files(kind) => {
                         tracing::info!("{kind:?} {name} {version} installed from {source}");
                         if kind == Kind::Plugin {
-                            self.set_plugin_enabled(&name, true)?;
+                            self.set_plugin_enabled(&name, true).await?;
                         }
                     }
                     store::Placed::Server { config, added } => {
@@ -111,7 +140,7 @@ impl Runtime {
             StoreRequest::Remove { name } => {
                 let kind = store::check_removable(self.paths(), &name)?;
                 if kind == Kind::Plugin {
-                    self.set_plugin_enabled(&name, false)?;
+                    self.set_plugin_enabled(&name, false).await?;
                 }
                 store::remove(self.paths(), &name).await?;
                 tracing::info!("{kind:?} {name} removed");
@@ -290,16 +319,16 @@ impl Runtime {
 
     /// Switches a plugin on, allowing what its manifest asks for now, or off; it applies
     /// at once.
-    pub fn set_plugin_enabled(&self, name: &str, enabled: bool) -> Result<()> {
+    pub async fn set_plugin_enabled(&self, name: &str, enabled: bool) -> Result<()> {
         let allowed = match enabled {
             true => Some(self.plugins.permissions(name)?),
             false => None,
         };
         self.config()
             .update(|config| config.set_plugin_enabled(name, allowed))?;
-        let plugins = Arc::clone(&self.plugins);
-        tokio::task::spawn_blocking(move || plugins.scan());
-        Ok(())
+        // Answered only once the switch has taken: a client that switches a plugin on
+        // and starts its interface with the answer must not find it still off.
+        self.scan_plugins().await
     }
 
     /// Chooses the plugin a contract goes to for one host; applies at once.

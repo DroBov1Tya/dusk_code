@@ -28,7 +28,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let graph = crate::pages::graph::GraphPage::new(window, cx);
         let search = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Find a chat by its title or by what was said")
         });
@@ -92,14 +91,6 @@ impl Workspace {
             }
         })
         .detach();
-        let traces_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("https://collector.example.com"));
-        cx.subscribe_in(&traces_input, window, |ws, _, event: &InputEvent, _, cx| {
-            if let InputEvent::PressEnter { .. } = event {
-                ws.save_traces(cx);
-            }
-        })
-        .detach();
         let composer = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx)
                 .auto_grow(2, 10)
@@ -126,6 +117,7 @@ impl Workspace {
                 #[cfg(target_os = "macos")]
                 _ws.dock_badge.focused();
                 crate::platform::motion::refresh(cx);
+                _ws.permissions_on_activation(cx);
             }
             cx.notify();
         })
@@ -140,6 +132,8 @@ impl Workspace {
         .detach();
         let first = status.borrow().clone();
         let legacy_theme = crate::ui::theme::follow(&first.theme, cx);
+        // What this start of the core has to say once, shown as an error is.
+        let notice = (!first.notices.is_empty()).then(|| first.notices.join("\n\n"));
         let mut workspace = Self {
             core,
             home,
@@ -179,7 +173,6 @@ impl Workspace {
             fonts: crate::ui::theme::font_families(cx),
             model_input,
             branch_input,
-            traces_input,
             web_port,
             outputs: Vec::new(),
             artifact_kind: None,
@@ -193,13 +186,12 @@ impl Workspace {
             drafts: Default::default(),
             me: crate::pages::settings::about_me::AboutMe::new(window, cx),
             arbiter: crate::pages::settings::arbiter::ArbiterForm::new(window, cx),
-            notice: None,
+            notice,
             toast: None,
             pending: Vec::new(),
             rates: HashMap::new(),
             suggestions: HashMap::new(),
             placeholder_shown: crate::pages::chat::composer::PLACEHOLDER.to_owned(),
-            suggestion_taken: None,
             git: None,
             repository: None,
             checks_open: HashMap::new(),
@@ -237,11 +229,13 @@ impl Workspace {
             compact_slider,
             context_open: HashSet::new(),
             context_load: Default::default(),
+            context_asked_at: None,
+            context_due: false,
             team_page: Default::default(),
-            graph,
             overview: Default::default(),
             models_open: HashSet::new(),
             models_search,
+            interface: crate::interface::picker::Picking::new(window, cx),
             sent_pictures: HashMap::new(),
             last_input: std::time::Instant::now(),
             fog_cleared: None,
@@ -257,6 +251,10 @@ impl Workspace {
             models_pending: HashSet::new(),
             models_round: 0,
             picker: None,
+            custom_open: false,
+            effort_drag: None,
+            effort_pick: None,
+            effort_focus: cx.focus_handle(),
             picker_closed: None,
             picked: Vec::new(),
             approval_open: Default::default(),
@@ -302,9 +300,11 @@ impl Workspace {
             pins: Default::default(),
             list_chat: None,
             texts: Default::default(),
+            warm: Default::default(),
             measure_again: false,
             briefs_open: Default::default(),
-            welcome: crate::pages::welcome::Welcome::new(window, cx),
+            welcome: crate::pages::welcome::Welcome::new(),
+            permissions: Default::default(),
         };
         workspace.pump_events(events, cx);
         workspace.pump_status(status, cx);

@@ -3,7 +3,7 @@
 
 use crate::ui::press::Press;
 use gpui_kit::{
-    component::{ActiveTheme, Icon, IconName, tooltip::Tooltip},
+    component::{ActiveTheme, IconName, IconNamed, tooltip::Tooltip},
     prelude::FluentBuilder,
     *,
 };
@@ -36,7 +36,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let parts = crate::ui::theme::prefs(cx).layout.rail.clone();
     let mut restart = ws.update_ready.clone().map(|tag| {
         let tip = format!("Restart into {tag}");
-        item("rail-restart", IconName::RefreshCw, tip, false, cx)
+        item("rail-restart", IconName::RefreshCw.path(), tip, false, cx)
             .text_color(cx.theme().primary)
             .on_click(cx.listener(|_, _, _, cx| cx.restart()))
     });
@@ -72,18 +72,30 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             .my_1()
             .bg(border)
             .into_any_element(),
-        Part::NewChat => item("rail-new", IconName::Plus, "New chat".into(), false, cx)
-            .on_click(cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx)))
-            .into_any_element(),
-        Part::Search => item("rail-search", IconName::Search, "Search".into(), false, cx)
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.modal = Some(Modal::Search);
-                cx.notify();
-            }))
-            .into_any_element(),
+        Part::NewChat => item(
+            "rail-new",
+            IconName::Plus.path(),
+            "New chat".into(),
+            false,
+            cx,
+        )
+        .on_click(cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx)))
+        .into_any_element(),
+        Part::Search => item(
+            "rail-search",
+            IconName::Search.path(),
+            "Search".into(),
+            false,
+            cx,
+        )
+        .on_click(cx.listener(|ws, _, _, cx| {
+            ws.modal = Some(Modal::Search);
+            cx.notify();
+        }))
+        .into_any_element(),
         Part::Chats => item(
             "rail-chats",
-            Icon::default().path(crate::ui::icons::HOME),
+            crate::ui::icons::HOME,
             "Chats".into(),
             matches!(ws.center, Center::Chat | Center::Review | Center::File),
             cx,
@@ -99,7 +111,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         .into_any_element(),
         Part::Schedules => item(
             "rail-schedules",
-            IconName::Calendar,
+            IconName::Calendar.path(),
             "Scheduled tasks".into(),
             ws.center == Center::Schedules,
             cx,
@@ -116,7 +128,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         .into_any_element(),
         Part::Artifacts => item(
             "rail-artifacts",
-            IconName::LayoutDashboard,
+            IconName::LayoutDashboard.path(),
             "Artifacts".into(),
             ws.center == Center::Artifacts,
             cx,
@@ -128,7 +140,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         .into_any_element(),
         Part::Customize => item(
             "rail-customize",
-            Icon::default().path(crate::ui::icons::BLOCKS),
+            crate::ui::icons::BLOCKS,
             "Customize".into(),
             ws.center == Center::Customize,
             cx,
@@ -141,7 +153,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Plugins => crate::plugins::place::rail(ws, cx)?,
         Part::Terminal => item(
             "rail-terminal",
-            IconName::SquareTerminal,
+            IconName::SquareTerminal.path(),
             if ws.terminal.open {
                 "Hide the terminal"
             } else {
@@ -155,20 +167,16 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         .into_any_element(),
         Part::Temporary => item(
             "rail-temporary",
-            Icon::default().path(crate::ui::icons::TEMPORARY),
+            crate::ui::icons::TEMPORARY,
             "Temporary chat: kept in memory, gone when the app closes".into(),
             ws.center == Center::Chat && ws.shown.is_none() && ws.temporary_next,
             cx,
         )
-        .on_click(cx.listener(|ws, _, window, cx| ws.new_temporary_chat(window, cx)))
+        .on_click(cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(window, cx)))
         .into_any_element(),
         Part::Quiet => item(
             "rail-quiet",
-            if ws.quiet {
-                Icon::default().path(crate::ui::icons::MOON_FILL)
-            } else {
-                Icon::default().path(crate::ui::icons::MOON)
-            },
+            crate::ui::icons::MOON,
             if ws.quiet {
                 "Leave quiet: show the columns again"
             } else {
@@ -191,7 +199,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             };
             item(
                 "rail-settings",
-                IconName::Settings,
+                IconName::Settings.path(),
                 tip,
                 ws.center == Center::Settings,
                 cx,
@@ -215,10 +223,11 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
     })
 }
 
-/// One place: a 32 px square with its icon, filled while it is the shown place.
+/// One place: a 32 px square with its icon, the square lit and the icon filled while it is
+/// the shown place.
 fn item(
     id: &'static str,
-    icon: impl Into<Icon>,
+    icon: impl Into<SharedString>,
     tip: String,
     active: bool,
     cx: &App,
@@ -249,7 +258,7 @@ fn item(
         .focusable_row(cx)
         .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
         .child(
-            icon.into()
+            crate::ui::icons::filled(icon, active)
                 .size(px(crate::ui::size::ICON_LARGE))
                 .text_color(color),
         )

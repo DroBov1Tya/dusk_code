@@ -32,6 +32,7 @@ pub enum SettingRow {
     AgentsAtOnce,
     Teams,
     TeamAtOnce,
+    PlanText,
     ModelTimeout,
     Attempts,
     WaitForProvider,
@@ -49,21 +50,26 @@ pub enum SettingRow {
     Fireflies,
     ReduceMotion,
     EditDiffs,
+    AnswerTime,
+    MessageTime,
+    ComposerGlow,
+    TimeFormat,
     InterfaceSize,
     CodeSize,
     InterfaceFont,
     Notifications,
     Sound,
+    NotificationSound,
     DevBuilds,
     LogFiles,
-    Traces,
     KeepReasoning,
     RecordChanges,
+    OpenFilesWith,
 }
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 52] = [
+    pub const ALL: [Self; 58] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -89,6 +95,7 @@ impl SettingRow {
         Self::AgentsAtOnce,
         Self::Teams,
         Self::TeamAtOnce,
+        Self::PlanText,
         Self::ModelTimeout,
         Self::Attempts,
         Self::WaitForProvider,
@@ -106,16 +113,21 @@ impl SettingRow {
         Self::Fireflies,
         Self::ReduceMotion,
         Self::EditDiffs,
+        Self::AnswerTime,
+        Self::MessageTime,
+        Self::ComposerGlow,
+        Self::TimeFormat,
         Self::InterfaceSize,
         Self::CodeSize,
         Self::InterfaceFont,
         Self::Notifications,
         Self::Sound,
+        Self::NotificationSound,
         Self::DevBuilds,
         Self::LogFiles,
-        Self::Traces,
         Self::KeepReasoning,
         Self::RecordChanges,
+        Self::OpenFilesWith,
     ];
 
     pub fn page(self) -> SettingsPage {
@@ -143,6 +155,7 @@ impl SettingRow {
             Self::AgentsAtOnce
             | Self::Teams
             | Self::TeamAtOnce
+            | Self::PlanText
             | Self::ModelTimeout
             | Self::Attempts
             | Self::WaitForProvider
@@ -160,12 +173,16 @@ impl SettingRow {
             | Self::Fireflies
             | Self::ReduceMotion
             | Self::EditDiffs
+            | Self::AnswerTime
+            | Self::MessageTime
+            | Self::ComposerGlow
+            | Self::TimeFormat
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => P::Appearance,
-            Self::Notifications | Self::Sound => P::Notifications,
+            Self::Notifications | Self::Sound | Self::NotificationSound => P::Notifications,
             Self::DevBuilds => P::Updates,
-            Self::LogFiles | Self::Traces | Self::KeepReasoning | Self::RecordChanges => {
+            Self::LogFiles | Self::KeepReasoning | Self::RecordChanges | Self::OpenFilesWith => {
                 P::Advanced
             }
         }
@@ -199,6 +216,7 @@ impl SettingRow {
             Self::AgentsAtOnce => "Agents at work at once",
             Self::Teams => "Teams",
             Self::TeamAtOnce => "Team members at once",
+            Self::PlanText => "Plan text limit, characters",
             Self::ModelTimeout => "Model timeout, seconds",
             Self::Attempts => "Tries per call",
             Self::WaitForProvider => "Wait for the provider",
@@ -216,16 +234,21 @@ impl SettingRow {
             Self::Fireflies => "Fireflies",
             Self::ReduceMotion => "Reduce motion",
             Self::EditDiffs => "Show edits as diffs in chat",
+            Self::AnswerTime => "Show answer time on hover",
+            Self::MessageTime => "Show my message time on hover",
+            Self::ComposerGlow => "Composer glow on focus",
+            Self::TimeFormat => "Time format",
             Self::InterfaceSize => "Interface size",
             Self::CodeSize => "Code size",
             Self::InterfaceFont => "Interface font",
             Self::Notifications => "Notifications",
             Self::Sound => "Sound",
+            Self::NotificationSound => "Notification sound",
             Self::DevBuilds => "Dev builds",
             Self::LogFiles => "Log files",
-            Self::Traces => "Traces",
             Self::KeepReasoning => "Keep reasoning",
             Self::RecordChanges => "Record file changes",
+            Self::OpenFilesWith => "Open files in",
         }
     }
 
@@ -280,6 +303,9 @@ impl SettingRow {
             Self::TeamAtOnce => {
                 "Members of one team at work together, never more than the agents above"
             }
+            Self::PlanText => {
+                "The longest a task's text, its acceptance or its brief may be in a team's plan"
+            }
             Self::ModelTimeout => "How long a silent model call waits before it is given up on",
             Self::Attempts => "Tries of one model call that wrote nothing, the first included",
             Self::WaitForProvider => {
@@ -312,6 +338,14 @@ impl SettingRow {
             Self::EditDiffs => {
                 "Draw what each edit changed under its step. The terminal client always shows them"
             }
+            Self::AnswerTime => {
+                "The local time a turn's final answer was received, beside its buttons"
+            }
+            Self::MessageTime => {
+                "The local time each of your messages was sent, beside its buttons"
+            }
+            Self::ComposerGlow => "A soft light around the message box while it is written in",
+            Self::TimeFormat => "How long ago, or the date and time, for messages and answers",
             Self::InterfaceSize => "Text in every column",
             Self::CodeSize => "Commands, paths and code",
             Self::InterfaceFont => "The font of the interface",
@@ -319,14 +353,17 @@ impl SettingRow {
                 "Tell when a turn ends or a question waits, while the window is away"
             }
             Self::Sound => "A short sound with each notification",
+            Self::NotificationSound => "Which of the system's sounds plays",
             Self::DevBuilds => "Every build of the main branch, before it is released",
-            Self::LogFiles => "Written on this machine only. Off, no traces are sent either",
-            Self::Traces => "The OpenTelemetry collector traces go to, from the next start",
+            Self::LogFiles => "Written on this machine only",
             Self::KeepReasoning => {
                 "Chats keep the model's reasoning and tool calls. Off, only its answers"
             }
             Self::RecordChanges => {
                 "Files a command changes are noted with their diffs, for the changes list"
+            }
+            Self::OpenFilesWith => {
+                "Where Cmd+click on a file in a chat opens it; a plain click shows it in its folder"
             }
         }
     }
@@ -353,6 +390,7 @@ impl SettingRow {
             Self::OtherDevices => "network lan phone remote",
             Self::AgentsAtOnce => "concurrent agents subagents parallel",
             Self::Teams | Self::TeamAtOnce => "team members concurrent parallel",
+            Self::PlanText => "plan task brief acceptance length size",
             Self::ModelTimeout => "timeout seconds",
             Self::Attempts => "retries retry attempts",
             Self::WaitForProvider => "wait quota rate limit retry",
@@ -366,16 +404,21 @@ impl SettingRow {
             Self::IdleMinutes => "idle screen screensaver",
             Self::ReduceMotion => "motion animation",
             Self::EditDiffs => "diff edit changes",
+            Self::AnswerTime => "time clock timestamp answer received",
+            Self::MessageTime => "time clock timestamp message sent",
+            Self::ComposerGlow => "glow light halo shadow focus composer message box",
+            Self::TimeFormat => "time date clock format relative ago 24h timestamp",
             Self::HideKeys => "mask api key token secret eye",
             Self::InterfaceSize | Self::CodeSize => "font size zoom text",
             Self::InterfaceFont => "font typeface",
             Self::Notifications => "notify alerts",
             Self::Sound => "bell ring beep audio sound",
+            Self::NotificationSound => "audio tone chime glass ping",
             Self::DevBuilds => "dev channel nightly pre-release updates",
             Self::LogFiles => "logs logging",
-            Self::Traces => "traces telemetry opentelemetry otel",
             Self::KeepReasoning => "reasoning thinking history record",
             Self::RecordChanges => "file changes diffs",
+            Self::OpenFilesWith => "editor ide vscode cursor zed xcode sublime jetbrains nova",
         }
     }
 
@@ -403,6 +446,7 @@ impl SettingRow {
             Self::AgentsAtOnce => "limits.max_agents_at_work",
             Self::Teams => "limits.plan_graph",
             Self::TeamAtOnce => "limits.team_at_once",
+            Self::PlanText => "limits.plan_text_chars",
             Self::ModelTimeout => "limits.model_timeout_seconds",
             Self::Attempts => "limits.max_attempts",
             Self::WaitForProvider => "limits.wait_for_provider",
@@ -416,13 +460,18 @@ impl SettingRow {
             Self::Theme => "appearance.theme",
             Self::IdleMinutes => "appearance.idle_screen_minutes",
             Self::EditDiffs => "appearance.edit_diffs",
+            Self::AnswerTime => "appearance.answer_time",
+            Self::MessageTime => "appearance.message_time",
+            Self::ComposerGlow => "appearance.composer_glow",
+            Self::TimeFormat => "appearance.time_format",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",
+            Self::NotificationSound => "notification_sound",
             Self::DevBuilds => "update_channel",
             Self::LogFiles => "logging.enabled",
-            Self::Traces => "logging.traces",
             Self::KeepReasoning => "thread.record",
             Self::RecordChanges => "limits.record_changes",
+            Self::OpenFilesWith => "open_files_with",
             // The launcher keeps the chosen model too; it is changed by choosing one.
             Self::Model
             | Self::ContextWindow

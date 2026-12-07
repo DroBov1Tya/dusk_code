@@ -583,7 +583,9 @@ async fn hostile_text_is_stored_as_text_or_refused() {
             assert!(matches!(refused, PlanError::TooLong { .. }), "{refused}");
         }
     };
-    too_long(task(&huge)).await;
+    // A task's text, acceptance and brief take what the settings' top allows.
+    let past = "x".repeat(crate::state::MAX_PLAN_TEXT + 1);
+    too_long(task(&past)).await;
     too_long(NewTask {
         key: Some(huge.clone()),
         ..task("t")
@@ -600,14 +602,24 @@ async fn hostile_text_is_stored_as_text_or_refused() {
     })
     .await;
     too_long(NewTask {
-        acceptance: huge.clone(),
+        acceptance: past.clone(),
         ..task("t")
     })
     .await;
     too_long(NewTask {
-        brief: huge.clone(),
+        brief: past.clone(),
         ..task("t")
     })
+    .await;
+    // What the old columns refused, 600 and 1200 characters, fits now.
+    add(
+        &state,
+        &[NewTask {
+            acceptance: huge.clone(),
+            brief: huge.clone(),
+            ..task(&huge)
+        }],
+    )
     .await;
     assert!(matches!(
         state

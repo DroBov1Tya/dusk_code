@@ -510,15 +510,9 @@ pub(in crate::release) fn now_seconds() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
-/// `v1.2.3` as numbers, for ordering; `None` for anything else.
-pub(in crate::release) fn version(tag: &str) -> Option<(u64, u64, u64)> {
-    let mut parts = tag.strip_prefix('v')?.split('.').map(str::parse);
-    let version = (
-        parts.next()?.ok()?,
-        parts.next()?.ok()?,
-        parts.next()?.ok()?,
-    );
-    parts.next().is_none().then_some(version)
+/// `v1.2.3` or `v1.2.3-beta.1`, for ordering; `None` for anything else.
+pub(in crate::release) fn version(tag: &str) -> Option<dusk_protocol::release::TagVersion> {
+    dusk_protocol::release::tag_version(tag)
 }
 
 #[cfg(test)]
@@ -531,6 +525,31 @@ pub(in crate::release) mod tests {
         assert_eq!(version("v1.2"), None);
         assert_eq!(version("1.2.3"), None);
         assert_eq!(version("v1.2.3.4"), None);
+    }
+
+    /// The dev channel offers a pre-release by its suffixed tag; it is older than its
+    /// own full release and newer than the release before.
+    #[test]
+    fn the_dev_channel_offers_a_prerelease() {
+        assert!(version("v0.79.1-beta.1") > version("v0.79.0"));
+        assert!(version("v0.79.1-beta.2") > version("v0.79.1-beta.1"));
+        assert!(version("v0.79.1") > version("v0.79.1-beta.2"));
+        let archive = format!("duskcode-{}.tar.gz", terminal_target());
+        let index = serde_json::json!([{
+            "tag_name": "v999.0.0-beta.1", "prerelease": true, "draft": false,
+            "assets": [{"name": archive, "digest": "sha256:AB12"}]
+        }]);
+        let bytes = serde_json::to_vec(&index).unwrap();
+        let info = info_from_index(&bytes, Channel::Dev, &[]).unwrap();
+        assert!(info.newer && info.prerelease, "{info:?}");
+        assert_eq!(info.latest, "v999.0.0-beta.1");
+        // The running version is not behind a pre-release of an older one.
+        let index = serde_json::json!([{
+            "tag_name": "v0.0.1-beta.1", "prerelease": true, "draft": false,
+            "assets": [{"name": archive, "digest": "sha256:AB12"}]
+        }]);
+        let bytes = serde_json::to_vec(&index).unwrap();
+        assert!(!info_from_index(&bytes, Channel::Dev, &[]).unwrap().newer);
     }
 
     /// An answer that says it is past the cap is refused before its body is read.

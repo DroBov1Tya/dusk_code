@@ -3,11 +3,14 @@
 //!
 //! - `wire`: the `call` the core sends, the `result` and `log` lines a program answers;
 //! - `forge`: the forge contract's operations, arguments and answers;
+//! - `provider`: the provider contract's kinds, operations and answers;
 //! - `provides`: what a manifest says it implements.
 
 pub mod forge;
+pub mod provider;
 mod provides;
 pub mod wire;
 
+pub use provider::{KindAuth, KindSpec, ProviderProvides};
 pub use provides::{ForgeProvides, Provides};
 pub use wire::{Answer, Call, ContractError, ErrorKind, FromProgram};

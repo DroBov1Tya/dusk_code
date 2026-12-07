@@ -32,7 +32,12 @@ impl Workspace {
                 let next = status.borrow_and_update().clone();
                 let alive = this.update(cx, |this, cx| {
                     // A sign-in that just ended brought a provider: show it.
-                    let signed = this.status.chatgpt != next.chatgpt;
+                    let signed = this
+                        .status
+                        .plugin_kinds
+                        .iter()
+                        .map(|kind| &kind.sign_in)
+                        .ne(next.plugin_kinds.iter().map(|kind| &kind.sign_in));
                     // The diffs under the steps were switched: the rows change height, and
                     // switched on they are read for the open chats.
                     let diffs =
@@ -174,6 +179,8 @@ impl Workspace {
             // The app shows the stop when the core's side of the connection ends.
             Event::CoreStopping { .. } => {}
             Event::ArchiveChanged { .. } => self.archive_changed(cx),
+            // The Project Graph plugin shows a describe run; the window has no place for it.
+            Event::GraphRun(_) => {}
             Event::GitChanged { project_id } => self.git_changed(&project_id, cx),
             Event::RepositoryStatus { project_id, status } => {
                 self.repository_changed(&project_id, *status, cx)

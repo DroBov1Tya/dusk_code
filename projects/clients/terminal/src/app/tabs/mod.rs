@@ -422,10 +422,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::app::Entry;
     use dusk_protocol::{
-        client::{ChatGpt, Status},
-        config::ApprovalPolicy,
-        model::ModelEvent,
-        thread::ThreadEvent,
+        client::Status, config::ApprovalPolicy, model::ModelEvent, thread::ThreadEvent,
     };
 
     pub(crate) fn app() -> App {
@@ -441,9 +438,15 @@ pub(crate) mod tests {
             idle_screen_minutes: 0,
             theme: String::new(),
             edit_diffs: false,
+            answer_time: true,
+            message_time: true,
+            composer_glow: true,
+            time_format: Default::default(),
             auto_compact_at: None,
             notifications: false,
             sound_notifications: false,
+            notification_sound: None,
+            open_files_with: None,
             hide_keys: true,
             mcp: Vec::new(),
             mcp_starting: false,
@@ -452,9 +455,12 @@ pub(crate) mod tests {
             installed_update: None,
             install: None,
             updated_builtin: Vec::new(),
-            chatgpt: ChatGpt::default(),
-            chatgpt_model: false,
+            notices: Vec::new(),
+            plugin_kinds: Vec::new(),
+            missing_plugins: Vec::new(),
+            usage_url: None,
             plugin_parts: Default::default(),
+            plugin_buttons: Default::default(),
             limits: None,
             provider_health: Vec::new(),
             artifacts_dir: Default::default(),

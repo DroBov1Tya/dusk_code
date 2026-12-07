@@ -8,9 +8,13 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 /// Frames as lines of text over a stream.
 pub struct Lines<S> {
     stream: S,
+    buffer: LineBuffer,
+}
+
+/// What was read and not yet taken as a line; kept across calls so a cancelled read loses
+/// nothing. Shared with the pipes of an interface program, which read and write apart.
+pub(crate) struct LineBuffer {
     max_line: usize,
-    /// What was read and not yet taken as a line; kept across calls so a cancelled `next`
-    /// loses nothing.
     buffer: Vec<u8>,
     /// Where in `buffer` the search for a newline goes on.
     scanned: usize,
@@ -20,19 +24,40 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Lines<S> {
     pub fn new(stream: S, max_line: usize) -> Self {
         Self {
             stream,
-            max_line,
-            buffer: Vec::new(),
-            scanned: 0,
+            buffer: LineBuffer::new(max_line),
         }
     }
 
     /// Changes the longest line taken from now on: the handshake's lines are short, the
     /// stream's may carry a recording.
     pub fn set_max_line(&mut self, max_line: usize) {
+        self.buffer.set_max_line(max_line);
+    }
+}
+
+impl LineBuffer {
+    pub(crate) fn new(max_line: usize) -> Self {
+        Self {
+            max_line,
+            buffer: Vec::new(),
+            scanned: 0,
+        }
+    }
+
+    pub(crate) fn set_max_line(&mut self, max_line: usize) {
         self.max_line = max_line;
     }
 
-    fn take_line(&mut self) -> Result<Option<String>> {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.buffer.is_empty()
+    }
+
+    pub(crate) fn extend(&mut self, read: &[u8]) {
+        self.buffer.extend_from_slice(read);
+    }
+
+    /// The next whole line, without its end; none until more is read.
+    pub(crate) fn take_line(&mut self) -> Result<Option<String>> {
         let found = self.buffer[self.scanned..].iter().position(|b| *b == b'\n');
         let Some(at) = found.map(|at| at + self.scanned) else {
             self.scanned = self.buffer.len();
@@ -58,7 +83,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Lines<S> {
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> Frames for Lines<S> {
     async fn next(&mut self) -> Result<Option<String>> {
         loop {
-            match self.take_line() {
+            match self.buffer.take_line() {
                 Ok(Some(line)) if line.is_empty() => continue,
                 Ok(Some(line)) => return Ok(Some(line)),
                 Ok(None) => {}
@@ -75,7 +100,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Frames for Lines<S> {
                     false => Err(io::Error::from(io::ErrorKind::UnexpectedEof).into()),
                 };
             }
-            self.buffer.extend_from_slice(&chunk[..read]);
+            self.buffer.extend(&chunk[..read]);
         }
     }
 

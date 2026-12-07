@@ -61,7 +61,6 @@ impl Render for Workspace {
             Center::Schedules => schedules::render(self, window, cx).into_any_element(),
             Center::Overview => inspector::overview::page(self, cx).into_any_element(),
             Center::Team => crate::pages::team::render(self, cx).into_any_element(),
-            Center::Graph => crate::pages::graph::render(self, window, cx).into_any_element(),
             Center::Archive => crate::pages::archive::render(self, cx).into_any_element(),
         };
         let terminal = crate::columns::terminal::render(self, window, cx);
@@ -115,7 +114,12 @@ impl Render for Workspace {
                 .flex_none()
                 .overflow_hidden()
                 .relative()
-                .child(sidebar::render(self, left_width, cx))
+                // Settings takes the sidebar's place for its menu while it is open.
+                .child(if self.center == Center::Settings {
+                    settings::sidebar(self, left_width, cx)
+                } else {
+                    sidebar::render(self, left_width, window, cx)
+                })
                 .child(edge::handle(Side::Left, left_width, cx))
         });
         let inspector = (right > px(0.5)).then(|| {

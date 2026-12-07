@@ -1,10 +1,12 @@
 //! The projects, each folding over its chats. A project row is quiet until the pointer
-//! is over it; its chats sit indented below with their own, lighter hover.
+//! is over it: only then, or while the keyboard is on one of them, do its buttons fade
+//! in. Its chats sit indented below with their own, lighter hover, and fade in and out as
+//! the project opens and folds.
 
 use crate::ui::press::Press;
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName, Sizable,
+        ActiveTheme, Icon, IconName, Sizable,
         button::{Button, ButtonVariants},
     },
     prelude::FluentBuilder,
@@ -14,7 +16,10 @@ use gpui_kit::{
 use std::{cell::Cell, rc::Rc};
 
 use super::threads;
-use crate::{ui::widgets, workspace::Workspace};
+use crate::{
+    ui::{motion, widgets},
+    workspace::Workspace,
+};
 
 /// A project just added, which the sidebar brings into sight once its row is drawn.
 pub struct Reveal {
@@ -40,6 +45,45 @@ impl Reveal {
     }
 }
 
+/// A project row's buttons as they stand this frame: how much of them shows, which the
+/// pointer over the row or the keyboard on one of them brings in, and the focus of each.
+struct Tools {
+    shown: f32,
+    hovered: Entity<bool>,
+    focus: (FocusHandle, FocusHandle),
+}
+
+impl Tools {
+    fn of(id: &str, window: &mut Window, cx: &mut Context<Workspace>) -> Self {
+        let key = |part: &str| SharedString::from(format!("project-tools-{part}-{id}"));
+        let hovered = window.use_keyed_state(key("hovered"), cx, |_, _| false);
+        let focus = (
+            window
+                .use_keyed_state(key("new"), cx, |_, cx| cx.focus_handle())
+                .read(cx)
+                .clone(),
+            window
+                .use_keyed_state(key("edit"), cx, |_, cx| cx.focus_handle())
+                .read(cx)
+                .clone(),
+        );
+        let live = *hovered.read(cx) || focus.0.is_focused(window) || focus.1.is_focused(window);
+        let shown = motion::linger(
+            key("shown"),
+            live.then_some(()),
+            (motion::HOVER_IN, motion::HOVER_OUT),
+            window,
+            cx,
+        )
+        .map_or(0., |shown| shown.t);
+        Self {
+            shown,
+            hovered,
+            focus,
+        }
+    }
+}
+
 /// How far to move a list so a row lies inside its viewport: zero when it already does,
 /// else the least move that brings it in, upward or down.
 fn nudge(row: Bounds<Pixels>, viewport: Bounds<Pixels>) -> Pixels {
@@ -52,7 +96,7 @@ fn nudge(row: Bounds<Pixels>, viewport: Bounds<Pixels>) -> Pixels {
     }
 }
 
-pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
     let (muted, hover) = (theme.muted_foreground, theme.accent);
     let mut list = div().flex().flex_col();
@@ -74,6 +118,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     for project in &ws.projects {
         let open = !ws.collapsed.contains(&project.id);
         let id = project.id.clone();
+        let tools = Tools::of(&id, window, cx);
         let chevron = if open {
             IconName::ChevronDown
         } else {
@@ -104,41 +149,77 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .child(project.name.clone()),
             )
             .child(
-                Button::new(SharedString::from(format!("new-chat-{id}")))
-                    .ghost()
-                    .small()
-                    .icon(IconName::Plus)
-                    .tooltip("New chat in this project")
-                    .on_click(cx.listener({
-                        let id = id.clone();
-                        move |ws, _, window, cx| {
-                            cx.stop_propagation();
-                            ws.new_chat(Some(&id), window, cx);
-                        }
-                    })),
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .opacity(tools.shown)
+                    .child(
+                        Button::new(SharedString::from(format!("new-chat-{id}")))
+                            .ghost()
+                            .small()
+                            .icon(IconName::Plus)
+                            .tooltip("New chat in this project")
+                            .track_focus(&tools.focus.0)
+                            .on_click(cx.listener({
+                                let id = id.clone();
+                                move |ws, _, window, cx| {
+                                    cx.stop_propagation();
+                                    ws.new_chat(Some(&id), window, cx);
+                                }
+                            })),
+                    )
+                    .child(
+                        Button::new(SharedString::from(format!("edit-project-{id}")))
+                            .ghost()
+                            .small()
+                            .icon(Icon::default().path(crate::ui::icons::PENCIL))
+                            .tooltip("Edit the project")
+                            .track_focus(&tools.focus.1)
+                            .on_click(cx.listener({
+                                let project = project.clone();
+                                move |ws, _, window, cx| {
+                                    cx.stop_propagation();
+                                    ws.open_form(Some(project.clone()), window, cx);
+                                }
+                            })),
+                    ),
             )
-            .child(
-                Button::new(SharedString::from(format!("edit-project-{id}")))
-                    .ghost()
-                    .small()
-                    .icon(IconName::Ellipsis)
-                    .tooltip("Edit the project")
-                    .on_click(cx.listener({
-                        let project = project.clone();
-                        move |ws, _, window, cx| {
-                            cx.stop_propagation();
-                            ws.open_form(Some(project.clone()), window, cx);
+            .on_hover({
+                let hovered = tools.hovered.clone();
+                move |over: &bool, _, cx| {
+                    hovered.update(cx, |hovered, cx| {
+                        if *hovered != *over {
+                            *hovered = *over;
+                            cx.notify();
                         }
-                    })),
-            )
+                    })
+                }
+            })
             .when_some(
                 ws.reveal.as_ref().filter(|reveal| reveal.id == project.id),
                 |header, reveal| header.relative().child(reveal.marker()),
             )
             .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_project(&id, cx)));
         list = list.child(header);
-        if open {
-            list = list.child(threads::render(ws, grouped.of(project), cx));
+        // Opened, the chats fade in and settle the last pixels down into place; folded,
+        // they fade back up and are gone. The first frame stands still.
+        let shown = motion::toward(
+            SharedString::from(format!("project-fold-{}", project.id)),
+            if open { 1f32 } else { 0. },
+            motion::UNFOLD,
+            window,
+            cx,
+        );
+        if open || shown > 0. {
+            let chats = threads::render(ws, grouped.of(project), cx)
+                .opacity(shown)
+                .mt(px((shown - 1.) * 6.));
+            // Folding, a click on what is leaving reaches nothing.
+            list = list.child(match open {
+                true => chats,
+                false => chats.relative().child(div().absolute().inset_0().occlude()),
+            });
         }
     }
     // The chats of no saved project close the list, so every chat has one place.

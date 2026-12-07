@@ -19,7 +19,7 @@ pub use crate::{
     catalog::mentions::complete as complete_mention,
     init::{
         files::write_private,
-        logs::{LogRole, Telemetry, init as init_logs},
+        logs::{LogRole, init as init_logs},
         paths::{Paths, expand_home},
     },
     message::path_completion,
@@ -28,6 +28,7 @@ pub use crate::{
     release::{
         app_update::running_bundle,
         complete::{Step, complete, ensure_installed},
+        desktop_entry,
         mismatch::{Mismatch, find as find_mismatch},
         notes::{Notes, notes_since},
         resources::install_snapshot,
@@ -58,7 +59,7 @@ pub async fn start_hub(paths: Paths, state_db: Option<PathBuf>) -> Result<Arc<Hu
     Ok(Hub::start(Runtime::start(paths, state_db).await?))
 }
 
-/// The folders every command a thread runs may write in (see `Confinement::around`): the
+/// The folders every command a thread runs may write in (see `CommandPolicy::around`): the
 /// workspace root and the temporary folders. A thread's own working directory adds to
 /// these per command. The core's socket must never lie in one of them.
 pub fn command_writable_folders(paths: &Paths) -> Vec<PathBuf> {
