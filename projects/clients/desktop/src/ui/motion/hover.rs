@@ -27,6 +27,7 @@ pub fn wash(hover: Hsla) -> Wash {
     Wash {
         hover,
         chosen: None,
+        pace: (HOVER_IN, HOVER_OUT),
         style: StyleRefinement::default(),
     }
     .absolute()
@@ -36,6 +37,8 @@ pub fn wash(hover: Hsla) -> Wash {
 pub struct Wash {
     hover: Hsla,
     chosen: Option<Hsla>,
+    /// The whole way in and the whole way out.
+    pace: (Duration, Duration),
     style: StyleRefinement,
 }
 
@@ -44,6 +47,13 @@ impl Wash {
     /// in when the row is chosen and out when another is.
     pub fn chosen(mut self, fill: Option<Hsla>) -> Self {
         self.chosen = fill;
+        self
+    }
+
+    /// Fades in and out over `whole` each way, for a fill on something read rather than
+    /// a row aimed at, such as a link in the text, which lights more softly.
+    pub fn paced(mut self, whole: Duration) -> Self {
+        self.pace = (whole, whole);
         self
     }
 
@@ -80,8 +90,8 @@ impl Fade {
 
     /// Turns toward `to` from wherever it stands and says where that is now. `snap` puts
     /// it there at once.
-    fn aim(&mut self, to: f32, snap: bool, now: Instant) -> f32 {
-        let at = level(self.from, self.to, now.duration_since(self.since));
+    fn aim(&mut self, to: f32, snap: bool, now: Instant, pace: (Duration, Duration)) -> f32 {
+        let at = paced(self.from, self.to, now.duration_since(self.since), pace);
         if snap {
             *self = Self::resting(to, now);
             return to;
@@ -96,16 +106,22 @@ impl Fade {
         at
     }
 
-    fn moving(&self, now: Instant) -> bool {
-        level(self.from, self.to, now.duration_since(self.since)) != self.to
+    fn moving(&self, now: Instant, pace: (Duration, Duration)) -> bool {
+        paced(self.from, self.to, now.duration_since(self.since), pace) != self.to
     }
 }
 
 /// Where a level that left `from` for `to` stands after `elapsed`: the whole way up takes
 /// `HOVER_IN`, the whole way down `HOVER_OUT`, and a part of the way takes its part of
 /// the time, so a turn half way is not slower than a full one.
+#[cfg(test)]
 fn level(from: f32, to: f32, elapsed: Duration) -> f32 {
-    let whole = if to > from { HOVER_IN } else { HOVER_OUT };
+    paced(from, to, elapsed, (HOVER_IN, HOVER_OUT))
+}
+
+/// `level` with the whole way in and out given.
+fn paced(from: f32, to: f32, elapsed: Duration, (up, down): (Duration, Duration)) -> f32 {
+    let whole = if to > from { up } else { down };
     let travel = elapsed.as_secs_f32() / whole.as_secs_f32();
     if travel >= (to - from).abs() {
         to
@@ -187,7 +203,7 @@ impl Element for Wash {
             return;
         };
         let hovered = lit(hitbox, window, cx);
-        let chosen = self.chosen;
+        let (chosen, pace) = (self.chosen, self.pace);
         let now = Instant::now();
         let still = motion::still(cx);
         let on = |on: bool| if on { 1. } else { 0. };
@@ -202,10 +218,12 @@ impl Element for Wash {
                     pressed: Rc::default(),
                 });
                 let held = state.pressed.get();
-                let hover = state.hover.aim(on(hovered && !held), held || still, now);
-                let tint = state.chosen.aim(on(chosen.is_some()), still, now);
+                let hover = state
+                    .hover
+                    .aim(on(hovered && !held), held || still, now, pace);
+                let tint = state.chosen.aim(on(chosen.is_some()), still, now, pace);
                 state.tint = chosen.unwrap_or(state.tint);
-                let moving = state.hover.moving(now) || state.chosen.moving(now);
+                let moving = state.hover.moving(now, pace) || state.chosen.moving(now, pace);
                 let shown = (
                     self.hover.opacity(hover),
                     state.tint.opacity(tint),

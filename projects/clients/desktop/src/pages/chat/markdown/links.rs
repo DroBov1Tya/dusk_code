@@ -193,13 +193,23 @@ impl MarkdownPlugin for LinkPreview {
             ));
         }
         let opened = target.clone();
+        let link = cx.theme().link;
         let trigger = div()
             .id(id.clone())
             .focusable_row(cx)
             .role(Role::Link)
-            .text_color(cx.theme().link)
+            .relative()
+            .rounded_sm()
+            .text_color(link)
             .underline()
             .cursor_pointer()
+            // Lit softly under the pointer, faded in and out rather than switched.
+            .child(
+                crate::ui::hover::wash(link.opacity(0.14))
+                    .paced(crate::ui::motion::LINK_HOVER)
+                    .over_edge()
+                    .rounded_sm(),
+            )
             .child(label)
             .on_click(move |event, window, cx| {
                 if !primary(event) {
