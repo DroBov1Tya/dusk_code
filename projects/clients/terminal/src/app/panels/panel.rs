@@ -356,12 +356,16 @@ pub struct PluginRow {
     pub note: Option<String>,
     /// Its secret settings and whether each is set for this session.
     pub secrets: Vec<(String, bool)>,
+    /// The settings its manifest describes, by key, with their values; none for an action.
+    pub fields: Vec<(String, Option<String>)>,
 }
 
 /// A plugin's secret being typed. It is shown as stars, kept in memory only and never
 /// reaches the transcript, the history or a file.
 pub struct SecretEntry {
     pub plugin: String,
+    /// The secret's name; empty while a setting is typed as `key=value` instead, which is
+    /// saved and shown.
     pub key: String,
     pub input: Input,
     pub error: Option<String>,

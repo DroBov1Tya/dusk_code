@@ -2,6 +2,7 @@
 //! asking and what it still asks for. A pick is saved at once as the default for new
 //! chats. The welcome's freedom page lists them under Customize, the settings as they are.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::Switch as CoreSwitch,
     config::{ApprovalPolicy, NO_SANDBOX},
@@ -110,9 +111,12 @@ fn row(
             .hover(move |row| row.bg(hover))
             .focusable_row(cx)
             .when(!on, |row| {
-                row.on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.switch(CoreSwitch::Approvals(policy), true, cx);
-                }))
+                row.on_press(
+                    "welcome.access",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.switch(CoreSwitch::Approvals(policy), true, cx);
+                    }),
+                )
             })
     } else {
         row.opacity(0.5)

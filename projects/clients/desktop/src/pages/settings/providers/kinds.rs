@@ -1,6 +1,7 @@
 //! The kinds of provider as tiles, the first step of connecting one: Custom, the known
 //! providers, the kinds the plugins that are on bring, and the way to more in the Workshop.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::connect::{ConnectKind, Needs},
     config::{ProviderKind, ProviderType},
@@ -93,9 +94,12 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 about,
                 cx,
             )
-            .on_click(cx.listener(move |ws, _, window, cx| {
-                ws.pick_provider_kind(Some(picked.clone()), window, cx)
-            })),
+            .on_press(
+                "settings.provider_kind",
+                cx.listener(move |ws, _, window, cx| {
+                    ws.pick_provider_kind(Some(picked.clone()), window, cx)
+                }),
+            ),
         );
     }
     grid.child(
@@ -106,7 +110,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             "Plugins bring more providers".to_owned(),
             cx,
         )
-        .on_click(cx.listener(|ws, _, window, cx| ws.open_in_workshop(None, window, cx))),
+        .on_press(
+            "settings.provider_workshop",
+            cx.listener(|ws, _, window, cx| ws.open_in_workshop(None, window, cx)),
+        ),
     )
 }
 

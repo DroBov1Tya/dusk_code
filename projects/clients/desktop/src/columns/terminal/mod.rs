@@ -12,6 +12,7 @@ mod keys;
 mod paint;
 mod screen;
 
+use crate::ui::Reported;
 use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use gpui_kit::{
@@ -162,16 +163,22 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                         .xsmall()
                         .icon(IconName::Close)
                         .tooltip("Close this terminal")
-                        .on_click(cx.listener(move |ws, _, window, cx| {
-                            cx.stop_propagation();
-                            ws.close_terminal(index, window, cx);
-                        })),
+                        .on_press(
+                            "terminal.close",
+                            cx.listener(move |ws, _, window, cx| {
+                                cx.stop_propagation();
+                                ws.close_terminal(index, window, cx);
+                            }),
+                        ),
                 )
-                .on_click(cx.listener(move |ws, _, window, cx| {
-                    ws.terminal.active = index;
-                    ws.terminal.focus.focus(window, cx);
-                    cx.notify();
-                })),
+                .on_press(
+                    "terminal.tab",
+                    cx.listener(move |ws, _, window, cx| {
+                        ws.terminal.active = index;
+                        ws.terminal.focus.focus(window, cx);
+                        cx.notify();
+                    }),
+                ),
         );
     }
     let bar = div()
@@ -185,7 +192,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .small()
                 .icon(IconName::Plus)
                 .tooltip("New terminal")
-                .on_click(cx.listener(|ws, _, window, cx| ws.new_terminal(window, cx))),
+                .on_press(
+                    "terminal.new",
+                    cx.listener(|ws, _, window, cx| ws.new_terminal(window, cx)),
+                ),
         )
         .child(
             Button::new("terminal-hide")
@@ -193,7 +203,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .small()
                 .icon(IconName::ChevronDown)
                 .tooltip("Hide the terminal; the shells go on")
-                .on_click(cx.listener(|ws, _, window, cx| ws.toggle_terminal(window, cx))),
+                .on_press(
+                    "terminal.hide",
+                    cx.listener(|ws, _, window, cx| ws.toggle_terminal(window, cx)),
+                ),
         )
         .child(div().w_2());
     let body = match ws.terminal.tabs.get(ws.terminal.active) {

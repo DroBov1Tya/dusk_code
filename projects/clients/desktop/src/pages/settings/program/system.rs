@@ -1,5 +1,6 @@
 //! Two pages about the program itself: its updates, and what this window's process uses.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::{Answer, Command},
     release::InstallStage,
@@ -102,7 +103,8 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                             .outline()
                             .icon(IconName::RefreshCw)
                             .label("Measure again")
-                            .on_click(
+                            .on_press(
+                                "settings.usage_refresh",
                                 cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Usage, cx)),
                             ),
                     )
@@ -113,7 +115,10 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                             .icon(IconName::Folder)
                             .label("Show in Finder")
                             .tooltip("The folder with the database, pictures and logs")
-                            .on_click(cx.listener(|ws, _, _, cx| ws.reveal_data(cx))),
+                            .on_press(
+                                "settings.usage_reveal",
+                                cx.listener(|ws, _, _, cx| ws.reveal_data(cx)),
+                            ),
                     )
                     .child(
                         Button::new("usage-clear-logs")
@@ -123,7 +128,10 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                             .label("Clear logs")
                             .tooltip("Empties the log files; chats and pictures stay")
                             .disabled(report.logs_bytes == 0)
-                            .on_click(cx.listener(|ws, _, _, cx| ws.clear_logs(cx))),
+                            .on_press(
+                                "settings.clear_logs",
+                                cx.listener(|ws, _, _, cx| ws.clear_logs(cx)),
+                            ),
                     ),
             );
     }
@@ -162,12 +170,18 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .outline()
                     .icon(IconName::RefreshCw)
                     .label("Check again")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Updates, cx))),
+                    .on_press(
+                        "settings.update_check",
+                        cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Updates, cx)),
+                    ),
             ),
             super::super::setting(ws, dusk_protocol::config::SettingRow::DevBuilds, cx).child(
                 gpui_kit::component::switch::Switch::new("update-dev")
                     .checked(dev)
-                    .on_click(cx.listener(|ws, on: &bool, _, cx| ws.set_channel(*on, cx))),
+                    .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                        crate::ui::reported::report("settings.update_channel", cx);
+                        ws.set_channel(*on, cx)
+                    })),
             ),
             line("Changelog", "What the latest release brings", cx).child(
                 Button::new("changelog")
@@ -175,7 +189,10 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .outline()
                     .icon(IconName::ExternalLink)
                     .label("Open")
-                    .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&notes))),
+                    .on_press(
+                        "settings.changelog",
+                        cx.listener(move |_, _, _, cx| cx.open_url(&notes)),
+                    ),
             ),
         ]
         .into_iter()
@@ -201,7 +218,10 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .primary()
                     .icon(IconName::RefreshCw)
                     .label(format!("Restart into {tag}"))
-                    .on_click(cx.listener(|_, _, _, cx| cx.restart())),
+                    .on_press(
+                        "settings.update_restart",
+                        cx.listener(|_, _, _, cx| cx.restart()),
+                    ),
             ),
         );
     } else if let Some(progress) = &ws.status.install {
@@ -239,7 +259,8 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     } else {
                         "Its build is not ready yet"
                     })
-                    .on_click(
+                    .on_press(
+                        "settings.update_install",
                         cx.listener(move |ws, _, _, cx| ws.install_update_now(install.clone(), cx)),
                     ),
             ),
@@ -253,7 +274,10 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                 .primary()
                 .icon(IconName::ExternalLink)
                 .label(format!("Get {tag}"))
-                .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&page))),
+                .on_press(
+                    "settings.update_download",
+                    cx.listener(move |_, _, _, cx| cx.open_url(&page)),
+                ),
         );
         if cfg!(target_os = "linux") {
             row = row.child(
@@ -293,7 +317,10 @@ fn applications_list(cx: &mut Context<Workspace>) -> Option<Div> {
                 .fit(Height::Form)
                 .outline()
                 .label(label)
-                .on_click(cx.listener(move |ws, _, _, cx| ws.set_listed(!listed, cx))),
+                .on_press(
+                    "settings.applications_list",
+                    cx.listener(move |ws, _, _, cx| ws.set_listed(!listed, cx)),
+                ),
         ),
     )
 }

@@ -1,5 +1,6 @@
 //! The chosen file's diff: hunk headings and lines with their numbers and colors.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::GitRequest,
     project::{ChangeKind, DiffKind},
@@ -83,14 +84,17 @@ pub fn diff(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Div {
                     IconName::Plus
                 })
                 .label(if staged { "Unstage" } else { "Stage" })
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    let paths = vec![stage_path.clone()];
-                    let request = match staged {
-                        true => GitRequest::Unstage { paths },
-                        false => GitRequest::Stage { paths },
-                    };
-                    ws.run_git(request, cx);
-                })),
+                .on_press(
+                    "review.stage",
+                    cx.listener(move |ws, _, _, cx| {
+                        let paths = vec![stage_path.clone()];
+                        let request = match staged {
+                            true => GitRequest::Unstage { paths },
+                            false => GitRequest::Stage { paths },
+                        };
+                        ws.run_git(request, cx);
+                    }),
+                ),
         )
         .child(
             Button::new("review-discard")
@@ -98,12 +102,15 @@ pub fn diff(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Div {
                 .ghost()
                 .icon(IconName::Undo2)
                 .label("Discard")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.modal = Some(crate::modal::Modal::Git(super::GitConfirm::Discard {
-                        path: discard_path.clone(),
-                    }));
-                    cx.notify();
-                })),
+                .on_press(
+                    "review.discard",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.modal = Some(crate::modal::Modal::Git(super::GitConfirm::Discard {
+                            path: discard_path.clone(),
+                        }));
+                        cx.notify();
+                    }),
+                ),
         )
         .when(can_open, |row| {
             row.child(
@@ -112,11 +119,14 @@ pub fn diff(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Div {
                     .ghost()
                     .icon(IconName::File)
                     .label("Open file")
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        if let Some(dir) = ws.project_dir() {
-                            ws.open_file(dir.join(&open_path), open_line, cx);
-                        }
-                    })),
+                    .on_press(
+                        "review.open_file",
+                        cx.listener(move |ws, _, _, cx| {
+                            if let Some(dir) = ws.project_dir() {
+                                ws.open_file(dir.join(&open_path), open_line, cx);
+                            }
+                        }),
+                    ),
             )
         });
     let content = if ws.review.rows.is_empty() {

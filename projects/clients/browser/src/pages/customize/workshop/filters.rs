@@ -64,7 +64,7 @@ pub fn button(shop: Shop) -> impl IntoView {
             <button class="icon" class:active=move || { shop.menu.get() || active(shop) > 0 }
                 title="Filters and order" aria-label="Filters and order"
                 aria-expanded=move || shop.menu.get().to_string()
-                on:click=move |_| shop.menu.update(|open| *open = !*open)>
+                data-ui="workshop.filters" on:click=move |_| shop.menu.update(|open| *open = !*open)>
                 <Icon name=IconName::Filter />
             </button>
             {move || (active(shop) > 0).then(|| view! { <span class="count">{active(shop)}</span> })}
@@ -139,8 +139,8 @@ fn menu(shop: Shop) -> impl IntoView {
                 {kinds}
             </div>
             <div class="menu-foot">
-                <button class="ghost quiet" on:click=move |_| clear(shop)>"Clear all"</button>
-                <button class="ghost" on:click=move |_| shop.menu.set(false)>"Done"</button>
+                <button class="ghost quiet" data-ui="workshop.clear_filters" on:click=move |_| clear(shop)>"Clear all"</button>
+                <button class="ghost" data-ui="workshop.close_filters" on:click=move |_| shop.menu.set(false)>"Done"</button>
             </div>
         </div>
     }
@@ -153,7 +153,7 @@ pub fn chips(shop: Shop) -> Option<AnyView> {
     }
     let chip = |label: String, remove: Box<dyn Fn() + 'static>| {
         view! {
-            <button class="chip active" title="Remove this filter" on:click=move |_| remove()>
+            <button class="chip active" title="Remove this filter" data-ui="workshop.remove_filter" on:click=move |_| remove()>
                 {label}<Icon name=IconName::Close /></button>
         }
     };
@@ -190,7 +190,7 @@ pub fn chips(shop: Shop) -> Option<AnyView> {
     Some(
         view! {
             <div class="store-chips">{chips.collect_view()}
-                <button class="ghost quiet" on:click=move |_| clear(shop)>"Clear all"</button></div>
+                <button class="ghost quiet" data-ui="workshop.clear_filters" on:click=move |_| clear(shop)>"Clear all"</button></div>
         }
         .into_any(),
     )

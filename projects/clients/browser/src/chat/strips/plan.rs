@@ -74,7 +74,7 @@ pub fn PlanStrip(id: String, chat: Chat) -> impl IntoView {
         <Show when=shown>
             <div class="plan-strip">
                 <button class="plan-line" aria-expanded=move || open.get().to_string()
-                    on:click=move |_| open.update(|o| *o = !*o)>
+                    data-ui="plan.fold" on:click=move |_| open.update(|o| *o = !*o)>
                     <Icon name=IconName::ChevronDown />
                     <span class="plan-label" class:act-shimmer=move || planning.get()>"Plan"</span>
                     {move || match counts.get() {
@@ -106,7 +106,7 @@ pub fn PlanStrip(id: String, chat: Chat) -> impl IntoView {
                                 view! {
                                     <li class="plan-row" class:done=move || task.with(|t| t.as_ref().is_some_and(|(_, t, _)| t.status == TaskStatus::Done || t.skipped))
                                         class:chosen=move || chosen.with(|c| c.as_deref() == Some(found_row.as_str()))
-                                        on:click=move |_| chosen.update(|c| *c = match c.as_deref() == Some(clicked.as_str()) {
+                                        data-ui="plan.select_task" on:click=move |_| chosen.update(|c| *c = match c.as_deref() == Some(clicked.as_str()) {
                                             true => None,
                                             false => Some(clicked.clone()),
                                         })>
@@ -156,7 +156,7 @@ fn row(number: usize, task: Task, review: Option<String>, thread_id: String) -> 
     } else if for_user {
         let task_id = task.task_id.clone();
         view! {
-            <button class="link plan-word" title="Confirm this task is done" on:click=move |ev| {
+            <button class="link plan-word" title="Confirm this task is done" data-ui="plan.confirm_task" on:click=move |ev| {
                 // The row under it opens the card; this click only confirms.
                 ev.stop_propagation();
                 let (thread_id, task_id) = (thread_id.clone(), task_id.clone());
@@ -197,7 +197,7 @@ fn card_view(card: TaskCard, thread_id: String, chosen: RwSignal<Option<String>>
     let retry = card.retryable.then(|| {
         let (thread_id, task_id) = (thread_id.clone(), card.task_id.clone());
         view! {
-            <button title="Run it again as it is now, its later tasks with it; a team that ended starts again" on:click=move |_| {
+            <button title="Run it again as it is now, its later tasks with it; a team that ended starts again" data-ui="plan.retry" on:click=move |_| {
                 let (thread_id, task_id) = (thread_id.clone(), task_id.clone());
                 if crate::state::state().refuses_archived(&thread_id) {
                     return;
@@ -209,7 +209,7 @@ fn card_view(card: TaskCard, thread_id: String, chosen: RwSignal<Option<String>>
     let owner = card.owner.map(|owner| {
         let open = (thread_id, owner.thread_id);
         view! {
-            <button class="ghost" on:click=move |_| app.subagent.set(Some(open.clone()))>
+            <button class="ghost" data-ui="plan.open_agent" on:click=move |_| app.subagent.set(Some(open.clone()))>
                 {format!("Open {}'s chat", owner.name)}
             </button>
         }
@@ -219,7 +219,7 @@ fn card_view(card: TaskCard, thread_id: String, chosen: RwSignal<Option<String>>
             <div class="plan-card-head">
                 <b>{card.title}</b>
                 <span class="grow"></span>
-                <button class="ghost" on:click=move |_| chosen.set(None)>"Close"</button>
+                <button class="ghost" data-ui="plan.close_card" on:click=move |_| chosen.set(None)>"Close"</button>
             </div>
             <div class=tone>{card.head}</div>
             {fields}

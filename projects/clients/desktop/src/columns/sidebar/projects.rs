@@ -3,6 +3,7 @@
 //! in. Its chats sit indented below with their own, lighter hover, and fade in and out as
 //! the project opens and folds.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use gpui_kit::{
     component::{
@@ -110,7 +111,10 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 div().px_3().pb_2().child(
                     crate::ui::action("sidebar-empty-project", "Add a project")
                         .small()
-                        .on_click(cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx))),
+                        .on_press(
+                            "sidebar.add_project",
+                            cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx)),
+                        ),
                 ),
             );
     }
@@ -161,13 +165,16 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                             .icon(IconName::Plus)
                             .tooltip("New chat in this project")
                             .track_focus(&tools.focus.0)
-                            .on_click(cx.listener({
-                                let id = id.clone();
-                                move |ws, _, window, cx| {
-                                    cx.stop_propagation();
-                                    ws.new_chat(Some(&id), window, cx);
-                                }
-                            })),
+                            .on_press(
+                                "sidebar.new_project_chat",
+                                cx.listener({
+                                    let id = id.clone();
+                                    move |ws, _, window, cx| {
+                                        cx.stop_propagation();
+                                        ws.new_chat(Some(&id), window, cx);
+                                    }
+                                }),
+                            ),
                     )
                     .child(
                         Button::new(SharedString::from(format!("edit-project-{id}")))
@@ -176,13 +183,16 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                             .icon(Icon::default().path(crate::ui::icons::PENCIL))
                             .tooltip("Edit the project")
                             .track_focus(&tools.focus.1)
-                            .on_click(cx.listener({
-                                let project = project.clone();
-                                move |ws, _, window, cx| {
-                                    cx.stop_propagation();
-                                    ws.open_form(Some(project.clone()), window, cx);
-                                }
-                            })),
+                            .on_press(
+                                "sidebar.edit_project",
+                                cx.listener({
+                                    let project = project.clone();
+                                    move |ws, _, window, cx| {
+                                        cx.stop_propagation();
+                                        ws.open_form(Some(project.clone()), window, cx);
+                                    }
+                                }),
+                            ),
                     ),
             )
             .on_hover({
@@ -200,7 +210,10 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 ws.reveal.as_ref().filter(|reveal| reveal.id == project.id),
                 |header, reveal| header.relative().child(reveal.marker()),
             )
-            .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_project(&id, cx)));
+            .on_press(
+                "sidebar.fold_project",
+                cx.listener(move |ws, _, _, cx| ws.toggle_project(&id, cx)),
+            );
         list = list.child(header);
         // Opened, the chats fade in and settle the last pixels down into place; folded,
         // they fade back up and are gone. The first frame stands still.

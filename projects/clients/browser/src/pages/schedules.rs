@@ -153,7 +153,7 @@ pub fn Schedules() -> impl IntoView {
                     <h2>"Scheduled tasks"</h2>
                     <p class="muted">"Prompts that run on their own while duskcode is open, each in a new chat of its project, or of none."</p>
                 </div>
-                <button class="primary" on:click=move |_| form.set(Some(Form::new(String::new())))>"New task"</button>
+                <button class="primary" data-ui="schedules.new" on:click=move |_| form.set(Some(Form::new(String::new())))>"New task"</button>
             </div>
             {move || form.get().map(|_| view! { <Editor form save /> })}
             {move || match tasks.get() {
@@ -161,7 +161,7 @@ pub fn Schedules() -> impl IntoView {
                 Some(list) if list.is_empty() => view! {
                     <Empty icon=IconName::Calendar
                         line="No scheduled tasks yet. A task sends its prompt to a new chat on its own: once, every few hours, every day or on the days you choose.">
-                        <button class="ghost" on:click=move |_| form.set(Some(Form::new(String::new())))>"New task"</button>
+                        <button class="ghost" data-ui="schedules.new" on:click=move |_| form.set(Some(Form::new(String::new())))>"New task"</button>
                     </Empty>
                 }.into_any(),
                 Some(list) => view! {
@@ -183,19 +183,19 @@ pub fn Schedules() -> impl IntoView {
                             let last = task.last_thread_id.clone();
                             view! {
                                 <div class="row">
-                                    <div class="row-text grow clickable" on:click=move |_| form.set(Some(Form::of(&edit)))>
+                                    <div class="row-text grow clickable" data-ui="schedules.edit" on:click=move |_| form.set(Some(Form::of(&edit)))>
                                         <div class="tile-name">{title}</div>
                                         <div class="row-hint">{hint}</div>
                                     </div>
                                     <div class="row-control">
                                         {last.map(|thread_id| view! {
                                             <button class="ghost" title="Open the chat of the last run"
-                                                on:click=move |_| app.show(View::Chat(Some(thread_id.clone())))>"Last run"</button>
+                                                data-ui="schedules.last_run" on:click=move |_| app.show(View::Chat(Some(thread_id.clone())))>"Last run"</button>
                                         })}
-                                        <button class="ghost" title="Run it now, in a new chat" on:click=move |_| {
+                                        <button class="ghost" title="Run it now, in a new chat" data-ui="schedules.run_now" on:click=move |_| {
                                             run(api::run_schedule(run_id.clone()), move |_| run(api::schedules(), shown));
                                         }>"Run now"</button>
-                                        <button class="ghost danger" on:click=move |_| run(api::delete_schedule(delete_id.clone()), shown)>"Remove"</button>
+                                        <button class="ghost danger" data-ui="schedules.delete" on:click=move |_| run(api::delete_schedule(delete_id.clone()), shown)>"Remove"</button>
                                         <label class="switch" title="On or paused">
                                             <input type="checkbox" prop:checked=task.enabled on:change=move |ev| {
                                                 let mut draft = Form::of(&toggle);
@@ -285,7 +285,7 @@ fn Editor(
                                 let bit = 1u8 << i;
                                 view! {
                                     <button class=move || if form.with(|f| f.as_ref().is_some_and(|f| f.days & bit != 0)) { "primary" } else { "ghost" }
-                                        on:click=move |_| form.update(|f| if let Some(f) = f { f.days ^= bit })>{*n}</button>
+                                        data-ui="schedules.day" on:click=move |_| form.update(|f| if let Some(f) = f { f.days ^= bit })>{*n}</button>
                                 }
                             }).collect_view()}
                         </span>
@@ -298,8 +298,8 @@ fn Editor(
                 })}
             </div>
             <div class="row-control">
-                <button class="ghost" on:click=move |_| form.set(None)>"Cancel"</button>
-                <button class="primary" on:click=move |_| {
+                <button class="ghost" data-ui="schedules.cancel" on:click=move |_| form.set(None)>"Cancel"</button>
+                <button class="primary" data-ui="schedules.save" on:click=move |_| {
                     match form.with(|f| f.as_ref().map(Form::draft)) {
                         Some(Ok(draft)) => save(draft, true),
                         Some(Err(error)) => app.fail(error),

@@ -1,5 +1,6 @@
 //! MCP servers as rows: how each stands, a restart, a sign-in and its switch.
 
+use crate::ui::Reported;
 use std::{collections::HashSet, time::Duration};
 
 use dusk_protocol::{
@@ -97,7 +98,10 @@ pub fn render(
                         .fit(Height::Inline)
                         .ghost()
                         .label("Sign in")
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.sign_in_mcp(&sign_in, cx))),
+                        .on_press(
+                            "customize.mcp_sign_in",
+                            cx.listener(move |ws, _, _, cx| ws.sign_in_mcp(&sign_in, cx)),
+                        ),
                 )
             })
             .child(
@@ -111,7 +115,10 @@ pub fn render(
                     })
                     .disabled(busy)
                     .tooltip("Restart")
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.restart_mcp(&restart, cx))),
+                    .on_press(
+                        "customize.mcp_restart",
+                        cx.listener(move |ws, _, _, cx| ws.restart_mcp(&restart, cx)),
+                    ),
             )
             .child(toggle(
                 format!("mcp-{name}"),
@@ -137,7 +144,8 @@ pub fn render(
                 actions,
                 cx,
             )
-            .on_click(
+            .on_press(
+                "customize.open_mcp",
                 cx.listener(move |ws, _, _, cx| ws.open_detail(Detail::Mcp(open.clone()), cx)),
             ),
         );

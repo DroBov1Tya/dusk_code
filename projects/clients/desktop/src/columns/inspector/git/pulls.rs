@@ -3,6 +3,7 @@
 //! reads them, keeps them fresh while the project is shown, and says when they change; a
 //! row opens its page, its pill opens the checks.
 
+use crate::ui::Reported;
 use std::collections::HashMap;
 
 use dusk_protocol::project::{CheckState, Checks, Forge, PullState, PullStatus, RepositoryStatus};
@@ -136,7 +137,7 @@ fn row(
                         .when_some(pill, |line, pill| line.child(div().flex_1()).child(pill)),
                 ),
         )
-        .on_click(move |_, _, cx| {
+        .on_press("inspector.open_pull", move |_, _, cx| {
             // The core gives https links only; anything else is not opened.
             if url.starts_with("https://") || url.starts_with("http://") {
                 cx.open_url(&url);

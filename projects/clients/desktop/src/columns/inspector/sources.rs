@@ -3,6 +3,7 @@
 //! user's messages until it is unpinned. The pin and the removal are the core's; this only shows them.
 //! A click on one opens it to read.
 
+use crate::ui::Reported;
 use dusk_protocol::client::{Answer, Command};
 use gpui_kit::{
     component::{
@@ -56,7 +57,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .cursor_pointer()
                         .hover(|name| name.opacity(0.8))
                         .tooltip(|window, cx| Tooltip::new("Read it").build(window, cx))
-                        .on_click(
+                        .on_press(
+                            "inspector.read_source",
                             cx.listener(move |ws, _, _, cx| ws.view_source(opened.clone(), cx)),
                         )
                         .child(div().small().truncate().child(source.name.clone()))
@@ -87,7 +89,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                                 button.ghost()
                             }
                         })
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.pin_source(&id, !pinned, cx))),
+                        .on_press(
+                            "inspector.pin_source",
+                            cx.listener(move |ws, _, _, cx| ws.pin_source(&id, !pinned, cx)),
+                        ),
                 )
                 .child(
                     Button::new(SharedString::from(format!("drop-{remove}")))
@@ -95,7 +100,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .small()
                         .icon(IconName::Close)
                         .tooltip("Take it out of the chat")
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.remove_source(&remove, cx))),
+                        .on_press(
+                            "inspector.remove_source",
+                            cx.listener(move |ws, _, _, cx| ws.remove_source(&remove, cx)),
+                        ),
                 ),
         );
     }

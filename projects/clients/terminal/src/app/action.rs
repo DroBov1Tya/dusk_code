@@ -39,6 +39,12 @@ pub enum Action {
         key: String,
         value: String,
     },
+    /// Sets a setting of a plugin's manifest; an empty value clears it to its default.
+    SetPluginSetting {
+        plugin: String,
+        key: String,
+        value: Option<String>,
+    },
     /// Reads the store and the skill packs into the Workshop.
     LoadStore,
     /// Installs or updates a plugin from the store at the version the user saw, with the

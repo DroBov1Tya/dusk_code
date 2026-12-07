@@ -1,6 +1,7 @@
 //! The Overview's sections in their order. Each is absent when it has nothing to say;
 //! the same section draws in the column and on the page, only its frame differs.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use dusk_protocol::thread::{LogEntry, LogKind, Overview, PlanCounts, Task, Team, ThreadTokens};
 use gpui_kit::{
@@ -178,7 +179,10 @@ fn steer(team: &Team, form: Form, cx: &mut Context<Workspace>) -> Div {
                     .small()
                     .ghost()
                     .label("Members at once")
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.ask_team_at_once(&team, cx))),
+                    .on_press(
+                        "inspector.team_at_once",
+                        cx.listener(move |ws, _, _, cx| ws.ask_team_at_once(&team, cx)),
+                    ),
             )
         })
         .child(
@@ -186,7 +190,10 @@ fn steer(team: &Team, form: Form, cx: &mut Context<Workspace>) -> Div {
                 .small()
                 .ghost()
                 .label("Stop team")
-                .on_click(cx.listener(|ws, _, _, cx| ws.ask_stop_team(cx))),
+                .on_press(
+                    "inspector.stop_team",
+                    cx.listener(|ws, _, _, cx| ws.ask_stop_team(cx)),
+                ),
         )
 }
 
@@ -232,7 +239,10 @@ fn members(team: &Team, tasks: &[Task], form: Form, cx: &mut Context<Workspace>)
                         .text_color(color)
                         .child(member.status.member_word()),
                 )
-                .on_click(cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread_id, cx))),
+                .on_press(
+                    "inspector.open_member",
+                    cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread_id, cx)),
+                ),
         );
     }
     let aside = div().child(format!(
@@ -390,7 +400,10 @@ fn log(shown: &Shown, form: Form, cx: &mut Context<Workspace>) -> Option<Div> {
             div().pt_2().child(
                 Button::new("overview-all-events")
                     .label("All events")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.load_older_events(cx))),
+                    .on_press(
+                        "inspector.all_events",
+                        cx.listener(|ws, _, _, cx| ws.load_older_events(cx)),
+                    ),
             ),
         );
     }

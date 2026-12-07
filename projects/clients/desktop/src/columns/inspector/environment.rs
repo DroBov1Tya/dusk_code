@@ -1,6 +1,7 @@
 //! Where the shown chat works: the project and its folder, the branch, the model, the
 //! mode and the approval policy. A click on the folder opens what to do with it.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::press::Press;
@@ -44,10 +45,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .cursor_pointer()
         .hover(|row| row.bg(theme.accent))
         .press(theme.accent, cx)
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.path_menu = !ws.path_menu;
-            cx.notify();
-        }));
+        .on_press(
+            "inspector.path_menu",
+            cx.listener(|ws, _, _, cx| {
+                ws.path_menu = !ws.path_menu;
+                cx.notify();
+            }),
+        );
     let menu = ws.path_menu.then(|| path_menu(dir.clone(), web, cx));
     div()
         .flex()
@@ -103,21 +107,23 @@ fn path_menu(dir: PathBuf, web: Option<String>, cx: &mut Context<Workspace>) -> 
         .elevation(Level::Floating, cx)
         .occlude()
         .child(
-            item("path-reveal", IconName::Folder.into(), reveal_label(), cx).on_click(cx.listener(
-                move |ws, _, _, cx| {
+            item("path-reveal", IconName::Folder.into(), reveal_label(), cx).on_press(
+                "inspector.path_reveal",
+                cx.listener(move |ws, _, _, cx| {
                     ws.path_menu = false;
                     cx.reveal_path(&reveal);
-                },
-            )),
+                }),
+            ),
         );
     if let Some(web) = web {
         menu = menu.child(
-            item("path-repo", IconName::Github.into(), "Open repo", cx).on_click(cx.listener(
-                move |ws, _, _, cx| {
+            item("path-repo", IconName::Github.into(), "Open repo", cx).on_press(
+                "inspector.path_open_repo",
+                cx.listener(move |ws, _, _, cx| {
                     ws.path_menu = false;
                     cx.open_url(&web);
-                },
-            )),
+                }),
+            ),
         );
     }
     menu.child(
@@ -127,20 +133,24 @@ fn path_menu(dir: PathBuf, web: Option<String>, cx: &mut Context<Workspace>) -> 
             "Open in terminal",
             cx,
         )
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            ws.path_menu = false;
-            if let Err(error) = open_terminal(&terminal) {
-                ws.fail(error, cx);
-            }
-        })),
+        .on_press(
+            "inspector.path_terminal",
+            cx.listener(move |ws, _, _, cx| {
+                ws.path_menu = false;
+                if let Err(error) = open_terminal(&terminal) {
+                    ws.fail(error, cx);
+                }
+            }),
+        ),
     )
     .child(
-        item("path-copy", IconName::Copy.into(), "Copy path", cx).on_click(cx.listener(
-            move |ws, _, _, cx| {
+        item("path-copy", IconName::Copy.into(), "Copy path", cx).on_press(
+            "inspector.path_copy",
+            cx.listener(move |ws, _, _, cx| {
                 ws.path_menu = false;
                 cx.write_to_clipboard(ClipboardItem::new_string(copy.display().to_string()));
-            },
-        )),
+            }),
+        ),
     )
     .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
         ws.path_menu = false;

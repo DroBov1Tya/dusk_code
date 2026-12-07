@@ -56,12 +56,12 @@ fn Strip(id: String, goal: Memo<Option<Goal>>) -> impl IntoView {
         <div class="goal-strip">
             <div class="goal-head">
                 <button class="goal-line" aria-expanded=move || open.get().to_string()
-                    title="Show the goal" on:click=move |_| open.update(|o| *o = !*o)>
+                    title="Show the goal" data-ui="goal.fold" on:click=move |_| open.update(|o| *o = !*o)>
                     <Icon name=IconName::ChevronDown />
                     <span class="goal-state" class:warn=paused>{indicator}</span>
                     <span class="goal-text">{text}</span>
                 </button>
-                <button class="ghost quiet goal-clear" title="Clear the goal (/goal clear)" on:click=clear>
+                <button class="ghost quiet goal-clear" title="Clear the goal (/goal clear)" data-ui="goal.clear" on:click=clear>
                     "Clear"
                 </button>
             </div>

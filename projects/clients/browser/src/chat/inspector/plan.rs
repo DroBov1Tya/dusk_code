@@ -93,7 +93,7 @@ pub fn PlanTab(id: String) -> impl IntoView {
                     <textarea class="plan-edit" prop:value=move || draft.get()
                         on:input=move |ev| draft.set(event_target_value(&ev))></textarea>
                     <div class="row-actions">
-                        <button class="primary" on:click=move |_| {
+                        <button class="primary" data-ui="inspector.save_plan" on:click=move |_| {
                             let text = draft.get_untracked();
                             let thread = id.get_value();
                             if crate::state::state().refuses_archived(&thread) {
@@ -102,7 +102,7 @@ pub fn PlanTab(id: String) -> impl IntoView {
                             run(async move { api::save_plan(&thread, text).await },
                                 move |()| { editing.set(false); reload(); });
                         }>"Save"</button>
-                        <button class="ghost" on:click=move |_| editing.set(false)>"Cancel"</button>
+                        <button class="ghost" data-ui="inspector.cancel_plan" on:click=move |_| editing.set(false)>"Cancel"</button>
                     </div>
                 }>
                 <Show when=move || !plan.get().is_empty()
@@ -110,10 +110,10 @@ pub fn PlanTab(id: String) -> impl IntoView {
                     <Markdown text=plan />
                 </Show>
                 <div class="row-actions">
-                    <button class="ghost" on:click=move |_| { draft.set(plan.get_untracked()); editing.set(true); }>"Edit"</button>
+                    <button class="ghost" data-ui="inspector.edit_plan" on:click=move |_| { draft.set(plan.get_untracked()); editing.set(true); }>"Edit"</button>
                     {move || current().map(|file| view! {
                         <button class="ghost danger" title="Delete this plan; the model stops reading it"
-                            on:click=move |_| delete(file.clone())>"Delete"</button>
+                            data-ui="inspector.delete_plan" on:click=move |_| delete(file.clone())>"Delete"</button>
                     })}
                 </div>
                 <Show when=move || { !others().is_empty() || old() > 0 }>
@@ -124,13 +124,13 @@ pub fn PlanTab(id: String) -> impl IntoView {
                                 <span class="plan-older-name">{file.name.clone()}</span>
                                 <span class="muted">{if file.finished { "finished" } else { "replaced" }}</span>
                                 <button class="ghost danger" title="Delete this plan"
-                                    on:click={let file = file.clone(); move |_| delete(file.clone())}>"Delete"</button>
+                                    data-ui="inspector.delete_plan" on:click={let file = file.clone(); move |_| delete(file.clone())}>"Delete"</button>
                             </div>
                         </For>
                         <Show when=move || { old() > 0 }>
                             <div class="row-actions">
                                 <button class="ghost" title="Delete the plans a newer one replaced and the finished ones"
-                                    on:click=delete_old>
+                                    data-ui="inspector.delete_old_plans" on:click=delete_old>
                                     {move || match old() { 1 => "Delete the old plan".to_owned(), n => format!("Delete {n} old plans") }}
                                 </button>
                             </div>

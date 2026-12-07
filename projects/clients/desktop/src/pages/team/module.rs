@@ -1,6 +1,7 @@
 //! The right column's Team screen: how the team stands, who works now and what waits for
 //! the user, the plan in waves, and the members folded into one line of faces.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::{TaskStatus, find_task};
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
@@ -93,7 +94,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 cx,
             )
             .children(since.map(|since| div().flex_none().meta().text_color(muted).child(since)))
-            .on_click(cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread, cx))),
+            .on_press(
+                "team.open_member",
+                cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread, cx)),
+            ),
         );
     }
     // One line for each task that waits for the user: Review unfolds it in the plan below.
@@ -119,16 +123,19 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .text_color(theme.primary)
                     .child("Review"),
             )
-            .on_click(cx.listener(move |ws, _, _, cx| {
-                let tasks = ws
-                    .shown_chat()
-                    .map(|chat| chat.tasks.as_slice())
-                    .unwrap_or_default();
-                if let Some(wave) = waves::wave_of(tasks, &id) {
-                    ws.team_page.waves.show_task(&chat, wave, &id);
-                    cx.notify();
-                }
-            })),
+            .on_press(
+                "team.review",
+                cx.listener(move |ws, _, _, cx| {
+                    let tasks = ws
+                        .shown_chat()
+                        .map(|chat| chat.tasks.as_slice())
+                        .unwrap_or_default();
+                    if let Some(wave) = waves::wave_of(tasks, &id) {
+                        ws.team_page.waves.show_task(&chat, wave, &id);
+                        cx.notify();
+                    }
+                }),
+            ),
         );
     }
     let now = (!now.is_empty()).then(|| div().flex().flex_col().child(label("Now")).children(now));
@@ -234,11 +241,14 @@ pub fn stop(id: &'static str, cx: &mut Context<Workspace>) -> Stateful<Div> {
             gpui_kit::component::tooltip::Tooltip::new("Stop team").build(window, cx)
         })
         .child(div().size(px(8.)).rounded(px(2.)).bg(mark))
-        .on_click(cx.listener(|ws, _, _, cx| {
-            // A click on what holds it does something else; this one only asks to stop.
-            cx.stop_propagation();
-            ws.ask_stop_team(cx)
-        }))
+        .on_press(
+            "team.stop",
+            cx.listener(|ws, _, _, cx| {
+                // A click on what holds it does something else; this one only asks to stop.
+                cx.stop_propagation();
+                ws.ask_stop_team(cx)
+            }),
+        )
 }
 
 /// The members as one line of faces and their count; unfolded, a row each with its task,
@@ -293,10 +303,13 @@ fn members(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             },
             muted,
         ))
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.team_page.members_open = !ws.team_page.members_open;
-            cx.notify();
-        }));
+        .on_press(
+            "team.fold_members",
+            cx.listener(|ws, _, _, cx| {
+                ws.team_page.members_open = !ws.team_page.members_open;
+                cx.notify();
+            }),
+        );
     let mut block = div().flex().flex_col().child(line);
     if open {
         let ended = team.ended().is_some();
@@ -344,7 +357,10 @@ fn members(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             .child(div().meta().text_color(muted).truncate().child(role)),
                     )
                     .child(div().flex_none().meta().text_color(muted).child(state))
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread, cx))),
+                    .on_press(
+                        "team.open_member",
+                        cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread, cx)),
+                    ),
             );
         }
         block = block.child(widgets::unfold("team-members-list", list));
@@ -366,9 +382,12 @@ pub fn open_link(team: bool, cx: &mut Context<Workspace>) -> Option<Stateful<Div
             .cursor_pointer()
             .hover(move |open| open.text_color(foreground))
             .child("Team \u{203A}")
-            .on_click(cx.listener(|ws, _, _, cx| {
-                cx.stop_propagation();
-                ws.open_team(cx)
-            }))
+            .on_press(
+                "team.open",
+                cx.listener(|ws, _, _, cx| {
+                    cx.stop_propagation();
+                    ws.open_team(cx)
+                }),
+            )
     })
 }

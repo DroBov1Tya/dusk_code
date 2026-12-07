@@ -3,6 +3,7 @@
 //! `duskcode remove` runs, done from inside the app once its core has stopped; the app
 //! then says so and closes itself.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use std::time::Duration;
 
@@ -74,10 +75,13 @@ pub fn danger_zone(cx: &mut Context<Workspace>) -> Div {
                     .fit(Height::Form)
                     .danger()
                     .label("Remove all...")
-                    .on_click(cx.listener(|ws, _, _, cx| {
-                        ws.modal = Some(Modal::RemoveProviders);
-                        cx.notify();
-                    })),
+                    .on_press(
+                        "settings.remove_providers",
+                        cx.listener(|ws, _, _, cx| {
+                            ws.modal = Some(Modal::RemoveProviders);
+                            cx.notify();
+                        }),
+                    ),
             ),
             line(
                 "Remove duskcode from this computer",
@@ -90,10 +94,13 @@ pub fn danger_zone(cx: &mut Context<Workspace>) -> Div {
                     .danger()
                     .icon(IconName::Delete)
                     .label("Remove...")
-                    .on_click(cx.listener(|ws, _, window, cx| {
-                        ws.modal = Some(Modal::Uninstall(Uninstall::new(window, cx)));
-                        cx.notify();
-                    })),
+                    .on_press(
+                        "settings.uninstall",
+                        cx.listener(|ws, _, window, cx| {
+                            ws.modal = Some(Modal::Uninstall(Uninstall::new(window, cx)));
+                            cx.notify();
+                        }),
+                    ),
             ),
         ],
         cx,
@@ -152,6 +159,7 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
                 .checked(state.files)
                 .label("Also delete the files the chats made, in ~/Documents/duskcode")
                 .on_click(cx.listener(|ws, checked: &bool, _, cx| {
+                    crate::ui::reported::report("settings.uninstall_delete_files", cx);
                     if let Some(Modal::Uninstall(state)) = &mut ws.modal {
                         state.files = *checked;
                     }
@@ -190,7 +198,10 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
                     .fit(Height::Form)
                     .ghost()
                     .label("Cancel")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                    .on_press(
+                        "settings.uninstall_cancel",
+                        cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                    ),
             )
             .child(
                 Button::new("uninstall-next")
@@ -198,7 +209,10 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
                     .danger()
                     .disabled(!ready)
                     .label(if last { "Remove and quit" } else { "Continue" })
-                    .on_click(cx.listener(|ws, _, _, cx| ws.uninstall_next(cx))),
+                    .on_press(
+                        "settings.uninstall_next",
+                        cx.listener(|ws, _, _, cx| ws.uninstall_next(cx)),
+                    ),
             ),
     )
 }
@@ -254,7 +268,7 @@ fn failed(error: &str, cx: &mut Context<Workspace>) -> Div {
                 Button::new("uninstall-quit")
                     .fit(Height::Form)
                     .label("Close duskcode")
-                    .on_click(|_, _, cx| cx.quit()),
+                    .on_press("settings.uninstall_quit", |_, _, cx| cx.quit()),
             ),
         )
 }

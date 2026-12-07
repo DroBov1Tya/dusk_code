@@ -2,6 +2,7 @@
 //! core reads each list with the key typed here, or unsigned when none is, and decides
 //! everything; this page only shows the rows and the result of a probe.
 
+use crate::ui::Reported;
 use dusk_protocol::plugin::{Probe, SourceRow};
 use gpui_kit::{
     component::{
@@ -90,7 +91,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .fit(Height::Form)
             .large()
             .label("Check")
-            .on_click(cx.listener(|ws, _, _, cx| ws.probe_repository(cx))),
+            .on_press(
+                "settings.repository_check",
+                cx.listener(|ws, _, _, cx| ws.probe_repository(cx)),
+            ),
     );
     if let Some(probe) = &form.probe {
         let until = probe.expires.get(..10).unwrap_or(&probe.expires);
@@ -116,7 +120,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .large()
                 .primary()
                 .label("Add")
-                .on_click(cx.listener(|ws, _, _, cx| ws.add_repository(cx))),
+                .on_press(
+                    "settings.repository_add",
+                    cx.listener(|ws, _, _, cx| ws.add_repository(cx)),
+                ),
         );
     }
     add = add.child(buttons);
@@ -170,7 +177,10 @@ fn source_row(row: &SourceRow, cx: &mut Context<Workspace>) -> Div {
                 .fit(Height::Inline)
                 .ghost()
                 .label("Remove")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.remove_repository(&name, cx))),
+                .on_press(
+                    "settings.repository_remove",
+                    cx.listener(move |ws, _, _, cx| ws.remove_repository(&name, cx)),
+                ),
         )
 }
 

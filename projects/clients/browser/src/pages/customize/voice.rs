@@ -67,19 +67,19 @@ pub fn Voice() -> impl IntoView {
                         <p>{label}{model.in_use.then_some(" · in use")}</p>
                         <div class="row-actions">
                             {(!installed && !installing).then(|| view! {
-                                <button class="primary" on:click=move |_| {
+                                <button class="primary" data-ui="customize.install_voice" on:click=move |_| {
                                     let id = install.clone();
                                     run(api::voice(VoiceRequest::Install { id }), move |()| load());
                                 }>"Install"</button>
                             })}
                             {installing.then(|| view! {
-                                <button class="ghost" on:click=move |_| {
+                                <button class="ghost" data-ui="customize.cancel_voice" on:click=move |_| {
                                     let id = cancel.clone();
                                     run(api::voice(VoiceRequest::Cancel { id }), move |()| load());
                                 }>"Cancel"</button>
                             })}
                             {installed.then(|| view! {
-                                <button class="ghost danger" on:click=move |_| {
+                                <button class="ghost danger" data-ui="customize.remove_voice" on:click=move |_| {
                                     if confirm("Remove this model from the machine?") {
                                         let id = remove.clone();
                                         run(api::voice(VoiceRequest::Remove { id }), move |()| load());
@@ -146,7 +146,7 @@ pub fn EndpointForm(
             {(kind == SpeechKind::Synthesis).then(|| view! {
                 <input placeholder="voice" prop:value=move || voice.get() on:input=move |ev| voice.set(event_target_value(&ev)) />
             })}
-            <button class="ghost" on:click=save>"Save"</button>
+            <button class="ghost" data-ui="customize.save_voice" on:click=save>"Save"</button>
         </Row>
     }
 }

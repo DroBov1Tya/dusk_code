@@ -4,6 +4,7 @@
 mod card;
 mod menu;
 
+use crate::ui::Reported;
 use card::card;
 pub use menu::menu;
 
@@ -60,10 +61,13 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                 .text_color(if active { foreground } else { muted })
                 .child(*label)
                 .child(div().meta().text_color(muted).child(count.to_string()))
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.artifact_kind = kind;
-                    cx.notify();
-                })),
+                .on_press(
+                    "artifacts.kind",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.artifact_kind = kind;
+                        cx.notify();
+                    }),
+                ),
         );
     }
     tabs = tabs.child(div().flex_1()).child(
@@ -72,7 +76,10 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
             .ghost()
             .icon(IconName::RefreshCw)
             .tooltip("Read the files again")
-            .on_click(cx.listener(|ws, _, _, cx| ws.load_outputs(cx))),
+            .on_press(
+                "artifacts.refresh",
+                cx.listener(|ws, _, _, cx| ws.load_outputs(cx)),
+            ),
     );
     let files: Vec<OutputFile> = ws
         .outputs
@@ -89,12 +96,15 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                 .ghost()
                 .icon(IconName::Delete)
                 .tooltip("Delete every file shown")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.modal = Some(crate::modal::Modal::DeleteFiles {
-                        paths: paths.clone(),
-                    });
-                    cx.notify();
-                })),
+                .on_press(
+                    "artifacts.delete_all",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.modal = Some(crate::modal::Modal::DeleteFiles {
+                            paths: paths.clone(),
+                        });
+                        cx.notify();
+                    }),
+                ),
         );
     }
     let mut images = div().flex().flex_wrap().gap_3();
@@ -115,8 +125,10 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
             IconName::LayoutDashboard,
             "No files yet. What the agents write in the workspace appears here.",
             Some(
-                crate::ui::action("artifacts-empty-chat", "New chat")
-                    .on_click(cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx))),
+                crate::ui::action("artifacts-empty-chat", "New chat").on_press(
+                    "artifacts.new_chat",
+                    cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx)),
+                ),
             ),
             cx,
         )

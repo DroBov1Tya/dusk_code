@@ -121,11 +121,11 @@ pub fn ReplyRow(
                     class="pill"
                     disabled=move || !live.get()
                     aria-label=described
-                    on:click=move |_| pick.run(at)
+                    data-ui="chat.choose" on:click=move |_| pick.run(at)
                 >{label}</button>
             }}).collect_view()}
             {other.map(|other| view! {
-                <button class="pill" disabled=move || !live.get() on:click=move |_| other.run(())>
+                <button class="pill" disabled=move || !live.get() data-ui="chat.choose_other" on:click=move |_| other.run(())>
                     "Other\u{2026}"
                 </button>
             })}

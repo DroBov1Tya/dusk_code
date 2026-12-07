@@ -2,6 +2,7 @@
 //! a timetable, archive, delete. Delete asks
 //! first, since the core erases the chat and its folder for good.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
 use gpui_kit::{
@@ -100,7 +101,8 @@ pub fn render(
                     widgets::menu_item("menu-rename", cx)
                         .child(widgets::icon(IconName::Replace, muted))
                         .child("Rename")
-                        .on_click(
+                        .on_press(
+                            "chat.rename",
                             cx.listener(move |ws, _, window, cx| {
                                 ws.ask_rename(&rename, window, cx)
                             }),
@@ -110,37 +112,49 @@ pub fn render(
                     widgets::menu_item("menu-pin", cx)
                         .child(widgets::icon(IconName::Star, muted))
                         .child(if pinned { "Unpin" } else { "Pin to the top" })
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_pin(&pin, cx))),
+                        .on_press(
+                            "chat.pin",
+                            cx.listener(move |ws, _, _, cx| ws.toggle_pin(&pin, cx)),
+                        ),
                 )
                 .child(
                     widgets::menu_item("menu-link", cx)
                         .child(widgets::icon(IconName::Copy, muted))
                         .child("Copy link")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.chat_menu = None;
-                            cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
-                            cx.notify();
-                        })),
+                        .on_press(
+                            "chat.copy_link",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.chat_menu = None;
+                                cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
+                                cx.notify();
+                            }),
+                        ),
                 )
                 .child(
                     widgets::menu_item("menu-schedule", cx)
                         .child(widgets::icon(IconName::Calendar, muted))
                         .child("Schedule a task...")
-                        .on_click(cx.listener(|ws, _, window, cx| {
-                            ws.chat_menu = None;
-                            ws.open_schedules(cx);
-                            ws.open_schedule_editor(None, window, cx);
-                        })),
+                        .on_press(
+                            "chat.schedule",
+                            cx.listener(|ws, _, window, cx| {
+                                ws.chat_menu = None;
+                                ws.open_schedules(cx);
+                                ws.open_schedule_editor(None, window, cx);
+                            }),
+                        ),
                 )
                 .when(plan, |menu| {
                     menu.child(
                         widgets::menu_item("menu-plan", cx)
                             .child(widgets::icon(IconName::Map, muted))
                             .child("Show the plan")
-                            .on_click(cx.listener(|ws, _, _, cx| {
-                                ws.chat_menu = None;
-                                ws.reopen_plan(cx);
-                            })),
+                            .on_press(
+                                "chat.show_plan",
+                                cx.listener(|ws, _, _, cx| {
+                                    ws.chat_menu = None;
+                                    ws.reopen_plan(cx);
+                                }),
+                            ),
                     )
                 })
                 .when(!temporary, |menu| {
@@ -151,7 +165,8 @@ pub fn render(
                                 muted,
                             ))
                             .child("Archive")
-                            .on_click(
+                            .on_press(
+                                "chat.archive",
                                 cx.listener(move |ws, _, _, cx| ws.archive_chat(&archive, cx)),
                             ),
                     )
@@ -176,11 +191,14 @@ pub fn render(
                                         .truncate()
                                         .child(button.title.clone()),
                                 )
-                                .on_click(cx.listener(move |ws, _, window, cx| {
-                                    ws.chat_menu = None;
-                                    let about = Some(about.clone());
-                                    ws.press_plugin_button(id.clone(), about, window, cx);
-                                })),
+                                .on_press(
+                                    "chat.plugin_button",
+                                    cx.listener(move |ws, _, window, cx| {
+                                        ws.chat_menu = None;
+                                        let about = Some(about.clone());
+                                        ws.press_plugin_button(id.clone(), about, window, cx);
+                                    }),
+                                ),
                         );
                     }
                     menu.when(more, |menu| {
@@ -188,10 +206,13 @@ pub fn render(
                             widgets::menu_item("menu-plugins-more", cx)
                                 .child(widgets::icon(IconName::Ellipsis, muted))
                                 .child("More plugin buttons")
-                                .on_click(cx.listener(|ws, _, _, cx| {
-                                    ws.chat_menu = None;
-                                    ws.toggle_plugins_menu(cx);
-                                })),
+                                .on_press(
+                                    "chat.more_plugin_buttons",
+                                    cx.listener(|ws, _, _, cx| {
+                                        ws.chat_menu = None;
+                                        ws.toggle_plugins_menu(cx);
+                                    }),
+                                ),
                         )
                     })
                 })
@@ -202,7 +223,10 @@ pub fn render(
                         .text_color(theme.danger)
                         .child(widgets::icon(IconName::Delete, theme.danger))
                         .child("Delete")
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.ask_delete(&delete, cx))),
+                        .on_press(
+                            "chat.delete",
+                            cx.listener(move |ws, _, _, cx| ws.ask_delete(&delete, cx)),
+                        ),
                 )
                 .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
                     ws.chat_menu = None;
@@ -231,14 +255,20 @@ pub fn rename(title: &Entity<InputState>, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "chat.rename_cancel",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("rename-save")
                         .fit(Height::Form)
                         .primary()
                         .label("Rename")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.rename_chat(cx))),
+                        .on_press(
+                            "chat.rename_save",
+                            cx.listener(|ws, _, _, cx| ws.rename_chat(cx)),
+                        ),
                 ),
         )
 }
@@ -267,13 +297,13 @@ pub fn delete(title: &str, cx: &mut Context<Workspace>) -> Div {
                     Button::new("delete-cancel").fit(Height::Form)
                         .ghost()
                         .label("Keep it")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press("chat.delete_keep", cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("delete-confirm").fit(Height::Form)
                         .danger()
                         .label("Delete for good")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.delete_chat(cx))),
+                        .on_press("chat.delete_confirm", cx.listener(|ws, _, _, cx| ws.delete_chat(cx))),
                 ),
         )
 }
@@ -308,14 +338,20 @@ pub fn delete_file(path: &std::path::Path, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Keep it")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "artifacts.delete_keep",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("file-delete")
                         .fit(Height::Form)
                         .danger()
                         .label("Delete")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.delete_file(cx))),
+                        .on_press(
+                            "artifacts.delete_confirm",
+                            cx.listener(|ws, _, _, cx| ws.delete_file(cx)),
+                        ),
                 ),
         )
 }
@@ -348,14 +384,20 @@ pub fn delete_files(count: usize, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Keep them")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "artifacts.delete_all_keep",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("files-delete")
                         .fit(Height::Form)
                         .danger()
                         .label(format!("Delete {count}"))
-                        .on_click(cx.listener(|ws, _, _, cx| ws.delete_files(cx))),
+                        .on_press(
+                            "artifacts.delete_all_confirm",
+                            cx.listener(|ws, _, _, cx| ws.delete_files(cx)),
+                        ),
                 ),
         )
 }

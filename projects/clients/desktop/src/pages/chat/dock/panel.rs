@@ -2,6 +2,7 @@
 //! on top of the box. The band shows where the chat works on the left and the plan's
 //! limits on the right. Open or closed is the window's, never the core's.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::press::Press;
 use gpui_kit::{
@@ -78,7 +79,10 @@ pub fn tab(
                 ws.toggle_panel(cx);
             }
         }))
-        .on_click(cx.listener(|ws, _, _, cx| ws.toggle_panel(cx)));
+        .on_press(
+            "chat.fold_panel",
+            cx.listener(|ws, _, _, cx| ws.toggle_panel(cx)),
+        );
     let shown = open || focused || ws.dock.box_hovered;
     let seen = ws.dock.tab_seen;
     // A new name each way, so the slide plays when the state turns and only then. Only
@@ -183,7 +187,10 @@ fn folder(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
         })
-        .on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&dir)))
+        .on_press(
+            "chat.open_folder",
+            cx.listener(move |_, _, _, cx| cx.open_with_system(&dir)),
+        )
 }
 
 impl Workspace {

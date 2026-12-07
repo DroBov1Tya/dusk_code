@@ -396,6 +396,7 @@ pub fn Transcript(
                                     " · "
                                     <button
                                         class="link quiet"
+                                        data-ui="chat.edit_unsent"
                                         title="Back into the composer; it is not sent"
                                         on:click=move |_| crate::chat::composer::message_box::take_back(thread.clone(), chat)
                                     >
@@ -650,7 +651,7 @@ fn fork_button(id: u64, source: Source, thread: Option<String>) -> Option<impl I
     })?;
     let thread = thread?;
     Some(view! {
-        <button class="icon" title="Fork from here" aria-label="Fork from here"
+        <button class="icon" data-ui="chat.fork" title="Fork from here" aria-label="Fork from here"
             on:click=move |_| state().fork_at(thread.clone(), message_id.clone())>
             <Icon name=IconName::GitFork />
         </button>
@@ -697,7 +698,7 @@ fn assistant_view(
             <div class="msg-actions">
                 <CopyButton text label="Copy the answer" />
                 // A key read aloud is as good as shown, so it is read hidden.
-                <button class="icon" title="Listen" aria-label="Listen" on:click=move |_| voice::speak(text.with_untracked(|t| masked(t)))>
+                <button class="icon" data-ui="chat.listen" title="Listen" aria-label="Listen" on:click=move |_| voice::speak(text.with_untracked(|t| masked(t)))>
                     <Icon name=IconName::Play />
                 </button>
                 {fork}
@@ -774,7 +775,7 @@ fn CopyButton(#[prop(into)] text: Signal<String>, label: &'static str) -> impl I
         });
     };
     view! {
-        <button class="icon" class:copied=move || copied.get() title=label aria-label=label on:click=on_click>
+        <button class="icon" data-ui="chat.copy" class:copied=move || copied.get() title=label aria-label=label on:click=on_click>
             {move || if copied.get() {
                 view! { <Icon name=IconName::Check /> }.into_any()
             } else {
@@ -938,7 +939,7 @@ fn WorkedView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
     let took = took_of(block);
     view! {
         <details class="worked-fold">
-            <summary>
+            <summary data-ui="chat.fold_turn">
                 <span>{move || took.get().unwrap_or_else(|| "Worked".to_owned())}</span>
                 <Icon name=IconName::ChevronRight />
             </summary>
@@ -1174,7 +1175,7 @@ fn ErrorRow(id: u64, text: String, source: Source, thread: Option<String>) -> im
             <Icon name=IconName::TriangleAlert />
             <span class="error-text"><KeyedText text /></span>
             {move || thread.get_value().and(last_sent()).map(|again| view! {
-                <button class="ghost quiet" title="Send your last message once more" on:click=move |_| {
+                <button class="ghost quiet" data-ui="chat.send_again" title="Send your last message once more" on:click=move |_| {
                     crate::state::state().send(thread.get_value(), again.clone(), false, Vec::new());
                 }>"Send again"</button>
             })}
@@ -1610,7 +1611,7 @@ fn RunCardView(id: u64, source: Source) -> impl IntoView {
         // The row takes the chat's lane, so the card stands at its start at any width.
         Some(view! {
             <div class="run-row">
-                <button class="run-card" title=masked(&card.title)
+                <button class="run-card" data-ui="chat.open_run" title=masked(&card.title)
                     on:click=move |_| state().show_inspector(tab)>
                     <span class="run-card-head">
                         <span class="run-card-title">{masked(&card.title)}</span>
@@ -1658,10 +1659,10 @@ fn ProposalCard(
             let (start_thread, start_id) = (thread.clone(), id.clone());
             view! {
                 <div class="proposal-actions">
-                    <button class="primary" on:click=move |_| {
+                    <button class="primary" data-ui="chat.start_proposal" on:click=move |_| {
                         state().start_proposal(start_thread.clone(), start_id.clone())
                     }>"Start session"</button>
-                    <button class="ghost" on:click=move |_| {
+                    <button class="ghost" data-ui="chat.dismiss_proposal" on:click=move |_| {
                         state().dismiss_proposal(thread.clone(), id.clone())
                     }>"Dismiss"</button>
                 </div>
@@ -1672,7 +1673,7 @@ fn ProposalCard(
             view! { <p class="proposal-state">"Waiting for the user"</p> }.into_any()
         }
         (ProposalState::Started { thread_id }, _) => view! {
-            <button class="ghost proposal-state" on:click=move |_| {
+            <button class="ghost proposal-state" data-ui="chat.open_proposal" on:click=move |_| {
                 state().show(View::Chat(Some(thread_id.clone())))
             }>"Started \u{2192} open the session"</button>
         }

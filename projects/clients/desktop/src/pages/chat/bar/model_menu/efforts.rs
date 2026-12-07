@@ -3,6 +3,7 @@
 //! the model tells apart. Off and the provider's own default are no marks: each has a
 //! small button in a corner.
 
+use crate::ui::Reported;
 use dusk_protocol::model::Effort;
 use gpui_kit::{
     component::{
@@ -71,7 +72,10 @@ pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<
             .icon(icon)
             .selected(set == level)
             .tooltip(tip)
-            .on_click(cx.listener(move |ws, _, _, cx| ws.pick_effort(level, cx)))
+            .on_press(
+                "composer.pick_effort",
+                cx.listener(move |ws, _, _, cx| ws.pick_effort(level, cx)),
+            )
     };
     let head = div()
         .flex()

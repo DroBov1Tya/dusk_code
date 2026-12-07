@@ -4,6 +4,7 @@
 
 pub(super) mod todo;
 
+use crate::ui::Reported;
 use std::collections::HashSet;
 
 use dusk_protocol::thread::PlanFile;
@@ -107,17 +108,23 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                             .small()
                             .primary()
                             .label("Save")
-                            .on_click(cx.listener(|ws, _, _, cx| ws.save_plan(cx))),
+                            .on_press(
+                                "inspector.save_plan",
+                                cx.listener(|ws, _, _, cx| ws.save_plan(cx)),
+                            ),
                     )
                     .child(
                         Button::new("plan-cancel")
                             .small()
                             .ghost()
                             .label("Cancel")
-                            .on_click(cx.listener(|ws, _, _, cx| {
-                                ws.plan.editing = false;
-                                cx.notify();
-                            })),
+                            .on_press(
+                                "inspector.cancel_plan",
+                                cx.listener(|ws, _, _, cx| {
+                                    ws.plan.editing = false;
+                                    cx.notify();
+                                }),
+                            ),
                     ),
             );
     }
@@ -129,7 +136,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .ghost()
             .label("Delete")
             .tooltip("Delete this plan; the model stops reading it")
-            .on_click(cx.listener(move |ws, _, _, cx| ws.ask_delete_plan(plan.clone(), cx)))
+            .on_press(
+                "inspector.delete_plan",
+                cx.listener(move |ws, _, _, cx| ws.ask_delete_plan(plan.clone(), cx)),
+            )
     });
     div()
         .flex()
@@ -148,7 +158,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                         .ghost()
                         .label("Edit")
                         .tooltip("Change the plan; the model reads it with every message")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.edit_plan(cx))),
+                        .on_press(
+                            "inspector.edit_plan",
+                            cx.listener(|ws, _, _, cx| ws.edit_plan(cx)),
+                        ),
                 )
                 .children(delete),
         )
@@ -200,7 +213,8 @@ fn older(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .xsmall()
                         .icon(IconName::Delete)
                         .tooltip("Delete this plan")
-                        .on_click(
+                        .on_press(
+                            "inspector.delete_plan",
                             cx.listener(move |ws, _, _, cx| ws.ask_delete_plan(chosen.clone(), cx)),
                         ),
                 ),
@@ -216,7 +230,10 @@ fn older(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 format!("Delete {old} old plans")
             })
             .tooltip("Delete the plans a newer one replaced and the finished ones")
-            .on_click(cx.listener(|ws, _, _, cx| ws.ask_delete_old_plans(cx)))
+            .on_press(
+                "inspector.delete_old_plans",
+                cx.listener(|ws, _, _, cx| ws.ask_delete_old_plans(cx)),
+            )
     });
     Some(
         div()
@@ -282,13 +299,19 @@ pub fn confirm(delete: &PlanDelete, cx: &mut Context<Workspace>) -> Div {
                     Button::new("plan-delete-cancel")
                         .ghost()
                         .label("Keep")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "inspector.keep_plan",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("plan-delete-confirm")
                         .danger()
                         .label(yes)
-                        .on_click(cx.listener(|ws, _, _, cx| ws.delete_plans(cx))),
+                        .on_press(
+                            "inspector.confirm_delete_plan",
+                            cx.listener(|ws, _, _, cx| ws.delete_plans(cx)),
+                        ),
                 ),
         )
 }

@@ -1,6 +1,7 @@
 //! The Overview opened as a page: the column's sections in the same order, in two
 //! columns; the event log takes the whole width under them.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{
         IconName,
@@ -26,10 +27,10 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
         ui::empty(
             IconName::LayoutDashboard,
             "No chat is open. Its overview shows here.",
-            Some(
-                ui::action("overview-empty-chat", "New chat")
-                    .on_click(cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx))),
-            ),
+            Some(ui::action("overview-empty-chat", "New chat").on_press(
+                "inspector.new_chat",
+                cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx)),
+            )),
             cx,
         )
     } else if sections.is_empty() && log.is_none() {
@@ -82,7 +83,10 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
                             .ghost()
                             .icon(IconName::ArrowLeft)
                             .label("Back")
-                            .on_click(cx.listener(|ws, _, _, cx| ws.close_overview(cx))),
+                            .on_press(
+                                "inspector.overview_back",
+                                cx.listener(|ws, _, _, cx| ws.close_overview(cx)),
+                            ),
                     ),
                 )
                 .child(ui::page_title(

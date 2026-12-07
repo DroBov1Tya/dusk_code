@@ -79,10 +79,10 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             let (lines, row) = plugins(app, *selected, entry.as_ref(), text);
             (
                 "plugins",
-                if entry.is_some() {
-                    "enter keep for this session  esc cancel"
-                } else {
-                    "up/down choose  enter on/off  s secret  w workshop  esc close"
+                match entry {
+                    Some(entry) if entry.key.is_empty() => "enter save  esc cancel",
+                    Some(_) => "enter keep for this session  esc cancel",
+                    None => "up/down choose  enter on/off  e edit  s secret  w workshop  esc close",
                 },
                 lines,
                 Some(row),

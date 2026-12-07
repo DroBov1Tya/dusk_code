@@ -4,6 +4,7 @@
 //! core's to apply, so changing one reads the store again; tiers and kinds only narrow
 //! what is shown here, as the core has no such filter.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use std::time::{Duration, Instant};
 
@@ -104,7 +105,10 @@ pub fn button(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     )
     .icon(Icon::default().path(icons::FILTER))
     .tooltip("Filters and order")
-    .on_click(cx.listener(|ws, _, _, cx| ws.toggle_filters(cx)));
+    .on_press(
+        "workshop.filters",
+        cx.listener(|ws, _, _, cx| ws.toggle_filters(cx)),
+    );
     div()
         .relative()
         .flex_none()
@@ -158,7 +162,10 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Deferred {
                 cx,
             )
             .child(label)
-            .on_click(cx.listener(move |ws, _, _, cx| ws.set_order(order, cx))),
+            .on_press(
+                "workshop.sort",
+                cx.listener(move |ws, _, _, cx| ws.set_order(order, cx)),
+            ),
         );
     }
     list = list.child(section("Tier", cx));
@@ -170,11 +177,14 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Deferred {
                 cx,
             )
             .child(tier::mark(each, cx))
-            .on_click(cx.listener(move |ws, _, _, cx| {
-                flip(&mut ws.workshop.tiers, each);
-                ws.workshop.shelf = None;
-                cx.notify();
-            })),
+            .on_press(
+                "workshop.filter_tier",
+                cx.listener(move |ws, _, _, cx| {
+                    flip(&mut ws.workshop.tiers, each);
+                    ws.workshop.shelf = None;
+                    cx.notify();
+                }),
+            ),
         );
     }
     // A shelf of one kind has none to choose.
@@ -192,11 +202,14 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Deferred {
                 cx,
             )
             .child(format!("{}s", super::kind_word(each)))
-            .on_click(cx.listener(move |ws, _, _, cx| {
-                flip(&mut ws.workshop.kinds, each);
-                ws.workshop.shelf = None;
-                cx.notify();
-            })),
+            .on_press(
+                "workshop.filter_kind",
+                cx.listener(move |ws, _, _, cx| {
+                    flip(&mut ws.workshop.kinds, each);
+                    ws.workshop.shelf = None;
+                    cx.notify();
+                }),
+            ),
         );
     }
     if !shop.categories.is_empty() {
@@ -207,10 +220,13 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Deferred {
             categories = categories.child(
                 row(format!("cat-{category}"), mark(Mark::Check, chosen, cx), cx)
                     .child(widgets::capitalize(category))
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        let next = (!chosen).then(|| picked.clone());
-                        ws.set_category(next, cx)
-                    })),
+                    .on_press(
+                        "workshop.filter_category",
+                        cx.listener(move |ws, _, _, cx| {
+                            let next = (!chosen).then(|| picked.clone());
+                            ws.set_category(next, cx)
+                        }),
+                    ),
             );
         }
     }
@@ -253,7 +269,10 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Deferred {
                     Button::new("workshop-filters-clear")
                         .ghost()
                         .label("Clear all")
-                        .on_click(cx.listener(|ws, _, _, cx| clear(ws, cx))),
+                        .on_press(
+                            "workshop.clear_filters",
+                            cx.listener(|ws, _, _, cx| clear(ws, cx)),
+                        ),
                 ),
         );
     widgets::on_top(widgets::appear("workshop-filters-open", panel))
@@ -305,41 +324,50 @@ pub fn chips(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
         .gap(px(size::GAP_S));
     if shop.order != Order::Trust {
         row = row.child(
-            chip("order", order_word(shop.order).to_owned(), cx)
-                .on_click(cx.listener(|ws, _, _, cx| ws.set_order(Order::Trust, cx))),
+            chip("order", order_word(shop.order).to_owned(), cx).on_press(
+                "workshop.drop_sort",
+                cx.listener(|ws, _, _, cx| ws.set_order(Order::Trust, cx)),
+            ),
         );
     }
     if let Some(category) = &shop.category {
         row = row.child(
-            chip("category", widgets::capitalize(category), cx)
-                .on_click(cx.listener(|ws, _, _, cx| ws.set_category(None, cx))),
+            chip("category", widgets::capitalize(category), cx).on_press(
+                "workshop.drop_category",
+                cx.listener(|ws, _, _, cx| ws.set_category(None, cx)),
+            ),
         );
     }
     for each in shop.tiers.clone() {
         row = row.child(
-            chip(tier::word(each), tier::word(each).to_owned(), cx).on_click(cx.listener(
-                move |ws, _, _, cx| {
+            chip(tier::word(each), tier::word(each).to_owned(), cx).on_press(
+                "workshop.drop_tier",
+                cx.listener(move |ws, _, _, cx| {
                     flip(&mut ws.workshop.tiers, each);
                     cx.notify();
-                },
-            )),
+                }),
+            ),
         );
     }
     for each in shop.kinds.clone() {
         let word = super::kind_word(each);
-        row = row.child(chip(word, format!("{word}s"), cx).on_click(cx.listener(
-            move |ws, _, _, cx| {
+        row = row.child(chip(word, format!("{word}s"), cx).on_press(
+            "workshop.drop_kind",
+            cx.listener(move |ws, _, _, cx| {
                 flip(&mut ws.workshop.kinds, each);
                 cx.notify();
-            },
-        )));
+            }),
+        ));
     }
     Some(
         row.child(
             Button::new("workshop-chips-clear")
                 .ghost()
                 .label("Clear all")
-                .on_click(cx.listener(|ws, _, _, cx| clear(ws, cx))),
+                .on_press(
+                    "workshop.clear_filters",
+                    cx.listener(|ws, _, _, cx| clear(ws, cx)),
+                ),
         ),
     )
 }

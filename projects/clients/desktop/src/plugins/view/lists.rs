@@ -1,6 +1,7 @@
 //! A view's `List`: rows to choose from, or a menu. A menu is a full-width box in a column
 //! and a compact title with its detail under it in a toolbar, as a device picker is.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::press::Press;
 use dusk_protocol::plugin::{ListItem, UiEvent};
@@ -60,10 +61,13 @@ pub fn list(
                             .child(item.detail.clone()),
                     )
                 })
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    let item = picked.clone();
-                    ws.plugin_event(&key, &id, UiEvent::Select { item }, cx);
-                })),
+                .on_press(
+                    "plugin.select",
+                    cx.listener(move |ws, _, _, cx| {
+                        let item = picked.clone();
+                        ws.plugin_event(&key, &id, UiEvent::Select { item }, cx);
+                    }),
+                ),
         );
     }
     rows.into_any_element()
@@ -88,11 +92,14 @@ pub fn dropdown(
         true => compact_face(key, id, chosen, cx),
         false => boxed_face(key, id, chosen, cx),
     }
-    .on_click(cx.listener(move |ws, _, _, cx| {
-        let open = ws.plugins.open_list.as_ref() == Some(&toggled);
-        ws.plugins.open_list = (!open).then(|| toggled.clone());
-        cx.notify();
-    }));
+    .on_press(
+        "plugin.open_list",
+        cx.listener(move |ws, _, _, cx| {
+            let open = ws.plugins.open_list.as_ref() == Some(&toggled);
+            ws.plugins.open_list = (!open).then(|| toggled.clone());
+            cx.notify();
+        }),
+    );
     let menu = open.then(|| menu(key, id, items, selected, compact, cx));
     div()
         .relative()
@@ -236,11 +243,14 @@ fn menu(
                             .child(item.detail.clone()),
                     )
                 })
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.plugins.open_list = None;
-                    let item = picked.clone();
-                    ws.plugin_event(&key, &id, UiEvent::Select { item }, cx);
-                })),
+                .on_press(
+                    "plugin.select",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.plugins.open_list = None;
+                        let item = picked.clone();
+                        ws.plugin_event(&key, &id, UiEvent::Select { item }, cx);
+                    }),
+                ),
         );
     }
     widgets::on_top(widgets::appear("plugin-list-open", menu))

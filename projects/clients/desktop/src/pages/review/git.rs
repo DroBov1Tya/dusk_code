@@ -2,6 +2,7 @@
 //! commit box, and staging or discarding the chosen file. The core checks and runs each;
 //! push and discard are asked of the user first.
 
+use crate::ui::Reported;
 use dusk_protocol::client::GitRequest;
 use gpui_kit::{
     component::{
@@ -68,26 +69,30 @@ pub fn bar(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>)
                 .icon(IconName::Plus)
                 .label("New branch")
                 .tooltip("Make a branch from the current commit and switch to it")
-                .on_click(cx.listener(move |ws, _, window, cx| {
-                    let name = ws.review.git.branch.read(cx).value().trim().to_owned();
-                    if busy || name.is_empty() {
-                        return;
-                    }
-                    ws.review
-                        .git
-                        .branch
-                        .update(cx, |input, cx| input.set_value("", window, cx));
-                    let request = GitRequest::CreateBranch {
-                        name,
-                        base: None,
-                        switch: true,
-                    };
-                    ws.run_git(request, cx);
-                })),
+                .on_press(
+                    "review.new_branch",
+                    cx.listener(move |ws, _, window, cx| {
+                        let name = ws.review.git.branch.read(cx).value().trim().to_owned();
+                        if busy || name.is_empty() {
+                            return;
+                        }
+                        ws.review
+                            .git
+                            .branch
+                            .update(cx, |input, cx| input.set_value("", window, cx));
+                        let request = GitRequest::CreateBranch {
+                            name,
+                            base: None,
+                            switch: true,
+                        };
+                        ws.run_git(request, cx);
+                    }),
+                ),
         )
         .child(div().flex_1())
         .child(action(
             "git-fetch",
+            "review.fetch",
             "Fetch",
             IconName::RefreshCw,
             busy,
@@ -96,6 +101,7 @@ pub fn bar(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>)
         ))
         .child(action(
             "git-pull",
+            "review.pull",
             "Pull",
             IconName::ArrowDown,
             busy,
@@ -104,6 +110,7 @@ pub fn bar(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>)
         ))
         .child(action(
             "git-push",
+            "review.push",
             "Push",
             IconName::ArrowUp,
             busy,
@@ -121,6 +128,7 @@ pub fn bar(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>)
         .child(div().flex_1().child(Input::new(&ws.review.git.message)))
         .child(action(
             "git-stage-all",
+            "review.stage_all",
             "Stage all",
             IconName::Plus,
             busy,
@@ -131,14 +139,17 @@ pub fn bar(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>)
             Button::new("git-commit")
                 .primary()
                 .label(format!("Commit {staged} staged"))
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    let message = ws.review.git.message.read(cx).value().trim().to_owned();
-                    if busy || message.is_empty() {
-                        ws.toast("Write a commit message first".into(), cx);
-                        return;
-                    }
-                    ws.run_git(GitRequest::Commit { message }, cx);
-                })),
+                .on_press(
+                    "review.commit",
+                    cx.listener(move |ws, _, _, cx| {
+                        let message = ws.review.git.message.read(cx).value().trim().to_owned();
+                        if busy || message.is_empty() {
+                            ws.toast("Write a commit message first".into(), cx);
+                            return;
+                        }
+                        ws.run_git(GitRequest::Commit { message }, cx);
+                    }),
+                ),
         );
     div()
         .flex()
@@ -154,21 +165,21 @@ pub fn bar(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>)
 
 fn action(
     id: &'static str,
+    press: &'static str,
     label: &'static str,
     icon: IconName,
     busy: bool,
     cx: &mut Context<Workspace>,
     run: impl Fn(&mut Workspace, &mut Context<Workspace>) + 'static,
 ) -> Button {
-    Button::new(id)
-        .ghost()
-        .icon(icon)
-        .label(label)
-        .on_click(cx.listener(move |ws, _, _, cx| {
+    Button::new(id).ghost().icon(icon).label(label).on_press(
+        press,
+        cx.listener(move |ws, _, _, cx| {
             if !busy {
                 run(ws, cx);
             }
-        }))
+        }),
+    )
 }
 
 /// The yes-or-no card of a push or a discard.
@@ -206,21 +217,17 @@ pub fn confirm(confirm: &GitConfirm, cx: &mut Context<Workspace>) -> Div {
                 .flex_row()
                 .justify_end()
                 .gap_2()
-                .child(
-                    Button::new("git-cancel")
-                        .ghost()
-                        .label("Cancel")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
-                )
-                .child(
-                    Button::new("git-confirm")
-                        .danger()
-                        .label(yes)
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.drop_modal();
-                            ws.run_git(request.clone(), cx);
-                        })),
-                ),
+                .child(Button::new("git-cancel").ghost().label("Cancel").on_press(
+                    "review.confirm_cancel",
+                    cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                ))
+                .child(Button::new("git-confirm").danger().label(yes).on_press(
+                    "review.confirm",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.drop_modal();
+                        ws.run_git(request.clone(), cx);
+                    }),
+                )),
         )
 }
 

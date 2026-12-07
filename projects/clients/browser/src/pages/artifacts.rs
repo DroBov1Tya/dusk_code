@@ -35,12 +35,12 @@ pub fn Artifacts() -> impl IntoView {
                             <div class="muted">{format!("{} · {}", size(file.bytes), when(file.modified))}</div>
                             <div class="row-actions">
                                 {text.then(|| view! {
-                                    <button class="ghost" on:click=move |_| {
+                                    <button class="ghost" data-ui="artifacts.view" on:click=move |_| {
                                         let path = open_path.clone();
                                         run(api::read_output(path.clone()), move |body| shown.set(Some((path, body))));
                                     }><Icon name=IconName::Eye />"View"</button>
                                 })}
-                                <button class="ghost danger" on:click=move |_| {
+                                <button class="ghost danger" data-ui="artifacts.delete" on:click=move |_| {
                                     if confirm("Delete this file from the workspace?") {
                                         run(api::delete_output(delete_path.clone()), move |()| load());
                                     }
@@ -54,7 +54,7 @@ pub fn Artifacts() -> impl IntoView {
                 <div class="overlay" on:click=move |_| shown.set(None)>
                     <div class="window" on:click=|ev| ev.stop_propagation()>
                         <header class="window-head"><h3>{path}</h3><span class="grow"></span>
-                            <button class="icon" aria-label="Close preview" on:click=move |_| shown.set(None)>
+                            <button class="icon" aria-label="Close preview" data-ui="artifacts.close_preview" on:click=move |_| shown.set(None)>
                                 <Icon name=IconName::Close />
                             </button>
                         </header>

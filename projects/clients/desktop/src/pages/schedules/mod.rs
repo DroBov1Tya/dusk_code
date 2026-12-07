@@ -4,6 +4,7 @@
 pub mod editor;
 pub mod report;
 
+use crate::ui::Reported;
 use chrono::{Local, TimeZone};
 use dusk_protocol::project::{Repeat, Schedule};
 use gpui_kit::{
@@ -33,7 +34,8 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
             IconName::Calendar,
             "No scheduled tasks yet. A task sends its prompt to a new chat on its own, once or \
              on the days you choose.",
-            Some(ui::action("schedules-empty-new", "New task").on_click(
+            Some(ui::action("schedules-empty-new", "New task").on_press(
+                "schedules.new",
                 cx.listener(|ws, _, window, cx| ws.open_schedule_editor(None, window, cx)),
             )),
             cx,
@@ -72,9 +74,12 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                                 .primary()
                                 .icon(IconName::Plus)
                                 .label("New task")
-                                .on_click(cx.listener(|ws, _, window, cx| {
-                                    ws.open_schedule_editor(None, window, cx)
-                                })),
+                                .on_press(
+                                    "schedules.new",
+                                    cx.listener(|ws, _, window, cx| {
+                                        ws.open_schedule_editor(None, window, cx)
+                                    }),
+                                ),
                         ),
                 )
                 .child(body),
@@ -128,13 +133,16 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
                         .truncate()
                         .child(format!("{when} \u{00B7} {project} \u{00B7} {next}")),
                 )
-                .on_click(cx.listener(move |ws, _, window, cx| {
-                    let task = ws
-                        .schedules
-                        .as_ref()
-                        .and_then(|tasks| tasks.iter().find(|t| t.id == id).cloned());
-                    ws.open_schedule_editor(task, window, cx);
-                })),
+                .on_press(
+                    "schedules.edit",
+                    cx.listener(move |ws, _, window, cx| {
+                        let task = ws
+                            .schedules
+                            .as_ref()
+                            .and_then(|tasks| tasks.iter().find(|t| t.id == id).cloned());
+                        ws.open_schedule_editor(task, window, cx);
+                    }),
+                ),
         )
         .when_some(last, |row, thread_id| {
             row.child(
@@ -143,10 +151,13 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
                     .ghost()
                     .icon(IconName::Inbox)
                     .tooltip("Open the chat of the last run")
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.center = Center::Chat;
-                        ws.open_chat(&thread_id, cx);
-                    })),
+                    .on_press(
+                        "schedules.open_last_run",
+                        cx.listener(move |ws, _, _, cx| {
+                            ws.center = Center::Chat;
+                            ws.open_chat(&thread_id, cx);
+                        }),
+                    ),
             )
         })
         .child(
@@ -155,7 +166,10 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
                 .ghost()
                 .icon(IconName::Play)
                 .tooltip("Run it now, in a new chat")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.run_schedule(run.clone(), cx))),
+                .on_press(
+                    "schedules.run",
+                    cx.listener(move |ws, _, _, cx| ws.run_schedule(run.clone(), cx)),
+                ),
         )
         .child(
             Button::new(("schedule-delete", index))
@@ -163,12 +177,16 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
                 .ghost()
                 .icon(IconName::Delete)
                 .tooltip("Remove the task")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.delete_schedule(delete.clone(), cx))),
+                .on_press(
+                    "schedules.delete",
+                    cx.listener(move |ws, _, _, cx| ws.delete_schedule(delete.clone(), cx)),
+                ),
         )
         .child(
             Switch::new(("schedule-on", index))
                 .checked(task.enabled)
                 .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+                    crate::ui::reported::report("schedules.enable", cx);
                     ws.save_schedule(editor::draft_of(&toggled, *on), cx)
                 })),
         )

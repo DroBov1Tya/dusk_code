@@ -76,7 +76,7 @@ pub fn Setting(
             </div>
             <div class="row-control">
                 <Show when=move || changed(marks, row)>
-                    <button class="ghost reset" title="Back to the default" on:click=move |_| {
+                    <button class="ghost reset" title="Back to the default" data-ui="settings.reset_row" on:click=move |_| {
                         if let (Some(marks), Some(key)) = (marks, row.key()) {
                             reset(vec![key.to_owned()], marks);
                         }
@@ -108,7 +108,7 @@ pub fn PageReset(page: Page) -> impl IntoView {
     };
     view! {
         <Show when=move || !keys().is_empty()>
-            <button class="ghost page-reset" title="Every changed setting on this page back to its default" on:click=move |_| {
+            <button class="ghost page-reset" title="Every changed setting on this page back to its default" data-ui="settings.reset_page" on:click=move |_| {
                 let keys = keys();
                 let count = match keys.len() {
                     1 => "1 setting".to_owned(),
@@ -164,7 +164,7 @@ pub fn Search(has: fn(Page) -> bool) -> impl IntoView {
                         SearchHit::Row(row) => row.page().label(),
                     };
                     view! {
-                        <button class="nav-item nav-hit" on:click=move |_| open(hit)>
+                        <button class="nav-item nav-hit" data-ui="settings.search_hit" on:click=move |_| open(hit)>
                             <span>{hit.label()}</span>
                             <span class="muted">{place}</span>
                         </button>

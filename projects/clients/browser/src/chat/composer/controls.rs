@@ -42,7 +42,7 @@ pub fn Access(id: Option<String>, chat: ChatSignal) -> impl IntoView {
         );
     };
     view! {
-        <select class="chip quiet" title="What this chat may do without asking" prop:value=access on:change=set_access>
+        <select class="chip quiet" title="What this chat may do without asking" data-ui="composer.access" prop:value=access on:change=set_access>
             <option value="default">"default access"</option>
             <option value="ask">"ask"</option>
             <option value="sandbox">"sandbox"</option>
@@ -65,7 +65,7 @@ pub fn Mode() -> impl IntoView {
             .unwrap_or_default()
     };
     view! {
-        <button class="under" title="Next mode" on:click=move |_| run(api::next_mode(), |_| ())>
+        <button class="under" title="Next mode" data-ui="composer.mode" on:click=move |_| run(api::next_mode(), |_| ())>
             {mode}<Icon name=IconName::ChevronDown />
         </button>
     }
@@ -94,7 +94,7 @@ pub fn Model(id: Option<String>, chat: ChatSignal) -> impl IntoView {
     };
     view! {
         <button class="under" title=full
-            on:click=move |_| {
+            data-ui="composer.model" on:click=move |_| {
                 app.model_chat.set(id.clone());
                 app.show(View::Settings(crate::pages::settings::Page::Models));
             }>

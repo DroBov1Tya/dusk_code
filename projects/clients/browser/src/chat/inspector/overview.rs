@@ -123,7 +123,7 @@ pub fn OverviewTab(id: String, wide: RwSignal<bool>) -> impl IntoView {
             <div class="ov-bar">
                 {move || offline().then(|| view! { <span class="muted">"Offline"</span> })}
                 <span class="grow"></span>
-                <button class="ghost" on:click=move |_| wide.update(|wide| *wide = !*wide)>
+                <button class="ghost" data-ui="inspector.widen" on:click=move |_| wide.update(|wide| *wide = !*wide)>
                     {move || if wide.get() { "Close" } else { "Open" }}
                 </button>
             </div>
@@ -148,7 +148,7 @@ pub fn OverviewTab(id: String, wide: RwSignal<bool>) -> impl IntoView {
                         {activity(&a.overview)}
                         {log(&a.overview.log, older.get(), narrow)}
                         {(!narrow && more.get()).then(|| view! {
-                            <button class="ghost ov-more" on:click=load_older>"All events"</button>
+                            <button class="ghost ov-more" data-ui="inspector.all_events" on:click=load_older>"All events"</button>
                         })}
                     }
                     .into_any()
@@ -280,16 +280,16 @@ fn TeamControls(thread: String, at_once: u32, form: AtOnceForm) -> impl IntoView
                     <span class="muted">"Members at once"</span>
                     <button class="ghost" aria-label="Fewer"
                         prop:disabled=move || asked.get() <= MIN_TEAM_AT_ONCE
-                        on:click=move |_| step(-1)>"\u{2212}"</button>
+                        data-ui="inspector.fewer_members" on:click=move |_| step(-1)>"\u{2212}"</button>
                     <b>{move || asked.get()}</b>
                     <button class="ghost" aria-label="More"
                         prop:disabled=move || asked.get() >= MAX_TEAM_AT_ONCE
-                        on:click=move |_| step(1)>"+"</button>
+                        data-ui="inspector.more_members" on:click=move |_| step(1)>"+"</button>
                 </div>
                 {move || error.get().map(|why| view! { <p class="bad small">{why}</p> })}
                 <div class="ov-actions">
-                    <button class="ghost" on:click=move |_| editing.set(false)>"Cancel"</button>
-                    <button class="primary" on:click=save>"Save"</button>
+                    <button class="ghost" data-ui="inspector.cancel_members" on:click=move |_| editing.set(false)>"Cancel"</button>
+                    <button class="primary" data-ui="inspector.save_members" on:click=save>"Save"</button>
                 </div>
             }
         })
@@ -297,13 +297,13 @@ fn TeamControls(thread: String, at_once: u32, form: AtOnceForm) -> impl IntoView
     view! {
         <Show when=move || !editing.get()>
             <div class="ov-actions">
-                <button class="ghost" on:click=move |_| {
+                <button class="ghost" data-ui="inspector.edit_members" on:click=move |_| {
                     // The form opens on members at once as they are now.
                     asked.set(at_once);
                     error.set(None);
                     editing.set(true);
                 }>"Members at once"</button>
-                <button class="ghost danger" on:click=stop>"Stop team"</button>
+                <button class="ghost danger" data-ui="inspector.stop_team" on:click=stop>"Stop team"</button>
             </div>
         </Show>
         {form}
@@ -325,7 +325,7 @@ fn members(team: &Team, tasks: &[Task], parent: String) -> Option<AnyView> {
             let line = member.line();
             let open = (parent.clone(), member.thread_id.clone());
             view! {
-                <button class="ov-member" on:click=move |_| app.subagent.set(Some(open.clone()))>
+                <button class="ov-member" data-ui="inspector.open_member" on:click=move |_| app.subagent.set(Some(open.clone()))>
                     <span class=format!("ov-glyph {class}")><Icon name=IconName::Bot /></span>
                     <span class="ov-member-text">
                         <span class="name">{member.name}</span>
@@ -404,8 +404,8 @@ fn merge_queue(team: &Team, tasks: &[Task], thread: String) -> Option<AnyView> {
                 })}
                 {pending.then(|| view! {
                     <div class="ov-actions">
-                        <button class="ghost" on:click=move |_| answer(false)>"Keep branch"</button>
-                        <button class="primary" on:click=move |_| answer(true)>"Approve"</button>
+                        <button class="ghost" data-ui="inspector.keep_branch" on:click=move |_| answer(false)>"Keep branch"</button>
+                        <button class="primary" data-ui="inspector.approve_merge" on:click=move |_| answer(true)>"Approve"</button>
                     </div>
                 })}
             </div>

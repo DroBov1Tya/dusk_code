@@ -9,7 +9,10 @@ use gpui_kit::{
     *,
 };
 
-use crate::{ui::layout::Part, workspace::Workspace};
+use crate::{
+    ui::{Reported, layout::Part},
+    workspace::Workspace,
+};
 
 /// The parts of `parts` this place holds, in order; the others are passed over.
 pub fn region(
@@ -36,10 +39,13 @@ fn place(
             .rounded(ButtonRounded::Size(px(999.)))
             .icon(IconName::Plus)
             .tooltip("Attach files or folders")
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.attach_open = !ws.attach_open;
-                cx.notify();
-            }))
+            .on_press(
+                "composer.attach",
+                cx.listener(|ws, _, _, cx| {
+                    ws.attach_open = !ws.attach_open;
+                    cx.notify();
+                }),
+            )
             .into_any_element(),
         Part::Access => super::model_bar::access(ws, window, cx)?.into_any_element(),
         Part::Microphone => super::super::composer::mic_button(ws, cx).into_any_element(),
@@ -67,7 +73,10 @@ fn send(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
         .rounded(ButtonRounded::Size(px(999.)))
         .icon(IconName::ArrowUp)
         .tooltip("Send")
-        .on_click(cx.listener(|ws, _, window, cx| ws.send(window, cx)));
+        .on_press(
+            "composer.send",
+            cx.listener(|ws, _, window, cx| ws.send(window, cx)),
+        );
     if !working {
         return send.into_any_element();
     }
@@ -75,7 +84,7 @@ fn send(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
         .rounded(ButtonRounded::Size(px(999.)))
         .icon(IconName::Square)
         .tooltip("Stop")
-        .on_click(cx.listener(|ws, _, _, cx| ws.cancel(cx)));
+        .on_press("composer.stop", cx.listener(|ws, _, _, cx| ws.cancel(cx)));
     let typed = !ws.composer.read(cx).value().trim().is_empty()
         || !ws.attachments.is_empty()
         || !ws.pastes.is_empty();

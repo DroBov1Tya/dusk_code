@@ -1,6 +1,7 @@
 //! The shown chat's background jobs, one line each by name, with a stop for those this
 //! run owns. A line unfolds in place to the whole command and what it printed.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use crate::ui::press::Press;
 use gpui_kit::{
@@ -35,10 +36,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .xsmall()
                 .label("Stop")
                 .tooltip("Stops the command; the agent is told it was cancelled")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    cx.stop_propagation();
-                    ws.stop_job(&id, cx);
-                }))
+                .on_press(
+                    "inspector.stop_job",
+                    cx.listener(move |ws, _, _, cx| {
+                        cx.stop_propagation();
+                        ws.stop_job(&id, cx);
+                    }),
+                )
         });
         let toggle = job.job_id.clone();
         let row = div()
@@ -54,7 +58,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .cursor_pointer()
             .hover(move |row| row.bg(hover))
             .press(hover, cx)
-            .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_job(&toggle, cx)))
+            .on_press(
+                "inspector.fold_job",
+                cx.listener(move |ws, _, _, cx| ws.toggle_job(&toggle, cx)),
+            )
             .child(dot(job, cx))
             .child(
                 div()

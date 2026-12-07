@@ -32,6 +32,7 @@ pub fn render(
         Switch::new("auto-compact")
             .checked(on)
             .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                crate::ui::reported::report("settings.auto_compact", cx);
                 ws.switch(CoreSwitch::AutoCompact, *on, cx);
             })),
     );

@@ -3,6 +3,7 @@
 //! and the other one to the newest version without the core, as `duskcode --update`
 //! does; any other failure shows its error and Quit.
 
+use crate::ui::Reported;
 use std::sync::Arc;
 
 use dusk_core::app;
@@ -134,7 +135,7 @@ impl Render for StartFailed {
             .child(lines(&self.message));
         let quit = Button::new("start-quit")
             .label("Quit")
-            .on_click(cx.listener(|_, _, _, cx| cx.quit()));
+            .on_press("start.quit", cx.listener(|_, _, _, cx| cx.quit()));
         let buttons = div().flex().gap_3();
         body = match &self.step {
             Step::Idle if self.mismatch => body.child(
@@ -144,7 +145,10 @@ impl Render for StartFailed {
                             .primary()
                             .icon(IconName::ArrowDown)
                             .label("Update now")
-                            .on_click(cx.listener(|view, _, _, cx| view.update(cx))),
+                            .on_press(
+                                "start.update",
+                                cx.listener(|view, _, _, cx| view.update(cx)),
+                            ),
                     )
                     .child(quit),
             ),
@@ -166,7 +170,7 @@ impl Render for StartFailed {
                                 .primary()
                                 .icon(IconName::RefreshCw)
                                 .label("Restart")
-                                .on_click(cx.listener(|_, _, _, cx| cx.restart())),
+                                .on_press("start.restart", cx.listener(|_, _, _, cx| cx.restart())),
                         )
                         .child(quit),
                 )

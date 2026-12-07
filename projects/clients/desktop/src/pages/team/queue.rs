@@ -5,6 +5,7 @@
 //! where the user reads that the team ended. The words are the protocol's
 //! (`TeamBranch`, `TeamDelivery`); this module lays them out.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::{DeliveryState, QueueStep, Task, TeamBranch, TeamDelivery, Tone};
 use gpui_kit::{
     component::{
@@ -176,13 +177,19 @@ pub fn card(
                     Button::new("team-delivery-keep")
                         .outline()
                         .label("Keep branch")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.deliver_team(false, cx))),
+                        .on_press(
+                            "team.keep_branch",
+                            cx.listener(|ws, _, _, cx| ws.deliver_team(false, cx)),
+                        ),
                 )
                 .child(
                     Button::new("team-delivery-approve")
                         .primary()
                         .label("Approve")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.deliver_team(true, cx))),
+                        .on_press(
+                            "team.approve",
+                            cx.listener(|ws, _, _, cx| ws.deliver_team(true, cx)),
+                        ),
                 ),
         );
     }
@@ -224,13 +231,19 @@ pub fn dock_strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     Button::new("chat-delivery-keep")
                         .outline()
                         .label("Keep branch")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.deliver_team(false, cx))),
+                        .on_press(
+                            "chat.keep_branch",
+                            cx.listener(|ws, _, _, cx| ws.deliver_team(false, cx)),
+                        ),
                 )
                 .child(
                     Button::new("chat-delivery-approve")
                         .primary()
                         .label("Merge")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.deliver_team(true, cx))),
+                        .on_press(
+                            "chat.merge",
+                            cx.listener(|ws, _, _, cx| ws.deliver_team(true, cx)),
+                        ),
                 ),
         ),
     )

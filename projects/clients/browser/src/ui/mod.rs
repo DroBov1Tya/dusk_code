@@ -4,6 +4,7 @@
 mod avatar;
 mod format;
 mod icons;
+pub mod presses;
 mod task;
 pub mod theme;
 mod usage;

@@ -3,6 +3,7 @@
 //! sheet. Its Workshop offers single skills and packs; a pack's skills show here once it is
 //! installed.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     catalog::{SkillInfo, SkillPack},
     client::Switch as CoreSwitch,
@@ -152,6 +153,7 @@ fn section(pack: Option<&SkillPack>, skills: &[&SkillInfo], cx: &mut Context<Wor
                 .checked(pack.enabled)
                 .tooltip("Off hides all its skills")
                 .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+                    crate::ui::reported::report("customize.switch_skill_pack", cx);
                     ws.pack_switch(CoreSwitch::SkillPack(name.clone()), *on, cx)
                 })),
         );
@@ -204,17 +206,21 @@ fn row(
         Switch::new(SharedString::from(format!("skill-{}", skill.name)))
             .checked(enabled)
             .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+                crate::ui::reported::report("customize.switch_skill", cx);
                 ws.pack_switch(CoreSwitch::Skill(switched.clone()), *on, cx)
             })),
         cx,
     )
-    .on_click(cx.listener(move |ws, _, _, cx| {
-        ws.open_detail(
-            Detail::Skill {
-                name: open.clone(),
-                file: None,
-            },
-            cx,
-        );
-    }))
+    .on_press(
+        "customize.open_skill",
+        cx.listener(move |ws, _, _, cx| {
+            ws.open_detail(
+                Detail::Skill {
+                    name: open.clone(),
+                    file: None,
+                },
+                cx,
+            );
+        }),
+    )
 }

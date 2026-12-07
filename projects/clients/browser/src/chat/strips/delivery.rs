@@ -63,8 +63,8 @@ pub fn DeliveryStrip(id: String, chat: Chat) -> impl IntoView {
                 <div class="delivery-line">
                     <b>{question}</b>
                     <span class="muted small grow">{summary}</span>
-                    <button class="ghost" on:click=move |_| answer(false)>"Keep branch"</button>
-                    <button class="primary" on:click=move |_| answer(true)>"Merge"</button>
+                    <button class="ghost" data-ui="delivery.keep_branch" on:click=move |_| answer(false)>"Keep branch"</button>
+                    <button class="primary" data-ui="delivery.merge" on:click=move |_| answer(true)>"Merge"</button>
                 </div>
             </div>
         })}

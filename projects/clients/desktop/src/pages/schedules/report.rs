@@ -2,6 +2,7 @@
 //! card at the top of the chat, each with a way to its chat. "Got it" puts it away until
 //! the next runs.
 
+use crate::ui::Reported;
 use chrono::Utc;
 use gpui_kit::{
     component::{
@@ -66,10 +67,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .fit(Height::Inline)
                         .ghost()
                         .label("Got it")
-                        .on_click(cx.listener(|_, _, _, cx| {
-                            let now = Utc::now().timestamp_millis();
-                            theme::change(cx, |prefs| prefs.runs_seen_until = now);
-                        })),
+                        .on_press(
+                            "schedules.report_seen",
+                            cx.listener(|_, _, _, cx| {
+                                let now = Utc::now().timestamp_millis();
+                                theme::change(cx, |prefs| prefs.runs_seen_until = now);
+                            }),
+                        ),
                 ),
         );
     for (index, task) in ran.into_iter().enumerate() {
@@ -105,10 +109,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .fit(Height::Inline)
                         .outline()
                         .label("Open")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.center = Center::Chat;
-                            ws.open_chat(&thread_id, cx);
-                        }))
+                        .on_press(
+                            "schedules.report_open",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.center = Center::Chat;
+                                ws.open_chat(&thread_id, cx);
+                            }),
+                        )
                 })),
         );
     }

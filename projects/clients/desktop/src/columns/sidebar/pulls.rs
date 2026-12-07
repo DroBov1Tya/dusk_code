@@ -5,6 +5,7 @@
 //! forge. A row of the card opens the pull request's page. The core keeps the list
 //! (`Thread::pulls`); nothing is read here.
 
+use crate::ui::Reported;
 use std::time::Duration;
 
 use dusk_protocol::{
@@ -183,7 +184,9 @@ fn row(index: usize, repository: &str, pull: &PullStatus, cx: &App) -> Stateful<
         .child(facts)
         .when_none(&url, |row| row.cursor_default())
         .when_some(url, |row, url| {
-            row.on_click(move |_, _, cx: &mut App| cx.open_url(&url))
+            row.on_press("sidebar.open_pull", move |_, _, cx: &mut App| {
+                cx.open_url(&url)
+            })
         })
 }
 
@@ -235,7 +238,9 @@ fn unread_row(index: usize, kept: &ThreadPull, cx: &App) -> Stateful<Div> {
         .child(facts)
         .when_none(&url, |row| row.cursor_default())
         .when_some(url, |row, url| {
-            row.on_click(move |_, _, cx: &mut App| cx.open_url(&url))
+            row.on_press("sidebar.open_pull", move |_, _, cx: &mut App| {
+                cx.open_url(&url)
+            })
         })
 }
 

@@ -1,6 +1,7 @@
 //! What the update brought: shown once, on the first start of a new version. The notes
 //! are the changelog built into the program, so it needs no network.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{ActiveTheme, button::Button, button::ButtonVariants},
     prelude::FluentBuilder,
@@ -148,7 +149,10 @@ pub fn render(from: Option<&str>, cx: &mut Context<Workspace>) -> Div {
                 .fit(Height::Form)
                 .primary()
                 .label("Done")
-                .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                .on_press(
+                    "whats_new.done",
+                    cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                ),
         ),
     )
 }

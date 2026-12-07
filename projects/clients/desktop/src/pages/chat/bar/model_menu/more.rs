@@ -3,6 +3,7 @@
 //! matches. Over the model bar the list ends in the `custom` section, where a model no
 //! provider lists is typed.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     config::{RESERVED_NAME, RESERVED_NAME_WARNING, is_reserved_name},
     model::{Model, ProviderStatus},
@@ -216,12 +217,15 @@ pub fn list(
             }))
             .child(div().small().text_color(hint).child(count))
             .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
-            .on_click(cx.listener(move |ws, _, _, cx| {
-                if !ws.models_open.remove(&toggled) {
-                    ws.models_open.insert(toggled.clone());
-                }
-                cx.notify();
-            })),
+            .on_press(
+                "composer.fold_provider",
+                cx.listener(move |ws, _, _, cx| {
+                    if !ws.models_open.remove(&toggled) {
+                        ws.models_open.insert(toggled.clone());
+                    }
+                    cx.notify();
+                }),
+            ),
         );
         if !open {
             continue;
@@ -341,14 +345,17 @@ fn custom(ws: &Workspace, scroll: Stateful<Div>, cx: &mut Context<Workspace>) ->
                     .text_color(foreground)
                     .child(RESERVED_NAME),
             )
-            .on_click(cx.listener(|ws, _, window, cx| {
-                ws.custom_open = !ws.custom_open;
-                if ws.custom_open {
-                    ws.model_input
-                        .update(cx, |input, cx| input.focus(window, cx));
-                }
-                cx.notify();
-            })),
+            .on_press(
+                "composer.fold_custom_model",
+                cx.listener(|ws, _, window, cx| {
+                    ws.custom_open = !ws.custom_open;
+                    if ws.custom_open {
+                        ws.model_input
+                            .update(cx, |input, cx| input.focus(window, cx));
+                    }
+                    cx.notify();
+                }),
+            ),
     );
     if !open {
         return scroll;
@@ -376,7 +383,10 @@ fn custom(ws: &Workspace, scroll: Stateful<Div>, cx: &mut Context<Workspace>) ->
                         .outline()
                         .label("Use")
                         .disabled(reserved)
-                        .on_click(cx.listener(|ws, _, _, cx| ws.use_typed_model(cx))),
+                        .on_press(
+                            "composer.use_custom_model",
+                            cx.listener(|ws, _, _, cx| ws.use_typed_model(cx)),
+                        ),
                 ),
         )
         .children(reserved.then(|| {
@@ -414,7 +424,10 @@ pub fn refresh(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
             .ghost()
             .icon(Icon::default().path(REFRESH))
             .tooltip("Ask the providers for their models again")
-            .on_click(cx.listener(|ws, _, _, cx| ws.load_models(cx)))
+            .on_press(
+                "composer.refresh_models",
+                cx.listener(|ws, _, _, cx| ws.load_models(cx)),
+            )
             .into_any_element(),
     }
 }

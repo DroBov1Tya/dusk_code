@@ -4,6 +4,7 @@
 //! access and to the Workshop. The switches are the core's own,
 //! the ones Customize shows; the list is the settings' tool list.
 
+use crate::ui::Reported;
 use dusk_protocol::{client::Switch as CoreSwitch, config::ToolInfo};
 use gpui_kit::{
     component::{ActiveTheme, Icon, IconName, Sizable, switch::Switch},
@@ -89,6 +90,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             Switch::new("welcome-notifications")
                 .checked(ws.status.notifications)
                 .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                    crate::ui::reported::report("welcome.notifications", cx);
                     ws.switch(CoreSwitch::Notifications, *on, cx);
                 })),
         ),
@@ -116,30 +118,39 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 "Talk to the agent and hear it answer, with speech servers you set up.",
                 cx,
             )
-            .on_click(cx.listener(|ws, _, _, cx| ws.open_voice_setup(cx))),
+            .on_press(
+                "welcome.voice",
+                cx.listener(|ws, _, _, cx| ws.open_voice_setup(cx)),
+            ),
             link(
                 "welcome-web",
                 "Web access",
                 "Open your chats in a browser, on this machine or your network.",
                 cx,
             )
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.center = Center::Settings;
-                ws.settings_page = crate::pages::settings::SettingsPage::WebAccess;
-                ws.load_settings(cx);
-                cx.notify();
-            })),
+            .on_press(
+                "welcome.web_access",
+                cx.listener(|ws, _, _, cx| {
+                    ws.center = Center::Settings;
+                    ws.settings_page = crate::pages::settings::SettingsPage::WebAccess;
+                    ws.load_settings(cx);
+                    cx.notify();
+                }),
+            ),
             link(
                 "welcome-workshop",
                 "Connectors and plugins",
                 "More services and features, from the Workshop.",
                 cx,
             )
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.center = Center::Customize;
-                ws.load_settings(cx);
-                ws.discover(Scope::Plugins, cx);
-            })),
+            .on_press(
+                "welcome.plugins",
+                cx.listener(|ws, _, _, cx| {
+                    ws.center = Center::Customize;
+                    ws.load_settings(cx);
+                    ws.discover(Scope::Plugins, cx);
+                }),
+            ),
         ]
         .map(|row| div().child(row)),
         cx,
@@ -152,6 +163,7 @@ fn toggle(id: &'static str, on: bool, names: Vec<String>, cx: &mut Context<Works
     Switch::new(id)
         .checked(on)
         .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+            crate::ui::reported::report("welcome.tool", cx);
             let (names, on) = (names.clone(), *on);
             ws.core.call(
                 cx,

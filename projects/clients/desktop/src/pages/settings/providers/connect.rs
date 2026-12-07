@@ -2,6 +2,7 @@
 //! needs, checked as it is typed, with a line that says whether the server answers; once
 //! connected, the provider's models with a switch each.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::{
         ProviderTarget, Secret,
@@ -62,7 +63,10 @@ fn header(kind: &ConnectKind, cx: &mut Context<Workspace>) -> Div {
                 .small()
                 .icon(IconName::ArrowLeft)
                 .tooltip("All kinds of provider")
-                .on_click(cx.listener(|ws, _, window, cx| ws.pick_provider_kind(None, window, cx))),
+                .on_press(
+                    "settings.provider_kinds",
+                    cx.listener(|ws, _, window, cx| ws.pick_provider_kind(None, window, cx)),
+                ),
         )
         .child(
             super::kinds::mark(kind)
@@ -115,12 +119,15 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
                     .xsmall()
                     .label(title)
                     .tooltip(url)
-                    .on_click(cx.listener(move |ws, _, window, cx| {
-                        ws.providers_page
-                            .url
-                            .update(cx, |field, cx| field.set_value(url, window, cx));
-                        ws.check_form(cx);
-                    })),
+                    .on_press(
+                        "settings.provider_preset",
+                        cx.listener(move |ws, _, window, cx| {
+                            ws.providers_page
+                                .url
+                                .update(cx, |field, cx| field.set_value(url, window, cx));
+                            ws.check_form(cx);
+                        }),
+                    ),
             );
         }
         column = column.child(
@@ -151,7 +158,9 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
                             .icon(IconName::ExternalLink)
                             .label("Get a key")
                             .tooltip(url.clone())
-                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                            .on_press("settings.provider_key_page", move |_, _, cx| {
+                                cx.open_url(&url)
+                            }),
                     ),
                 )
             }),
@@ -174,7 +183,10 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
                         .ghost()
                         .xsmall()
                         .label("Check again")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.check_form_again(cx))),
+                        .on_press(
+                            "settings.provider_check_again",
+                            cx.listener(|ws, _, _, cx| ws.check_form_again(cx)),
+                        ),
                 )
             })
     });
@@ -190,7 +202,10 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
                     "Connect"
                 })
                 .disabled(!ready)
-                .on_click(cx.listener(|ws, _, window, cx| ws.connect_provider(window, cx))),
+                .on_press(
+                    "settings.provider_connect",
+                    cx.listener(|ws, _, window, cx| ws.connect_provider(window, cx)),
+                ),
         ),
     )
 }
@@ -231,7 +246,8 @@ fn connected(ws: &Workspace, name: String, alone: bool, cx: &mut Context<Workspa
                         .fit(Height::Form)
                         .outline()
                         .label("Connect another")
-                        .on_click(
+                        .on_press(
+                            "settings.provider_connect_another",
                             cx.listener(|ws, _, window, cx| {
                                 ws.pick_provider_kind(None, window, cx)
                             }),
@@ -243,7 +259,10 @@ fn connected(ws: &Workspace, name: String, alone: bool, cx: &mut Context<Workspa
                             .fit(Height::Form)
                             .primary()
                             .label("Done")
-                            .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                            .on_press(
+                                "settings.provider_connect_done",
+                                cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                            ),
                     )
                 }),
         )

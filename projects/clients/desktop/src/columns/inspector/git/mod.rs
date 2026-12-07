@@ -6,6 +6,7 @@ pub mod checks;
 pub mod pulls;
 pub mod touched;
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use crate::ui::press::Press;
 use dusk_protocol::project::ChangeKind;
@@ -64,7 +65,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .small()
                     .icon(Icon::default().path(icons::GIT_COMPARE))
                     .tooltip("Commit, branch, pull and push")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.open_review(cx))),
+                    .on_press(
+                        "inspector.open_review",
+                        cx.listener(|ws, _, _, cx| ws.open_review(cx)),
+                    ),
             )
             .child(
                 Button::new("git-refresh")
@@ -72,7 +76,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .small()
                     .icon(IconName::RefreshCw)
                     .tooltip("Read the repository again")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.load_git(cx))),
+                    .on_press(
+                        "inspector.refresh_git",
+                        cx.listener(|ws, _, _, cx| ws.load_git(cx)),
+                    ),
             ),
     );
     // The chat works on a branch of its own in a worktree: say where, under the
@@ -154,7 +161,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     "file",
                 )))
                 .child(widgets::icon(IconName::ChevronRight, muted))
-                .on_click(cx.listener(|ws, _, _, cx| ws.open_review(cx))),
+                .on_press(
+                    "inspector.open_review",
+                    cx.listener(|ws, _, _, cx| ws.open_review(cx)),
+                ),
         )
     };
     column = column.child(pulls::rows(ws, cx));
@@ -169,11 +179,14 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     muted,
                 ))
                 .child(div().truncate().child(name.clone()))
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    if !current {
-                        ws.switch_branch(target.clone(), cx);
-                    }
-                })),
+                .on_press(
+                    "inspector.switch_branch",
+                    cx.listener(move |ws, _, _, cx| {
+                        if !current {
+                            ws.switch_branch(target.clone(), cx);
+                        }
+                    }),
+                ),
         );
     }
     if git.worktrees.len() > 1 {
@@ -260,10 +273,13 @@ fn not_a_repository(ws: &Workspace, inside: &[String], cx: &mut Context<Workspac
                         .ghost()
                         .small()
                         .label(label)
-                        .on_click(cx.listener(move |ws, _, _, cx| match &known {
-                            Some(id) => ws.select_project(Some(id), cx),
-                            None => ws.add_project_inside(name.clone(), path.clone(), cx),
-                        })),
+                        .on_press(
+                            "inspector.open_inside",
+                            cx.listener(move |ws, _, _, cx| match &known {
+                                Some(id) => ws.select_project(Some(id), cx),
+                                None => ws.add_project_inside(name.clone(), path.clone(), cx),
+                            }),
+                        ),
                 ),
         );
     }

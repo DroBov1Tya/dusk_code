@@ -8,6 +8,7 @@
 //! this window to try it. What a row says about a plugin beyond its title (authors, tier,
 //! cover) is the store's word, read once when the list first opens.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     config::PluginInfo,
     plugin::{Client, Kind, Listing, Order, Os, Scope, Tier},
@@ -215,7 +216,10 @@ pub fn button(ws: &Workspace, cx: &mut Context<Workspace>) -> Button {
         .label(current_title(ws, cx))
         .dropdown_caret(true)
         .tooltip("Choose the interface the app opens with")
-        .on_click(cx.listener(|ws, _, window, cx| ws.open_interface_picker(window, cx)))
+        .on_press(
+            "settings.interface",
+            cx.listener(|ws, _, window, cx| ws.open_interface_picker(window, cx)),
+        )
 }
 
 /// The list, as the body of its window.
@@ -245,7 +249,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .child(widgets::icon(Icon::default().path(icons::STORE), muted))
         .child(div().flex_1().child("Get more in the Workshop"))
         .child(widgets::icon(IconName::ChevronRight, muted))
-        .on_click(cx.listener(|ws, _, window, cx| ws.interfaces_in_workshop(window, cx)));
+        .on_press(
+            "interface.workshop",
+            cx.listener(|ws, _, window, cx| ws.interfaces_in_workshop(window, cx)),
+        );
     div()
         .key_context(CONTEXT)
         .on_action(cx.listener(|ws, _: &InterfaceUp, _, cx| ws.step_interface(-1, cx)))
@@ -300,11 +307,14 @@ fn row(
                 .small()
                 .label("Open now")
                 .tooltip("Open it beside this window, without a restart")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    // The row under the button is not pressed with it.
-                    cx.stop_propagation();
-                    ws.open_interface_beside(name.clone(), cx);
-                }))
+                .on_press(
+                    "interface.open_now",
+                    cx.listener(move |ws, _, _, cx| {
+                        // The row under the button is not pressed with it.
+                        cx.stop_propagation();
+                        ws.open_interface_beside(name.clone(), cx);
+                    }),
+                )
         });
     let running = plugin.as_deref().is_some_and(|name| beside == Some(name));
     let choice = entry.choice.clone();
@@ -353,10 +363,13 @@ fn row(
         .when(current, |row| {
             row.child(widgets::icon(IconName::Check, accent))
         })
-        .on_click(cx.listener(move |ws, _, _, cx| match &off {
-            Some(reason) => ws.toast(reason.clone(), cx),
-            None => ws.choose_interface(choice.clone(), cx),
-        }))
+        .on_press(
+            "interface.choose",
+            cx.listener(move |ws, _, _, cx| match &off {
+                Some(reason) => ws.toast(reason.clone(), cx),
+                None => ws.choose_interface(choice.clone(), cx),
+            }),
+        )
 }
 
 /// The cover the Workshop has shown for it this session, or an icon in its place.

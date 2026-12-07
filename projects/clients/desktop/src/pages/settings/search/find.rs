@@ -1,6 +1,7 @@
 //! The search over the settings menu: the pages and rows whose name or line holds what is
 //! typed, from the protocol's list, and the row a hit opened, lit and scrolled to.
 
+use crate::ui::Reported;
 use dusk_protocol::config::{SearchHit, SettingRow, search};
 use gpui_kit::{
     component::{
@@ -121,7 +122,10 @@ pub fn field(ws: &Workspace, cx: &mut Context<Workspace>) -> (Div, Option<Div>) 
                     .child(div().truncate().child(hit.label()))
                     .child(div().meta().text_color(muted).child(place)),
             )
-            .on_click(cx.listener(move |ws, _, window, cx| ws.open_hit(hit, window, cx)));
+            .on_press(
+                "settings.search_result",
+                cx.listener(move |ws, _, window, cx| ws.open_hit(hit, window, cx)),
+            );
         list = list.child(item);
     }
     (field, Some(list))

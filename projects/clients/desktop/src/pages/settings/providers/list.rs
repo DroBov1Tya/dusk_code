@@ -1,5 +1,6 @@
 //! The providers that are connected: what each answered, and what can be done with it.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::ProviderTarget,
     model::{ProviderStatus, chats_moved_note},
@@ -47,7 +48,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .outline()
                         .label("Check all")
                         .tooltip("Ask every provider whether it answers")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.check_all_providers(cx))),
+                        .on_press(
+                            "settings.provider_check_all",
+                            cx.listener(|ws, _, _, cx| ws.check_all_providers(cx)),
+                        ),
                 )
             }),
     );
@@ -103,6 +107,7 @@ fn provider_card(
                     "Turn on: ask it and offer its models"
                 })
                 .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+                    crate::ui::reported::report("settings.provider_enable", cx);
                     ws.set_provider_enabled(&switch_name, *on, cx)
                 }))
                 .mr_3(),
@@ -114,7 +119,10 @@ fn provider_card(
                 .label("Check")
                 .disabled(running || !enabled)
                 .tooltip("Ask this provider whether it answers")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.check_provider(&check_name, cx))),
+                .on_press(
+                    "settings.provider_check",
+                    cx.listener(move |ws, _, _, cx| ws.check_provider(&check_name, cx)),
+                ),
         )
         .child(
             Button::new(SharedString::from(format!("provider-again-{name}")))
@@ -122,7 +130,10 @@ fn provider_card(
                 .ghost()
                 .label("Reconnect")
                 .tooltip("Connect again, with a new key if the old one stopped working")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.start_reconnect(&again_name, cx))),
+                .on_press(
+                    "settings.provider_reconnect",
+                    cx.listener(move |ws, _, _, cx| ws.start_reconnect(&again_name, cx)),
+                ),
         )
         .child(
             Button::new(SharedString::from(format!("provider-remove-{name}")))
@@ -135,7 +146,10 @@ fn provider_card(
                 } else {
                     "Forget this provider and its key"
                 })
-                .on_click(cx.listener(move |ws, _, _, cx| ws.remove_provider(&remove_name, cx))),
+                .on_press(
+                    "settings.provider_remove",
+                    cx.listener(move |ws, _, _, cx| ws.remove_provider(&remove_name, cx)),
+                ),
         );
     let mut card = card(cx)
         .child(
@@ -200,17 +214,23 @@ fn provider_card(
                             .fit(Height::Form)
                             .primary()
                             .label("Reconnect")
-                            .on_click(cx.listener(|ws, _, window, cx| ws.reconnect(window, cx))),
+                            .on_press(
+                                "settings.provider_reconnect_go",
+                                cx.listener(|ws, _, window, cx| ws.reconnect(window, cx)),
+                            ),
                     )
                     .child(
                         Button::new("provider-again-cancel")
                             .fit(Height::Form)
                             .ghost()
                             .label("Cancel")
-                            .on_click(cx.listener(|ws, _, _, cx| {
-                                ws.providers_page.reconnecting = None;
-                                cx.notify();
-                            })),
+                            .on_press(
+                                "settings.provider_reconnect_cancel",
+                                cx.listener(|ws, _, _, cx| {
+                                    ws.providers_page.reconnecting = None;
+                                    cx.notify();
+                                }),
+                            ),
                     ),
             );
     }

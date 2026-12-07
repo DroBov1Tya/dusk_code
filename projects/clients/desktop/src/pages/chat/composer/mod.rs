@@ -247,9 +247,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                                 .flex()
                                 .flex_col()
                                 .when(tab.is_some(), |stack| {
-                                    stack
-                                        .pt(px(panel::TAB.1 - 1.))
-                                        .mt(px(1. - panel::TAB.1))
+                                    stack.pt(px(panel::TAB.1 - 1.)).mt(px(1. - panel::TAB.1))
                                 })
                                 .on_hover(cx.listener(|ws, hovered: &bool, _, cx| {
                                     ws.dock.box_hovered = *hovered;

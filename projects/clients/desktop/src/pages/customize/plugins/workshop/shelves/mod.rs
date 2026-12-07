@@ -7,6 +7,7 @@
 pub(super) mod grid;
 pub(super) mod hero;
 
+use crate::ui::Reported;
 use dusk_protocol::{
     catalog::SkillPack,
     plugin::{Listing, Tier},
@@ -120,10 +121,13 @@ pub fn render(
             .ghost()
             .icon(Icon::new(IconName::ChevronLeft))
             .label("All shelves")
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.workshop.shelf = None;
-                cx.notify();
-            }));
+            .on_press(
+                "workshop.all_shelves",
+                cx.listener(|ws, _, _, cx| {
+                    ws.workshop.shelf = None;
+                    cx.notify();
+                }),
+            );
         return page.child(
             div()
                 .flex()
@@ -182,12 +186,15 @@ fn row(
                     .icon(Icon::new(IconName::ChevronLeft))
                     .tooltip("Back")
                     .disabled(first == 0)
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.workshop
-                            .scrolled
-                            .insert(shelf, first.saturating_sub(step));
-                        cx.notify();
-                    })),
+                    .on_press(
+                        "workshop.shelf_back",
+                        cx.listener(move |ws, _, _, cx| {
+                            ws.workshop
+                                .scrolled
+                                .insert(shelf, first.saturating_sub(step));
+                            cx.notify();
+                        }),
+                    ),
             )
             .child(
                 Button::new(SharedString::from(format!("shelf-next-{key}")))
@@ -195,20 +202,26 @@ fn row(
                     .icon(Icon::new(IconName::ChevronRight))
                     .tooltip("More")
                     .disabled(first >= last)
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.workshop.scrolled.insert(shelf, (first + step).min(last));
-                        cx.notify();
-                    })),
+                    .on_press(
+                        "workshop.shelf_next",
+                        cx.listener(move |ws, _, _, cx| {
+                            ws.workshop.scrolled.insert(shelf, (first + step).min(last));
+                            cx.notify();
+                        }),
+                    ),
             )
             .child(
                 Button::new(SharedString::from(format!("shelf-all-{key}")))
                     .ghost()
                     .label("See all")
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.workshop.shelf = Some(shelf);
-                        ws.shelf_scroll.set_offset(Point::default());
-                        cx.notify();
-                    })),
+                    .on_press(
+                        "workshop.see_all",
+                        cx.listener(move |ws, _, _, cx| {
+                            ws.workshop.shelf = Some(shelf);
+                            ws.shelf_scroll.set_offset(Point::default());
+                            cx.notify();
+                        }),
+                    ),
             )
     });
     // A listing can appear on several shelves. Give each copy its own interaction state.
@@ -343,8 +356,10 @@ fn local_packs<'a>(ws: &'a Workspace, query: &str) -> Vec<&'a SkillPack> {
 fn nothing(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let shop = &ws.workshop;
     let again = |cx: &mut Context<Workspace>| {
-        crate::ui::action("workshop-empty-again", "Read the store again")
-            .on_click(cx.listener(|ws, _, _, cx| ws.load_store(cx)))
+        crate::ui::action("workshop-empty-again", "Read the store again").on_press(
+            "workshop.refresh",
+            cx.listener(|ws, _, _, cx| ws.load_store(cx)),
+        )
     };
     // Nothing of the shelf's, whatever the search and filters.
     let none = shop
@@ -363,7 +378,8 @@ fn nothing(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         ),
         false => (
             "Nothing matches that word and those filters.".to_owned(),
-            crate::ui::action("workshop-empty-clear", "Clear the search and filters").on_click(
+            crate::ui::action("workshop-empty-clear", "Clear the search and filters").on_press(
+                "workshop.clear_search",
                 cx.listener(|ws, _, window, cx| {
                     ws.shelf_search
                         .update(cx, |search, cx| search.set_value("", window, cx));

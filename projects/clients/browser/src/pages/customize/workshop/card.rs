@@ -169,7 +169,7 @@ pub fn capsule(shop: Shop, listing: Listing) -> AnyView {
             <div class="body">
                 <div class="name">
                     <button class="open" title=listing.name.clone()
-                        on:click=move |_| shop.open_listing(&opened)>{listing.name.clone()}</button>
+                        data-ui="workshop.open" on:click=move |_| shop.open_listing(&opened)>{listing.name.clone()}</button>
                     <span class="kind">{kind_word(listing.kind)}</span>
                 </div>
                 <div class="text">{notice}<p class="desc" class:one=one>{listing.description.clone()}</p></div>
@@ -200,7 +200,7 @@ pub fn pack(shop: Shop, pack: SkillPack) -> impl IntoView {
             <div class="body">
                 <div class="name">
                     <button class="open" title=tooltip
-                        on:click=move |_| shop.open.set(Some(opened.clone()))>{title}</button>
+                        data-ui="workshop.open_pack" on:click=move |_| shop.open.set(Some(opened.clone()))>{title}</button>
                     <span class="kind">"Pack"</span>
                 </div>
                 <div class="text"><p class="desc">{format!("{on} of {} skills on", pack.skills.len())}</p></div>

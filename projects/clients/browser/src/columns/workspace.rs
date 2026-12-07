@@ -195,7 +195,7 @@ pub fn Workspace(children: Children) -> impl IntoView {
                 <button id="navigation-toggle" class="icon navigation-toggle" aria-label="Open navigation"
                     aria-controls="workspace-navigation"
                     aria-expanded=move || if navigation_open() { "true" } else { "false" }
-                    on:click=move |_| open(Drawer::Navigation)>
+                    data-ui="header.navigation" on:click=move |_| open(Drawer::Navigation)>
                     <Icon name=IconName::Menu />
                 </button>
                 <div class="workspace-brand"><Wordmark /></div>
@@ -208,7 +208,7 @@ pub fn Workspace(children: Children) -> impl IntoView {
                     <button id="inspector-toggle" class="icon inspector-toggle" aria-label="Open inspector"
                         aria-controls="workspace-inspector"
                         aria-expanded=move || if inspector_open() { "true" } else { "false" }
-                        on:click=move |_| open(Drawer::Inspector)>
+                        data-ui="header.inspector" on:click=move |_| open(Drawer::Inspector)>
                         <Icon name=IconName::PanelRightOpen />
                     </button>
                 </Show>
@@ -219,27 +219,27 @@ pub fn Workspace(children: Children) -> impl IntoView {
                 inert=move || (navigation_overlays() && !navigation_open()) || inspector_open()>
                 <div class="drawer-heading">
                     <span>"Workspace"</span>
-                    <button id="navigation-close" class="icon" aria-label="Close navigation" on:click=move |_| close()>
+                    <button id="navigation-close" class="icon" aria-label="Close navigation" data-ui="drawer.close_navigation" on:click=move |_| close()>
                         <Icon name=IconName::Close />
                     </button>
                 </div>
                 <nav class="rail" aria-label="Workspace">
                     <button class="icon" title="New chat" aria-label="New chat"
-                        on:click=move |_| app.new_chat(None)>
+                        data-ui="rail.new_chat" on:click=move |_| app.new_chat(None)>
                         <Icon name=IconName::Plus />
                     </button>
                     <div class="rail-divider"></div>
-                    <RailButton label="Chats" icon=IconName::Inbox target=View::Chat(None) />
-                    <RailButton label="Scheduled tasks" icon=IconName::Calendar target=View::Schedules />
-                    <RailButton label="Customize" icon=IconName::Blocks target=View::Customize(Tab::Agents) />
-                    <RailButton label="Artifacts" icon=IconName::LayoutDashboard target=View::Artifacts />
+                    <RailButton label="Chats" ui="rail.chats" icon=IconName::Inbox target=View::Chat(None) />
+                    <RailButton label="Scheduled tasks" ui="rail.schedules" icon=IconName::Calendar target=View::Schedules />
+                    <RailButton label="Customize" ui="rail.customize" icon=IconName::Blocks target=View::Customize(Tab::Agents) />
+                    <RailButton label="Artifacts" ui="rail.artifacts" icon=IconName::LayoutDashboard target=View::Artifacts />
                     <div class="grow"></div>
                     <button class="icon" class:active=temporary aria-pressed=move || temporary.get().to_string()
                         title="Temporary chat" aria-label="Temporary chat"
-                        on:click=move |_| app.toggle_temporary_chat()>
+                        data-ui="rail.temporary_chat" on:click=move |_| app.toggle_temporary_chat()>
                         <Icon name=IconName::Temporary filled=temporary />
                     </button>
-                    <RailButton label="Settings" icon=IconName::Settings target=View::Settings(Page::Appearance) />
+                    <RailButton label="Settings" ui="rail.settings" icon=IconName::Settings target=View::Settings(Page::Appearance) />
                 </nav>
                 <Sidebar />
             </div>
@@ -251,7 +251,7 @@ pub fn Workspace(children: Children) -> impl IntoView {
                     inert=move || (inspector_overlays() && !inspector_open()) || navigation_open()>
                     <div class="inspector-heading">
                         <span>"Inspector"</span>
-                        <button id="inspector-close" class="icon" aria-label="Close inspector" on:click=move |_| close()>
+                        <button id="inspector-close" class="icon" aria-label="Close inspector" data-ui="drawer.close_inspector" on:click=move |_| close()>
                             <Icon name=IconName::PanelRightClose filled=true />
                         </button>
                     </div>
@@ -262,14 +262,19 @@ pub fn Workspace(children: Children) -> impl IntoView {
                 matches!(drawer.get(), Some(Drawer::Navigation) if navigation_overlays())
                     || matches!(drawer.get(), Some(Drawer::Inspector) if inspector_overlays())
             }>
-                <div class="workspace-scrim" on:click=move |_| close()></div>
+                <div class="workspace-scrim" data-ui="drawer.dismiss" on:click=move |_| close()></div>
             </Show>
         </div>
     }
 }
 
 #[component]
-fn RailButton(label: &'static str, icon: IconName, target: View) -> impl IntoView {
+fn RailButton(
+    label: &'static str,
+    ui: &'static str,
+    icon: IconName,
+    target: View,
+) -> impl IntoView {
     let app = state();
     let selected = {
         let target = target.clone();
@@ -288,7 +293,7 @@ fn RailButton(label: &'static str, icon: IconName, target: View) -> impl IntoVie
     };
     view! {
         <button class="icon" class:active=selected aria-current=move || selected.get().then_some("page")
-            title=label aria-label=label on:click=navigate>
+            title=label aria-label=label data-ui=ui on:click=navigate>
             <Icon name=icon filled=selected />
         </button>
     }

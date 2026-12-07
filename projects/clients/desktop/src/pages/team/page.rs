@@ -1,6 +1,7 @@
 //! The Team page: Back, how the team stands and why, what it used and the buttons that
 //! steer it, the switch of layers, and the layers themselves.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::{
     Team, TeamEnd,
     team_layout::{self, Related},
@@ -48,7 +49,7 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
                         .ghost()
                         .icon(IconName::ArrowLeft)
                         .label("Back")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_team(cx))),
+                        .on_press("team.back", cx.listener(|ws, _, _, cx| ws.close_team(cx))),
                 ),
             )
             .child(header(ws, title, cx))
@@ -112,14 +113,20 @@ fn steer(team: Team, cx: &mut Context<Workspace>) -> Div {
             .fit(Height::Compact)
             .outline()
             .label("Members at once")
-            .on_click(cx.listener(move |ws, _, _, cx| ws.ask_team_at_once(&team, cx))),
+            .on_press(
+                "team.at_once",
+                cx.listener(move |ws, _, _, cx| ws.ask_team_at_once(&team, cx)),
+            ),
     )
     .child(
         Button::new("team-page-stop")
             .fit(Height::Compact)
             .danger()
             .label("Stop team")
-            .on_click(cx.listener(|ws, _, _, cx| ws.ask_stop_team(cx))),
+            .on_press(
+                "team.stop",
+                cx.listener(|ws, _, _, cx| ws.ask_stop_team(cx)),
+            ),
     )
 }
 
@@ -187,10 +194,13 @@ fn team(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .border_color(if on { accent } else { transparent_black() })
             .text_color(if on { foreground } else { muted })
             .child(label)
-            .on_click(cx.listener(move |ws, _, _, cx| {
-                ws.team_page.layer = layer;
-                cx.notify();
-            }))
+            .on_press(
+                "team.layer",
+                cx.listener(move |ws, _, _, cx| {
+                    ws.team_page.layer = layer;
+                    cx.notify();
+                }),
+            )
     };
     body = body.child(
         div()
@@ -257,10 +267,13 @@ fn team(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 } else {
                     "show done waves"
                 })
-                .on_click(cx.listener(|ws, _, _, cx| {
-                    ws.team_page.unfold = !ws.team_page.unfold;
-                    cx.notify();
-                }))
+                .on_press(
+                    "team.fold_done_waves",
+                    cx.listener(|ws, _, _, cx| {
+                        ws.team_page.unfold = !ws.team_page.unfold;
+                        cx.notify();
+                    }),
+                )
         });
         let caption = "by dependency depth: a task stands right of everything it needs";
         body = body.child(section(

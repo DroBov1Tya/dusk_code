@@ -29,7 +29,7 @@ pub fn TasksTab(id: String) -> impl IntoView {
                     let over = split().0;
                     (!over.is_empty()).then(|| view! {
                         <button class="done-fold" aria-expanded=move || done_open.get().to_string()
-                            on:click=move |_| done_open.update(|o| *o = !*o)>
+                            data-ui="inspector.fold_done_tasks" on:click=move |_| done_open.update(|o| *o = !*o)>
                             <Icon name=IconName::ChevronDown />{format!("Done ({})", over.len())}
                         </button>
                         <Show when=move || done_open.get()>
@@ -61,7 +61,7 @@ fn card(thread_id: String, task: Task) -> impl IntoView {
         <div class="task" class:done=task.done>
             <div class="task-head">
                 <div class="task-name">{task.description.clone()}</div>
-                <button class="icon hover" title="Delete task" aria-label="Delete task" on:click=delete>
+                <button class="icon hover" title="Delete task" aria-label="Delete task" data-ui="inspector.delete_task" on:click=delete>
                     <Icon name=IconName::Close />
                 </button>
             </div>

@@ -199,6 +199,11 @@ pub async fn run(
                     parts: plugin.parts,
                     note: plugin.problem,
                     secrets: plugin.secrets,
+                    fields: plugin
+                        .fields
+                        .into_iter()
+                        .map(|field| (field.key, field.value))
+                        .collect(),
                 })
                 .collect();
         }

@@ -84,7 +84,7 @@ pub fn Fold(#[prop(into)] text: Signal<String>, children: Children) -> impl Into
         <div class="fold" class:folded=move || long() && !open.get()>{children()}</div>
         <Show when=long>
             <button type="button" class="fold-toggle" aria-expanded=move || open.get().to_string()
-                on:click=move |_| open.update(|open| *open = !*open)>
+                data-ui="chat.fold_text" on:click=move |_| open.update(|open| *open = !*open)>
                 {move || if open.get() { "Show less" } else { "Show more" }}
             </button>
         </Show>

@@ -73,6 +73,9 @@ pub async fn apply(
         Action::SetPluginSecret { plugin, key, value } => {
             settings::set_plugin_secret(client, app, plugin, key, value).await
         }
+        Action::SetPluginSetting { plugin, key, value } => {
+            settings::set_plugin_setting(client, app, plugin, key, value).await
+        }
         Action::LoadStore => store::load(client, app, terminal).await?,
         Action::InstallPlugin(listing, sha256) => {
             store::install(client, app, terminal, &listing, sha256.as_deref()).await?

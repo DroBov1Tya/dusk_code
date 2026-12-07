@@ -2,6 +2,7 @@
 //! stop it, one line of how the plan stands, then a row a wave with a square a task. Only
 //! the wave in work is unfolded; a click unfolds another, or a task to its details.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 
 use gpui_kit::{
@@ -104,7 +105,10 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> O
         .focusable_row(cx)
         .child(title)
         .child(waves::summary(&chat.tasks, cx))
-        .on_click(cx.listener(|ws, _, _, cx| ws.toggle_plan(cx)));
+        .on_press(
+            "chat.fold_plan",
+            cx.listener(|ws, _, _, cx| ws.toggle_plan(cx)),
+        );
     let came =
         (ws.dock.tasks_came.0.as_deref() == ws.shown.as_deref()).then_some(&ws.dock.tasks_came.1);
     let body = open.then(|| {

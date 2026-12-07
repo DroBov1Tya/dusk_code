@@ -5,6 +5,7 @@
 //! read from the store now, not from the card, which only says what was suggested. A
 //! click on a row opens the listing's window over the Workshop of its own shelf.
 
+use crate::ui::Reported;
 use dusk_protocol::plugin::{Listing, Order, Scope, Suggested, Suggestion, Tier};
 use gpui_kit::{
     component::{
@@ -110,7 +111,10 @@ pub fn render(
                     Button::new(SharedString::from(format!("suggested-retry-{key}")))
                         .ghost()
                         .label("Retry")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.load_suggested(cx))),
+                        .on_press(
+                            "workshop.retry_suggested",
+                            cx.listener(|ws, _, _, cx| ws.load_suggested(cx)),
+                        ),
                 ),
         );
     }
@@ -194,11 +198,14 @@ fn render_row(
         .when(opened.is_some(), |row| {
             row.cursor_pointer().hover(move |row| row.bg(hover))
         })
-        .on_click(cx.listener(move |ws, _, window, cx| {
-            if let Some(listing) = &opened {
-                ws.open_suggested(listing, window, cx);
-            }
-        }))
+        .on_press(
+            "workshop.open_suggested",
+            cx.listener(move |ws, _, window, cx| {
+                if let Some(listing) = &opened {
+                    ws.open_suggested(listing, window, cx);
+                }
+            }),
+        )
         .child(tile)
         .child(text)
         .child(slot)

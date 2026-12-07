@@ -136,6 +136,7 @@ fn page(app: AppState) -> impl IntoView {
         }
     });
     crate::chat::seen::watch(app);
+    crate::ui::presses::install();
     let welcome = Welcome::new();
     welcome.ask();
     view! {
@@ -163,7 +164,7 @@ fn Toast() -> impl IntoView {
         <Show when=move || toast.get().is_some()>
             <div class="toast" class:good=move || toast.with(|t| t.as_ref().is_some_and(|t| !t.error))
                 role=move || if toast.with(|t| t.as_ref().is_some_and(|t| t.error)) { "alert" } else { "status" }
-                on:click=move |_| toast.set(None)>
+                data-ui="toast.dismiss" on:click=move |_| toast.set(None)>
                 // An error may quote a message; a toast has no room for an eye.
                 {move || toast.with(|t| t.as_ref().map(|t| crate::chat::keys::masked(&t.text))).unwrap_or_default()}
             </div>

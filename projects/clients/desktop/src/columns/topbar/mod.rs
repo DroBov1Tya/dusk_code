@@ -5,6 +5,7 @@
 pub mod history;
 mod sky;
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{
         ActiveTheme, Disableable, Icon, IconName, IconNamed,
@@ -99,22 +100,31 @@ fn tool_of(
             Icon::default().path(crate::ui::icons::GIT_COMPARE),
             "Review the changes",
         )
-        .on_click(cx.listener(|ws, _, _, cx| ws.open_review(cx)))
+        .on_press(
+            "header.review",
+            cx.listener(|ws, _, _, cx| ws.open_review(cx)),
+        )
         .into_any_element(),
         Part::Search => tool("top-search", IconName::Search, "Search the chats")
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.modal = Some(Modal::Search);
-                cx.notify();
-            }))
+            .on_press(
+                "header.search",
+                cx.listener(|ws, _, _, cx| {
+                    ws.modal = Some(Modal::Search);
+                    cx.notify();
+                }),
+            )
             .into_any_element(),
         // The same menu a right click on the chat in the sidebar opens.
         Part::More if chat => {
             let thread_id = ws.shown.clone()?;
             tool("top-more", IconName::Ellipsis, "More")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.chat_menu = Some((thread_id.clone(), point(menu_x, px(HEIGHT))));
-                    cx.notify();
-                }))
+                .on_press(
+                    "header.more",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.chat_menu = Some((thread_id.clone(), point(menu_x, px(HEIGHT))));
+                        cx.notify();
+                    }),
+                )
                 .into_any_element()
         }
         Part::Plugins => crate::plugins::place::header(ws, cx)?,
@@ -123,7 +133,10 @@ fn tool_of(
             crate::ui::icons::filled(IconName::PanelRight.path(), !(ws.right_hidden || ws.quiet)),
             "Show or hide the side panel",
         )
-        .on_click(cx.listener(|ws, _, _, cx| ws.toggle_side_panel(cx)))
+        .on_press(
+            "header.side_panel",
+            cx.listener(|ws, _, _, cx| ws.toggle_side_panel(cx)),
+        )
         .into_any_element(),
         _ => return None,
     })
@@ -153,10 +166,13 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
                     "Hide the places"
                 },
             )
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.rail_hidden = !ws.rail_hidden;
-                cx.notify();
-            })),
+            .on_press(
+                "header.rail",
+                cx.listener(|ws, _, _, cx| {
+                    ws.rail_hidden = !ws.rail_hidden;
+                    cx.notify();
+                }),
+            ),
         )
         .child(
             tool(
@@ -164,17 +180,23 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
                 crate::ui::icons::filled(IconName::PanelLeft.path(), !(ws.left_hidden || ws.quiet)),
                 "Show or hide the chats",
             )
-            .on_click(cx.listener(|ws, _, _, cx| ws.toggle_sidebar(cx))),
+            .on_press(
+                "header.sidebar",
+                cx.listener(|ws, _, _, cx| ws.toggle_sidebar(cx)),
+            ),
         )
         .child(
             tool("top-back", IconName::ArrowLeft, "Back")
                 .disabled(!ws.history.can_go_back())
-                .on_click(cx.listener(|ws, _, _, cx| ws.go(true, cx))),
+                .on_press("header.back", cx.listener(|ws, _, _, cx| ws.go(true, cx))),
         )
         .child(
             tool("top-forward", IconName::ArrowRight, "Forward")
                 .disabled(!ws.history.can_go_forward())
-                .on_click(cx.listener(|ws, _, _, cx| ws.go(false, cx))),
+                .on_press(
+                    "header.forward",
+                    cx.listener(|ws, _, _, cx| ws.go(false, cx)),
+                ),
         )
         // The name fills the room left over the sidebar; with the sidebar hidden there
         // is none, and it steps aside.

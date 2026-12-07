@@ -52,9 +52,9 @@ pub fn AboutMe() -> impl IntoView {
                 <textarea rows="6" aria-label="About me" disabled=move || !loaded.get() prop:value=move || about.get() on:input=move |ev| { about.set(event_target_value(&ev)); save.set(Save::Quiet); }></textarea>
                 <div class="form-actions">
                     <Show when=move || !loaded.get() && !loading.get()>
-                        <button class="ghost" on:click=move |_| load_profile()>"Retry loading"</button>
+                        <button class="ghost" data-ui="settings.retry_profile" on:click=move |_| load_profile()>"Retry loading"</button>
                     </Show>
-                    <button class="primary" disabled=move || !loaded.get() || saving.get() on:click=move |_| {
+                    <button class="primary" disabled=move || !loaded.get() || saving.get() data-ui="settings.save_profile" on:click=move |_| {
                         if saving.get_untracked() || !loaded.get_untracked() { return; }
                         saving.set(true);
                         save.set(Save::Quiet);
@@ -100,7 +100,7 @@ pub fn AboutMe() -> impl IntoView {
                 <label class="field">"Text"
                     <textarea rows="3" placeholder="What @name stands for in a message" prop:value=move || new_text.get() on:input=move |ev| new_text.set(event_target_value(&ev))></textarea></label>
                 <div class="form-actions">
-                    <button class="ghost" on:click=move |_| {
+                    <button class="ghost" data-ui="settings.save_snippet" on:click=move |_| {
                         let (n, t) = (new_name.get_untracked(), new_text.get_untracked());
                         run(api::save_snippet(n, t), move |()| { new_name.set(String::new()); new_text.set(String::new()); load(); });
                     }>"Save snippet"</button>

@@ -1,6 +1,7 @@
 //! Settings > Notifications: which of the system's sounds a notification plays, with a
 //! button that plays it. The list is read when it opens, so a sound added meanwhile shows.
 
+use crate::ui::Reported;
 use dusk_protocol::config::SettingRow;
 use gpui_kit::{
     component::{
@@ -40,6 +41,7 @@ pub(in crate::pages::settings) fn line(ws: &Workspace, cx: &mut Context<Workspac
                 let label = name.clone().unwrap_or_else(|| DEFAULT.to_owned());
                 menu = menu.item(PopupMenuItem::new(label).checked(name == chosen).on_click(
                     move |_, _, cx| {
+                        crate::ui::reported::report("notifications.sound_pick", cx);
                         let name = name.clone();
                         let _ = workspace.update(cx, |ws, cx| ws.choose_sound(name, cx));
                     },
@@ -53,7 +55,9 @@ pub(in crate::pages::settings) fn line(ws: &Workspace, cx: &mut Context<Workspac
         .icon(IconName::Play)
         .disabled(silent)
         .tooltip("Play it")
-        .on_click(move |_, _, _| dusk_core::app::notify::sound(current.as_deref()));
+        .on_press("notifications.sound_play", move |_, _, _| {
+            dusk_core::app::notify::sound(current.as_deref())
+        });
     setting(ws, SettingRow::NotificationSound, cx).child(
         div()
             .flex()

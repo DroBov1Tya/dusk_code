@@ -12,6 +12,7 @@ pub use efforts::{EFFORTS, EffortPick};
 pub use more::{all_models, models_query};
 pub use slider::Drag as EffortDrag;
 
+use crate::ui::Reported;
 use dusk_protocol::config::ProviderKind;
 use gpui_kit::{
     component::{
@@ -104,11 +105,14 @@ fn models_heading(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .small()
         .icon(IconName::Settings)
         .tooltip("Connect a provider")
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.picker = None;
-            ws.modal = Some(crate::modal::Modal::ConnectProvider);
-            cx.notify();
-        }));
+        .on_press(
+            "composer.connect_provider",
+            cx.listener(|ws, _, _, cx| {
+                ws.picker = None;
+                ws.modal = Some(crate::modal::Modal::ConnectProvider);
+                cx.notify();
+            }),
+        );
     div()
         .flex()
         .items_center()
@@ -175,10 +179,13 @@ pub fn model_row(
                     } else {
                         "Add to favorites"
                     })
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        cx.stop_propagation();
-                        ws.toggle_favorite(&favorite, cx);
-                    })),
+                    .on_press(
+                        "composer.favorite_model",
+                        cx.listener(move |ws, _, _, cx| {
+                            cx.stop_propagation();
+                            ws.toggle_favorite(&favorite, cx);
+                        }),
+                    ),
             )
     };
     widgets::row(SharedString::from(format!("{section}-{name}")), chosen, cx)
@@ -214,10 +221,13 @@ pub fn model_row(
         .when(chosen, |row| {
             row.child(widgets::icon(IconName::Check, accent))
         })
-        .on_click(cx.listener(move |ws, _, window, cx| {
-            ws.leave_models_search(window, cx);
-            ws.choose_listed_model(Some(target.clone()), cx);
-        }))
+        .on_press(
+            "composer.pick_model",
+            cx.listener(move |ws, _, window, cx| {
+                ws.leave_models_search(window, cx);
+                ws.choose_listed_model(Some(target.clone()), cx);
+            }),
+        )
 }
 
 fn separator(cx: &App) -> Div {

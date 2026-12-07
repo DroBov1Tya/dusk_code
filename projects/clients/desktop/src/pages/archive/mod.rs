@@ -5,6 +5,7 @@
 
 mod actions;
 
+use crate::ui::Reported;
 use std::collections::BTreeSet;
 
 use dusk_protocol::project::{Archive, ArchivedChat, ArchivedProject};
@@ -175,20 +176,26 @@ fn toolbar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 Button::new("archive-restore-picked")
                     .fit(Height::Form)
                     .label("Restore selected")
-                    .on_click(cx.listener(|ws, _, _, cx| {
-                        let picked = std::mem::take(&mut ws.archive.picked);
-                        ws.restore(picked.into_iter().collect(), cx);
-                    })),
+                    .on_press(
+                        "archive.restore_selected",
+                        cx.listener(|ws, _, _, cx| {
+                            let picked = std::mem::take(&mut ws.archive.picked);
+                            ws.restore(picked.into_iter().collect(), cx);
+                        }),
+                    ),
             )
             .child(
                 Button::new("archive-delete-picked")
                     .fit(Height::Form)
                     .danger()
                     .label("Delete selected")
-                    .on_click(cx.listener(|ws, _, _, cx| {
-                        let picked = ws.archive.picked.iter().cloned().collect();
-                        ws.ask_delete_archived(picked, cx);
-                    })),
+                    .on_press(
+                        "archive.delete_selected",
+                        cx.listener(|ws, _, _, cx| {
+                            let picked = ws.archive.picked.iter().cloned().collect();
+                            ws.ask_delete_archived(picked, cx);
+                        }),
+                    ),
             )
         })
 }
@@ -292,10 +299,12 @@ fn row(
         .child(div().body().truncate().child(title))
         .child(div().small().text_color(muted).truncate().child(about))
         .when_some(opens, |text, thread_id| {
-            text.cursor_pointer()
-                .on_click(cx.listener(move |ws, _, _, cx| {
+            text.cursor_pointer().on_press(
+                "archive.open",
+                cx.listener(move |ws, _, _, cx| {
                     ws.open_chat(&thread_id, cx);
-                }))
+                }),
+            )
         });
     div()
         .flex()
@@ -309,6 +318,7 @@ fn row(
             Checkbox::new(id("pick"))
                 .checked(picked)
                 .on_click(cx.listener(move |ws, checked: &bool, _, cx| {
+                    crate::ui::reported::report("archive.select", cx);
                     match checked {
                         true => ws.archive.picked.insert(pick.clone()),
                         false => ws.archive.picked.remove(&pick),
@@ -324,7 +334,10 @@ fn row(
                 .fit(Height::Inline)
                 .icon(Icon::default().path(icons::RESTORE))
                 .label("Restore")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.restore(vec![restore.clone()], cx))),
+                .on_press(
+                    "archive.restore",
+                    cx.listener(move |ws, _, _, cx| ws.restore(vec![restore.clone()], cx)),
+                ),
         )
         .child(
             Button::new(id("delete"))
@@ -332,9 +345,12 @@ fn row(
                 .fit_square(Height::Inline)
                 .icon(IconName::Delete)
                 .tooltip("Delete permanently")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.ask_delete_archived(vec![delete.clone()], cx)
-                })),
+                .on_press(
+                    "archive.delete",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.ask_delete_archived(vec![delete.clone()], cx)
+                    }),
+                ),
         )
 }
 
@@ -371,14 +387,20 @@ pub fn delete_dialog(
                         .ghost()
                         .fit(Height::Form)
                         .label("Keep them")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "archive.delete_keep",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("archive-delete-confirm")
                         .danger()
                         .fit(Height::Form)
                         .label("Delete for good")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.delete_archived(cx))),
+                        .on_press(
+                            "archive.delete_confirm",
+                            cx.listener(|ws, _, _, cx| ws.delete_archived(cx)),
+                        ),
                 ),
         )
 }
@@ -417,14 +439,20 @@ pub fn archive_dialog(
                         .ghost()
                         .fit(Height::Form)
                         .label("Keep it running")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "archive.stop_keep",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("archive-confirm")
                         .primary()
                         .fit(Height::Form)
                         .label("Stop and archive")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.archive_confirmed(cx))),
+                        .on_press(
+                            "archive.stop_confirm",
+                            cx.listener(|ws, _, _, cx| ws.archive_confirmed(cx)),
+                        ),
                 ),
         )
 }
@@ -490,7 +518,8 @@ pub fn restore_bar(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                             Entry::Project(_) => "Restore project",
                             Entry::Chat(_) => "Restore",
                         })
-                        .on_click(
+                        .on_press(
+                            "archive.restore",
                             cx.listener(move |ws, _, _, cx| ws.restore(vec![entry.clone()], cx)),
                         ),
                 ),
@@ -530,10 +559,13 @@ pub fn undo(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                             .ghost()
                             .fit(Height::Compact)
                             .label("Undo")
-                            .on_click(cx.listener(move |ws, _, _, cx| {
-                                ws.archive.undo = None;
-                                ws.restore(vec![entry.clone()], cx);
-                            })),
+                            .on_press(
+                                "archive.undo",
+                                cx.listener(move |ws, _, _, cx| {
+                                    ws.archive.undo = None;
+                                    ws.restore(vec![entry.clone()], cx);
+                                }),
+                            ),
                     ),
             ),
     )

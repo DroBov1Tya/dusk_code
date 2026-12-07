@@ -4,6 +4,7 @@
 //! shot that scrolls with the wheel. Only screenshots: the cover is in the window's
 //! header. Left and Right step while the window is open.
 
+use crate::ui::Reported;
 use std::{sync::Arc, time::Duration};
 
 use dusk_protocol::plugin::Listing;
@@ -103,13 +104,19 @@ pub fn render(
                 hero::round("gallery-back", IconName::ChevronLeft, cx)
                     .top(px(top))
                     .left(px(size::GAP_M))
-                    .on_click(cx.listener(|ws, _, _, cx| ws.gallery_step(-1, cx))),
+                    .on_press(
+                        "workshop.gallery_back",
+                        cx.listener(|ws, _, _, cx| ws.gallery_step(-1, cx)),
+                    ),
             )
             .child(
                 hero::round("gallery-next", IconName::ChevronRight, cx)
                     .top(px(top))
                     .right(px(size::GAP_M))
-                    .on_click(cx.listener(|ws, _, _, cx| ws.gallery_step(1, cx))),
+                    .on_press(
+                        "workshop.gallery_next",
+                        cx.listener(|ws, _, _, cx| ws.gallery_step(1, cx)),
+                    ),
             );
     }
     let mut line = format!("{} of {count}", index + 1);
@@ -134,10 +141,13 @@ pub fn render(
                 .hover(|thumb| thumb.opacity(1.))
                 .cursor_pointer()
                 .child(picture(image))
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.workshop.gallery = each;
-                    cx.notify();
-                }))
+                .on_press(
+                    "workshop.gallery_pick",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.workshop.gallery = each;
+                        cx.notify();
+                    }),
+                )
         });
     let mut column = div()
         .flex()

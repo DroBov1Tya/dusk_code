@@ -73,14 +73,14 @@ fn Row(id: i64, source: Source) -> impl IntoView {
         Some(view! {
             <div class="skill-change">
                 <div class="skill-change-head">
-                    <button class="ghost" aria-expanded=move || open.get().to_string() on:click=toggle>
+                    <button class="ghost" data-ui="chat.fold_skill_change" aria-expanded=move || open.get().to_string() on:click=toggle>
                         {move || if open.get() { "Hide diff" } else { "Diff" }}
                     </button>
                     <span class="grow">{change.label(plain)}</span>
                     {undone.then(|| view! { <span class="muted">"undone"</span> })}
                     {(!undone && !can_undo).then(|| view! { <span class="muted">"previous text not kept"</span> })}
                     {can_undo.then(|| view! {
-                        <button class="ghost" prop:disabled=move || busy.get() on:click=undo>"Undo"</button>
+                        <button class="ghost" data-ui="chat.undo_skill_change" prop:disabled=move || busy.get() on:click=undo>"Undo"</button>
                     })}
                 </div>
                 {move || error.get().map(|text| view! { <div class="bad">{text}</div> })}

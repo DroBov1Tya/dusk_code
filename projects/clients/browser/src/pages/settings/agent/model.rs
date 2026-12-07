@@ -116,7 +116,7 @@ pub fn ModelPage() -> impl IntoView {
                 <input class="wide" placeholder="provider/model" aria-label="Model by name"
                     prop:value=move || typed.get() on:input=move |ev| typed.set(event_target_value(&ev))
                     on:keydown=move |ev| if ev.key() == "Enter" { use_typed() } />
-                <button class="ghost" disabled=move || typed_reserved(&typed.get()) on:click=move |_| use_typed()>"Use"</button>
+                <button class="ghost" disabled=move || typed_reserved(&typed.get()) data-ui="settings.use_model" on:click=move |_| use_typed()>"Use"</button>
             </Setting>
             <Show when=move || typed_reserved(&typed.get())><p class="error">{RESERVED_NAME_WARNING}</p></Show>
         </Section>
@@ -153,7 +153,7 @@ pub fn ModelPage() -> impl IntoView {
                             {move || health().map(|text| view! { <span class="muted">{text}</span> })}
                             <span class="grow"></span>
                             <span class="provider-actions">
-                            <button class="ghost" on:click=move |_| {
+                            <button class="ghost" data-ui="settings.toggle_provider" on:click=move |_| {
                                 let name = switched.clone();
                                 if !enabled {
                                     return run(api::set(SettingsRequest::ProviderEnabled { name, enabled: true }), move |()| load());
@@ -167,7 +167,7 @@ pub fn ModelPage() -> impl IntoView {
                                     }
                                 });
                             }>{if enabled { "Turn off" } else { "Turn on" }}</button>
-                            <button class="ghost danger" on:click=move |_| {
+                            <button class="ghost danger" data-ui="settings.remove_provider" on:click=move |_| {
                                 let name = removing.clone();
                                 run(api::provider_chats(name.clone()), move |chats| {
                                     let text = match chats_moved_note(&name, &chats) {
@@ -219,8 +219,8 @@ pub fn ModelPage() -> impl IntoView {
                                 <div class="model-bulk">
                                     <span class="muted">"Offered in the model menus"</span>
                                     <span class="grow"></span>
-                                    <button class="ghost" on:click=move |_| set_all(false)>{format!("Show {what}")}</button>
-                                    <button class="ghost" on:click=move |_| hide_all(true)>{format!("Hide {what}")}</button>
+                                    <button class="ghost" data-ui="settings.show_models" on:click=move |_| set_all(false)>{format!("Show {what}")}</button>
+                                    <button class="ghost" data-ui="settings.hide_models" on:click=move |_| hide_all(true)>{format!("Hide {what}")}</button>
                                 </div>
                             });
                             let rows = models.iter().map(|model| {
@@ -231,7 +231,7 @@ pub fn ModelPage() -> impl IntoView {
                                 let (owner, id) = (provider.name.clone(), model.id.clone());
                                 view! {
                                     <div class="model-row" class:hidden=!shown>
-                                        <button class="model" class:active=active on:click=move |_| {
+                                        <button class="model" class:active=active data-ui="settings.pick_model" on:click=move |_| {
                                             let pick = pick.clone();
                                             let thread_id = chat_id.get_value();
                                             run(api::command(Command::Model { name: Some(pick), thread_id }), move |_| load());
@@ -396,7 +396,7 @@ pub fn ContextPicker() -> impl IntoView {
                         "Escape" => typed.set(None),
                         _ => {}
                     } />
-                <button class="ghost" on:click=move |_| save_typed()>"Save"</button>
+                <button class="ghost" data-ui="settings.save_context" on:click=move |_| save_typed()>"Save"</button>
             })}
             <select aria-label="Context size" prop:value=selected on:change=pick>
                 <option value="auto" selected=move || selected() == "auto">"Auto (the model's window)"</option>
@@ -404,7 +404,7 @@ pub fn ContextPicker() -> impl IntoView {
                 <option value="manual" selected=move || selected() == "manual">{manual_label}</option>
             </select>
             {move || (typed.get().is_none() && matches!(current(), Some(ContextPolicy::Manual(_)))).then(|| view! {
-                <button class="ghost" title="Change the number of tokens" on:click=move |_| {
+                <button class="ghost" title="Change the number of tokens" data-ui="settings.edit_context" on:click=move |_| {
                     if let Some(ContextPolicy::Manual(tokens)) = current() {
                         typed.set(Some(tokens.to_string()));
                     }

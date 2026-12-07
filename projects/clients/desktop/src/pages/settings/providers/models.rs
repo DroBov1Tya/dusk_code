@@ -1,6 +1,7 @@
 //! A provider card's models, folded under one row: a switch each says whether More models
 //! offers it. A long list gets its own search, and the buttons act on what it shows.
 
+use crate::ui::Reported;
 use dusk_protocol::model::{Model, ProviderStatus};
 use gpui_kit::{
     component::{
@@ -71,16 +72,19 @@ pub fn section(
             .text_color(hint)
             .child(format!("{shown} of {}", models.len())),
     )
-    .on_click(cx.listener(move |ws, _, window, cx| {
-        let page = &mut ws.providers_page;
-        page.models_open = match page.models_open.as_deref() == Some(toggled.as_str()) {
-            true => None,
-            false => Some(toggled.clone()),
-        };
-        page.models_filter
-            .update(cx, |filter, cx| filter.set_value("", window, cx));
-        cx.notify();
-    }));
+    .on_press(
+        "settings.provider_fold_models",
+        cx.listener(move |ws, _, window, cx| {
+            let page = &mut ws.providers_page;
+            page.models_open = match page.models_open.as_deref() == Some(toggled.as_str()) {
+                true => None,
+                false => Some(toggled.clone()),
+            };
+            page.models_filter
+                .update(cx, |filter, cx| filter.set_value("", window, cx));
+            cx.notify();
+        }),
+    );
     let mut fold = div().flex().flex_col().gap_1().child(head);
     if !open {
         return Some(fold);
@@ -124,9 +128,12 @@ pub fn section(
                     .ghost()
                     .label(format!("Show {what}"))
                     .disabled(listed.is_empty())
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.set_models_hidden(&show.0, show.1.clone(), false, cx)
-                    })),
+                    .on_press(
+                        "settings.provider_show_models",
+                        cx.listener(move |ws, _, _, cx| {
+                            ws.set_models_hidden(&show.0, show.1.clone(), false, cx)
+                        }),
+                    ),
             )
             .child(
                 Button::new(SharedString::from(format!("provider-models-hide-{name}")))
@@ -134,9 +141,12 @@ pub fn section(
                     .ghost()
                     .label(format!("Hide {what}"))
                     .disabled(listed.is_empty())
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.set_models_hidden(&hide.0, hide.1.clone(), true, cx)
-                    })),
+                    .on_press(
+                        "settings.provider_hide_models",
+                        cx.listener(move |ws, _, _, cx| {
+                            ws.set_models_hidden(&hide.0, hide.1.clone(), true, cx)
+                        }),
+                    ),
             ),
     );
     let mut list = div()
@@ -183,6 +193,7 @@ pub fn section(
                         "Hidden from More models"
                     })
                     .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+                        crate::ui::reported::report("settings.provider_model_shown", cx);
                         ws.set_models_hidden(&provider_name, vec![id.clone()], !*on, cx)
                     })),
                 ),

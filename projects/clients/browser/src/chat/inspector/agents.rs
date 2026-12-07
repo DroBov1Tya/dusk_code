@@ -61,7 +61,7 @@ pub fn AgentsTab(id: String) -> impl IntoView {
             // stays, and work brings one back.
             <Show when=finished>
                 <div class="agents-head">
-                    <button class="ghost quiet" title="Take the agents that are done off the list" on:click=clear.clone()>"Clear finished"</button>
+                    <button class="ghost quiet" title="Take the agents that are done off the list" data-ui="inspector.clear_agents" on:click=clear.clone()>"Clear finished"</button>
                 </div>
             </Show>
             <Show when=move || !agents.get().is_empty() fallback=|| view! { <p class="muted">"No subagents in this chat."</p> }>
@@ -71,7 +71,7 @@ pub fn AgentsTab(id: String) -> impl IntoView {
                     <For each=move || agents.get() key=row_key children=move |(agent, context)| {
                         let (parent, thread_id) = (id.clone(), agent.thread_id.clone());
                         view! {
-                            <button class="agent" on:click=move |_| app.subagent.set(Some((parent.clone(), thread_id.clone())))>
+                            <button class="agent" data-ui="inspector.open_agent" on:click=move |_| app.subagent.set(Some((parent.clone(), thread_id.clone())))>
                                 <Sundown state=agent.state.clone() seed=agent.thread_id.clone() />
                                 <div class="agent-text">
                                     <div class="agent-name">{agent.name.clone()}<span class="muted">{format!(" · {}", agent.role)}</span></div>

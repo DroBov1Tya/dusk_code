@@ -4,6 +4,7 @@
 //! Nothing is drawn over the cover, and every card of a row is the same height whatever
 //! its text. A click opens the listing's window.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use dusk_protocol::{
     catalog::SkillPack,
@@ -82,7 +83,10 @@ pub fn render(
         .child(actions::slot(listing, ws, true, cx));
     let opened = listing.clone();
     shell(group, width, cx)
-        .on_click(cx.listener(move |ws, _, window, cx| ws.open_listing(&opened, window, cx)))
+        .on_press(
+            "workshop.open",
+            cx.listener(move |ws, _, window, cx| ws.open_listing(&opened, window, cx)),
+        )
         .child(art(
             ws.cover(listing),
             &listing.name,
@@ -130,14 +134,18 @@ pub fn pack(pack: &SkillPack, width: f32, cx: &mut Context<Workspace>) -> Statef
                 .checked(pack.enabled)
                 .tooltip("The pack's switch: off hides all its skills")
                 .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+                    crate::ui::reported::report("workshop.switch_pack", cx);
                     ws.pack_switch(CoreSwitch::SkillPack(switched.clone()), *on, cx)
                 })),
         );
     shell(group, width, cx)
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            ws.workshop.pack = Some(opened.clone());
-            cx.notify();
-        }))
+        .on_press(
+            "workshop.open_pack",
+            cx.listener(move |ws, _, _, cx| {
+                ws.workshop.pack = Some(opened.clone());
+                cx.notify();
+            }),
+        )
         .child(art(
             Shown::Placeholder(Look::None),
             &pack.name,

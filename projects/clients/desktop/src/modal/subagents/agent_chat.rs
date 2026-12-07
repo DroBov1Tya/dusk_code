@@ -1,6 +1,7 @@
 //! A subagent's chat, to read: what it was asked, what it said and the steps it took,
 //! live while it works. It is the parent chat's to steer, so there is no composer.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::AgentState;
 use gpui_kit::{
     component::{
@@ -404,14 +405,20 @@ fn head(ws: &Workspace, agent: &str, cx: &mut Context<Workspace>) -> Option<Div>
                 .danger()
                 .label("Stop")
                 .tooltip("Stop this agent; the others go on")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.stop_agent(&id, cx)))
+                .on_press(
+                    "subagents.stop",
+                    cx.listener(move |ws, _, _, cx| ws.stop_agent(&id, cx)),
+                )
         } else {
             Button::new("agent-chat-clear")
                 .fit(Height::Compact)
                 .ghost()
                 .label("Clear")
                 .tooltip("Take it off the list of subagents")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.clear_agents(Some(&id), cx)))
+                .on_press(
+                    "subagents.clear",
+                    cx.listener(move |ws, _, _, cx| ws.clear_agents(Some(&id), cx)),
+                )
         }
     });
     Some(

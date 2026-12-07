@@ -2,6 +2,7 @@
 //! small card of the condition, what it took so far, the evaluator's newest reason and the
 //! way to clear it. Clearing sends `/goal clear`, so the core does it as it does when typed.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{
         ActiveTheme, IconName, Sizable,
@@ -67,7 +68,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
             },
             muted,
         ))
-        .on_click(cx.listener(|ws, _, _, cx| ws.toggle_goal(cx)));
+        .on_press(
+            "chat.fold_goal",
+            cx.listener(|ws, _, _, cx| ws.toggle_goal(cx)),
+        );
     if !open {
         let hover = theme.list_hover;
         return Some(
@@ -139,7 +143,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     .icon(IconName::Close)
                     .label("Clear goal")
                     .tooltip("Stop working toward it, as /goal clear does")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.clear_goal(cx))),
+                    .on_press(
+                        "chat.clear_goal",
+                        cx.listener(|ws, _, _, cx| ws.clear_goal(cx)),
+                    ),
             ),
         );
     Some(crate::pages::chat::composer::dock_lane(card).pb_2())

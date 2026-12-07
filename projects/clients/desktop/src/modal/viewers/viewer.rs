@@ -2,6 +2,7 @@
 //! the mono font, pictures drawn. The core reads text, only inside its own folders and
 //! the projects; pictures are drawn from the path the core listed.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use std::path::{Path, PathBuf};
 
@@ -58,7 +59,10 @@ pub fn render(
                 .ghost()
                 .icon(IconName::ExternalLink)
                 .label("Open in the system")
-                .on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&shown))),
+                .on_press(
+                    "viewer.open_external",
+                    cx.listener(move |_, _, _, cx| cx.open_with_system(&shown)),
+                ),
         );
     let body = match content {
         ViewerContent::Loading => widgets::muted("Loading...", cx).into_any_element(),

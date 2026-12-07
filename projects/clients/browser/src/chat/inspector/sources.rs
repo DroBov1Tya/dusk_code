@@ -48,7 +48,7 @@ pub fn SourcesTab(id: String) -> impl IntoView {
                     let (name, opened) = (source.name.clone(), source.clone());
                     view! {
                         <button class="source-row" title="Read it"
-                            on:click=move |_| open.set(Some(opened.clone()))>
+                            data-ui="inspector.open_source" on:click=move |_| open.set(Some(opened.clone()))>
                             <span class="source-name">{name}</span>
                             <span class="muted">{about}</span>
                         </button>
@@ -137,13 +137,13 @@ fn Reader(thread: String, source: Source, open: RwSignal<Option<Source>>) -> imp
                     {move || match reading.get() {
                         Reading::Text { text, next, .. } => Some(view! {
                             <button class="ghost" title=if next.is_some() { "Copy the text shown so far" } else { "Copy the whole text" }
-                                on:click=move |_| copy(&text)>
+                                data-ui="inspector.copy_source" on:click=move |_| copy(&text)>
                                 <Icon name=IconName::Copy />"Copy"
                             </button>
                         }),
                         _ => None,
                     }}
-                    <button class="icon" title="Close" on:click=move |_| dismiss()>
+                    <button class="icon" title="Close" data-ui="inspector.close_source" on:click=move |_| dismiss()>
                         <Icon name=IconName::Close />
                     </button>
                 </div>
@@ -172,7 +172,7 @@ fn Reader(thread: String, source: Source, open: RwSignal<Option<Source>>) -> imp
                             } else {
                                 let read = read.clone();
                                 view! {
-                                    <button class="ghost" disabled=more on:click=move |_| {
+                                    <button class="ghost" disabled=more data-ui="inspector.more_source" on:click=move |_| {
                                         if let Reading::Text { more, .. } = &mut *reading.write() {
                                             *more = true;
                                         }

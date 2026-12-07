@@ -31,18 +31,24 @@ fn icon(page: Page) -> Option<IconName> {
         Page::Updates => IconName::RefreshCw,
         Page::Usage => IconName::ChartPie,
         Page::Advanced => IconName::Settings2,
+        Page::Plugins => IconName::Blocks,
         // The desktop's or the terminal's own pages; Customize holds the rest here.
         Page::Agents
         | Page::Skills
         | Page::Tools
         | Page::Mcp
-        | Page::Plugins
         | Page::Voice
         | Page::Permissions
         | Page::WebAccess
         | Page::StoreSources
         | Page::Keyboard => return None,
     })
+}
+
+/// Whether the menu lists the page: one this page has, and Plugins only while a plugin
+/// has settings to change.
+fn listed(page: Page) -> bool {
+    icon(page).is_some() && (page != Page::Plugins || agent::plugins::any())
 }
 
 #[component]
@@ -59,19 +65,21 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
     view! {
         <div class="settings">
             <nav class="settings-nav" aria-label="Settings">
-                <Search has=|page| icon(page).is_some() />
+                <Search has=listed />
                 <Show when=move || !searching()>
                 {SettingsGroup::ALL.map(|group| view! {
                     <div class="nav-group">{group.label()}</div>
                     {Page::ALL.into_iter().filter(|p| p.group() == group).filter_map(|p| Some((p, icon(p)?))).map(|(p, icon)| view! {
+                        <Show when=move || listed(p)>
                         <button class="nav-item" class:active=move || p == page
                             aria-current=move || (p == page).then_some("page")
-                            on:click=move |_| {
+                            data-ui="settings.page" on:click=move |_| {
                                 marks::focus().set(None);
                                 app.show(View::Settings(p));
                             }>
                             <Icon name=icon filled=Signal::derive(move || p == page) />{p.label()}
                         </button>
+                        </Show>
                     }).collect_view()}
                 })}
                 </Show>
@@ -99,6 +107,7 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
                     Page::Advanced => view! { <Advanced panel reload /> }.into_any(),
                     Page::Updates => view! { <Updates panel reload /> }.into_any(),
                     Page::Usage => view! { <Usage /> }.into_any(),
+                    Page::Plugins => view! { <PluginsPage /> }.into_any(),
                     _ => ().into_any(),
                 }}
             </div>
@@ -132,7 +141,7 @@ mod marks;
 mod safety;
 mod workspace;
 
-use agent::{ChatPage, ModelPage};
+use agent::{ChatPage, ModelPage, PluginsPage};
 use app::{Advanced, Appearance, Notifications, Updates, Usage};
 pub use marks::Setting;
 use marks::{PageReset, Search};
@@ -154,7 +163,7 @@ pub fn number_row(
     view! {
         <Setting row>
             <input type="number" min=min.to_string() max=max.to_string() prop:value=move || text.get() on:input=move |ev| text.set(event_target_value(&ev)) />
-            <button class="ghost" on:click=move |_| {
+            <button class="ghost" data-ui="settings.save_number" on:click=move |_| {
                 let typed = text.get_untracked();
                 let number = match typed.trim().parse::<usize>() {
                     Ok(number) if (min..=max).contains(&number) => number,

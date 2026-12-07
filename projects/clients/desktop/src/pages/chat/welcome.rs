@@ -1,6 +1,7 @@
 //! The page of a chat not started yet: a line in a warm serif, as on a cafe's board, that
 //! changes with the time of day, and under it where the first message will go.
 
+use crate::ui::Reported;
 use chrono::Timelike;
 use gpui_kit::{component::ActiveTheme, *};
 
@@ -67,8 +68,10 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         "Write a message to start a chat, or pick one on the left.".to_owned()
     };
     let add_project = (ws.projects.is_empty() && !ws.temporary_next).then(|| {
-        crate::ui::action("welcome-add-project", "Add a project")
-            .on_click(cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx)))
+        crate::ui::action("welcome-add-project", "Add a project").on_press(
+            "welcome.add_project",
+            cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx)),
+        )
     });
     let theme = cx.theme();
     let face = FACES

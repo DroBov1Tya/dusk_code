@@ -15,6 +15,7 @@ pub mod plan;
 mod screenshots;
 mod sources;
 
+use crate::ui::Reported;
 pub use git::{checks, pulls, touched};
 use plan::todo;
 
@@ -156,19 +157,22 @@ fn list(
                     ws.step_module(module, keys.key == "up", cx);
                 }
             }))
-            .on_click(cx.listener(move |ws, _, _, cx| {
-                if screen {
-                    return ws.open_right(module, cx);
-                }
-                if !ws.folded.remove(&module) {
-                    ws.folded.insert(module);
-                } else {
-                    ws.refresh_module(module, cx);
-                }
-                let kept: Vec<String> = ws.folded.iter().map(|m| m.key().to_owned()).collect();
-                crate::ui::theme::change(cx, |prefs| prefs.right_folded = Some(kept));
-                cx.notify();
-            }));
+            .on_press(
+                "inspector.module",
+                cx.listener(move |ws, _, _, cx| {
+                    if screen {
+                        return ws.open_right(module, cx);
+                    }
+                    if !ws.folded.remove(&module) {
+                        ws.folded.insert(module);
+                    } else {
+                        ws.refresh_module(module, cx);
+                    }
+                    let kept: Vec<String> = ws.folded.iter().map(|m| m.key().to_owned()).collect();
+                    crate::ui::theme::change(cx, |prefs| prefs.right_folded = Some(kept));
+                    cx.notify();
+                }),
+            );
         let mut section = div().relative().flex().flex_col().child(header);
         if open {
             let body = match module {
@@ -262,7 +266,10 @@ fn screen_view(
         .hover(move |back| back.bg(hover))
         .child(widgets::icon(IconName::ChevronLeft, muted))
         .child("Back")
-        .on_click(cx.listener(|ws, _, _, cx| ws.close_right(cx)));
+        .on_press(
+            "inspector.back",
+            cx.listener(|ws, _, _, cx| ws.close_right(cx)),
+        );
     // The Team and the Overview have a page of their own as well.
     let page: Option<fn(&mut Workspace, &mut Context<Workspace>)> = match module {
         Right::Team => Some(|ws, cx| ws.open_team(cx)),
@@ -278,7 +285,10 @@ fn screen_view(
             .cursor_pointer()
             .hover(|link| link.text_color(cx.theme().foreground))
             .child("Open \u{203A}")
-            .on_click(cx.listener(move |ws, _, _, cx| open(ws, cx)))
+            .on_press(
+                "inspector.open_page",
+                cx.listener(move |ws, _, _, cx| open(ws, cx)),
+            )
     });
     let top = div()
         .flex_none()
@@ -466,12 +476,15 @@ fn arbiter_summary(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .xsmall()
                 .icon(Icon::default().path(crate::ui::icons::MAXIMIZE))
                 .tooltip("Open the full arbiter view")
-                .on_click(cx.listener(|ws, _, _, cx| {
-                    if let Some(thread_id) = ws.shown.clone() {
-                        ws.modal = Some(crate::modal::Modal::Arbiter { thread_id });
-                    }
-                    cx.notify();
-                })),
+                .on_press(
+                    "inspector.open_arbiter",
+                    cx.listener(|ws, _, _, cx| {
+                        if let Some(thread_id) = ws.shown.clone() {
+                            ws.modal = Some(crate::modal::Modal::Arbiter { thread_id });
+                        }
+                        cx.notify();
+                    }),
+                ),
         )
 }
 
@@ -614,9 +627,12 @@ fn footer(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             },
             muted,
         ))
-        .on_click(cx.listener(|_, _, _, cx| {
-            crate::ui::theme::change(cx, |prefs| prefs.footer_open = !prefs.footer_open);
-        }));
+        .on_press(
+            "inspector.fold_footer",
+            cx.listener(|_, _, _, cx| {
+                crate::ui::theme::change(cx, |prefs| prefs.footer_open = !prefs.footer_open);
+            }),
+        );
     let footer = div()
         .flex_none()
         .flex()
@@ -646,12 +662,15 @@ fn footer(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .cursor_pointer()
                     .hover(|version| version.text_color(cx.theme().foreground))
                     .child(format!("duskcode {}", env!("CARGO_PKG_VERSION")))
-                    .on_click(cx.listener(|ws, _, _, cx| {
-                        ws.center = Center::Settings;
-                        ws.settings_page = SettingsPage::Updates;
-                        ws.load_page(SettingsPage::Updates, cx);
-                        cx.notify();
-                    })),
+                    .on_press(
+                        "inspector.version",
+                        cx.listener(|ws, _, _, cx| {
+                            ws.center = Center::Settings;
+                            ws.settings_page = SettingsPage::Updates;
+                            ws.load_page(SettingsPage::Updates, cx);
+                            cx.notify();
+                        }),
+                    ),
             ),
     ))
 }

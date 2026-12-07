@@ -8,6 +8,7 @@ mod git;
 
 pub use git::{GitConfirm, confirm as git_confirm};
 
+use crate::ui::Reported;
 use diff::diff;
 use files::{files, stat};
 
@@ -108,10 +109,13 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .ghost()
                 .icon(IconName::ArrowLeft)
                 .label("Chat")
-                .on_click(cx.listener(|ws, _, _, cx| {
-                    ws.center = Center::Chat;
-                    cx.notify();
-                })),
+                .on_press(
+                    "review.back",
+                    cx.listener(|ws, _, _, cx| {
+                        ws.center = Center::Chat;
+                        cx.notify();
+                    }),
+                ),
         )
         .child(
             div()
@@ -133,7 +137,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .ghost()
                 .icon(IconName::RefreshCw)
                 .tooltip("Read the changes again")
-                .on_click(cx.listener(|ws, _, _, cx| ws.open_review(cx))),
+                .on_press(
+                    "review.refresh",
+                    cx.listener(|ws, _, _, cx| ws.open_review(cx)),
+                ),
         );
     let body = if ws.review.files.is_empty() {
         let state = if ws.review.loading {
@@ -143,8 +150,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 Icon::default().path(crate::ui::icons::GIT_COMPARE),
                 "Nothing to review: the work tree matches the last commit.",
                 Some(
-                    crate::ui::action("review-empty-again", "Check again")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.open_review(cx))),
+                    crate::ui::action("review-empty-again", "Check again").on_press(
+                        "review.refresh",
+                        cx.listener(|ws, _, _, cx| ws.open_review(cx)),
+                    ),
                 ),
                 cx,
             )

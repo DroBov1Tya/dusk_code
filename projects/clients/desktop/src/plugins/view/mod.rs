@@ -5,6 +5,7 @@ pub(super) mod fields;
 pub(super) mod frames;
 pub(super) mod lists;
 
+use crate::ui::Reported;
 use dusk_core::app::PhoneDependency;
 use dusk_protocol::plugin::{ButtonIcon, RowLayout, Size, Tone, TouchPhase, UiEvent, Widget};
 use gpui_kit::{
@@ -155,9 +156,12 @@ fn widget(
                     button
                         .when(*primary, |button| button.primary())
                         .disabled(*disabled)
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.plugin_event(&key, &id, UiEvent::Click, cx);
-                        })),
+                        .on_press(
+                            "plugin.press",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.plugin_event(&key, &id, UiEvent::Click, cx);
+                            }),
+                        ),
                 )
                 .into_any_element()
         }
@@ -347,9 +351,12 @@ fn dependency_action(
             Button::new(eid(&key, "dependency", "install"))
                 .primary()
                 .label(dependency.label())
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.install_phone_dependency(key.clone(), cx);
-                })),
+                .on_press(
+                    "plugin.install_dependency",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.install_phone_dependency(key.clone(), cx);
+                    }),
+                ),
         )
         .into_any_element()
 }

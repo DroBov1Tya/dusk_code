@@ -2,6 +2,7 @@
 //! open part of its side as a tab, so many plugins never add columns; the strip of tabs
 //! scrolls sideways, and one control folds the dock away and back.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use gpui_kit::{
     component::{
@@ -261,15 +262,21 @@ fn tab(
                 .xsmall()
                 .icon(IconName::Close)
                 .tooltip("Close")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    cx.stop_propagation();
-                    ws.close_plugin_part(closed.clone(), cx);
-                })),
+                .on_press(
+                    "dock.close",
+                    cx.listener(move |ws, _, _, cx| {
+                        cx.stop_propagation();
+                        ws.close_plugin_part(closed.clone(), cx);
+                    }),
+                ),
         )
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            side.dock(ws).active = index;
-            cx.notify();
-        }))
+        .on_press(
+            "dock.tab",
+            cx.listener(move |ws, _, _, cx| {
+                side.dock(ws).active = index;
+                cx.notify();
+            }),
+        )
 }
 
 /// A folded right dock's tab: its icon; a click unfolds the dock on it.
@@ -296,12 +303,15 @@ fn icon_tab(
         .press(hover, cx)
         .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
         .child(place::icon(part, size::ICON, muted))
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            let dock = side.dock(ws);
-            dock.active = index;
-            dock.collapsed = false;
-            cx.notify();
-        }))
+        .on_press(
+            "dock.tab",
+            cx.listener(move |ws, _, _, cx| {
+                let dock = side.dock(ws);
+                dock.active = index;
+                dock.collapsed = false;
+                cx.notify();
+            }),
+        )
 }
 
 /// The one control that folds the dock away, or brings it back.
@@ -318,11 +328,14 @@ fn fold_button(side: Side, folded: bool, cx: &mut Context<Workspace>) -> Button 
     .ghost()
     .icon(icon)
     .tooltip(tip)
-    .on_click(cx.listener(move |ws, _, _, cx| {
-        let dock = side.dock(ws);
-        dock.collapsed = !dock.collapsed;
-        cx.notify();
-    }))
+    .on_press(
+        "dock.fold",
+        cx.listener(move |ws, _, _, cx| {
+            let dock = side.dock(ws);
+            dock.collapsed = !dock.collapsed;
+            cx.notify();
+        }),
+    )
 }
 
 /// The bottom dock's height kept within its bounds for this window, which may have shrunk

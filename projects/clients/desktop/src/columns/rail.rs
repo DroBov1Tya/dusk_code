@@ -1,6 +1,7 @@
 //! The thin strip at the window's left edge: the places of the app as icons, always in
 //! sight, so the sidebar beside it can hold only the projects and their chats.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use gpui_kit::{
     component::{ActiveTheme, IconName, IconNamed, tooltip::Tooltip},
@@ -38,7 +39,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         let tip = format!("Restart into {tag}");
         item("rail-restart", IconName::RefreshCw.path(), tip, false, cx)
             .text_color(cx.theme().primary)
-            .on_click(cx.listener(|_, _, _, cx| cx.restart()))
+            .on_press("rail.restart", cx.listener(|_, _, _, cx| cx.restart()))
     });
     let mut rail = div()
         .w(px(WIDTH))
@@ -79,7 +80,10 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             false,
             cx,
         )
-        .on_click(cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx)))
+        .on_press(
+            "rail.new_chat",
+            cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx)),
+        )
         .into_any_element(),
         Part::Search => item(
             "rail-search",
@@ -88,10 +92,13 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             false,
             cx,
         )
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.modal = Some(Modal::Search);
-            cx.notify();
-        }))
+        .on_press(
+            "rail.search",
+            cx.listener(|ws, _, _, cx| {
+                ws.modal = Some(Modal::Search);
+                cx.notify();
+            }),
+        )
         .into_any_element(),
         Part::Chats => item(
             "rail-chats",
@@ -101,13 +108,16 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             cx,
         )
         .map(|item| with_flyout(item, Flyout::Chats, ws.left_hidden, cx))
-        .on_click(cx.listener(|ws, _, _, cx| {
-            // A click keeps what the hover showed: the sidebar opens for good.
-            ws.flyout = None;
-            ws.left_hidden = false;
-            ws.center = Center::Chat;
-            cx.notify();
-        }))
+        .on_press(
+            "rail.chats",
+            cx.listener(|ws, _, _, cx| {
+                // A click keeps what the hover showed: the sidebar opens for good.
+                ws.flyout = None;
+                ws.left_hidden = false;
+                ws.center = Center::Chat;
+                cx.notify();
+            }),
+        )
         .into_any_element(),
         Part::Schedules => item(
             "rail-schedules",
@@ -121,10 +131,13 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             let shown = ws.center == Center::Schedules;
             with_flyout(item, Flyout::Schedules, ws.left_hidden && !shown, cx)
         })
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.flyout = None;
-            ws.open_schedules(cx);
-        }))
+        .on_press(
+            "rail.schedules",
+            cx.listener(|ws, _, _, cx| {
+                ws.flyout = None;
+                ws.open_schedules(cx);
+            }),
+        )
         .into_any_element(),
         Part::Artifacts => item(
             "rail-artifacts",
@@ -133,10 +146,13 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             ws.center == Center::Artifacts,
             cx,
         )
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.center = Center::Artifacts;
-            ws.load_outputs(cx);
-        }))
+        .on_press(
+            "rail.artifacts",
+            cx.listener(|ws, _, _, cx| {
+                ws.center = Center::Artifacts;
+                ws.load_outputs(cx);
+            }),
+        )
         .into_any_element(),
         Part::Customize => item(
             "rail-customize",
@@ -145,10 +161,13 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             ws.center == Center::Customize,
             cx,
         )
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.center = Center::Customize;
-            ws.load_settings(cx);
-        }))
+        .on_press(
+            "rail.customize",
+            cx.listener(|ws, _, _, cx| {
+                ws.center = Center::Customize;
+                ws.load_settings(cx);
+            }),
+        )
         .into_any_element(),
         Part::Plugins => crate::plugins::place::rail(ws, cx)?,
         Part::Terminal => item(
@@ -163,7 +182,10 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             ws.terminal.open,
             cx,
         )
-        .on_click(cx.listener(|ws, _, window, cx| ws.toggle_terminal(window, cx)))
+        .on_press(
+            "rail.terminal",
+            cx.listener(|ws, _, window, cx| ws.toggle_terminal(window, cx)),
+        )
         .into_any_element(),
         Part::Temporary => item(
             "rail-temporary",
@@ -172,7 +194,10 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             ws.center == Center::Chat && ws.shown.is_none() && ws.temporary_next,
             cx,
         )
-        .on_click(cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(window, cx)))
+        .on_press(
+            "rail.temporary_chat",
+            cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(window, cx)),
+        )
         .into_any_element(),
         Part::Quiet => item(
             "rail-quiet",
@@ -186,11 +211,14 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             ws.quiet,
             cx,
         )
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.quiet = !ws.quiet;
-            ws.flyout = None;
-            cx.notify();
-        }))
+        .on_press(
+            "rail.quiet",
+            cx.listener(|ws, _, _, cx| {
+                ws.quiet = !ws.quiet;
+                ws.flyout = None;
+                cx.notify();
+            }),
+        )
         .into_any_element(),
         Part::Settings => {
             let tip = match &ws.status.available_update {
@@ -216,7 +244,10 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
                         .bg(cx.theme().primary),
                 )
             })
-            .on_click(cx.listener(|ws, _, _, cx| ws.open_settings(cx)))
+            .on_press(
+                "rail.settings",
+                cx.listener(|ws, _, _, cx| ws.open_settings(cx)),
+            )
             .into_any_element()
         }
         _ => return None,

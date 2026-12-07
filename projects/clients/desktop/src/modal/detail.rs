@@ -2,6 +2,7 @@
 //! switches, a skill or an agent with its file, a plugin with what it brings, a tool
 //! with what it tells the model.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     catalog::{NodeText, SkillKind},
     client::Switch as CoreSwitch,
@@ -184,11 +185,12 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
                                     ))
                                     .fit(Height::Form)
                                     .label("Use for this run")
-                                    .on_click(cx.listener(
-                                        move |ws, _, window, cx| {
+                                    .on_press(
+                                        "detail.use_for_run",
+                                        cx.listener(move |ws, _, window, cx| {
                                             ws.give_secret(&plugin, &key_name, window, cx);
-                                        },
-                                    )),
+                                        }),
+                                    ),
                                 ),
                         ),
                 );
@@ -201,9 +203,12 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
                     )))
                     .fit(Height::Form)
                     .label(format!("Use for {host}"))
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.use_for_host(&name, &chosen, cx);
-                    })),
+                    .on_press(
+                        "detail.use_for_host",
+                        cx.listener(move |ws, _, _, cx| {
+                            ws.use_for_host(&name, &chosen, cx);
+                        }),
+                    ),
                 );
             }
             if !ws.secret_inputs.is_empty() {
@@ -397,9 +402,12 @@ fn remove(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> Optio
                     .danger()
                     .outline()
                     .label("Remove")
-                    .on_click(cx.listener(move |ws, _, window, cx| {
-                        ws.confirm_store(confirm.clone(), window, cx)
-                    })),
+                    .on_press(
+                        "detail.remove",
+                        cx.listener(move |ws, _, window, cx| {
+                            ws.confirm_store(confirm.clone(), window, cx)
+                        }),
+                    ),
             ),
     )
 }
@@ -450,7 +458,10 @@ fn row(name: &str, description: &str, control: impl IntoElement, cx: &App) -> Di
 fn toggle(id: &str, on: bool, switch: CoreSwitch, cx: &mut Context<Workspace>) -> Switch {
     Switch::new(SharedString::from(format!("detail-{id}")))
         .checked(on)
-        .on_click(cx.listener(move |ws, on: &bool, _, cx| ws.switch(switch.clone(), *on, cx)))
+        .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+            crate::ui::reported::report("detail.switch", cx);
+            ws.switch(switch.clone(), *on, cx)
+        }))
 }
 
 impl Workspace {

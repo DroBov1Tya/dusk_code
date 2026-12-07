@@ -2,6 +2,7 @@
 //! give the subagents it asks, each one of the connected providers' models or the chat's
 //! own. The core keeps them and says in the status which one lost its provider.
 
+use crate::ui::Reported;
 use dusk_protocol::config::{ModelTier, SettingRow, TierState};
 use gpui_kit::{
     component::{ActiveTheme, IconName, button::Button},
@@ -86,10 +87,13 @@ fn picker(
         .dropdown_caret(true)
         .tooltip(format!("The {} subagent model", tier.name()))
         .when(state.missing, |button| button.icon(IconName::TriangleAlert))
-        .on_click(cx.listener(move |ws, _, window, cx| {
-            let chosen = ws.status.model_tiers.get(tier).chosen.clone();
-            ws.toggle_models_list(picker, chosen.as_deref(), window, cx);
-        }));
+        .on_press(
+            "settings.model_tier",
+            cx.listener(move |ws, _, window, cx| {
+                let chosen = ws.status.model_tiers.get(tier).chosen.clone();
+                ws.toggle_models_list(picker, chosen.as_deref(), window, cx);
+            }),
+        );
     div()
         .relative()
         .max_w_full()
@@ -124,10 +128,13 @@ pub fn first_row(
         .when(chosen, |row| {
             row.child(widgets::icon(IconName::Check, accent))
         })
-        .on_click(cx.listener(|ws, _, window, cx| {
-            ws.leave_models_search(window, cx);
-            ws.choose_listed_model(None, cx);
-        }))
+        .on_press(
+            "settings.model_tier_same",
+            cx.listener(|ws, _, window, cx| {
+                ws.leave_models_search(window, cx);
+                ws.choose_listed_model(None, cx);
+            }),
+        )
 }
 
 impl Workspace {

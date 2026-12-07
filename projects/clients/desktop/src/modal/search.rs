@@ -1,5 +1,6 @@
 //! The chat search: a field over the recent chats, filtered as the user types.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{ActiveTheme, input::Input},
     prelude::FluentBuilder,
@@ -53,10 +54,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             .child(thread.source.clone()),
                     )
                 })
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.drop_modal();
-                    ws.open_chat(&id, cx);
-                })),
+                .on_press(
+                    "search.open_chat",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.drop_modal();
+                        ws.open_chat(&id, cx);
+                    }),
+                ),
         );
     }
     let query = ws.search.read(cx).value().trim().to_owned();
@@ -83,11 +87,14 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .line_clamp(2)
                         .child(crate::pages::chat::keys::mask(&found.snippet, cx).into_owned()),
                 )
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.drop_modal();
-                    ws.jump = Some((id.clone(), words.clone()));
-                    ws.open_chat(&id, cx);
-                })),
+                .on_press(
+                    "search.open_match",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.drop_modal();
+                        ws.jump = Some((id.clone(), words.clone()));
+                        ws.open_chat(&id, cx);
+                    }),
+                ),
         );
     }
     let searched = query.chars().count() >= 3 && ws.found.0 == query;

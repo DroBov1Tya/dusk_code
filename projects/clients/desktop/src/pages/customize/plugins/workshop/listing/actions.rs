@@ -3,6 +3,7 @@
 //! Install, Retry after a failure, Update (the one filled button: it waits on the user),
 //! a turning ring while at work, or "Installed"; Remove only where there is room for it.
 
+use crate::ui::Reported;
 use dusk_protocol::plugin::{Kind, Listing};
 use gpui_kit::{
     component::{
@@ -72,10 +73,13 @@ pub fn remove(listing: &Listing, ws: &Workspace, cx: &mut Context<Workspace>) ->
             .outline()
             .min_w(px(WIDTH))
             .label("Remove")
-            .on_click(cx.listener(move |ws, _, window, cx| {
-                cx.stop_propagation();
-                ws.confirm_store(Confirm::Remove(name.clone(), kind), window, cx)
-            })),
+            .on_press(
+                "workshop.remove",
+                cx.listener(move |ws, _, window, cx| {
+                    cx.stop_propagation();
+                    ws.confirm_store(Confirm::Remove(name.clone(), kind), window, cx)
+                }),
+            ),
     )
 }
 
@@ -135,10 +139,13 @@ pub fn install(
     button
         .label(label)
         .disabled(listing.unfit.is_some())
-        .on_click(cx.listener(move |ws, _, window, cx| {
-            cx.stop_propagation();
-            ws.confirm_store(Confirm::Install(Box::new(shown.clone())), window, cx)
-        }))
+        .on_press(
+            "workshop.install",
+            cx.listener(move |ws, _, window, cx| {
+                cx.stop_propagation();
+                ws.confirm_store(Confirm::Install(Box::new(shown.clone())), window, cx)
+            }),
+        )
 }
 
 /// Names repeat across sources, so an element's id carries both.

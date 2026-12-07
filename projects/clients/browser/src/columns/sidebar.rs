@@ -91,15 +91,15 @@ pub fn Sidebar() -> impl IntoView {
     view! {
         <aside class="sidebar">
             <div class="sidebar-head">
-                <button class="new-chat" on:click=move |_| app.new_chat(app.project.get_untracked())>
+                <button class="new-chat" data-ui="sidebar.new_chat" on:click=move |_| app.new_chat(app.project.get_untracked())>
                     <Icon name=IconName::Plus />"New chat"
                 </button>
                 <button class="icon" class:active=temporary aria-pressed=move || temporary.get().to_string()
-                    title="Temporary chat: kept in memory only; gone when duskcode stops" aria-label="Temporary chat" on:click=move |_| app.toggle_temporary_chat()>
+                    title="Temporary chat: kept in memory only; gone when duskcode stops" aria-label="Temporary chat" data-ui="sidebar.temporary_chat" on:click=move |_| app.toggle_temporary_chat()>
                     <Icon name=IconName::Temporary filled=temporary />
                 </button>
                 <button class="icon" class:active=archive aria-current=move || archive.get().then_some("page")
-                    title="Archive" aria-label="Archive" on:click=move |_| app.show(View::Archive)>
+                    title="Archive" aria-label="Archive" data-ui="sidebar.archive" on:click=move |_| app.show(View::Archive)>
                     <Icon name=IconName::Archive filled=archive />
                 </button>
             </div>
@@ -120,7 +120,7 @@ pub fn Sidebar() -> impl IntoView {
                     <Show when=move || app.projects.with(|p| !p.is_empty())>
                         <button class="icon" title=move || if fold_all() { "Collapse all projects" } else { "Expand all projects" }
                             aria-label=move || if fold_all() { "Collapse all projects" } else { "Expand all projects" }
-                            on:click=move |_| {
+                            data-ui="sidebar.fold_projects" on:click=move |_| {
                                 let fold = fold_all();
                                 folded.set(match fold {
                                     true => app.projects.with(|p| p.iter().map(|p| p.id.clone()).collect()),
@@ -130,7 +130,7 @@ pub fn Sidebar() -> impl IntoView {
                             <Icon name=IconName::ChevronsUpDown />
                         </button>
                     </Show>
-                    <button class="icon" title="Add a project" aria-label="Add a project" on:click=move |_| editing.set(Some(None))>
+                    <button class="icon" title="Add a project" aria-label="Add a project" data-ui="sidebar.add_project" on:click=move |_| editing.set(Some(None))>
                         <Icon name=IconName::Plus />
                     </button>
                 </div>
@@ -146,19 +146,19 @@ pub fn Sidebar() -> impl IntoView {
             </div>
             <nav class="nav" aria-label="Workspace and account">
                 <div class="sidebar-destinations">
-                    <NavButton label="Scheduled tasks" target=View::Schedules />
-                    <NavButton label="Customize" target=View::Customize(Tab::Agents) />
-                    <NavButton label="Artifacts" target=View::Artifacts />
-                    <NavButton label="Settings" target=View::Settings(Page::Appearance) />
+                    <NavButton label="Scheduled tasks" ui="sidebar.schedules" target=View::Schedules />
+                    <NavButton label="Customize" ui="sidebar.customize" target=View::Customize(Tab::Agents) />
+                    <NavButton label="Artifacts" ui="sidebar.artifacts" target=View::Artifacts />
+                    <NavButton label="Settings" ui="sidebar.settings" target=View::Settings(Page::Appearance) />
                 </div>
-                <button class="nav-item" on:click=move |_| leptos::task::spawn_local(async {
+                <button class="nav-item" data-ui="sidebar.sign_out" on:click=move |_| leptos::task::spawn_local(async {
                     crate::auth::sign_out().await;
                     if let Some(window) = web_sys::window() {
                         let _ = window.location().reload();
                     }
                 })>"Sign out"</button>
                 {move || app.status.with(|s| s.as_ref().and_then(|s| s.available_update.clone())).map(|tag| view! {
-                    <button class="update" on:click=move |_| app.show(View::Settings(Page::Updates))>
+                    <button class="update" data-ui="sidebar.update" on:click=move |_| app.show(View::Settings(Page::Updates))>
                         {format!("Update {tag}")}
                     </button>
                 })}
@@ -207,19 +207,19 @@ fn project_group(
         <div class="project" class:selected=selected>
             <div class="project-head">
                 <button class="icon fold" aria-label=label aria-expanded=move || expanded().to_string()
-                    title=move || if open() { "Collapse" } else { "Expand" } on:click=toggle>
+                    title=move || if open() { "Collapse" } else { "Expand" } data-ui="sidebar.fold_project" on:click=toggle>
                     <Icon name=IconName::ChevronDown />
                 </button>
                 <button class="project-name" title=project.description.clone()
-                    on:click=move |_| { app.project.set(Some(id.clone())); crate::pages::project::open(id.clone()); }>
+                    data-ui="sidebar.open_project" on:click=move |_| { app.project.set(Some(id.clone())); crate::pages::project::open(id.clone()); }>
                     {project.name.clone()}
                 </button>
                 <button class="icon tool" title="New chat here" aria-label="New chat here"
-                    on:click=move |_| app.new_chat(Some(new_id.clone()))>
+                    data-ui="sidebar.project_new_chat" on:click=move |_| app.new_chat(Some(new_id.clone()))>
                     <Icon name=IconName::Plus />
                 </button>
                 <button class="icon tool" title="Edit project" aria-label="Edit project"
-                    on:click=move |_| editing.set(Some(Some(edit_project.clone())))>
+                    data-ui="sidebar.edit_project" on:click=move |_| editing.set(Some(Some(edit_project.clone())))>
                     <Icon name=IconName::Pencil />
                 </button>
             </div>
@@ -259,7 +259,7 @@ fn ChatRow(thread: Thread) -> impl IntoView {
     view! {
         <div class="chat-row" class:active=active class:unread=unread>
             <button class="chat-title" aria-current=move || current().then_some("page")
-                on:click=move |_| app.open_chat(open_id.clone())>
+                data-ui="sidebar.open_chat" on:click=move |_| app.open_chat(open_id.clone())>
                 {title}
             </button>
             <super::chat_pulls::ChatPulls id=thread.id.clone() />
@@ -267,11 +267,11 @@ fn ChatRow(thread: Thread) -> impl IntoView {
             <Show when=lit><span class="unread-dot" title="unread"></span></Show>
             // A temporary chat is never archived: it goes when the core stops.
             {(!temporary).then(|| view! {
-                <button class="icon hover" title="Archive chat" aria-label="Archive chat" on:click=move |_| {
+                <button class="icon hover" title="Archive chat" aria-label="Archive chat" data-ui="sidebar.archive_chat" on:click=move |_| {
                     crate::pages::archive::archive_chat(archive_id.clone(), archive_title.clone())
                 }><Icon name=IconName::Archive /></button>
             })}
-            <button class="icon hover" title="Delete chat" aria-label="Delete chat" on:click=move |_| {
+            <button class="icon hover" title="Delete chat" aria-label="Delete chat" data-ui="sidebar.delete_chat" on:click=move |_| {
                 let id = id.clone();
                 if confirm("Delete this chat for good?") {
                     let doomed = id.clone();
@@ -290,7 +290,7 @@ fn ChatRow(thread: Thread) -> impl IntoView {
 }
 
 #[component]
-fn NavButton(label: &'static str, target: View) -> impl IntoView {
+fn NavButton(label: &'static str, ui: &'static str, target: View) -> impl IntoView {
     let app = state();
     let same = {
         let target = target.clone();
@@ -298,7 +298,7 @@ fn NavButton(label: &'static str, target: View) -> impl IntoView {
     };
     view! {
         <button class="nav-item" class:active=same.clone() aria-current=move || same().then_some("page")
-            on:click=move |_| app.show(target.clone())>
+            data-ui=ui on:click=move |_| app.show(target.clone())>
             {label}
         </button>
     }

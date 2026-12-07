@@ -34,6 +34,11 @@ pub async fn context_report(thread_id: Option<String>) -> Res<ContextReport> {
     }
 }
 
+/// Tells the core that the control with this id was pressed (`ui::presses`).
+pub async fn pressed(control: String) -> Res<()> {
+    done(Request::Pressed { control }).await
+}
+
 pub async fn system_report() -> Res<SystemReport> {
     ask!(Request::SystemReport, Response::System(r) => r)
 }

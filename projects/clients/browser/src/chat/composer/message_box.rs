@@ -289,7 +289,7 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                 <Show when=move || !suggestions().is_empty()>
                     <ul class="suggest">
                         <For each=suggestions key=|(name, _)| *name let:entry>
-                            <li on:click=move |_| text.set(format!("{} ", entry.0))>
+                            <li data-ui="composer.suggestion" on:click=move |_| text.set(format!("{} ", entry.0))>
                                 <b>{entry.0}</b>" "<span class="muted">{entry.1}</span>
                             </li>
                         </For>
@@ -326,7 +326,7 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                                 super::pictures::pick(&input, pick_id.clone());
                             }
                         } />
-                    <button class="icon round" title="Attach pictures" aria-label="Attach pictures" on:click=move |_| {
+                    <button class="icon round" title="Attach pictures" aria-label="Attach pictures" data-ui="composer.attach" on:click=move |_| {
                         if let Some(input) = picker.get() {
                             input.click();
                         }
@@ -334,14 +334,14 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                     <super::controls::Access id=access_id chat />
                     <div class="composer-submit">
                         <Show when=working>
-                            <button class="ghost" on:click=move |_| stop.run(()) title="Stop the turn">
+                            <button class="ghost" data-ui="composer.stop" on:click=move |_| stop.run(()) title="Stop the turn">
                                 <Icon name=IconName::Square />"Stop"
                             </button>
-                            <button class="ghost" on:click=move |_| send.run(true)
+                            <button class="ghost" data-ui="composer.send_now" on:click=move |_| send.run(true)
                                 title="Interrupt and send this now">"Send now"</button>
                         </Show>
                         <button class=move || if dictation.get() == Dictation::Listening { "icon round live" } else { "icon round" }
-                            on:click=toggle_dictation
+                            data-ui="composer.dictate" on:click=toggle_dictation
                             title=move || match dictation.get() {
                                 Dictation::Idle => "Dictate",
                                 Dictation::Listening => "Stop dictating",
@@ -349,7 +349,7 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                             }>
                             <Icon name=IconName::Mic />
                         </button>
-                        <button class="primary round" on:click=move |_| send.run(false)
+                        <button class="primary round" data-ui="composer.send" on:click=move |_| send.run(false)
                             title=move || if working() { "Queue it" } else { "Send" }>
                             <Icon name=IconName::ArrowUp />
                         </button>

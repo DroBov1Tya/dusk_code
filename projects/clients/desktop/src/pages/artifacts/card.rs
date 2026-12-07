@@ -1,5 +1,6 @@
 //! One file as a tile: a thumbnail or an icon, its name, folder and size.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::press::Press;
 use dusk_protocol::{
@@ -135,22 +136,29 @@ pub fn card(index: usize, file: &OutputFile, cx: &mut Context<Workspace>) -> Sta
                         .ghost()
                         .icon(IconName::Delete)
                         .tooltip("Delete")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            // The card under the button must not open the file.
-                            cx.stop_propagation();
-                            ws.modal = Some(crate::modal::Modal::DeleteFile {
-                                path: doomed.clone(),
-                            });
-                            cx.notify();
-                        })),
+                        .on_press(
+                            "artifacts.delete",
+                            cx.listener(move |ws, _, _, cx| {
+                                // The card under the button must not open the file.
+                                cx.stop_propagation();
+                                ws.modal = Some(crate::modal::Modal::DeleteFile {
+                                    path: doomed.clone(),
+                                });
+                                cx.notify();
+                            }),
+                        ),
                 ),
         )
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
+                crate::ui::reported::report("artifacts.menu", cx);
                 ws.artifact_menu = Some((menu_path.clone(), event.position));
                 cx.notify();
             }),
         )
-        .on_click(cx.listener(move |ws, _, _, cx| ws.view_file(path.clone(), cx)))
+        .on_press(
+            "artifacts.open",
+            cx.listener(move |ws, _, _, cx| ws.view_file(path.clone(), cx)),
+        )
 }

@@ -7,6 +7,7 @@
 //! Like parts, a place shows at most `place::SHOWN` pinned buttons; when a place has
 //! more, a "…" beside them opens the Plugins menu, which lists every button.
 
+use crate::ui::Reported;
 use dusk_protocol::plugin::{Button, ButtonPlace, Client, PressContext, Pressed};
 use gpui_kit::{
     component::{ActiveTheme, Icon, IconName, tooltip::Tooltip},
@@ -149,9 +150,12 @@ pub fn square(
     frame(format!("{prefix}:{}", pin(button)), side, tip.into(), cx)
         .when(running, |square| square.bg(selected))
         .child(icon(button, glyph, color))
-        .on_click(cx.listener(move |ws, _, window, cx| {
-            ws.press_plugin_button(id.clone(), None, window, cx)
-        }))
+        .on_press(
+            "header.plugin_button",
+            cx.listener(move |ws, _, window, cx| {
+                ws.press_plugin_button(id.clone(), None, window, cx)
+            }),
+        )
 }
 
 /// The "…" after a place's buttons when it has more: it opens the menu of all of them.
@@ -168,7 +172,10 @@ pub fn more(prefix: &str, side: f32, glyph: f32, cx: &mut Context<Workspace>) ->
             .size(px(glyph))
             .text_color(muted),
     )
-    .on_click(cx.listener(|ws, _, _, cx| ws.toggle_plugins_menu(cx)))
+    .on_press(
+        "header.more_plugin_buttons",
+        cx.listener(|ws, _, _, cx| ws.toggle_plugins_menu(cx)),
+    )
 }
 
 impl Workspace {
