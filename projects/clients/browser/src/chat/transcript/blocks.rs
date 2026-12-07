@@ -568,8 +568,8 @@ fn assistant_view(
             <div class="msg-actions">
                 <CopyButton text label="Copy the answer" />
                 // A key read aloud is as good as shown, so it is read hidden.
-                <button class="icon" title="Read aloud" on:click=move |_| voice::speak(text.with_untracked(|t| masked(t)))>
-                    <Icon name=IconName::Play />"Listen"
+                <button class="icon" title="Listen" aria-label="Listen" on:click=move |_| voice::speak(text.with_untracked(|t| masked(t)))>
+                    <Icon name=IconName::Play />
                 </button>
                 {fork}
                 <Stamp time=received fresh />

@@ -19,6 +19,8 @@ The first full release since 0.79.0: it also carries everything in the 0.79.1 an
 
 ### Changed
 
+- The answer's read-aloud button shows only its icon; "Listen" is its tooltip.
+
 - The agent stays on the user's task. The chat and agent prompts now say to check work in the project with its own tests, build and commands, to use tools that reach beyond the project (the screen, a browser, a phone, a TV or another device, an MCP server's app) only for requests about them, and to stop and say what blocks it instead of exploring. A turn whose steps use only such tools for 8 steps in a row gets a note asking whether they still serve the request, since every new screenshot or page looked like progress to the loop checks (`RepeatRung::OffProject`). Protocol 51.
 
 - The chat reads more calmly. The message box no longer takes an accent edge, by itself or

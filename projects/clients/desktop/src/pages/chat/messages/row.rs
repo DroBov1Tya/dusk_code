@@ -290,13 +290,8 @@ impl Workspace {
                                         } else {
                                             IconName::Play
                                         })
-                                        .label(if listening { "Stop" } else { "Listen" })
                                         .disabled(other_busy)
-                                        .tooltip(if listening {
-                                            "Stop reading"
-                                        } else {
-                                            "Read the answer aloud"
-                                        })
+                                        .tooltip(if listening { "Stop reading" } else { "Listen" })
                                         .on_click(cx.listener(move |ws, _, _, cx| {
                                             if listening {
                                                 ws.stop_listening(cx);
