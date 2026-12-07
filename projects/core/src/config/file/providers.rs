@@ -108,6 +108,11 @@ impl Config {
         &self.plugged
     }
 
+    /// The program of the plugin that confines commands, while one is on.
+    pub fn command_wrapper(&self) -> Option<&[String]> {
+        self.plugged.command_wrapper.as_deref()
+    }
+
     /// Adds, replaces or, with `None`, removes an MCP server.
     pub fn set_mcp_server(&mut self, name: &str, server: Option<McpServerConfig>) {
         match server {

@@ -28,7 +28,7 @@ pub enum Place {
 /// One row per approval mode, the chosen one marked; a click saves it as the default for
 /// new chats.
 pub fn choices(ws: &Workspace, place: Place, cx: &mut Context<Workspace>) -> Vec<Div> {
-    // Sandbox needs the system's confinement; unknown until the settings come.
+    // Sandbox needs a plugin that confines commands; unknown until the settings come.
     let sandbox = ws.settings.as_ref().is_none_or(|settings| settings.sandbox);
     let chosen = ws.status.approvals;
     ApprovalPolicy::ALL

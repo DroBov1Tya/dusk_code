@@ -57,8 +57,8 @@ impl Preset {
         }
     }
 
-    /// What the preset sets. Balanced confines commands where the system can (`sandbox`),
-    /// and hands the requests to the arbiter where it cannot.
+    /// What the preset sets. Balanced confines commands while a plugin can (`sandbox`),
+    /// and hands the requests to the arbiter without one.
     pub fn settings(self, sandbox: bool) -> PresetSettings {
         let approvals = match self {
             Self::AskFirst => ApprovalPolicy::Ask,

@@ -455,6 +455,7 @@ pub(crate) mod tests {
             installed_update: None,
             install: None,
             updated_builtin: Vec::new(),
+            notices: Vec::new(),
             plugin_kinds: Vec::new(),
             missing_plugins: Vec::new(),
             usage_url: None,

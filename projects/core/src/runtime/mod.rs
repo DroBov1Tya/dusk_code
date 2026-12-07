@@ -12,6 +12,7 @@ pub mod arbiter;
 pub mod goal;
 pub mod jobs;
 mod model;
+mod notices;
 mod start;
 pub mod team;
 mod temporary;

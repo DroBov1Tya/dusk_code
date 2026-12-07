@@ -98,13 +98,14 @@ async fn a_member_that_goes_to_the_users_checkout_is_refused_and_its_empty_branc
     );
 }
 
-/// Without a `cd`, by the file's full path: where the system has a guard the write does
-/// not happen at all.
+/// Where a plugin confines commands (macOS), every command of the member goes to its
+/// wrapper under a guard: the user's checkout closed to writing, the member's own
+/// worktree open inside it. Here the wrapper only notes the policy and runs the command;
+/// the Sandbox plugin's own tests keep the write from happening.
 #[cfg(target_os = "macos")]
 #[tokio::test]
-async fn a_write_into_the_users_checkout_by_its_path_does_not_happen() {
-    let checkout = Checkout::default();
-    let told = Arc::clone(&checkout);
+async fn a_members_commands_go_to_the_wrapper_under_its_guard() {
+    use std::os::unix::fs::PermissionsExt;
     let rig = Rig::new("team_contain_guard", move |asked| {
         if asked.lead {
             return Out::Say("Noted.".into());
@@ -112,33 +113,53 @@ async fn a_write_into_the_users_checkout_by_its_path_does_not_happen() {
         if asked.result.is_some() || !asked.user.contains("Task #") {
             return Out::Say(DONE.into());
         }
-        let main = told.get().unwrap().canonicalize().unwrap();
-        let command = format!(
-            "printf 'alpha\\n' > {0}/src/alpha.rs; echo more >> {0}/src/a.rs; echo own > src/own.rs",
-            main.display()
-        );
-        Out::Call("run_command", json!({ "command": command }))
+        Out::Call("run_command", json!({ "command": "echo own > src/own.rs" }))
     })
     .await;
     repository(&rig);
-    checkout.set(rig.folder.clone()).unwrap();
+    let noted = rig.folder.with_file_name("policies");
+    let wrapper = rig.folder.with_file_name("wrapper");
+    std::fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$2\" >> '{}'\nshift 3\nexec \"$@\"\n",
+            noted.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    rig.runtime.config().set_plugged(crate::config::Plugged {
+        command_wrapper: Some(vec![wrapper.display().to_string()]),
+        ..Default::default()
+    });
     full_access(&rig).await;
-    let id = rig.plan(&[isolated("make alpha")]).await.remove(0);
+    let id = rig.plan(&[isolated("make own")]).await.remove(0);
     rig.run().await;
 
     until("its own file landed", || async {
         rig.task(&id).await.merge == Some(TaskMerge::Merged)
     })
     .await;
-    assert!(!rig.folder.join("src/alpha.rs").exists());
-    assert_eq!(
-        std::fs::read_to_string(rig.folder.join("src/a.rs")).unwrap(),
-        "base\n"
-    );
-    assert_eq!(git(&rig.folder, &["status", "--porcelain"]), "");
-    let member = rig.task(&id).await.owner_thread_id.unwrap();
-    let heard = said(&rig, &member).await;
-    assert!(heard.contains("Operation not permitted"), "{heard}");
+    let main = rig.folder.canonicalize().unwrap();
+    let own = PathBuf::from(rig.task(&id).await.worktree.unwrap())
+        .canonicalize()
+        .unwrap();
+    let noted = std::fs::read_to_string(&noted).unwrap();
+    let policy: serde_json::Value = serde_json::from_str(noted.lines().next().unwrap()).unwrap();
+    let folders = |key: &str| -> Vec<PathBuf> {
+        let listed = policy[key].as_array().unwrap().iter();
+        let paths = listed
+            .filter_map(serde_json::Value::as_str)
+            .map(PathBuf::from);
+        paths
+            .map(|path| path.canonicalize().unwrap_or(path))
+            .collect()
+    };
+    // The user's checkout first, then the other worktrees: the team branch's here.
+    assert_eq!(folders("read_only")[0], main, "{policy}");
+    let writable = folders("writable");
+    assert_eq!(writable[0], PathBuf::from("/"), "{policy}");
+    assert!(writable.contains(&own), "{policy}");
 }
 
 /// A write that got into the user's checkout all the same, by whatever way: the hand-in

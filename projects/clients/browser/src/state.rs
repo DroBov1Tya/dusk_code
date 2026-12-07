@@ -181,6 +181,12 @@ impl AppState {
                 if moved {
                     self.plan_reopened.set(false);
                 }
+                // What this start of the core has to say once: on the first status only.
+                if self.status.with_untracked(Option::is_none) {
+                    for notice in &status.notices {
+                        self.tell(notice.clone());
+                    }
+                }
                 self.status.set(Some(status));
             }),
             on_conn: Box::new(move |conn| {

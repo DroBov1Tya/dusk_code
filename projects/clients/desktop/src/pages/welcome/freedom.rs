@@ -25,7 +25,7 @@ use crate::{
     workspace::Workspace,
 };
 
-/// The group as it stands now, and whether this system can confine commands. The
+/// The group as it stands now, and whether a plugin confines commands. The
 /// defaults stand in until the settings come.
 fn current(ws: &Workspace) -> (PresetSettings, bool) {
     let settings = PresetSettings {

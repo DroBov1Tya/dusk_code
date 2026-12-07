@@ -55,7 +55,7 @@ pub enum SettingsRequest {
     /// The version control branch prefix; empty adds none.
     BranchPrefix(String),
     /// Sets the whole group of safety settings a preset names, in one save. Balanced
-    /// takes Sandbox where this system confines commands and Auto where it cannot.
+    /// takes Sandbox while a plugin confines commands and Auto without one.
     Preset(crate::config::Preset),
     /// How auto mode's arbiter judges; empty fields go back to the defaults.
     Arbiter(Arbiter),

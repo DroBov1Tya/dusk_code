@@ -68,6 +68,9 @@ pub struct Manifest {
     /// Buttons it adds to the window, each with one action.
     #[serde(default)]
     pub buttons: Vec<ButtonConfig>,
+    /// A program of its own every confined command of the agent starts through, outside
+    /// the plugin's sandbox (`tools::console::wrapper`); needs `wrap_commands`.
+    pub command_wrapper: Option<Vec<String>>,
 }
 
 /// A button in one of the window's places and what a press of it does.
@@ -219,6 +222,7 @@ impl Manifest {
             interface::check(wanted, &manifest.clients, others)?;
         }
         check_provides(&manifest)?;
+        check_wrapper(&manifest)?;
         check_permissions(&manifest.permissions, &manifest.settings)?;
         for hook in &manifest.hooks {
             ensure!(!hook.command.is_empty(), "a hook has no command");
@@ -287,7 +291,7 @@ impl Manifest {
     }
 
     /// The command lines of its own programs, its platform, panel, contract, interface,
-    /// hooks and buttons, sorted and each once, as the store lists them.
+    /// hooks, command wrapper and buttons, sorted and each once, as the store lists them.
     pub fn programs(&self) -> Vec<String> {
         let lines = self
             .platform
@@ -297,6 +301,7 @@ impl Manifest {
             .chain(self.provides.iter().map(|provides| &provides.command))
             .chain(self.interface.iter().map(|interface| &interface.command))
             .chain(self.hooks.iter().map(|hook| &hook.command))
+            .chain(self.command_wrapper.iter())
             .chain(self.runs())
             .map(|command| command.join(" "));
         lines.collect::<BTreeSet<_>>().into_iter().collect()
@@ -312,6 +317,27 @@ impl Manifest {
             || self.interface.is_some()
             || self.runs().next().is_some()
     }
+}
+
+/// A wrapper is a program of the plugin's own and is agreed to as `wrap_commands`.
+fn check_wrapper(manifest: &Manifest) -> Result<()> {
+    let wraps = manifest.permissions.wrap_commands;
+    match &manifest.command_wrapper {
+        None => ensure!(
+            !wraps,
+            "permissions wrap_commands is only for a plugin with a command_wrapper"
+        ),
+        Some(wrapper) => {
+            ensure!(wraps, "a command_wrapper needs permissions wrap_commands");
+            ensure!(
+                wrapper
+                    .first()
+                    .is_some_and(|program| program.starts_with("./")),
+                "the command_wrapper is a program in the plugin's folder: ./ and its path"
+            );
+        }
+    }
+    Ok(())
 }
 
 const MAX_HOSTS: usize = 16;
@@ -630,6 +656,30 @@ mod tests {
         ] {
             let files = [("icon.svg", ICON), ("bad.svg", "<svg><script/></svg>")];
             assert!(load(&yaml, &files).is_err(), "{why}");
+        }
+    }
+
+    /// A command wrapper is a program of its own, agreed to as `wrap_commands`, and the
+    /// store lists it among the programs. It runs outside the sandbox, so it does not
+    /// make the plugin one whose programs run confined.
+    #[test]
+    fn a_command_wrapper_goes_with_its_permission() {
+        let wraps = "permissions: {wrap_commands: true}\ncommand_wrapper: [./bin/sandbox]\n";
+        let manifest = load(wraps, &[]).unwrap();
+        assert_eq!(manifest.programs(), ["./bin/sandbox"]);
+        assert!(!manifest.runs_programs());
+        assert!(
+            manifest.permissions.lines()[0].contains("outside its sandbox"),
+            "{:?}",
+            manifest.permissions.lines()
+        );
+        for refused in [
+            "command_wrapper: [./bin/sandbox]\n",
+            "permissions: {wrap_commands: true}\n",
+            "permissions: {wrap_commands: true}\ncommand_wrapper: [/usr/bin/env]\n",
+            "permissions: {wrap_commands: true}\ncommand_wrapper: []\n",
+        ] {
+            assert!(load(refused, &[]).is_err(), "{refused}");
         }
     }
 

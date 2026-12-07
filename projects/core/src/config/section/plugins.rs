@@ -45,4 +45,7 @@ pub struct Allowed {
 pub struct Plugged {
     pub providers: BTreeMap<String, ProviderConfig>,
     pub mcp: BTreeMap<String, McpServerConfig>,
+    /// The program every confined command starts through, `./` resolved to its plugin's
+    /// folder: the first plugin that is on and names one (`tools::console::wrapper`).
+    pub command_wrapper: Option<Vec<String>>,
 }

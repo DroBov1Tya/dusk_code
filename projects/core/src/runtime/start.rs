@@ -45,6 +45,8 @@ pub struct Runtime {
     pub(super) team_tick: JoinHandle<()>,
     /// Shipped files the user changed, kept at the start, with the new version beside.
     pub(super) updated_builtin: Vec<String>,
+    /// What this start has to tell the user once (`notices`).
+    pub(super) notices: Vec<String>,
     /// The latest sounds made by reading aloud, by what was asked, so asking again plays the
     /// same card and the artifact folder does not fill; the oldest goes when it is full.
     pub(super) speech:
@@ -134,10 +136,7 @@ impl Runtime {
         let update_check = tokio::spawn(Arc::clone(&updates).run(Arc::clone(&config)));
         let mcp = McpServers::start(&config.current(), paths.mcp_tokens_dir());
         let platform = Platform::detect();
-        info!(
-            "platform: {:?}, screen: {}, sandbox: {}",
-            platform.os, platform.gui, platform.sandbox
-        );
+        info!("platform: {:?}, screen: {}", platform.os, platform.gui);
         let hooks = Arc::new(crate::plugins::Hooks::default());
         let platforms = Arc::new(crate::plugins::Platforms::default());
         let launcher = Launcher {
@@ -211,6 +210,7 @@ impl Runtime {
         #[cfg(target_os = "linux")]
         let _ = tokio::task::spawn_blocking(crate::platform::netns::available).await;
         plugins.scan();
+        let notices = super::notices::at_start(&launcher.paths, &config.current());
         let plugins_check = tokio::spawn(Arc::clone(&plugins).watch(CONFIG_CHECK_PERIOD));
         let model_discovery = if !config.current().all_providers().is_empty() {
             let launcher = launcher.clone();
@@ -242,6 +242,7 @@ impl Runtime {
             model_discovery,
             team_tick,
             updated_builtin: initialized.builtin.updated,
+            notices,
             speech: Default::default(),
             local_voice,
             state_db,

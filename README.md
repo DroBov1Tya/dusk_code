@@ -82,8 +82,9 @@ account only in its own apps. Claude models work here with an API key.
   jobs, look at pictures, and on a desktop see the screen and use the mouse and keyboard.
 - **Subagents**: specialist agents by role, several at once, each in its own thread. An
   arbiter can answer their approval requests under rules you set.
-- **Approvals**: ask, sandbox, arbiter or full access, per chat. A command that needs an
-  approval nobody can give is denied.
+- **Approvals**: ask, sandbox, arbiter or full access, per chat; sandbox comes with the
+  Sandbox plugin from the Workshop. A command that needs an approval nobody can give is
+  denied.
 - **Skills, MCP servers and plugins**: skills are loaded when a task needs them; MCP
   servers add tools, with OAuth where the server asks; plugins bring skills, agents,
   providers, hooks, platforms and panels. Each runs in a sandbox, never sees your keys
@@ -156,7 +157,7 @@ uncommitted or untracked files.
   token of the run, checks `Host` and `Origin` on every request, and says plainly that
   the traffic is not encrypted when opened to a network.
 - **Shell commands run with your permissions.** Approvals control what is asked first;
-  the sandbox mode restricts commands where the system offers a sandbox.
+  the Sandbox plugin from the Workshop confines them to the project in sandbox mode.
 
 Report a vulnerability as [SECURITY.md](SECURITY.md) says.
 

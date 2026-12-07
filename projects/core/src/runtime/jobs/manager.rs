@@ -30,7 +30,7 @@ const MAX_COMMAND_BYTES: usize = 16 * 1024;
 /// Where and how a background command starts.
 pub struct Launch<'a> {
     pub cwd: &'a std::path::Path,
-    pub confinement: Option<&'a crate::platform::Confinement>,
+    pub confinement: Option<&'a crate::tools::console::wrapper::Confined>,
     pub env: &'a CommandEnv,
 }
 

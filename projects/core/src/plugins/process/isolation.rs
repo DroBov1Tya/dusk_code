@@ -214,7 +214,6 @@ impl Isolation {
             confinement: Confinement {
                 writable,
                 hidden: vec![config_root],
-                read_only: Vec::new(),
                 reopened,
                 network,
                 keychain: false,

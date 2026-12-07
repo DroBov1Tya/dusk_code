@@ -56,6 +56,8 @@ interface:                 # a whole desktop interface; see "Interfaces"
   command: [./bin/compact]
   title: Compact
   needs: [terminal, file_write, mcp_config]
+
+command_wrapper: [./bin/sandbox]  # confines the agent's commands; see "Confining commands"
 ```
 
 On a system not in `platforms` the plugin is listed but cannot be switched on, and the
@@ -194,6 +196,8 @@ permissions:
       handed: false                      # true: the plugin reads the key itself
   project: read                      # only with provides: the folder of the project a
                                      # call is about, for that call (none | read)
+  wrap_commands: true                # only with command_wrapper: every confined command
+                                     # starts through it, outside the plugin's sandbox
 ```
 
 `project: read` exists only for a plugin that provides a contract (see Contracts): it
@@ -246,6 +250,49 @@ says why on its row; there is no weaker fallback.
 
 You see the permissions as plain lines before you switch the plugin on, and a plugin
 update that asks for more stays off until you switch it on again.
+
+## Confining commands
+
+Dusk Code runs the agent's commands with `sh -c` and your permissions; it confines none
+itself. A plugin can: its `command_wrapper` is a program of its own that every command
+starts through when the chat asks for confinement. The Workshop's Sandbox plugin is one,
+with Seatbelt on macOS and Landlock on Linux.
+
+```yaml
+command_wrapper: [./bin/sandbox]
+permissions:
+  wrap_commands: true
+```
+
+A command is confined in two cases: in the Sandbox approval mode, which lets commands
+run without asking because they can write only in the project; and, on macOS, for a
+team's member in a worktree of its own, which may not write in your checkout or another
+task's worktree. The core then starts, in the command's folder and with its
+environment,
+
+```text
+./bin/sandbox --policy '{"writable":[...],"read_only":[...],"hidden":[...]}' -- sh -c '<command>'
+```
+
+- `writable`: folders the command may write in, with what is under them; `/` is
+  anywhere.
+- `read_only`: folders it may not write in even inside a writable one; a `writable`
+  folder under one of them stays open.
+- `hidden`: folders it may neither read nor write, such as duskcode's config folder.
+
+Reading elsewhere and the network stay open. The program confines itself as the policy
+says and then runs the words after `--` in its place (`exec`), so the core keeps the
+command's process group, output and timeout. When it cannot keep the policy it exits
+with an error and the command does not run.
+
+The wrapper runs outside the plugin's own sandbox: a sandbox cannot be started inside
+another, and the command is yours. So the user is told, before switching it on, that the
+plugin is fully trusted, and a plugin that adds `wrap_commands` in an update stays off
+until switched on again. One plugin confines commands at a time, the first by name; the
+store lists such a plugin as `kind: command-wrapper`.
+
+Without such a plugin, the Sandbox mode is not offered and a chat set to it asks before
+each command, as Ask does.
 
 ## Interface parts
 

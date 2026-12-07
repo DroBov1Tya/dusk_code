@@ -123,6 +123,10 @@ pub struct Status {
     pub install: Option<InstallProgress>,
     /// Shipped files this start brought to the build's version.
     pub updated_builtin: Vec<String>,
+    /// Notes for the user from this start, each said once ever, such as a setting in the
+    /// config that needs a plugin now.
+    #[serde(default)]
+    pub notices: Vec<String>,
     /// The kinds of provider the plugins that are on bring, with how their sign-in stands.
     #[serde(default)]
     pub plugin_kinds: Vec<PluginKind>,

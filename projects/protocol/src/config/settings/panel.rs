@@ -41,7 +41,8 @@ pub struct Settings {
     /// Whether notifications ring the terminal bell; off stays silent. A copy of
     /// `Status.sound_notifications` for clients of protocol 40 and older; read the status.
     pub sound_notifications: bool,
-    /// Commands can run confined on this machine.
+    /// A plugin that confines commands is on, such as the Workshop's Sandbox: the
+    /// Sandbox mode is offered only then.
     pub sandbox: bool,
     /// Log files; off writes nothing.
     pub logging: bool,
