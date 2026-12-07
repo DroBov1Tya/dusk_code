@@ -45,7 +45,7 @@ pub use dock::{bottom as bottom_dock, right as right_dock, right_width};
 pub use menu::render as menu;
 pub use settings::{
     any as any_settings, render as settings_page, settle as settle_settings,
-    shown_tab as settings_tab, tabs as settings_tabs,
+    shown_tab as settings_tab, tab_label as settings_tab_label, tabs as settings_tabs,
 };
 pub use view::{Room, render as view};
 

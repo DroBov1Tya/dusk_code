@@ -1054,7 +1054,7 @@ mod tests {
         policy.public_only = false;
         let broker = Broker::start(policy).unwrap();
         let permissions = Permissions {
-            network: vec![origin],
+            network: vec![dusk_protocol::plugin::Network::Origin(origin)],
             ..reads_project()
         };
         if !platform::netns::available() {

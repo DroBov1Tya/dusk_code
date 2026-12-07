@@ -191,6 +191,7 @@ pub async fn run(
                 .iter()
                 .cloned()
                 .map(|plugin| crate::app::PluginRow {
+                    label: plugin.label().to_owned(),
                     name: plugin.name,
                     version: plugin.version,
                     duskcode_version: plugin.duskcode_version,

@@ -29,7 +29,7 @@ const CONFIG_CHECK_PERIOD: Duration = Duration::from_secs(60);
 /// How long shutdown waits for stopped subagents to end.
 const AGENTS_STOP_WAIT: Duration = Duration::from_secs(5);
 /// How long the last usage events may take to reach the plugins that observe them.
-const QUIT_FLUSH_WAIT: Duration = Duration::from_secs(3);
+const QUIT_FLUSH_WAIT: Duration = Duration::from_secs(5);
 
 pub struct Runtime {
     pub(super) launcher: Launcher,

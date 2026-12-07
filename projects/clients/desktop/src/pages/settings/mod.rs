@@ -211,7 +211,7 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .min_w_0()
                         .truncate()
                         .text_color(color)
-                        .child(name.clone()),
+                        .child(crate::plugins::settings_tab_label(ws, &name)),
                 )
                 .on_press(
                     "settings.plugin_tab",

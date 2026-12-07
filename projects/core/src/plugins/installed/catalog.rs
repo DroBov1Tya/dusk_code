@@ -745,6 +745,7 @@ fn info(
     }
     PluginInfo {
         name: manifest.name.clone(),
+        title: manifest.title.clone(),
         version: manifest.version.clone(),
         duskcode_version: manifest.duskcode_version.clone(),
         description: manifest.description.clone(),
@@ -794,6 +795,7 @@ fn check_secret(manifest: &Manifest, key: &str, value: &str) -> Result<String> {
 fn broken(name: String, enabled: bool, error: &anyhow::Error) -> PluginInfo {
     PluginInfo {
         name,
+        title: None,
         version: String::new(),
         duskcode_version: None,
         description: String::new(),
@@ -842,6 +844,21 @@ mod tests {
             let parsed: PluginInfo = serde_json::from_value(wire).unwrap();
             assert_eq!(parsed.version, "1.0.0");
             assert_eq!(parsed.duskcode_version.as_deref(), expected);
+        }
+    }
+
+    #[test]
+    fn a_manifest_title_is_the_label_and_the_name_otherwise() {
+        for (yaml, label) in [
+            ("name: opentelemetry\n", "opentelemetry"),
+            (
+                "name: opentelemetry\ntitle: OpenTelemetry\n",
+                "OpenTelemetry",
+            ),
+        ] {
+            let manifest = serde_saphyr::from_str(yaml).unwrap();
+            let plugin = info(&manifest, Path::new("o"), false, vec![], vec![]);
+            assert_eq!(plugin.label(), label);
         }
     }
 

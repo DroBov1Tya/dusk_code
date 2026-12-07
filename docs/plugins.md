@@ -24,6 +24,7 @@ rules/plugins/my-plugin/
 
 ```yaml
 name: my-plugin            # the same as the folder
+title: My Plugin           # optional: what Settings, Plugins and /plugins call it; the name when left out
 version: 0.1.0
 duskcode_version: "0.74.2"  # optional: Dusk Code version used to write the plugin
 description: What it brings, in a line.
@@ -167,7 +168,10 @@ permissions:
 
 While no plugin that is on observes them, nothing is collected or kept. Otherwise the core
 gathers the events and runs the hook every ten seconds while some came in (after the last
-run ended), and once more as it quits, with a batch on stdin:
+run ended). With none, it runs the hook once a minute anyway, with an empty `events` list,
+so the plugin's own send interval and retries go on while the app is idle. On quit it runs
+the hook once more, with the last events, and waits up to five seconds for it to finish so
+the plugin can flush. With a batch on stdin:
 
 ```json
 {"event": "telemetry", "events": [
@@ -186,7 +190,7 @@ run ended), and once more as it quits, with a batch on stdin:
 | `tool.call` | `tool`, `duration_ms`, `ok` |
 | `error` | `kind`: `turn`, or `provider.` and what went wrong (`unreachable`, `timedout`, `ratelimited`, `overloaded`, `auth`, `quota`, `refused`, `toolong`, `interrupted`) |
 | `approval.ask`, `approval.answer` | `kind`: `read`, `write`, `command`, `screen`, `system_pointer`, `window`, `keyboard`, `settings`, `git` or `terminal`; `answer`: `once`, `session`, `deny` or `closed` |
-| `plugin.install`, `plugin.remove` | `kind`, `name`, `version` (install only) |
+| `plugin.install`, `plugin.remove` | `kind`, `plugin`: the id of the plugin or connector (`name` is always the event's own name), `version` (install only) |
 | `setting.change` | `key`, such as `appearance.answer_time` or `plugins.<name>.<key>`; never the value |
 
 No event carries what was written, read or where: no message text, prompts, file

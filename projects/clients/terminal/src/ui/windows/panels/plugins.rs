@@ -50,7 +50,7 @@ pub fn plugins(
             format!(" {}", plugin.version)
         };
         lines.push(selectable(
-            vec![Span::raw(format!(" {}{version}", plugin.name))],
+            vec![Span::raw(format!(" {}{version}", plugin.label))],
             Span::styled(format!("{state} "), dim()),
             index == selected,
         ));
