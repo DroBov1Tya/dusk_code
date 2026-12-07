@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 48,
+  "x-protocol": 49,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -5003,6 +5003,16 @@
             "null"
           ]
         },
+        "installs": {
+          "default": null,
+          "description": "How many times its packages were downloaded, as its signed list counts them; none\nwhen the list gives no count.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "interface": {
           "description": "For a plugin that brings a desktop interface: its title. What the interface may\ndo is in `permissions`.",
           "type": [
@@ -5783,6 +5793,11 @@
         {
           "const": "updated",
           "description": "Latest `updated` first.",
+          "type": "string"
+        },
+        {
+          "const": "installs",
+          "description": "Most `installs` first.",
           "type": "string"
         }
       ]
@@ -10803,7 +10818,7 @@
           "type": "integer"
         },
         "logging": {
-          "description": "Log files and traces; off writes and sends nothing.",
+          "description": "Log files; off writes nothing.",
           "type": "boolean"
         },
         "max_agents_at_work": {
@@ -10923,14 +10938,6 @@
             "$ref": "#/$defs/ToolInfo"
           },
           "type": "array"
-        },
-        "traces_endpoint": {
-          "default": null,
-          "description": "The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no\ntraces. Read when the core starts.",
-          "type": [
-            "string",
-            "null"
-          ]
         },
         "update_channel": {
           "$ref": "#/$defs/Channel"
@@ -11150,22 +11157,6 @@
           },
           "required": [
             "DropKeepTurns"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers\nstay as `config.yml` has them. Used from the next start.",
-          "properties": {
-            "TracesEndpoint": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          "required": [
-            "TracesEndpoint"
           ],
           "type": "object"
         },

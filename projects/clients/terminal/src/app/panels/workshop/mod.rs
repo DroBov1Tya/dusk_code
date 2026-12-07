@@ -137,6 +137,7 @@ pub fn order_word(order: Order) -> &'static str {
         Order::Trust => "official first",
         Order::Newest => "newest",
         Order::Updated => "recently updated",
+        Order::Installs => "most installed",
     }
 }
 
@@ -178,7 +179,8 @@ impl Workshop {
         self.order = match self.order {
             Order::Trust => Order::Newest,
             Order::Newest => Order::Updated,
-            Order::Updated => Order::Trust,
+            Order::Updated => Order::Installs,
+            Order::Installs => Order::Trust,
         };
         self.selected = 0;
     }

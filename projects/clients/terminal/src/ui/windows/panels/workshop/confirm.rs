@@ -128,6 +128,9 @@ pub fn confirm_box(confirm: &Confirm, width: usize) -> Vec<Line<'static>> {
         };
         lines.extend(paragraph(removing, dim(), width));
     }
+    if let Some(installs) = listing.installs_label() {
+        lines.extend(paragraph(&installs, dim(), width));
+    }
     if let Some(stars) = &listing.repo_stars {
         lines.extend(paragraph(&one_line(&stars.label()), dim(), width));
     }
