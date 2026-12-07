@@ -14,6 +14,26 @@ impl Server {
         &self,
         request: SettingsRequest,
     ) -> Result<Response> {
+        // What changed, by its config key or the request's name; never the value.
+        let changed = match &request {
+            SettingsRequest::Config { key, .. } => key.clone(),
+            SettingsRequest::PluginSetting { plugin, key, .. } => format!("plugins.{plugin}.{key}"),
+            other => {
+                crate::client::scope::name(&dusk_protocol::client::Request::Settings(other.clone()))
+                    .trim_start_matches("settings.")
+                    .to_owned()
+            }
+        };
+        let answer = self.change_settings(request).await;
+        if answer.is_ok() {
+            self.runtime
+                .hooks()
+                .record("setting.change", serde_json::json!({ "key": changed }));
+        }
+        answer
+    }
+
+    async fn change_settings(&self, request: SettingsRequest) -> Result<Response> {
         let runtime = &self.runtime;
         match request {
             SettingsRequest::ContextPolicy(policy) => {
@@ -128,6 +148,11 @@ impl Server {
                 runtime.set_contract_plugin(&contract, &host, &plugin)?;
                 // Read again under the new routing, not at the next period.
                 self.pulls.all_due();
+            }
+            SettingsRequest::PluginSetting { plugin, key, value } => {
+                runtime
+                    .set_plugin_setting(&plugin, &key, value.as_deref())
+                    .await?;
             }
             SettingsRequest::PluginSecret { plugin, key, value } => {
                 runtime.set_plugin_secret(&plugin, &key, &value.0)?;

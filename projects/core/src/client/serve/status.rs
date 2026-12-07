@@ -33,6 +33,8 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         answer_time: config.appearance().answer_time,
         message_time: config.appearance().message_time,
         composer_glow: config.appearance().composer_glow,
+        link_previews: config.appearance().link_previews,
+        ui_events: runtime.hooks().observed(),
         time_format: config.appearance().time_format,
         auto_compact_at: config
             .limits()
@@ -87,6 +89,8 @@ pub fn blank_status() -> Status {
         answer_time: true,
         message_time: true,
         composer_glow: true,
+        link_previews: true,
+        ui_events: false,
         time_format: Default::default(),
         auto_compact_at: None,
         notifications: false,

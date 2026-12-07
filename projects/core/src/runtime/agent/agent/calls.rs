@@ -653,7 +653,16 @@ impl Agent {
             *baseline.lock() = start;
         }
         let scope = self.working_scope();
+        let began = Instant::now();
         let mut result = self.tools.call(call, &scope, config, progress).await;
+        self.hooks.record(
+            "tool.call",
+            json!({
+                "tool": call.name,
+                "duration_ms": began.elapsed().as_millis() as u64,
+                "ok": !result.is_error,
+            }),
+        );
         // The notice is the core's alone: a marker a tool printed is not believed.
         if result
             .content

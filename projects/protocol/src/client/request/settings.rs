@@ -135,6 +135,13 @@ pub enum SettingsRequest {
         host: String,
         plugin: String,
     },
+    /// Sets a setting the plugin's manifest describes (`PluginInfo::fields`), or clears it
+    /// back to its default with none; the value must fit the field's kind.
+    PluginSetting {
+        plugin: String,
+        key: String,
+        value: Option<String>,
+    },
     /// Kept in memory for this run only, never in the config file.
     PluginSecret {
         plugin: String,

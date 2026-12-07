@@ -277,6 +277,14 @@ impl Settings<'_> {
     }
 
     /// Kept for this run only, never written to the config file.
+    /// Sets a setting the plugin's manifest describes, or clears it with none.
+    pub async fn plugin_setting(&self, plugin: &str, key: &str, value: Option<&str>) -> Result<()> {
+        let (plugin, key) = (plugin.to_owned(), key.to_owned());
+        let value = value.map(str::to_owned);
+        self.done(SettingsRequest::PluginSetting { plugin, key, value })
+            .await
+    }
+
     pub async fn plugin_secret(&self, plugin: &str, key: &str, value: &str) -> Result<()> {
         let (plugin, key) = (plugin.to_owned(), key.to_owned());
         let value = Secret(value.to_owned());

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 55,
+  "x-protocol": 56,
   "x-oldest": 43,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -2983,6 +2983,52 @@
         }
       ]
     },
+    "FieldKind": {
+      "description": "What a setting holds, and so how a client edits it. Values are text in the config:\n`true` or `false` for a toggle, a number in decimal.",
+      "oneOf": [
+        {
+          "enum": [
+            "text",
+            "number",
+            "toggle"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "url",
+          "description": "An http or https address.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "select": {
+              "properties": {
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "options"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "select"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "action",
+          "description": "A button that runs the plugin's program, pressed as a plugin button is\n(`PluginRequest::Press` with the field's key).",
+          "type": "string"
+        }
+      ]
+    },
     "FileChange": {
       "description": "One file one tool call changed.",
       "properties": {
@@ -4909,6 +4955,23 @@
       ],
       "type": "object"
     },
+    "LinkPreview": {
+      "properties": {
+        "description": {
+          "description": "Its `description` or `og:description`, its spaces folded.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The page's `<title>`, its spaces folded.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "description"
+      ],
+      "type": "object"
+    },
     "ListItem": {
       "properties": {
         "detail": {
@@ -6468,6 +6531,45 @@
       ],
       "type": "object"
     },
+    "PluginField": {
+      "description": "One setting of a plugin, as its manifest describes it, with the value it has.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "The key under `plugins.<name>.settings`, or the id of an action.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/FieldKind"
+        },
+        "required": {
+          "default": false,
+          "description": "The plugin stays off until it is given.",
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "value": {
+          "description": "The value in the config, else the manifest's default; none for an action.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "kind"
+      ],
+      "type": "object"
+    },
     "PluginInfo": {
       "description": "A plugin as `/settings` shows it.",
       "properties": {
@@ -6499,6 +6601,13 @@
         },
         "enabled": {
           "type": "boolean"
+        },
+        "fields": {
+          "description": "The settings its manifest describes, with their values, for its tab under\nSettings, Plugins.",
+          "items": {
+            "$ref": "#/$defs/PluginField"
+          },
+          "type": "array"
         },
         "interface": {
           "description": "The title of the desktop interface it brings, when it brings one; the desktop app\nlists it as a choice in Settings → Appearance → Interface.",
@@ -9020,6 +9129,48 @@
           "type": "string"
         },
         {
+          "additionalProperties": false,
+          "description": "A control of the client was used, by its stable id such as `composer.send`\n(`is_control`). The core hands it to the plugins that observe events and drops it\nwhen none does; clients send it only while `Status::ui_events` is on.",
+          "properties": {
+            "Pressed": {
+              "properties": {
+                "control": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "control"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Pressed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The title and description of the web page at `url`, for a link's hover card;\nanswers `Response::LinkPreview`, none while `appearance.link_previews` is off.",
+          "properties": {
+            "LinkPreview": {
+              "properties": {
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "LinkPreview"
+          ],
+          "type": "object"
+        },
+        {
           "const": "Clients",
           "description": "The clients attached to the core now.",
           "type": "string"
@@ -10232,6 +10383,26 @@
           },
           "required": [
             "UsageReport"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A web page's title and description; none when it has neither, cannot be read or\npreviews are off.",
+          "properties": {
+            "LinkPreview": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LinkPreview"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "LinkPreview"
           ],
           "type": "object"
         },
@@ -11720,6 +11891,37 @@
         },
         {
           "additionalProperties": false,
+          "description": "Sets a setting the plugin's manifest describes (`PluginInfo::fields`), or clears it\nback to its default with none; the value must fit the field's kind.",
+          "properties": {
+            "PluginSetting": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "plugin",
+                "key"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "PluginSetting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Kept in memory for this run only, never in the config file.",
           "properties": {
             "PluginSecret": {
@@ -12316,6 +12518,11 @@
           "default": null,
           "description": "The rate limits of the current model's account, when its provider reports them."
         },
+        "link_previews": {
+          "default": true,
+          "description": "Whether the graphical clients show a web link's page title and description under\nthe pointer, which the core fetches (`appearance.link_previews`).",
+          "type": "boolean"
+        },
         "mcp": {
           "items": {
             "$ref": "#/$defs/McpStatus"
@@ -12444,6 +12651,11 @@
           "$ref": "#/$defs/TimeFormat",
           "default": "relative",
           "description": "How the graphical clients write when a message was sent or an answer received\n(`appearance.time_format`)."
+        },
+        "ui_events": {
+          "default": false,
+          "description": "Whether a plugin that is on observes usage events, so clients report the controls\npressed (`Request::Pressed`); off, they report nothing.",
+          "type": "boolean"
         },
         "updated_builtin": {
           "description": "Shipped files this start brought to the build's version.",

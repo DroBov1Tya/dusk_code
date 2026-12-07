@@ -56,6 +56,11 @@ impl Runtime {
         self.plugins.window(plugin, button, context)
     }
 
+    /// The hooks of the plugins that are on, which also take the usage events.
+    pub(crate) fn hooks(&self) -> Arc<crate::plugins::Hooks> {
+        Arc::clone(&self.launcher.hooks)
+    }
+
     /// The plugins as found, for the hub: it answers the desktop app about an interface
     /// without a round trip through the core's task.
     pub(crate) fn installed_plugins(&self) -> Arc<crate::plugins::Plugins> {
@@ -120,6 +125,10 @@ impl Runtime {
                 match store::install(self.paths(), &mirrors, &agreed, addable).await? {
                     store::Placed::Files(kind) => {
                         tracing::info!("{kind:?} {name} {version} installed from {source}");
+                        self.launcher.hooks.record(
+                            "plugin.install",
+                            serde_json::json!({ "kind": format!("{kind:?}").to_lowercase(), "name": name, "version": version }),
+                        );
                         if kind == Kind::Plugin {
                             self.set_plugin_enabled(&name, true).await?;
                         }
@@ -131,11 +140,19 @@ impl Runtime {
                         self.tidy_connector(&name);
                         result?;
                         tracing::info!("connector {name} {version} added from {source}");
+                        self.launcher.hooks.record(
+                            "plugin.install",
+                            serde_json::json!({ "kind": "connector", "name": name, "version": version }),
+                        );
                     }
                 }
             }
             StoreRequest::Remove { name } if self.remove_connector(&name)? => {
                 tracing::info!("connector {name} removed");
+                self.launcher.hooks.record(
+                    "plugin.remove",
+                    serde_json::json!({ "kind": "connector", "name": name }),
+                );
             }
             StoreRequest::Remove { name } => {
                 let kind = store::check_removable(self.paths(), &name)?;
@@ -144,6 +161,10 @@ impl Runtime {
                 }
                 store::remove(self.paths(), &name).await?;
                 tracing::info!("{kind:?} {name} removed");
+                self.launcher.hooks.record(
+                    "plugin.remove",
+                    serde_json::json!({ "kind": format!("{kind:?}").to_lowercase(), "name": name }),
+                );
                 let plugins = Arc::clone(&self.plugins);
                 tokio::task::spawn_blocking(move || plugins.scan());
             }
@@ -347,6 +368,20 @@ impl Runtime {
         let plugins = Arc::clone(&self.plugins);
         tokio::task::spawn_blocking(move || plugins.scan());
         Ok(())
+    }
+
+    /// Sets a setting `plugin`'s manifest describes, or clears it to its default with
+    /// none; applies at once, as a plugin's programs read their settings when started.
+    pub async fn set_plugin_setting(
+        &self,
+        name: &str,
+        key: &str,
+        value: Option<&str>,
+    ) -> Result<()> {
+        let value = self.plugins.checked_setting(name, key, value)?;
+        self.config()
+            .update(|config| config.set_plugin_setting(name, key, value))?;
+        self.scan_plugins().await
     }
 
     /// Keeps a plugin's secret setting, such as a bot token, for this session only: it

@@ -1,4 +1,4 @@
-//! A name for every kind of request, for the tests of the policy. The names and the
+//! A name for every kind of request, for the tests of the policy and the usage events. The names and the
 //! match are made from one table: a new request does not compile until it has a name, and
 //! the tests fail until it has a sample.
 
@@ -20,6 +20,7 @@ macro_rules! named {
             }
         }
 
+        #[cfg(test)]
         pub const NAMES: &[&str] = &[$($name,)*];
     };
 }
@@ -122,6 +123,7 @@ named! {
     R::Settings(S::PluginEnabled { enabled: true, .. }) => "settings.plugin_enabled.on",
     R::Settings(S::PluginEnabled { enabled: false, .. }) => "settings.plugin_enabled.off",
     R::Settings(S::SetContractPlugin { .. }) => "settings.set_contract_plugin",
+    R::Settings(S::PluginSetting { .. }) => "settings.plugin_setting",
     R::Settings(S::PluginSecret { .. }) => "settings.plugin_secret",
     R::Catalog(C::Skill { .. }) => "catalog.skill",
     R::Catalog(C::SaveSkill { .. }) => "catalog.save_skill",
@@ -228,6 +230,8 @@ named! {
     R::Permissions(Pe::OpenSettings(_)) => "permissions.open_settings",
     R::Permissions(Pe::Test(_)) => "permissions.test",
     R::UsageReport { .. } => "usage_report",
+    R::Pressed { .. } => "pressed",
+    R::LinkPreview { .. } => "link_preview",
     R::Voice(V::Transcribe { .. }) => "voice.transcribe",
     R::Voice(V::Speak { .. }) => "voice.speak",
     R::Voice(V::Models) => "voice.models",

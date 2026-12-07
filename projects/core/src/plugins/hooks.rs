@@ -10,11 +10,21 @@
 //! Printing nothing allows. A hook before a tool that fails or runs past its time denies
 //! the call, since a check that could not run has not allowed anything; other hooks that
 //! fail are logged and skipped.
+//!
+//! A `telemetry` hook, of a plugin allowed `observe_events`, is told what was used, as
+//! `{"event": "telemetry", "events": [{"name": "ui.press", "at_ms": …, "control": …}, …]}`
+//! every `TELEMETRY_PERIOD` while some came in (see `record`). Events carry names, counts,
+//! durations and models, never what was written, read or where. While no such hook is on,
+//! nothing is kept.
 
-use std::{process::Stdio, sync::Arc, time::Duration};
+use std::{
+    process::Stdio,
+    sync::{Arc, Weak},
+    time::Duration,
+};
 
 use anyhow::{Context, Result, bail};
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -27,6 +37,10 @@ use super::{
 
 /// Far above any decision; a hook that prints more is not one to trust.
 const MAX_ANSWER_BYTES: u64 = 64 * 1024;
+/// How often the usage events that came in go to the telemetry hooks.
+pub const TELEMETRY_PERIOD: Duration = Duration::from_secs(10);
+/// Events kept for one pass; more within a period are dropped.
+const MAX_WAITING: usize = 1000;
 
 /// A hook of a plugin that is on, ready to run.
 #[derive(Clone)]
@@ -42,6 +56,8 @@ pub struct Hook {
 #[derive(Default)]
 pub struct Hooks {
     hooks: RwLock<Arc<Vec<Hook>>>,
+    /// Usage events for the next telemetry pass.
+    waiting: Mutex<Vec<Value>>,
 }
 
 /// What the hooks of one event said.
@@ -71,10 +87,66 @@ enum Decision {
 impl Hooks {
     pub fn set(&self, hooks: Vec<Hook>) {
         *self.hooks.write() = Arc::new(hooks);
+        if !self.observed() {
+            self.waiting.lock().clear();
+        }
     }
 
+    /// Whether no hook is on; a telemetry hook does not count, as it hears no thread.
     pub fn is_empty(&self) -> bool {
-        self.hooks.read().is_empty()
+        self.hooks
+            .read()
+            .iter()
+            .all(|hook| hook.config.event == HookEvent::Telemetry)
+    }
+
+    /// Whether a plugin that is on observes usage events.
+    pub fn observed(&self) -> bool {
+        self.hooks
+            .read()
+            .iter()
+            .any(|hook| hook.config.event == HookEvent::Telemetry)
+    }
+
+    /// Keeps the usage event `name` with its `fields` for the next pass, when a plugin
+    /// observes them; does nothing otherwise. `fields` is an object of names, counts,
+    /// durations and models: never text, contents or paths.
+    pub fn record(&self, name: &str, fields: Value) {
+        if !self.observed() {
+            return;
+        }
+        let mut event = match fields {
+            Value::Object(fields) => fields,
+            _ => serde_json::Map::new(),
+        };
+        event.insert("name".into(), json!(name));
+        event.insert("at_ms".into(), json!(dusk_protocol::system::now_ms()));
+        let mut waiting = self.waiting.lock();
+        if waiting.len() < MAX_WAITING {
+            waiting.push(Value::Object(event));
+        }
+    }
+
+    /// Hands the events that came in to the telemetry hooks, in one batch.
+    pub async fn flush(&self) {
+        let events = std::mem::take(&mut *self.waiting.lock());
+        if events.is_empty() {
+            return;
+        }
+        self.run(HookEvent::Telemetry, None, json!({ "events": events }))
+            .await;
+    }
+
+    /// Flushes every `TELEMETRY_PERIOD`, each pass after the last one ended, until the
+    /// hooks are dropped.
+    pub async fn deliver(hooks: Weak<Self>) {
+        loop {
+            tokio::time::sleep(TELEMETRY_PERIOD).await;
+            let Some(hooks) = hooks.upgrade() else {
+                break;
+            };
+            hooks.flush().await;
+        }
     }
 
     /// Runs the hooks of `event`, one after another, in the order plugins are named.
@@ -202,6 +274,7 @@ fn name(event: HookEvent) -> &'static str {
         HookEvent::BeforeTool => "before_tool",
         HookEvent::AfterTool => "after_tool",
         HookEvent::TurnEnd => "turn_end",
+        HookEvent::Telemetry => "telemetry",
     }
 }
 
@@ -271,6 +344,38 @@ mod tests {
                 .await
                 .is_none()
         );
+    }
+
+    #[tokio::test]
+    async fn usage_events_wait_for_a_telemetry_hook_and_go_in_one_batch() {
+        let hooks = Hooks::default();
+        hooks.record("ui.press", json!({ "control": "composer.send" }));
+        assert!(
+            hooks.waiting.lock().is_empty(),
+            "kept with no hook to hear it"
+        );
+        // A hook writes only in its data folder and the temporary one.
+        let out =
+            std::env::temp_dir().join(format!("dusk-telemetry-{}.json", uuid::Uuid::new_v4()));
+        let mut observer = hook(HookEvent::Telemetry, &format!("cat > '{}'", out.display()));
+        observer.config.tools = Vec::new();
+        hooks.set(vec![observer]);
+        assert!(hooks.observed() && hooks.is_empty());
+        hooks.record("ui.press", json!({ "control": "composer.send" }));
+        hooks.record("turn.end", json!({ "status": "done", "duration_ms": 1200 }));
+        hooks.flush().await;
+        let sent: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+        assert_eq!(sent["event"], "telemetry");
+        let events = sent["events"].as_array().unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0]["name"], "ui.press");
+        assert_eq!(events[0]["control"], "composer.send");
+        assert!(events[1]["at_ms"].is_i64());
+        assert!(hooks.waiting.lock().is_empty());
+        let _ = std::fs::remove_file(&out);
+        hooks.set(Vec::new());
+        hooks.record("ui.press", json!({}));
+        assert!(hooks.waiting.lock().is_empty());
     }
 
     #[tokio::test]

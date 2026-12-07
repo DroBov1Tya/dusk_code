@@ -163,6 +163,8 @@ fn a_scope_bound_to_threads_reaches_nothing_but_threads() {
                 | Request::Store(_)
                 | Request::Voice(_)
                 | Request::UsageReport { .. }
+                | Request::Pressed { .. }
+                | Request::LinkPreview { .. }
                 | Request::SystemReport
                 | Request::Permissions(_)
                 | Request::InstallUpdate { .. }

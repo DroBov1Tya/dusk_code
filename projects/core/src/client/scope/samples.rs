@@ -299,6 +299,11 @@ fn settings() -> Vec<S> {
             host: word(),
             plugin: word(),
         },
+        S::PluginSetting {
+            plugin: word(),
+            key: word(),
+            value: Some(word()),
+        },
         S::PluginSecret {
             plugin: word(),
             key: word(),
@@ -549,6 +554,8 @@ fn rest() -> Vec<R> {
         R::Permissions(Pe::OpenSettings(Kind::Microphone)),
         R::Permissions(Pe::Test(Kind::ScreenRecording)),
         R::UsageReport { since_ms: 0 },
+        R::Pressed { control: word() },
+        R::LinkPreview { url: word() },
         R::Voice(V::Transcribe { audio: Vec::new() }),
         R::Voice(V::Speak { text: word() }),
         R::Voice(V::Models),

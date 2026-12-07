@@ -11,9 +11,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Permissions {
-    /// Origins its requests may go to through the core, such as
-    /// `https://api.telegram.org`: scheme, host and port, no path.
-    pub network: Vec<String>,
+    /// Where its requests may go through the core: origins such as
+    /// `https://api.telegram.org` (scheme, host and port, no path), or the address the
+    /// user types into one of its settings.
+    pub network: Vec<Network>,
     /// Programs it may start besides its own, by name, such as `xcrun`.
     pub exec: Vec<String>,
     /// Folders outside its own it may read, such as `~/Library/Developer`.
@@ -29,9 +30,34 @@ pub struct Permissions {
     /// Only for a plugin with a `command_wrapper`: every command the agent runs starts
     /// through that program, which the core runs outside the plugin's sandbox.
     pub wrap_commands: bool,
+    /// Only with a `telemetry` hook: usage events (controls pressed, turns, tool calls,
+    /// errors, approvals, installs, settings changed), never what was written or read.
+    pub observe_events: bool,
     /// No longer granted: a manifest that asks for it is refused. Kept so that such a
     /// manifest is refused with a reason rather than as an unknown field.
     pub keychain: bool,
+}
+
+/// One place a plugin's requests may go.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Network {
+    /// An https origin written in the manifest.
+    Origin(String),
+    /// The origin of the address the user types into the plugin's setting of this name:
+    /// https, or http to this machine or a private network.
+    FromSetting { from_setting: String },
+}
+
+impl Network {
+    /// The origin, when the manifest writes it.
+    pub fn origin(&self) -> Option<&str> {
+        match self {
+            Self::Origin(origin) => Some(origin),
+            Self::FromSetting { .. } => None,
+        }
+    }
 }
 
 /// How much of the project a contract call is about the plugin may reach.
@@ -61,8 +87,13 @@ impl Permissions {
     /// One line per permission, as the user is asked.
     pub fn lines(&self) -> Vec<String> {
         let mut lines = Vec::new();
-        for origin in &self.network {
-            lines.push(format!("connect to {origin}"));
+        for place in &self.network {
+            lines.push(match place {
+                Network::Origin(origin) => format!("connect to {origin}"),
+                Network::FromSetting { from_setting } => {
+                    format!("connect to the address you type in its {from_setting} setting")
+                }
+            });
         }
         for program in &self.exec {
             lines.push(match program.as_str() {
@@ -85,6 +116,14 @@ impl Permissions {
                     key.name
                 ),
             });
+        }
+        if self.observe_events {
+            lines.push(
+                "receive usage events: controls pressed, turns, tool calls, errors, approvals, \
+                 installs and settings changed, with models and durations; never your messages, \
+                 files or paths"
+                    .into(),
+            );
         }
         if self.wrap_commands {
             lines.push(
@@ -126,5 +165,26 @@ mod tests {
             sends.lines()
         );
         assert!(serde_json::from_str::<Permissions>(r#"{"project":"write"}"#).is_err());
+    }
+
+    #[test]
+    fn a_setting_names_a_place_to_connect_beside_origins() {
+        let wanted: Permissions = serde_json::from_str(
+            r#"{"network":["https://api.example.com",{"from_setting":"collector_url"}],"observe_events":true}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            wanted.network,
+            [
+                Network::Origin("https://api.example.com".into()),
+                Network::FromSetting {
+                    from_setting: "collector_url".into()
+                }
+            ]
+        );
+        let lines = wanted.lines();
+        assert!(lines[1].contains("collector_url setting"), "{lines:?}");
+        assert!(lines[2].starts_with("receive usage events"), "{lines:?}");
+        assert!(serde_json::from_str::<Permissions>(r#"{"network":[{"from":"x"}]}"#).is_err());
     }
 }

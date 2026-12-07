@@ -150,6 +150,28 @@ impl Client {
         }
     }
 
+    /// Tells the core a control was used, by its id; it reaches the plugins that observe
+    /// usage, when any does.
+    pub async fn pressed(&self, control: &str) -> Result<()> {
+        let control = control.to_owned();
+        match self.call(Request::Pressed { control }).await? {
+            Response::Done => Ok(()),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// The title and description of the web page at `url`, for a link's hover card.
+    pub async fn link_preview(
+        &self,
+        url: &str,
+    ) -> Result<Option<dusk_protocol::system::LinkPreview>> {
+        let url = url.to_owned();
+        match self.call(Request::LinkPreview { url }).await? {
+            Response::LinkPreview(preview) => Ok(preview),
+            other => Err(unexpected(other)),
+        }
+    }
+
     pub async fn system_report(&self) -> Result<SystemReport> {
         match self.call(Request::SystemReport).await? {
             Response::System(report) => Ok(report),

@@ -2,5 +2,6 @@
 //! applying those that are on, and their skills and agents in the config folder.
 
 pub mod catalog;
+mod fields;
 pub(super) mod install;
 pub mod manifest;

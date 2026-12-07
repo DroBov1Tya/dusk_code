@@ -24,7 +24,7 @@ pub use interface::{
     MAX_NODES, MAX_TEXT, Opens, Part, Place, PressContext, Pressed, RowLayout, Size, ToPlugin,
     Tone, TouchPhase, UiEvent, Widget, check_view,
 };
-pub use permission::{KeyUse, Permissions, ProjectAccess};
+pub use permission::{KeyUse, Network, Permissions, ProjectAccess};
 pub use workshop::{
     Auth, CATEGORIES, Connector, ConnectorState, Contents, Cover, CoverArt, FilePreview, FileRef,
     Hsl, Kind, LOCAL_SOURCE, Listing, MAX_LABEL_CHARS, MAX_SUGGESTED, OFFICIAL_SOURCE, Order,

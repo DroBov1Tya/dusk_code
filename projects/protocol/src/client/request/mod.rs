@@ -35,12 +35,40 @@ pub enum Request {
     /// Closes every thread and stops the core for every attached client; the last
     /// request a client sends. Full access only.
     Shutdown,
+    /// A control of the client was used, by its stable id such as `composer.send`
+    /// (`is_control`). The core hands it to the plugins that observe events and drops it
+    /// when none does; clients send it only while `Status::ui_events` is on.
+    Pressed {
+        control: String,
+    },
+    /// The title and description of the web page at `url`, for a link's hover card;
+    /// answers `Response::LinkPreview`, none while `appearance.link_previews` is off.
+    LinkPreview {
+        url: String,
+    },
     /// The clients attached to the core now.
     Clients,
     /// Detaches client `id`, closing its events. Full access only.
     Disconnect {
         id: u64,
     },
+}
+
+/// The longest id of a control.
+pub const MAX_CONTROL: usize = 64;
+
+/// Whether `id` is a control's id: `area.name` words of lowercase letters, digits, `_` and
+/// `-`, joined by dots, starting with a letter. It names a place in the interface, never
+/// what the user wrote there.
+pub fn is_control(id: &str) -> bool {
+    id.len() <= MAX_CONTROL
+        && id.starts_with(|c: char| c.is_ascii_lowercase())
+        && id.split('.').all(|word| {
+            !word.is_empty()
+                && word
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+        })
 }
 
 mod catalog;

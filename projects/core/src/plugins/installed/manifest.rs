@@ -8,8 +8,8 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use dusk_protocol::plugin::{
-    ButtonPlace, Client, MAX_TEXT, Opens, Os, Permissions, Place, ProjectAccess, Provides, allows,
-    runs_here,
+    ButtonPlace, Client, MAX_TEXT, Network, Opens, Os, Permissions, Place, ProjectAccess, Provides,
+    allows, runs_here,
 };
 use serde::Deserialize;
 
@@ -18,6 +18,8 @@ use super::super::{
     interface::{self, Interface},
     ui::icon,
 };
+use super::fields;
+pub use super::fields::SettingConfig;
 use crate::config::{McpServerConfig, ProviderConfig};
 
 pub const MANIFEST_FILE: &str = "plugin.yml";
@@ -41,9 +43,10 @@ pub struct Manifest {
     /// The clients that can draw its parts; all when empty.
     #[serde(default)]
     pub clients: Vec<Client>,
-    /// Settings the user gives it under `plugins:` in the config, such as a token.
+    /// Settings the user gives it under `plugins:` in the config, such as a token, and
+    /// how its tab in Settings edits them; see [`super::fields`].
     #[serde(default)]
-    pub settings: Vec<String>,
+    pub settings: Vec<SettingConfig>,
     /// What it may do besides running in its own folder; its `keys` are settings that are
     /// secrets, typed in each session and never written to any file.
     #[serde(default)]
@@ -177,6 +180,8 @@ pub enum HookEvent {
     BeforeTool,
     AfterTool,
     TurnEnd,
+    /// Usage events, in batches; needs `observe_events`. See `hooks::Hooks::record`.
+    Telemetry,
 }
 
 /// A command line: the program, then its arguments.
@@ -223,7 +228,10 @@ impl Manifest {
         }
         check_provides(&manifest)?;
         check_wrapper(&manifest)?;
+        let keys = manifest.secrets().collect();
+        fields::check(&manifest.settings, &keys)?;
         check_permissions(&manifest.permissions, &manifest.settings)?;
+        check_telemetry(&manifest)?;
         for hook in &manifest.hooks {
             ensure!(!hook.command.is_empty(), "a hook has no command");
             ensure!(
@@ -238,16 +246,31 @@ impl Manifest {
             check_ui(ui, folder, &manifest.platforms)?;
         }
         check_buttons(&mut manifest, folder)?;
+        // An action is pressed as a button is, by its key.
+        if let Some(button) = manifest.buttons.iter().find(|button| {
+            manifest
+                .settings
+                .iter()
+                .any(|setting| !setting.holds_value() && setting.key() == button.id)
+        }) {
+            anyhow::bail!("the button {} is also the key of an action", button.id);
+        }
         Ok(manifest)
     }
 
     fn runs(&self) -> impl Iterator<Item = &Vec<String>> {
-        self.buttons
+        let buttons = self
+            .buttons
             .iter()
             .filter_map(|button| match &button.action {
                 ButtonAction::Run(command) | ButtonAction::Window(command) => Some(command),
                 _ => None,
-            })
+            });
+        let actions = self.settings.iter().filter_map(|setting| match setting {
+            SettingConfig::Field(field) => field.run.as_ref(),
+            SettingConfig::Name(_) => None,
+        });
+        buttons.chain(actions)
     }
 
     /// Whether a button of it opens a window of the plugin's own.
@@ -416,10 +439,30 @@ pub(crate) fn is_forge_host(host: &str) -> bool {
             .all(|label| !label.is_empty() && !label.starts_with('-') && !label.ends_with('-'))
 }
 
-fn check_permissions(permissions: &Permissions, settings: &[String]) -> Result<()> {
+/// A telemetry hook is agreed to as `observe_events`, and the permission is for one.
+fn check_telemetry(manifest: &Manifest) -> Result<()> {
+    let observes = manifest
+        .hooks
+        .iter()
+        .any(|hook| hook.event == HookEvent::Telemetry);
+    ensure!(
+        observes == manifest.permissions.observe_events,
+        "a telemetry hook goes with permissions observe_events, and only it"
+    );
+    Ok(())
+}
+
+fn check_permissions(permissions: &Permissions, settings: &[SettingConfig]) -> Result<()> {
     let mut origins = Vec::new();
-    for origin in &permissions.network {
-        origins.push(Origin::parse(origin)?);
+    for place in &permissions.network {
+        match place {
+            Network::Origin(origin) => origins.push(Origin::parse(origin)?),
+            Network::FromSetting { from_setting } => ensure!(
+                settings.iter().any(|setting| setting.key() == from_setting
+                    && setting.kind() == dusk_protocol::config::FieldKind::Url),
+                "network from_setting names {from_setting}, which is not a url setting"
+            ),
+        }
     }
     for program in &permissions.exec {
         ensure!(
@@ -445,11 +488,6 @@ fn check_permissions(permissions: &Permissions, settings: &[String]) -> Result<(
         ensure!(
             names.insert(&key.name),
             "the key {} is named twice",
-            key.name
-        );
-        ensure!(
-            !settings.contains(&key.name),
-            "a setting cannot also be a key: {}",
             key.name
         );
         ensure!(!key.origins.is_empty(), "the key {} goes nowhere", key.name);
@@ -910,6 +948,27 @@ mod tests {
             "permissions:\n  sockets: [~/../x]\n",
             "secrets: [token]\n",
             "settings: [token]\npermissions:\n  network: [https://a.example.com]\n  keys: [{name: token, origins: [https://a.example.com]}]\n",
+        ] {
+            assert!(load(bad, &[]).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn usage_events_and_a_typed_address_are_asked_for_by_name() {
+        let telemetry = "settings:\n  - {key: collector_url, kind: url}\n\
+                         hooks:\n  - {event: telemetry, command: [./t]}\n\
+                         permissions:\n  observe_events: true\n  network: [{from_setting: collector_url}]\n";
+        let manifest = load(telemetry, &[]).unwrap();
+        assert_eq!(manifest.hooks[0].event, HookEvent::Telemetry);
+        for bad in [
+            // The hook goes with the permission, and the permission with the hook.
+            "hooks:\n  - {event: telemetry, command: [./t]}\n",
+            "permissions:\n  observe_events: true\n",
+            // The address comes from a url setting the manifest describes.
+            "permissions:\n  network: [{from_setting: collector_url}]\n",
+            "settings:\n  - {key: collector_url, kind: text}\npermissions:\n  network: [{from_setting: collector_url}]\n",
+            // An action is pressed by its key, which no button may take.
+            "settings:\n  - {key: send, kind: action, run: [./s]}\nbuttons:\n  - {id: send, title: Send, place: header, action: {url: \"https://example.com\"}}\n",
         ] {
             assert!(load(bad, &[]).is_err(), "{bad}");
         }

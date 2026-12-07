@@ -38,6 +38,9 @@ pub struct ButtonSpec {
     pub timeout: u64,
     /// The confinement of the plugin's programs; none when it runs none.
     pub isolation: Option<Isolation>,
+    /// Whether it is one of the window's buttons; an action of a plugin's settings tab is
+    /// pressed the same way but listed nowhere.
+    pub listed: bool,
 }
 
 /// The buttons of every plugin that is on; replaced whole when plugins change.
@@ -58,7 +61,7 @@ impl Buttons {
     pub fn set(&self, specs: Vec<ButtonSpec>) {
         let offered: Vec<Button> = specs
             .iter()
-            .filter(|spec| spec.offered)
+            .filter(|spec| spec.offered && spec.listed)
             .map(|spec| spec.shown.clone())
             .collect();
         if **self.offered.read() != offered {
@@ -258,6 +261,7 @@ mod tests {
             action,
             timeout: 2,
             isolation: Some(isolation()),
+            listed: true,
         }
     }
 

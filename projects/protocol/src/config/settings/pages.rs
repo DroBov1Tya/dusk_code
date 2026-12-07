@@ -166,7 +166,7 @@ impl SettingsPage {
             Self::Skills => "What the agents may load when a task needs it.",
             Self::Tools => "What the agents may use in each mode.",
             Self::Mcp => "MCP servers and the tools they add.",
-            Self::Plugins => "Settings the switched-on plugins add.",
+            Self::Plugins => "Each plugin's own settings, in a tab of its own.",
             Self::Voice => "Speech to text and text to speech.",
             Self::Approvals => "What the agents may do without asking.",
             Self::Permissions => "What your system lets duskcode do, checked as you watch.",

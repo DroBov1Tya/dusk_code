@@ -563,6 +563,7 @@ mod tests {
             choose: Vec::new(),
             interface: title.map(str::to_owned),
             problem: None,
+            fields: Vec::new(),
         }
     }
 

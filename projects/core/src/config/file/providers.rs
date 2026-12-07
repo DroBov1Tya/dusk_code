@@ -72,6 +72,15 @@ impl Config {
         plugin.allowed_needs = allowed.needs;
     }
 
+    /// Sets a plugin's setting, or takes it out with none.
+    pub fn set_plugin_setting(&mut self, name: &str, key: &str, value: Option<String>) {
+        let settings = &mut self.plugins.entry(name.to_owned()).or_default().settings;
+        match value {
+            Some(value) => settings.insert(key.to_owned(), value),
+            None => settings.remove(key),
+        };
+    }
+
     /// Whether contract programs of plugins are asked at all.
     pub fn contracts_on(&self) -> bool {
         self.plugin_contracts

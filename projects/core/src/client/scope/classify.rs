@@ -100,6 +100,9 @@ pub fn classify(request: &Request) -> Access<'_> {
             | Store::RemoveSource { .. },
         ) => apart(Area::StoreInstall),
         Request::SystemReport | Request::UsageReport { .. } => apart(Area::System),
+        // Neither reads nor changes anything of the user's: a press is passed on as its id
+        // alone, and a preview reads a public page.
+        Request::Pressed { .. } | Request::LinkPreview { .. } => apart(Area::System),
         Request::Permissions(Permissions::Report) => apart(Area::System),
         // Asking shows a prompt on this machine and a test looks at its screen: what a
         // client that may change the settings may do anyway.
@@ -271,6 +274,7 @@ fn settings(request: &Settings) -> Area {
         | Settings::DeleteSecret { .. }
         | Settings::Voice(_)
         | Settings::SetContractPlugin { .. }
+        | Settings::PluginSetting { .. }
         | Settings::PluginSecret { .. } => Area::Settings,
     }
 }

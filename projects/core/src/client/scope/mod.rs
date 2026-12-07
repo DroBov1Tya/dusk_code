@@ -7,7 +7,6 @@
 //! whatever its areas, and gets a blank status.
 
 mod classify;
-#[cfg(test)]
 mod names;
 #[cfg(test)]
 mod samples;
@@ -21,6 +20,8 @@ use dusk_protocol::client::Request;
 use crate::message::sources::HostFiles;
 
 pub use classify::{Access, Subject, classify};
+/// A request's name, such as `settings.switch`: what a usage event says was changed.
+pub(crate) use names::name;
 
 /// A group of requests that is allowed or refused together. An area that would mix safe
 /// and dangerous calls is split, so a scope never has to take both.

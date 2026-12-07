@@ -53,6 +53,7 @@ pub enum SettingRow {
     AnswerTime,
     MessageTime,
     ComposerGlow,
+    LinkPreviews,
     TimeFormat,
     InterfaceSize,
     CodeSize,
@@ -69,7 +70,7 @@ pub enum SettingRow {
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 59] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -116,6 +117,7 @@ impl SettingRow {
         Self::AnswerTime,
         Self::MessageTime,
         Self::ComposerGlow,
+        Self::LinkPreviews,
         Self::TimeFormat,
         Self::InterfaceSize,
         Self::CodeSize,
@@ -176,6 +178,7 @@ impl SettingRow {
             | Self::AnswerTime
             | Self::MessageTime
             | Self::ComposerGlow
+            | Self::LinkPreviews
             | Self::TimeFormat
             | Self::InterfaceSize
             | Self::CodeSize
@@ -237,6 +240,7 @@ impl SettingRow {
             Self::AnswerTime => "Show answer time on hover",
             Self::MessageTime => "Show my message time on hover",
             Self::ComposerGlow => "Composer glow on focus",
+            Self::LinkPreviews => "Show link previews on hover",
             Self::TimeFormat => "Time format",
             Self::InterfaceSize => "Interface size",
             Self::CodeSize => "Code size",
@@ -345,6 +349,9 @@ impl SettingRow {
                 "The local time each of your messages was sent, beside its buttons"
             }
             Self::ComposerGlow => "A soft light around the message box while it is written in",
+            Self::LinkPreviews => {
+                "A web link under the pointer shows its page's title and description, fetched by the core"
+            }
             Self::TimeFormat => "How long ago, or the date and time, for messages and answers",
             Self::InterfaceSize => "Text in every column",
             Self::CodeSize => "Commands, paths and code",
@@ -407,6 +414,7 @@ impl SettingRow {
             Self::AnswerTime => "time clock timestamp answer received",
             Self::MessageTime => "time clock timestamp message sent",
             Self::ComposerGlow => "glow light halo shadow focus composer message box",
+            Self::LinkPreviews => "link url preview hover card title website privacy",
             Self::TimeFormat => "time date clock format relative ago 24h timestamp",
             Self::HideKeys => "mask api key token secret eye",
             Self::InterfaceSize | Self::CodeSize => "font size zoom text",
@@ -463,6 +471,7 @@ impl SettingRow {
             Self::AnswerTime => "appearance.answer_time",
             Self::MessageTime => "appearance.message_time",
             Self::ComposerGlow => "appearance.composer_glow",
+            Self::LinkPreviews => "appearance.link_previews",
             Self::TimeFormat => "appearance.time_format",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",

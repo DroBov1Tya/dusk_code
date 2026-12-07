@@ -78,6 +78,23 @@ impl Server {
 }
 
 impl Server {
+    /// Answers beside the loop, since it reads a page on the network; nothing is read while
+    /// the user has previews off.
+    pub(in crate::client::serve) fn link_preview(
+        &self,
+        url: String,
+        reply: oneshot::Sender<Response>,
+    ) {
+        let on = self.runtime.config().current().appearance().link_previews;
+        tokio::spawn(async move {
+            let preview = match on {
+                true => crate::net::preview::link_preview(&url).await,
+                false => None,
+            };
+            let _ = reply.send(Response::LinkPreview(preview));
+        });
+    }
+
     /// Answers beside the loop: the store is on the network, and an install may take a
     /// while; the plugins list in the status shows the result.
     pub(in crate::client::serve) fn store(
