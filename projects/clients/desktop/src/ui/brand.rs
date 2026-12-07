@@ -67,10 +67,10 @@ fn of_provider(name: &str, kind: Option<ProviderKind>) -> Option<&'static str> {
         .find(|host| joined.contains(host))
         .or_else(|| maker(name))
         .or_else(|| match kind? {
-            ProviderKind::OpenAi | ProviderKind::ChatGpt => Some("openai"),
             ProviderKind::Anthropic => Some("anthropic"),
             ProviderKind::Google => Some("google"),
-            ProviderKind::OpenAiCompatible => None,
+            // An API many servers speak says nothing of whose they are.
+            ProviderKind::OpenAiCompatible | ProviderKind::Responses => None,
         })
 }
 

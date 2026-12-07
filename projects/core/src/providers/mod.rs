@@ -2,7 +2,8 @@
 //! event type for everything a model sends back.
 //!
 //! `registry` builds the configured providers and dispatches to their protocol,
-//! `openai`, `anthropic` or `google`. Each sends a `request`, reaches its server through
+//! `openai` (Chat Completions), `responses`, `anthropic` or `google`; `plugged` holds the
+//! kinds plugins bring and the sign-ins their programs keep. Each sends a `request`, reaches its server through
 //! `transport` and turns what comes back into the events of `output`; `errors` names the
 //! failures the agent tells apart, `account` remembers the rate limits an answer reports
 //! and reads what an account has left from its own endpoints (`balance`, `usage`),
@@ -17,9 +18,11 @@ mod google;
 mod health;
 pub mod openai;
 pub mod output;
+pub mod plugged;
 mod rate;
 mod registry;
 mod request;
+mod responses;
 pub(crate) mod transport;
 mod windows;
 

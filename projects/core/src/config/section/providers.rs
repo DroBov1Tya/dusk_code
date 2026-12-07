@@ -9,13 +9,14 @@ use serde::{Deserialize, Serialize};
 
 use super::super::sections::{is_false, is_true, yes};
 
-pub use dusk_protocol::config::ProviderKind;
+pub use dusk_protocol::config::{ProviderKind, ProviderType};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProviderConfig {
+    /// An API the core speaks, or the id of a kind a plugin brings.
     #[serde(default)]
-    pub kind: ProviderKind,
+    pub kind: ProviderType,
     pub base_url: String,
     #[serde(default, skip_serializing_if = "ApiKey::is_empty")]
     pub api_key: ApiKey,

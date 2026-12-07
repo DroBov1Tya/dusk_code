@@ -207,7 +207,7 @@ fn state_line(state: &LocalState, installing: bool, cx: &App) -> Option<Div> {
         LocalState::Running => Some(Check::Done(Ok("running".into())).line("It is", cx)),
         LocalState::Failed(why) => {
             debug_assert!(!installing);
-            Some(Check::Done(Err(why.clone())).line("", cx))
+            Some(Check::said(why.clone()).line("", cx))
         }
     }
 }

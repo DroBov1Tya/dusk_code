@@ -172,13 +172,17 @@ pub fn models(catalogue: BTreeMap<String, (Option<u64>, Option<u64>)>) -> Vec<Mo
 }
 
 /// Plain HTTP is allowed only to a server on this machine, such as a local model, named
-/// by its address: a name could be made to resolve elsewhere.
+/// by its address or as `localhost`, which local model servers print in their own docs.
 pub fn is_loopback(url: &Url) -> bool {
-    let address = url
-        .host_str()
-        .map(|host| host.trim_start_matches('[').trim_end_matches(']'))
-        .and_then(|host| host.parse::<std::net::IpAddr>().ok());
-    url.scheme() == "http" && address.is_some_and(|address| address.is_loopback())
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let local = host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|address| address.is_loopback());
+    url.scheme() == "http" && local
 }
 
 /// Plain HTTP to an address of a private network, such as a model server on the LAN
@@ -429,6 +433,8 @@ mod tests {
         let url = |text: &str| Url::parse(text).unwrap();
         assert!(is_loopback(&url("http://127.0.0.1:8080/v1")));
         assert!(is_loopback(&url("http://[::1]:8080/v1")));
+        assert!(is_loopback(&url("http://localhost:11434/v1")));
+        assert!(base_url("http://localhost:1234/v1", false).is_ok());
         for private in [
             "http://10.0.0.1/v1",
             "http://192.168.1.20:8080/v1",
@@ -437,12 +443,8 @@ mod tests {
         ] {
             assert!(base_url(private, false).is_ok(), "{private}");
         }
-        // Names may resolve anywhere, and public addresses are the open internet.
-        for public in [
-            "http://localhost/v1",
-            "http://example.com/v1",
-            "http://8.8.8.8/v1",
-        ] {
+        // Other names may resolve anywhere, and public addresses are the open internet.
+        for public in ["http://example.com/v1", "http://8.8.8.8/v1"] {
             assert!(base_url(public, false).is_err(), "{public}");
             assert!(base_url(public, true).is_ok(), "{public}");
         }

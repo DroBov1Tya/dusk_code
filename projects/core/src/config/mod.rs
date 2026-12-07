@@ -17,7 +17,7 @@ pub use mcp::{
     HttpServerConfig, McpServerConfig, StdioServerConfig, mcp_server_yaml, parse_mcp_server,
 };
 pub use plugins::{Allowed, Plugged, PluginConfig};
-pub use providers::{ApiKey, BalanceApi, Price, ProviderConfig, ProviderKind};
+pub use providers::{ApiKey, BalanceApi, Price, ProviderConfig, ProviderKind, ProviderType};
 pub use sections::{
     Appearance, ApprovalPolicy, CoreSection, DEFAULT_MODEL_TIMEOUT_SECONDS, Limits, Logging,
     Memory, RecordMode, Team, ThreadConfig, WorkHistory, clamp_auto_compact_percent,

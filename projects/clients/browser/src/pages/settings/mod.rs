@@ -126,6 +126,7 @@ pub fn flip(flag: Flag, on: bool, reload: impl Fn() + 'static) {
 
 pub mod address;
 mod agent;
+pub use agent::{ConnectForm, MissingPlugins};
 mod app;
 mod marks;
 mod safety;

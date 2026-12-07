@@ -6,7 +6,6 @@
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use dusk_protocol::{
-    client::CHATGPT_USAGE_URL,
     model::{PlanWindow, RateLimit, RateLimits, reset_words},
     thread::duration_words_secs,
 };
@@ -137,7 +136,7 @@ pub fn limits(ws: &Workspace, size: f32, window: &mut Window, cx: &mut App) -> O
         window,
         cx,
     );
-    let usage_page = ws.status.chatgpt_model;
+    let usage_page = ws.status.usage_url.clone();
     let said = SharedString::from(format!("Plan usage limits: {:.0}% used", used * 100.));
     Some(
         HoverCard::new("plan-limits-card")
@@ -161,7 +160,7 @@ pub fn limits(ws: &Workspace, size: f32, window: &mut Window, cx: &mut App) -> O
                         track(cx),
                     )),
             )
-            .content(move |_, _, cx| limits_card(&limits, usage_page, cx))
+            .content(move |_, _, cx| limits_card(&limits, usage_page.clone(), cx))
             // The card pads its own rows, as the checks' card does.
             .p_1()
             .into_any_element(),
@@ -211,7 +210,7 @@ fn window_lines(limits: &RateLimits) -> String {
 
 /// "Plan usage limits": a row and a thin bar for each window of the plan, then the
 /// limits per minute as plain rows. `usage_page` adds the way to the plan's own page.
-fn limits_card(limits: &RateLimits, usage_page: bool, cx: &App) -> Div {
+fn limits_card(limits: &RateLimits, usage_page: Option<String>, cx: &App) -> Div {
     let theme = cx.theme();
     let muted = theme.muted_foreground;
     let mut card = div().w(px(264.)).flex().flex_col().gap_2().p_2().child(
@@ -227,13 +226,13 @@ fn limits_card(limits: &RateLimits, usage_page: bool, cx: &App) -> Div {
                     .font_weight(FontWeight::MEDIUM)
                     .child("Plan usage limits"),
             )
-            .children(usage_page.then(|| {
+            .children(usage_page.map(|page| {
                 Button::new("plan-limits-open")
                     .ghost()
                     .xsmall()
                     .icon(IconName::ExternalLink)
-                    .tooltip("Open ChatGPT usage settings")
-                    .on_click(|_, _, cx| cx.open_url(CHATGPT_USAGE_URL))
+                    .tooltip("Open the plan's usage page")
+                    .on_click(move |_, _, cx| cx.open_url(&page))
             })),
     );
     for window in &limits.plan {

@@ -3,6 +3,7 @@
 
 mod attached;
 mod command;
+pub mod connect;
 mod event;
 mod frame;
 mod hello;
@@ -28,4 +29,4 @@ pub use request::{
 };
 pub use response::Response;
 pub use secret::Secret;
-pub use status::{CHATGPT_USAGE_URL, ChatGpt, Status};
+pub use status::{MissingPlugin, PluginKind, SignIn, Status};

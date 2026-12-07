@@ -5,7 +5,7 @@ use anyhow::Result;
 use dusk_core::client::Client;
 use dusk_protocol::{
     client::{ProviderTarget, Secret},
-    config::ProviderKind,
+    config::ProviderType,
     thread::plural,
 };
 use ratatui::DefaultTerminal;
@@ -54,7 +54,7 @@ pub async fn connect(
     app: &mut App,
     open: &mut Option<OpenThread>,
     terminal: &mut DefaultTerminal,
-    kind: ProviderKind,
+    kind: ProviderType,
     name: Option<String>,
     base_url: String,
     api_key: Option<String>,
@@ -68,7 +68,7 @@ pub async fn connect(
             client,
             app,
             terminal,
-            kind,
+            kind.clone(),
             base_url.clone(),
             api_key.clone().map(Secret),
         )
@@ -86,7 +86,7 @@ async fn check_form(
     client: &Client,
     app: &mut App,
     terminal: &mut DefaultTerminal,
-    kind: ProviderKind,
+    kind: ProviderType,
     base_url: String,
     api_key: Option<Secret>,
 ) -> Result<Check> {

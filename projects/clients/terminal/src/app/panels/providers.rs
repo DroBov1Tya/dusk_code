@@ -5,13 +5,13 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use dusk_protocol::{
-    client::Secret,
-    config::ProviderKind,
-    model::{CheckFailure, Model, ProviderStatus},
+    client::{Secret, connect},
+    config::ProviderType,
+    model::{Model, ProviderStatus},
 };
 use ratatui::layout::Rect;
 
-use super::{Connection, ModelList, ModelRow};
+use super::{Connection, ModelList, ModelRow, Preset};
 use crate::app::Input;
 
 /// What a provider check is doing, or what it found.
@@ -32,7 +32,7 @@ impl Check {
                     _ => count,
                 })
             }
-            Err(error) => Err(match failure_headline(status.failure) {
+            Err(error) => Err(match connect::failure_headline(status.failure) {
                 Some(headline) => format!("{headline} {error}"),
                 None => error.clone(),
             }),
@@ -44,17 +44,6 @@ impl Check {
     }
 }
 
-/// One plain sentence for the kind of failure, as the desktop says it.
-pub fn failure_headline(failure: Option<CheckFailure>) -> Option<&'static str> {
-    match failure? {
-        CheckFailure::Unreachable => Some("Cannot reach this address."),
-        CheckFailure::Refused => Some("The server refused the key."),
-        CheckFailure::NotCompatible => {
-            Some("The server did not answer like an OpenAI-compatible API.")
-        }
-    }
-}
-
 /// What the provider panel asks of the core. A typed key goes as a [`Secret`], so a
 /// debug print of the ask does not show it.
 #[derive(Debug, PartialEq)]
@@ -63,7 +52,7 @@ pub enum ProviderAsk {
     Check(String),
     /// Ask the provider typed in the connect form whether it answers; nothing is saved.
     CheckForm {
-        kind: ProviderKind,
+        kind: ProviderType,
         base_url: String,
         api_key: Option<Secret>,
     },
@@ -268,7 +257,7 @@ impl Connection {
     /// was checked; the key is hashed, never kept twice.
     pub fn fingerprint(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
-        self.preset.map(|preset| preset.label()).hash(&mut hasher);
+        self.preset.as_ref().map(Preset::label).hash(&mut hasher);
         for field in &self.fields {
             field.text.trim().hash(&mut hasher);
         }
@@ -285,11 +274,12 @@ impl Connection {
 
     /// The fields to check as typed, or why they cannot be checked yet.
     pub fn target(&self) -> Result<ProviderAsk, (&'static str, usize)> {
-        let preset = self.preset.ok_or(("Pick a provider first", 0))?;
-        let base_url = self.fields[1].text.trim().to_owned();
-        if base_url.is_empty() {
-            return Err(("Provider URL is required", 1));
-        }
+        let preset = self.preset.as_ref().ok_or(("Pick a provider first", 0))?;
+        let typed = self.fields[1].text.trim();
+        let base_url = match preset.own_url() && typed.is_empty() {
+            true => String::new(),
+            false => connect::check_address(typed).map_err(|why| (why, 1))?,
+        };
         if preset.needs_key() && self.fields[2].is_empty() {
             return Err(("This provider needs an API key", 2));
         }

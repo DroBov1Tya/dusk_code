@@ -32,7 +32,12 @@ impl Workspace {
                 let next = status.borrow_and_update().clone();
                 let alive = this.update(cx, |this, cx| {
                     // A sign-in that just ended brought a provider: show it.
-                    let signed = this.status.chatgpt != next.chatgpt;
+                    let signed = this
+                        .status
+                        .plugin_kinds
+                        .iter()
+                        .map(|kind| &kind.sign_in)
+                        .ne(next.plugin_kinds.iter().map(|kind| &kind.sign_in));
                     // The diffs under the steps were switched: the rows change height, and
                     // switched on they are read for the open chats.
                     let diffs =

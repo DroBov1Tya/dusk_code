@@ -8,7 +8,7 @@
 //! - `settings=PAGE` (appearance, llm, voice, image, video, chat, safety, me, notifications, vcs, memory,
 //!   advanced, updates, usage), `shelf=NAME` (connectors, skills, plugins, tools, agents),
 //!   `artifacts`: open the page as a click would, with its data;
-//! - `modal=search|project|schedule|agents|arbiter|whatsnew|none`, `right=all|lower`: open a window; unfold the right column, or only its lower modules;
+//! - `modal=search|connect|project|schedule|agents|arbiter|whatsnew|none`, `right=all|lower`: open a window; unfold the right column, or only its lower modules;
 //! - `screen=team|overview|git|files|plan`: open that module as the right column's screen
 //!   (`screen=` goes back to the list);
 //! - `fake=plans`: the shown chat's plan with three earlier plans, one finished, under it
@@ -72,6 +72,9 @@
 //! - `fake=permissions[-fresh|-mixed|-granted|-linux]`: the Permissions list of a system in
 //!   that state, for `settings=permissions` and the welcome's fifth page;
 //!   `welcome=customize:` unfolds the freedom page's settings;
+//! - `fake=connect|connect-waiting`: plugin kinds (a sign-in one, out in the browser with
+//!   `-waiting`) and a provider waiting for a plugin; `connect=KIND[:ADDRESS]`: that kind
+//!   chosen in the connect form, the address typed and checked;
 //! - `fake=welcome`: no providers, so the chat page shows the welcome; `welcome=page:N`:
 //!   its Nth page; `welcome=form`: the Model page; `welcome=address:URL`: type the address
 //!   in it; `welcome=connected:NAME`: the Model page as after a connection;
@@ -437,6 +440,7 @@ fn act(
                 super::sources::open(ws, &kind["source-".len()..], cx)
             }
             "search" => ws.modal = Some(Modal::Search),
+            "connect" => ws.modal = Some(Modal::ConnectProvider),
             "project" => ws.open_form(None, window, cx),
             "schedule" => ws.open_schedule_editor(None, window, cx),
             // After `fake=team`: the yes Stop team asks for, members at once and a task's card.
@@ -908,6 +912,58 @@ fn act(
             ws.load_settings(cx);
             cx.notify();
         }
+        // Kinds two plugins bring, one signed in to and one with a key, and a saved
+        // provider waiting for a plugin, for the connect form; `-waiting`: the sign-in out
+        // in the browser.
+        "fake" if value.starts_with("connect") => {
+            use dusk_protocol::{
+                client::{MissingPlugin, PluginKind, SignIn},
+                config::ProviderKind,
+                plugin::{KindAuth, KindSpec},
+            };
+            let kind = |id: &str, plugin: &str, title: &str, about: &str, auth| PluginKind {
+                id: id.into(),
+                plugin: plugin.into(),
+                spec: KindSpec {
+                    title: title.into(),
+                    about: about.into(),
+                    api: ProviderKind::Responses,
+                    base_url: "https://api.example.com/v1".into(),
+                    auth,
+                    key_url: Some("https://example.com/keys".into()),
+                    usage_url: None,
+                },
+                sign_in: match value {
+                    "connect-waiting" => SignIn::Waiting,
+                    _ => SignIn::SignedOut,
+                },
+            };
+            ws.status.plugin_kinds = vec![
+                kind(
+                    "chatgpt",
+                    "openai",
+                    "ChatGPT",
+                    "The models of your ChatGPT plan",
+                    KindAuth::SignIn,
+                ),
+                kind("openrouter", "openrouter", "OpenRouter", "", KindAuth::Key),
+            ];
+            ws.status.missing_plugins = vec![MissingPlugin {
+                plugin: Some("openai".into()),
+                notice:
+                    "Install the OpenAI plugin from the Workshop to keep using your ChatGPT account"
+                        .into(),
+                providers: vec!["chatgpt".into()],
+            }];
+            cx.notify();
+        }
+        // The connect form with a kind chosen, by its id, and an address typed:
+        // `connect=openai_compatible:http://localhost:11434/v1`, `connect=chatgpt`.
+        "connect" => {
+            let (kind, address) = value.split_once(':').unwrap_or((value, ""));
+            let kind = serde_json::from_value(kind.into()).unwrap_or_default();
+            ws.fill_connect_form(kind, address, window, cx);
+        }
         // Two providers, to look at a row's switch and buttons.
         "fake" if value == "providers" => {
             use dusk_protocol::model::ProviderStatus;
@@ -965,7 +1021,7 @@ fn act(
             ws.providers = vec![
                 ProviderStatus {
                     name: "chatgpt".into(),
-                    kind: dusk_protocol::config::ProviderKind::ChatGpt,
+                    kind: dusk_protocol::config::ProviderKind::Responses,
                     models: Ok(names.into_iter().map(model).collect()),
                     balance: None,
                     limits: None,
@@ -1065,7 +1121,7 @@ fn act(
         // The ChatGPT plan's windows, as its sign-in reports them.
         "fake" if value == "plan-limits" => {
             use dusk_protocol::model::{PlanWindow, RateLimits};
-            ws.status.chatgpt_model = true;
+            ws.status.usage_url = Some("https://chatgpt.com/codex/settings/usage".into());
             ws.status.model = Some("chatgpt/gpt-6.1-sol".into());
             ws.status.limits = Some(RateLimits {
                 requests: None,
@@ -1161,7 +1217,7 @@ fn act(
             cx.notify();
         }
         "fake" if value == "plan-unavailable" => {
-            ws.status.chatgpt_model = true;
+            ws.status.usage_url = Some("https://chatgpt.com/codex/settings/usage".into());
             ws.status.model = Some("chatgpt/gpt-6.1-sol".into());
             ws.status.limits = None;
             cx.notify();

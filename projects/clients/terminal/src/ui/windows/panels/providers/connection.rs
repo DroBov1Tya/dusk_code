@@ -5,9 +5,9 @@ use ratatui::{
     text::{Line, Span},
 };
 
-use crate::app::{Connection, Preset, providers::Check};
+use crate::app::{Connection, providers::Check};
 use crate::ui::windows::{
-    theme::{ACCENT, DUSK, ELLIPSIS, NEGATIVE, POSITIVE, RAISED, bold, dim, fg, thought},
+    theme::{ACCENT, DUSK, ELLIPSIS, NEGATIVE, POSITIVE, RAISED, WARNING, bold, dim, fg, thought},
     wrap,
 };
 
@@ -20,12 +20,24 @@ pub fn connection(form: &Connection, width: usize) -> (Vec<Line<'static>>, usize
             .map(Line::from)
             .collect()
     };
-    let Some(preset) = form.preset else {
-        // The providers first; each opens a form of only what it needs.
-        let mut lines = words("Pick a provider.", dim());
+    let Some(preset) = &form.preset else {
+        // Saved providers waiting for a plugin, then the providers; each opens a form of
+        // only what it needs.
+        let mut lines = Vec::new();
+        for entry in &form.missing {
+            let notice = format!("! {} ({})", entry.notice, entry.providers.join(", "));
+            lines.extend(words(&notice, fg(WARNING)));
+        }
+        if form.missing_plugin().is_some() {
+            lines.extend(words("w opens it in the Workshop.", dim()));
+        }
+        if !form.missing.is_empty() {
+            lines.push(Line::default());
+        }
+        lines.extend(words("Pick a provider.", dim()));
         lines.push(Line::default());
         let (mut rows, mut selected) = (Vec::new(), 0);
-        for (index, preset) in Preset::ALL.into_iter().enumerate() {
+        for (index, preset) in form.presets.iter().enumerate() {
             rows.push(lines.len());
             let style = if index == form.choice {
                 selected = lines.len();
@@ -51,7 +63,7 @@ pub fn connection(form: &Connection, width: usize) -> (Vec<Line<'static>>, usize
         format!(" {}", preset.label()),
         bold(DUSK),
     ))];
-    lines.extend(words(preset.about(), dim()));
+    lines.extend(words(&preset.about(), dim()));
     if let Some(page) = preset.key_page() {
         lines.extend(words(
             &format!("Make a key at {page}; ctrl+o opens it."),
@@ -63,7 +75,11 @@ pub fn connection(form: &Connection, width: usize) -> (Vec<Line<'static>>, usize
         true => "API key",
         false => "API key (optional)",
     };
-    let labels = ["name (optional)", "base URL", key_label];
+    let url_label = match preset.own_url() {
+        true => "base URL (optional)",
+        false => "base URL",
+    };
+    let labels = ["name (optional)", url_label, key_label];
     let mut rows = Vec::new();
     let mut selected = 0;
     for (index, field) in form.fields.iter().enumerate() {
@@ -94,6 +110,7 @@ pub fn connection(form: &Connection, width: usize) -> (Vec<Line<'static>>, usize
         if value.is_empty() {
             value.push_str(match index {
                 0 => "provider-N when left blank",
+                1 if preset.own_url() => "the provider's own when left blank",
                 1 => "required",
                 _ if preset.needs_key() => "required",
                 _ => "leave blank if not needed",

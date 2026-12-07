@@ -3,21 +3,18 @@
 use std::{collections::BTreeMap, time::Duration};
 
 use anyhow::{Result, bail, ensure};
-use reqwest::{
-    Client, RequestBuilder, StatusCode, Url,
-    header::{ACCEPT, AUTHORIZATION, HeaderValue},
-};
+use reqwest::{Client, StatusCode, Url, header::ACCEPT};
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    config::{Effort, ProviderConfig, ProviderKind},
+    config::{Effort, ProviderConfig},
     providers::{
         account::limits::{Account, Headers},
         errors::{ProviderErrorKind, RefusedEffort, UnsupportedEffort, UnsupportedPictures},
         registry::Model,
         request::{ChatMessage, ChatRequest},
-        transport::http,
+        transport::{auth::Auth, http},
     },
 };
 
@@ -34,8 +31,9 @@ pub struct OpenAiCompatible {
     client: Client,
     models_url: Url,
     completions_url: Url,
-    authorization: Option<HeaderValue>,
-    /// OpenAI itself takes `max_completion_tokens`; its reasoning models refuse `max_tokens`.
+    auth: Auth,
+    /// OpenAI's own server takes `max_completion_tokens`; its reasoning models refuse
+    /// `max_tokens`, which every other server takes.
     completion_tokens: bool,
     account: Account,
 }
@@ -91,16 +89,15 @@ impl ModelEntry {
 }
 
 impl OpenAiCompatible {
-    pub fn new(config: &ProviderConfig) -> Result<Self> {
+    pub fn new(config: &ProviderConfig, auth: Auth) -> Result<Self> {
         let base_url = http::base_url(&config.base_url, config.allow_http)?;
-        let authorization = http::sensitive_header(&config.api_key.0, "Bearer ")?;
         let client = http::client()?;
         Ok(Self {
             client,
             models_url: http::endpoint(&base_url, &["models"])?,
             completions_url: http::endpoint(&base_url, &["chat", "completions"])?,
-            authorization,
-            completion_tokens: matches!(config.kind, ProviderKind::OpenAi),
+            completion_tokens: base_url.host_str() == Some("api.openai.com"),
+            auth,
             account: Account::of(config),
         })
     }
@@ -109,14 +106,17 @@ impl OpenAiCompatible {
         // Do not retain reqwest errors or response bodies in error chains: either
         // can contain endpoint input or values echoed by an upstream server.
         let response = self
-            .with_authorization(self.client.get(self.models_url.clone()))
-            .header(ACCEPT, "application/json")
-            .timeout(CATALOGUE_TIMEOUT)
-            .send()
-            .await
-            .map_err(|_| {
-                http::check_failed(CheckFailure::Unreachable, "provider model request failed")
-            })?;
+            .auth
+            .send(
+                || {
+                    self.client
+                        .get(self.models_url.clone())
+                        .header(ACCEPT, "application/json")
+                        .timeout(CATALOGUE_TIMEOUT)
+                },
+                |_| http::check_failed(CheckFailure::Unreachable, "provider model request failed"),
+            )
+            .await?;
         self.account.note(Headers::OpenAi, response.headers());
         if !response.status().is_success() {
             return Err(http::catalogue_refused(response.status()));
@@ -149,12 +149,17 @@ impl OpenAiCompatible {
         let model = request.model.to_owned();
         let request = CompletionRequest::new(request, self.completion_tokens);
         let response = self
-            .with_authorization(self.client.post(self.completions_url.clone()))
-            .header(ACCEPT, http::EVENT_STREAM)
-            .json(&request)
-            .send()
-            .await
-            .map_err(http::unsent)?;
+            .auth
+            .send(
+                || {
+                    self.client
+                        .post(self.completions_url.clone())
+                        .header(ACCEPT, http::EVENT_STREAM)
+                        .json(&request)
+                },
+                |error| http::unsent(error).into(),
+            )
+            .await?;
         self.account.note(Headers::OpenAi, response.headers());
         let status = response.status();
         if !status.is_success() {
@@ -189,13 +194,6 @@ impl OpenAiCompatible {
             "provider did not return a stream"
         );
         Ok(stream::stream(response, effort, model))
-    }
-
-    fn with_authorization(&self, request: RequestBuilder) -> RequestBuilder {
-        match &self.authorization {
-            Some(value) => request.header(AUTHORIZATION, value.clone()),
-            None => request,
-        }
     }
 }
 

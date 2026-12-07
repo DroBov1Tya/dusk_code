@@ -54,8 +54,10 @@ pub struct Runtime {
     /// Speech models installed on this machine, and the servers that run them.
     pub(super) local_voice: Arc<crate::voice::LocalVoice>,
     pub(super) state_db: PathBuf,
-    /// A sign-in with ChatGPT that waits for the browser, or how the last one failed.
-    pub(super) chatgpt: Arc<parking_lot::Mutex<dusk_protocol::client::ChatGpt>>,
+    /// How the sign-ins to plugins' kinds of provider stand, by kind: one waits for the
+    /// browser, how the last one failed, or who signed in during this run.
+    pub(super) sign_ins:
+        Arc<parking_lot::Mutex<std::collections::BTreeMap<String, dusk_protocol::client::SignIn>>>,
     // After the launchers, so the folder goes once nothing writes to it.
     pub(super) _temporary_root: super::temporary::TemporaryRoot,
     // Declared last so coordination is released after the other owned runtime fields.
@@ -98,7 +100,7 @@ impl Runtime {
             paths.config_file(),
             crate::secrets::open(&paths),
         )?);
-        super::api::keep_renewed_chatgpt(Arc::clone(&config));
+        super::api::keep_renewed(Arc::clone(&config));
         let choice = match Choice::configured(&config.current()) {
             Ok(choice) => choice,
             Err(error) => {
@@ -244,7 +246,7 @@ impl Runtime {
             speech: Default::default(),
             local_voice,
             state_db,
-            chatgpt: Default::default(),
+            sign_ins: Default::default(),
         })
     }
 

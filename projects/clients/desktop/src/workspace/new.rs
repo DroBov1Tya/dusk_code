@@ -303,7 +303,7 @@ impl Workspace {
             warm: Default::default(),
             measure_again: false,
             briefs_open: Default::default(),
-            welcome: crate::pages::welcome::Welcome::new(window, cx),
+            welcome: crate::pages::welcome::Welcome::new(),
             permissions: Default::default(),
         };
         workspace.pump_events(events, cx);

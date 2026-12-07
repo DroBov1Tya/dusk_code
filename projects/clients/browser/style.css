@@ -1429,3 +1429,24 @@ button.icon.fold[aria-expanded="false"] .glyph { transform: rotate(-90deg); }
 .node .fold-space { flex: none; width: var(--control-compact); }
 .node-count { flex: none; font-size: var(--fs-meta); color: var(--muted); }
 .agent-tree ul[hidden] { display: none; }
+
+/* Connecting a provider: the kinds as tiles, then the chosen kind's fields. */
+.connect-form { display: flex; flex-direction: column; gap: var(--s4); }
+.connect-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: var(--s2); }
+.connect-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--s3); text-align: left; background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
+.connect-kind:hover { background: var(--raised); }
+.connect-head { display: flex; align-items: center; gap: var(--s3); }
+.connect-head p { margin: 0; }
+.connect-fields { display: flex; flex-direction: column; gap: var(--s3); }
+.connect-presets { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.connect-key-url { color: var(--accent); align-self: flex-start; }
+.connect-check { display: flex; align-items: flex-start; gap: var(--s2); font-size: var(--fs-small); }
+.connect-check > div { flex: 1; min-width: 0; }
+.connect-check p { margin: 0; }
+.connect-check .dot { margin-top: 6px; flex: none; }
+.connect-check.good { color: var(--good); } .connect-check.good .dot { background: var(--good); }
+.connect-check.bad { color: var(--bad); } .connect-check.bad .dot { background: var(--bad); }
+.connect-check.wait { color: var(--warn); } .connect-check.wait .dot { background: var(--warn); }
+.missing-plugin { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); margin-bottom: var(--s3); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); border-radius: var(--r); }
+.missing-plugin > svg { color: var(--warn); flex: none; }
+.missing-plugin-words { flex: 1; min-width: 0; display: flex; flex-direction: column; }

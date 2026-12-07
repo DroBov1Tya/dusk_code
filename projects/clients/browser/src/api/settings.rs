@@ -55,3 +55,15 @@ pub async fn set_secret(name: String, value: String) -> Res<()> {
 pub async fn reset_settings(keys: Vec<String>) -> Res<()> {
     set(SettingsRequest::Reset(keys)).await
 }
+
+/// Asks a provider whether it answers; nothing is saved.
+pub async fn check_provider(
+    target: dusk_protocol::client::ProviderTarget,
+) -> Res<dusk_protocol::model::ProviderStatus> {
+    ask!(settings(SettingsRequest::CheckProvider(target)), Response::Provider(p) => p)
+}
+
+/// The page to open in the browser to sign in to a plugin's kind of provider.
+pub async fn sign_in(kind: String) -> Res<String> {
+    ask!(settings(SettingsRequest::SignIn { kind }), Response::Text(t) => t)
+}

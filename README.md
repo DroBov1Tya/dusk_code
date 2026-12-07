@@ -32,8 +32,8 @@ See the [web client guide](docs/web.md) for building the browser client from sou
 
 - **One core, thin clients.** The desktop window, the terminal client and the web client
   draw the same threads over one protocol. A feature lands in the core once.
-- **Choice of model.** OpenAI, Anthropic, Google, any OpenAI-compatible server,
-  local models, or your ChatGPT plan with no API key.
+- **Choice of model.** Anthropic, Google, any OpenAI-compatible server, local
+  models, and OpenAI or your ChatGPT plan through the OpenAI plugin.
 - **Local by default.** Chats are saved in SQLite on your machine. Duskcode needs no
   account, and tracing is off by default. Model requests go to the provider you configure.
 - **Readable.** MIT, about one binary per client, agents and skills as Markdown you can edit.
@@ -51,31 +51,23 @@ See the [web client guide](docs/web.md) for building the browser client from sou
 
 | How | What it needs |
 | --- | --- |
-| **Sign in with ChatGPT** | A ChatGPT plan. No API key. |
-| OpenAI, Anthropic, Google AI | An API key from the provider's console. |
-| Custom | The address of any server that speaks the OpenAI Chat Completions API, and its key if it has one. |
+| Custom | The address of any server that speaks the OpenAI Chat Completions API, and its key if it has one. OpenAI's own API works this way with a key. |
+| Anthropic, Google AI | An API key from the provider's console. |
 | Local | Ollama, LM Studio, vLLM and the like on `http://localhost`; nothing leaves the machine. |
+| Plugins | Kinds a Workshop plugin brings: the OpenAI plugin adds **ChatGPT** (sign in with a ChatGPT plan, no API key) and **OpenAI API**. |
 
 Several providers can be connected at once; `/model` lists the models of each.
 
 ### Sign in with ChatGPT
 
-OpenAI offers this to open-source and locally run apps, and duskcode uses it as
-documented:
-
-1. duskcode starts a listener on `127.0.0.1` and opens OpenAI's sign-in page in your
-   browser. You sign in there; duskcode never sees your password.
-2. OpenAI issues this install a client ID of its own and sends the browser back to the
-   listener with a one-time code (authorization code with PKCE; there is no client secret).
-3. duskcode exchanges the code for tokens and checks the identity token: its signature
-   against OpenAI's published keys, its issuer, audience, expiry and nonce. It also
-   checks that use of the plan was granted.
-4. Requests go to OpenAI's Responses API with `store: false`, so the conversation is
-   not kept there. Usage counts against your plan; you can cap it per app at
-   [chatgpt.com/settings/usage](https://chatgpt.com/settings/usage).
-
-The sign-in record is kept where API keys are kept, in the system keychain. It works
-only with `api.openai.com`, and removing the provider forgets it.
+Install the OpenAI plugin from the Workshop (Settings → Plugins). Its program runs
+OpenAI's sign-in for open-source and locally run apps: duskcode listens on `127.0.0.1`
+and opens OpenAI's page in your browser, the plugin exchanges the code (PKCE, no client
+secret) and checks the identity token, and requests go to OpenAI's Responses API with
+`store: false`. The sign-in record is kept in the system keychain and handed to the
+plugin with each call about it; it works only with `api.openai.com`. If you signed in
+before the plugin existed, your provider is kept as it was and works again once the
+plugin is on.
 
 A Claude subscription cannot be used this way: Anthropic allows signing in with a Claude
 account only in its own apps. Claude models work here with an API key.

@@ -1,7 +1,8 @@
 //! /model: the models of every provider.
 
-use dusk_protocol::model::{
-    CallHealth, PlanWindow, ProviderHealth, ProviderStatus, RateLimits, reset_words,
+use dusk_protocol::{
+    client::MissingPlugin,
+    model::{CallHealth, PlanWindow, ProviderHealth, ProviderStatus, RateLimits, reset_words},
 };
 use ratatui::{
     style::Style,
@@ -11,7 +12,7 @@ use ratatui::{
 use super::super::frame::selectable;
 use crate::app::{
     ModelList, compact_number,
-    providers::{Check, Reconnect, failure_headline},
+    providers::{Check, Reconnect},
 };
 use crate::ui::windows::{
     theme::{
@@ -55,6 +56,7 @@ fn calls(health: Option<&ProviderHealth>) -> Span<'static> {
 pub fn models(
     list: &ModelList,
     health: &[ProviderHealth],
+    missing: &[MissingPlugin],
     width: usize,
 ) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let Some(all) = &list.providers else {
@@ -70,6 +72,15 @@ pub fn models(
     }
     let mut rows = Vec::new();
     let mut lines = Vec::new();
+    // Saved providers waiting for a plugin; /connect's w opens it in the Workshop.
+    for entry in missing {
+        let notice = format!(
+            "! {} ({}); c, then w opens the Workshop",
+            entry.notice,
+            entry.providers.join(", ")
+        );
+        lines.extend(under(notice, fg(WARNING), width));
+    }
     if let Some(filter) = &list.filter {
         lines.push(Line::from(vec![
             Span::styled(" / ", fg(ACCENT)),
@@ -203,9 +214,11 @@ fn checked(check: Option<&Check>, provider: &ProviderStatus, width: usize) -> Ve
         Some(Check::Done(Ok(found))) => {
             return under(format!("Checked: {found}"), fg(POSITIVE), width);
         }
-        Some(Check::Done(Err(_))) if provider.models.is_err() => failure_headline(provider.failure)
-            .unwrap_or("It did not answer.")
-            .to_owned(),
+        Some(Check::Done(Err(_))) if provider.models.is_err() => {
+            dusk_protocol::client::connect::failure_headline(provider.failure)
+                .unwrap_or("It did not answer.")
+                .to_owned()
+        }
         Some(Check::Done(Err(error))) => error.clone(),
     };
     under(format!("Checked: {text}"), fg(NEGATIVE), width)

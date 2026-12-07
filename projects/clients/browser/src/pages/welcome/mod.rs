@@ -55,8 +55,6 @@ pub struct Welcome {
     toward: RwSignal<isize>,
     /// The provider connected here, by the name the core saved it under.
     connected: RwSignal<Option<String>>,
-    name: RwSignal<String>,
-    address: RwSignal<String>,
 }
 
 impl Welcome {
@@ -65,8 +63,6 @@ impl Welcome {
             page: RwSignal::new(None),
             toward: RwSignal::new(1),
             connected: RwSignal::new(None),
-            name: RwSignal::new(String::new()),
-            address: RwSignal::new(String::new()),
         }
     }
 

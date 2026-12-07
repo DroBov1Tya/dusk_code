@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 54,
+  "x-protocol": 55,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -1533,56 +1533,6 @@
         "dev"
       ],
       "type": "string"
-    },
-    "ChatGpt": {
-      "description": "The sign-in with a ChatGPT account, which connects OpenAI without an API key.",
-      "oneOf": [
-        {
-          "enum": [
-            "SignedOut"
-          ],
-          "type": "string"
-        },
-        {
-          "const": "Waiting",
-          "description": "The browser has the sign-in page; the core waits for it to come back.",
-          "type": "string"
-        },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "SignedIn": {
-              "properties": {
-                "account": {
-                  "description": "The account's email, or a plain name when it gave none.",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "account"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "SignedIn"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "The last sign-in did not complete, and why.",
-          "properties": {
-            "Failed": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "Failed"
-          ],
-          "type": "object"
-        }
-      ]
     },
     "Check": {
       "description": "One check of a pull request; text plain and capped by the core.",
@@ -4898,6 +4848,67 @@
         }
       ]
     },
+    "KindAuth": {
+      "description": "How a kind's requests are let in.",
+      "oneOf": [
+        {
+          "const": "key",
+          "description": "An API key the user pastes; the core sends it as a bearer token.",
+          "type": "string"
+        },
+        {
+          "const": "sign_in",
+          "description": "A sign-in in the browser, run by the plugin's program.",
+          "type": "string"
+        }
+      ]
+    },
+    "KindSpec": {
+      "additionalProperties": false,
+      "description": "One kind of provider a plugin brings.",
+      "properties": {
+        "about": {
+          "default": "",
+          "description": "A line under the title.",
+          "type": "string"
+        },
+        "api": {
+          "$ref": "#/$defs/ProviderKind",
+          "description": "The API its server speaks: `openai_compatible` or `responses`."
+        },
+        "auth": {
+          "$ref": "#/$defs/KindAuth"
+        },
+        "base_url": {
+          "type": "string"
+        },
+        "key_url": {
+          "description": "Where the user gets a key, for a `key` kind.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "What the connect form calls it.",
+          "type": "string"
+        },
+        "usage_url": {
+          "description": "Where the user sees what the account has used.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "api",
+        "base_url",
+        "auth"
+      ],
+      "type": "object"
+    },
     "ListItem": {
       "properties": {
         "detail": {
@@ -5537,6 +5548,33 @@
           "type": "string"
         }
       ]
+    },
+    "MissingPlugin": {
+      "description": "Providers of the config whose kind no plugin that is on brings: they are kept as they\nare and work again once the plugin is.",
+      "properties": {
+        "notice": {
+          "description": "What to tell the user, such as \"Install the OpenAI plugin from the Workshop to keep\nusing your ChatGPT account\".",
+          "type": "string"
+        },
+        "plugin": {
+          "description": "The Workshop's name of the plugin, when the kind is known to have moved to one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "notice",
+        "providers"
+      ],
+      "type": "object"
     },
     "ModeInfo": {
       "properties": {
@@ -6538,6 +6576,32 @@
         "parts",
         "missing_settings",
         "secrets"
+      ],
+      "type": "object"
+    },
+    "PluginKind": {
+      "description": "A kind of provider a plugin that is on brings, for the connect form.",
+      "properties": {
+        "id": {
+          "description": "The id a provider's `kind:` names.",
+          "type": "string"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "sign_in": {
+          "$ref": "#/$defs/SignIn",
+          "default": "SignedOut",
+          "description": "How its sign-in stands; signed out for a `key` kind."
+        },
+        "spec": {
+          "$ref": "#/$defs/KindSpec"
+        }
+      },
+      "required": [
+        "id",
+        "plugin",
+        "spec"
       ],
       "type": "object"
     },
@@ -8014,21 +8078,16 @@
       "type": "object"
     },
     "ProviderKind": {
+      "description": "An API the core speaks to a model server.",
       "oneOf": [
         {
-          "enum": [
-            "openai_compatible"
-          ],
+          "const": "openai_compatible",
+          "description": "Chat Completions, as OpenAI defined it and most servers speak it.",
           "type": "string"
         },
         {
-          "const": "openai",
-          "description": "OpenAI itself: Chat Completions with `max_completion_tokens`.",
-          "type": "string"
-        },
-        {
-          "const": "chatgpt",
-          "description": "OpenAI on a ChatGPT plan: the Responses API, signed in to in the browser.",
+          "const": "responses",
+          "description": "The Responses API, as OpenAI defined it.",
           "type": "string"
         },
         {
@@ -8134,7 +8193,7 @@
                   "type": "string"
                 },
                 "kind": {
-                  "$ref": "#/$defs/ProviderKind"
+                  "$ref": "#/$defs/ProviderType"
                 }
               },
               "required": [
@@ -8170,6 +8229,17 @@
           "type": "object"
         }
       ]
+    },
+    "ProviderType": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProviderKind"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "What a provider's `kind:` names: an API the core speaks, or a kind a plugin brings,\nby the kind's id in the plugin's manifest."
     },
     "ProviderWaitKind": {
       "description": "A provider failure a turn may wait out because it passes by itself: the provider is\nlimited, spent or out of reach for now, not refusing this request. Named on the wire\nas the `ProviderErrorKind` it stands for.",
@@ -11347,7 +11417,7 @@
                   "type": "string"
                 },
                 "kind": {
-                  "$ref": "#/$defs/ProviderKind"
+                  "$ref": "#/$defs/ProviderType"
                 },
                 "name": {
                   "type": [
@@ -11369,9 +11439,25 @@
           "type": "object"
         },
         {
-          "const": "SignInChatGpt",
-          "description": "Starts a sign-in with a ChatGPT account. Answers with the page to open in the\nbrowser; the status tells how it ends.",
-          "type": "string"
+          "additionalProperties": false,
+          "description": "Starts the sign-in of a plugin's kind of provider, by the kind's id. Answers with\nthe page to open in the browser; the status tells how it ends.",
+          "properties": {
+            "SignIn": {
+              "properties": {
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "SignIn"
+          ],
+          "type": "object"
         },
         {
           "additionalProperties": false,
@@ -11658,6 +11744,56 @@
           },
           "required": [
             "PluginSecret"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SignIn": {
+      "description": "How a sign-in to a kind of provider stands.",
+      "oneOf": [
+        {
+          "enum": [
+            "SignedOut"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "Waiting",
+          "description": "The browser has the sign-in page; the core waits for it to come back.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "SignedIn": {
+              "properties": {
+                "account": {
+                  "description": "The account, as the plugin names it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "account"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "SignedIn"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The last sign-in did not complete, and why.",
+          "properties": {
+            "Failed": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "Failed"
           ],
           "type": "object"
         }
@@ -12100,16 +12236,6 @@
             "null"
           ]
         },
-        "chatgpt": {
-          "$ref": "#/$defs/ChatGpt",
-          "default": "SignedOut",
-          "description": "How the sign-in with ChatGPT stands."
-        },
-        "chatgpt_model": {
-          "default": false,
-          "description": "The selected model uses a ChatGPT plan connection.",
-          "type": "boolean"
-        },
         "composer_glow": {
           "default": true,
           "description": "Whether the graphical clients light the message box up while it is written in\n(`appearance.composer_glow`).",
@@ -12204,6 +12330,14 @@
           "description": "Whether the graphical clients show, under the pointer, when each of the user's\nmessages was sent (`appearance.message_time`).",
           "type": "boolean"
         },
+        "missing_plugins": {
+          "default": [],
+          "description": "Saved providers that wait for a plugin to bring their kind.",
+          "items": {
+            "$ref": "#/$defs/MissingPlugin"
+          },
+          "type": "array"
+        },
         "mode": {
           "type": "string"
         },
@@ -12268,6 +12402,14 @@
           },
           "type": "array"
         },
+        "plugin_kinds": {
+          "default": [],
+          "description": "The kinds of provider the plugins that are on bring, with how their sign-in stands.",
+          "items": {
+            "$ref": "#/$defs/PluginKind"
+          },
+          "type": "array"
+        },
         "plugin_parts": {
           "default": [],
           "description": "The parts switched-on plugins add to the window.",
@@ -12309,6 +12451,14 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "usage_url": {
+          "default": null,
+          "description": "Where the account of the selected model's provider shows what it used, when its\nkind names a page.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_dir": {
           "description": "Where a chat without a project works: the root of the workspace folders.",

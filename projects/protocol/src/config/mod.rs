@@ -29,8 +29,9 @@ pub use mention::{MAX_NAME_CHARS, ME, Profile, ProfileFile, Snippet, find, is_na
 pub use policy::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, UNKNOWN_WINDOW};
 pub use preset::{Preset, PresetSettings};
 pub use provider::{
-    HUGGINGFACE, ModelTier, ModelTiers, ProviderKind, RESERVED_NAME, RESERVED_NAME_WARNING,
-    SecretInfo, SecretsInfo, TierState, TierStates, is_model_name, is_reserved_name,
+    HUGGINGFACE, MOVED_KINDS, ModelTier, ModelTiers, ProviderKind, ProviderType, RESERVED_NAME,
+    RESERVED_NAME_WARNING, SecretInfo, SecretsInfo, TierState, TierStates, is_model_name,
+    is_reserved_name,
 };
 pub use settings::{
     ModeInfo, SearchHit, SettingRow, Settings, SettingsGroup, SettingsPage, ToolInfo, ToolKind,

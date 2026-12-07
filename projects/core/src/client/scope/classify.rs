@@ -259,7 +259,7 @@ fn settings(request: &Settings) -> Area {
         | Settings::NextMode
         | Settings::Mode(_)
         | Settings::Connect { .. }
-        | Settings::SignInChatGpt
+        | Settings::SignIn { .. }
         | Settings::CheckProvider(_)
         | Settings::ReconnectProvider { .. }
         | Settings::RemoveProvider { .. }

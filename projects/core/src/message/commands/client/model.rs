@@ -29,7 +29,7 @@ pub fn unasked(runtime: &Runtime) -> Result<Vec<ProviderStatus>> {
             name: name.to_owned(),
             kind: all
                 .get(name)
-                .map(|settings| settings.kind)
+                .map(|settings| crate::providers::plugged::api(&settings.kind))
                 .unwrap_or_default(),
             models: Ok(Vec::new()),
             balance: None,

@@ -18,7 +18,7 @@ mod permission;
 mod workshop;
 
 pub use compat::{Client, Os, allows, runs_here};
-pub use contract::{ForgeProvides, Provides};
+pub use contract::{ForgeProvides, KindAuth, KindSpec, ProviderProvides, Provides};
 pub use interface::{
     Button, ButtonIcon, ButtonPlace, FromPlugin, ListItem, MAX_CONTEXT, MAX_FRAME, MAX_LINE,
     MAX_NODES, MAX_TEXT, Opens, Part, Place, PressContext, Pressed, RowLayout, Size, ToPlugin,

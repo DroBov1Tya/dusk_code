@@ -263,8 +263,8 @@ impl Agent {
     fn anthropic(&self, config: &Config) -> bool {
         self.model.current().is_some_and(|choice| {
             let providers = config.all_providers();
-            let kind = providers.get(&choice.provider_name).map(|p| p.kind);
-            kind == Some(ProviderKind::Anthropic)
+            let kind = providers.get(&choice.provider_name).map(|p| &p.kind);
+            kind == Some(&ProviderKind::Anthropic.into())
         })
     }
 

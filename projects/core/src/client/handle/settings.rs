@@ -4,7 +4,7 @@ use super::super::{Client, unexpected};
 use anyhow::Result;
 use dusk_protocol::{
     client::{Request, Response, Secret, SettingsRequest, Switch},
-    config::{ContextPolicy, ProviderKind},
+    config::{ContextPolicy, ProviderType},
 };
 
 /// The calls that change `/settings`.
@@ -140,17 +140,18 @@ impl Settings<'_> {
         self.done(SettingsRequest::Mode(name.to_owned())).await
     }
 
-    /// Saves a provider and returns the name it was saved under.
-    /// The page to open in the browser to sign in with ChatGPT.
-    pub async fn sign_in_chatgpt(&self) -> Result<String> {
-        self.0
-            .text(Request::Settings(SettingsRequest::SignInChatGpt))
-            .await
+    /// The page to open in the browser to sign in to a plugin's kind of provider.
+    pub async fn sign_in(&self, kind: &str) -> Result<String> {
+        let request = SettingsRequest::SignIn {
+            kind: kind.to_owned(),
+        };
+        self.0.text(Request::Settings(request)).await
     }
 
+    /// Saves a provider and returns the name it was saved under.
     pub async fn connect(
         &self,
-        kind: ProviderKind,
+        kind: ProviderType,
         name: Option<String>,
         base_url: String,
         api_key: Option<String>,

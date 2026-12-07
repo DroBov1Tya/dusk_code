@@ -85,7 +85,7 @@ impl Effort {
             ProviderKind::Google if gemini_takes_levels(model) => &Self::LEVELS[..3],
             ProviderKind::Google => &[],
             // OpenAI's own scale ends at xhigh.
-            ProviderKind::OpenAi | ProviderKind::ChatGpt => &Self::LEVELS[..4],
+            ProviderKind::Responses => &Self::LEVELS[..4],
             // Any server may stand behind it: the level goes as written.
             ProviderKind::OpenAiCompatible => &Self::LEVELS,
         }
@@ -149,11 +149,7 @@ mod tests {
             all
         );
         assert_eq!(Effort::levels(ProviderKind::OpenAiCompatible, "any"), all);
-        assert_eq!(Effort::levels(ProviderKind::OpenAi, "gpt-5"), &all[..4]);
-        assert_eq!(
-            Effort::levels(ProviderKind::ChatGpt, "gpt-5-codex"),
-            &all[..4]
-        );
+        assert_eq!(Effort::levels(ProviderKind::Responses, "gpt-5"), &all[..4]);
         assert_eq!(
             Effort::levels(ProviderKind::Google, "gemini-3-pro"),
             &all[..3]

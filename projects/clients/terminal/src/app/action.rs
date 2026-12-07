@@ -2,7 +2,7 @@
 
 use dusk_protocol::{
     client::{COMMANDS, Command},
-    config::{ContextPolicy, ModelTier, ProviderKind},
+    config::{ContextPolicy, ModelTier, ProviderType},
     tools::Decision,
 };
 
@@ -56,7 +56,7 @@ pub enum Action {
     /// Switches a skill pack or a skill of one from the Workshop.
     PackSwitch(dusk_protocol::client::Switch, bool),
     Connect {
-        kind: ProviderKind,
+        kind: ProviderType,
         /// `None` takes the next free `provider-N`.
         name: Option<String>,
         base_url: String,
@@ -181,8 +181,9 @@ pub enum Action {
     RestartMcp(String),
     /// Opens the OAuth sign-in of a remote MCP server in the browser.
     SignInMcp(String),
-    /// Open OpenAI's sign-in page; the provider is saved once the browser comes back.
-    SignInChatGpt,
+    /// Open the sign-in page of a plugin's kind of provider; the provider is saved once
+    /// the browser comes back.
+    SignIn(String),
     Resend(String),
     /// A command the core answers for the client, such as the threads for /resume.
     Command(Command),

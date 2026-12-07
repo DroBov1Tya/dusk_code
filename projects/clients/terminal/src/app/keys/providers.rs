@@ -274,7 +274,7 @@ mod tests {
     use dusk_protocol::model::{Model, ProviderStatus};
 
     use crate::app::{
-        Action, App, Connection, ModelList, Panel, Preset, providers::ProviderAsk, tabs::tests::app,
+        Action, App, Connection, ModelList, Panel, providers::ProviderAsk, tabs::tests::app,
     };
 
     fn provider() -> ProviderStatus {
@@ -383,7 +383,7 @@ mod tests {
     fn the_connect_form_is_checked_before_it_is_saved() {
         let mut app = app();
         let mut form = Connection::default();
-        form.pick(Preset::OpenAi);
+        form.pick(form.preset_at(2).expect("Anthropic"));
         app.panel = Some(Panel::Connect(form));
         let check = KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL);
         assert!(matches!(app.panel_key(check), Action::None));
