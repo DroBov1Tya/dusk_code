@@ -64,9 +64,8 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         R::Sound => (C::Notifications, 1),
         R::DevBuilds => (C::Updates, 0),
         R::LogFiles => (C::Advanced, 0),
-        R::Traces => (C::Advanced, 1),
-        R::KeepReasoning => (C::Advanced, 2),
-        R::RecordChanges => (C::Advanced, 3),
+        R::KeepReasoning => (C::Advanced, 1),
+        R::RecordChanges => (C::Advanced, 2),
         R::PlanText
         | R::Sky
         | R::Mist
@@ -76,6 +75,7 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         | R::AnswerTime
         | R::MessageTime
         | R::ComposerGlow
+        | R::TimeFormat
         | R::InterfaceSize
         | R::CodeSize
         | R::InterfaceFont => {

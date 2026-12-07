@@ -143,7 +143,7 @@ fn insert(tree: &mut Value, key: &str, value: Value) -> Result<()> {
 mod tests {
     use super::*;
 
-    const FULL: &str = "providers:\n  main:\n    kind: openai_compatible\n    base_url: 'https://host/v1'\n    api_key: 'sk-test'\nmcp:\n  docs:\n    command: docs-server\n    args: [--stdio]\neffort: high\nmemory:\n  enabled: false\n  max_chars: 4000\nlimits:\n  max_attempts: 5\n  stub_keep_steps: 4\nthread:\n  record: answer\nlogging:\n  enabled: false\n  traces:\n    endpoint: 'https://collector.example/v1'\n";
+    const FULL: &str = "providers:\n  main:\n    kind: openai_compatible\n    base_url: 'https://host/v1'\n    api_key: 'sk-test'\nmcp:\n  docs:\n    command: docs-server\n    args: [--stdio]\neffort: high\nmemory:\n  enabled: false\n  max_chars: 4000\nlimits:\n  max_attempts: 5\n  stub_keep_steps: 4\nthread:\n  record: answer\nlogging:\n  enabled: false\n";
 
     fn parse(yaml: &str) -> Config {
         Config::parse(yaml.as_bytes()).expect("config parses")
@@ -169,7 +169,6 @@ mod tests {
             "limits.max_attempts",
             "thread.record",
             "logging.enabled",
-            "logging.traces",
         ] {
             assert!(changed.iter().any(|changed| changed == key), "{key}");
         }

@@ -8,10 +8,11 @@ use leptos::prelude::*;
 use super::{Shop, TIERS, card};
 use crate::ui::{Icon, IconName};
 
-const ORDERS: [(Order, &str); 3] = [
+const ORDERS: [(Order, &str); 4] = [
     (Order::Trust, "Official first"),
     (Order::Newest, "Newest"),
     (Order::Updated, "Recently updated"),
+    (Order::Installs, "Most installed"),
 ];
 
 fn active(shop: Shop) -> usize {

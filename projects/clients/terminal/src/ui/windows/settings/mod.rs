@@ -85,15 +85,8 @@ impl SettingsWindow<'_> {
                 " type the prefix  Ctrl+A select all  enter save  esc cancel "
             }
             (Some(SettingCategory::VersionControl), _) => " enter/click edit  esc back ",
-            (Some(SettingCategory::Advanced), _) if self.view.traces_input.is_some() => {
-                " type the address  Ctrl+A select all  enter save  esc cancel "
-            }
             (Some(SettingCategory::Advanced), _) => {
-                concat!(
-                    " up/down choose  ",
-                    switch_hint!(),
-                    "  enter edit traces  esc back "
-                )
+                concat!(" up/down choose  ", switch_hint!(), "  esc back ")
             }
             (Some(SettingCategory::Updates), _) => {
                 concat!(" up/down choose  ", switch_hint!(), " or check  esc back ")

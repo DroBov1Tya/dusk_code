@@ -43,12 +43,8 @@ pub struct Settings {
     pub sound_notifications: bool,
     /// Commands can run confined on this machine.
     pub sandbox: bool,
-    /// Log files and traces; off writes and sends nothing.
+    /// Log files; off writes nothing.
     pub logging: bool,
-    /// The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no
-    /// traces. Read when the core starts.
-    #[serde(default)]
-    pub traces_endpoint: Option<String>,
     /// Whether a chat keeps the model's reasoning and tool calls (`thread.record: full`);
     /// off keeps only its answers.
     #[serde(default = "crate::config::yes")]

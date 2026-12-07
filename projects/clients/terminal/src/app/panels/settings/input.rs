@@ -22,28 +22,12 @@ impl App {
         if let Some(action) = view.overlay_key(key) {
             return action;
         }
-        // One line of text: the branch prefix, or where traces go.
-        if view.branch_input.is_some() || view.traces_input.is_some() {
-            let traces = view.traces_input.is_some();
+        // One line of text: the branch prefix.
+        if let Some(input) = &mut view.branch_input {
             match key.code {
-                KeyCode::Esc => {
-                    view.branch_input = None;
-                    view.traces_input = None;
-                }
-                KeyCode::Enter => {
-                    let input = view.traces_input.as_ref().or(view.branch_input.as_ref());
-                    let text = input.map(|input| input.text.trim().to_owned());
-                    let text = text.unwrap_or_default();
-                    return match traces {
-                        true => Action::SetTraces(text),
-                        false => Action::SetBranchPrefix(text),
-                    };
-                }
-                _ => {
-                    if let Some(input) = view.traces_input.as_mut().or(view.branch_input.as_mut()) {
-                        edit_line(input, key.code, ctrl);
-                    }
-                }
+                KeyCode::Esc => view.branch_input = None,
+                KeyCode::Enter => return Action::SetBranchPrefix(input.text.trim().to_owned()),
+                _ => edit_line(input, key.code, ctrl),
             }
             return Action::None;
         }
@@ -181,11 +165,6 @@ impl App {
                 view.edit_manual_context()
             }
             (Some(SettingCategory::VersionControl), KeyCode::Enter) => view.edit_branch_prefix(),
-            (Some(SettingCategory::Advanced), KeyCode::Enter | KeyCode::Char(' '))
-                if view.selected == 1 =>
-            {
-                view.edit_traces()
-            }
             (Some(SettingCategory::Models), KeyCode::Enter | KeyCode::Char(' ')) => {
                 return view.model_action(view.selected).unwrap_or(Action::None);
             }
@@ -327,7 +306,7 @@ impl App {
             return;
         }
         if let Some(Panel::Settings(view)) = &mut self.panel
-            && let Some(input) = view.traces_input.as_mut().or(view.branch_input.as_mut())
+            && let Some(input) = view.branch_input.as_mut()
         {
             input.insert(
                 &pasted

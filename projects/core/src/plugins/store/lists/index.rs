@@ -129,6 +129,9 @@ pub struct Entry {
     /// signing; duskcode never asks GitHub. Shown only for a mirror the user added.
     #[serde(default)]
     pub stars: u32,
+    /// How many times its packages were downloaded, counted by the publisher when
+    /// signing (the official list sums GitHub's download counts of its releases).
+    pub installs: Option<u64>,
     /// RFC 3339.
     pub created: Option<String>,
     /// RFC 3339.
@@ -830,6 +833,7 @@ impl Entry {
             && self.cover.is_none()
             && self.screenshots.is_empty()
             && self.stars == 0
+            && self.installs.is_none()
             && self.created.is_none()
             && self.updated.is_none()
             && self.skills.is_empty()

@@ -138,15 +138,11 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .msg-actions { display: flex; gap: 8px; opacity: 0; transition: opacity .15s; }
 .msg:hover .msg-actions, .msg:focus-within .msg-actions { opacity: 1; }
 .msg-time { align-self: center; color: var(--muted); font-size: var(--fs-meta); }
-/* Under an answer: its actions, which come up on hover and keep their place, and the line
-   of its turn's fold, always in sight. */
+/* Under an answer: its actions, which come up on hover and keep their place, and how long
+   its turn worked, plain text always in sight. */
 .msg-foot { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .msg-foot > .msg-actions { flex: none; }
-.worked { display: flex; align-items: center; gap: var(--s2); min-width: 0; min-height: var(--row); padding: 0 var(--s2); border: 0; border-radius: var(--r); background: transparent; color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
-.worked::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 var(--s1) 0 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform var(--t-fold) var(--ease); }
-.worked.open::before { transform: rotate(45deg); }
-.worked:hover { background: var(--surface); }
-.worked > .names { overflow: hidden; text-overflow: ellipsis; }
+.worked { color: var(--muted); font-size: var(--fs-meta); white-space: nowrap; }
 .reasoning { color: var(--muted); margin-bottom: 6px; }
 .reasoning summary { cursor: pointer; }
 .notice { color: var(--muted); font-size: var(--fs-small); margin: 8px auto; }
@@ -168,7 +164,7 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .run-mark.failed { background: var(--bad); }
 @keyframes run-breathe { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .run-mark.running { animation: none; } }
-/* A turn's steps: one quiet line with a chevron, as the desktop's "Worked for"; open, its
+/* A turn's steps: one quiet line with a chevron that says the latest step; open, its
    steps stand behind a hairline at the left. */
 .steps { margin: var(--s3) auto; }
 .steps > summary { list-style: none; cursor: pointer; display: flex; gap: var(--s2); align-items: center; width: fit-content; max-width: 100%; min-height: var(--row); padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); border-radius: var(--r); color: var(--fg2); }
@@ -179,8 +175,6 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .reasoning > summary::-webkit-details-marker { display: none; }
 .steps > summary:hover { background: var(--surface); }
 .steps > summary .muted { font-size: var(--fs-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.steps.foot > summary, .steps.foot:not([open]) { display: none; }
-.steps.foot { margin-top: -12px; }
 .steps[open] > :not(summary) { margin-left: 5px; padding-left: var(--s4); border-left: 1px solid var(--line); }
 .tool { font-size: var(--fs-small); }
 .tool > summary { padding: var(--s1) 0; cursor: pointer; display: flex; gap: 10px; overflow: hidden; white-space: nowrap; }
@@ -540,6 +534,13 @@ a { text-underline-offset: 3px; }
 .chat-menu button { font-size: var(--fs-small); min-height: 28px; padding: 0 var(--s2); border-color: transparent; color: var(--muted); }
 .chat-menu button:hover { color: var(--fg); }
 .chat > .transcript { padding: var(--s6) var(--chat-gutter); overflow-x: hidden; }
+/* The text fades out as it scrolls down to the message box instead of being cut at the
+   transcript's foot; the last message stands clear of the fade. */
+.chat > .transcript {
+  --foot-fade: 28px;
+  padding-bottom: calc(var(--s2) + var(--foot-fade));
+  mask-image: linear-gradient(to top, transparent, var(--fg) var(--foot-fade));
+}
 .chat > .transcript > * { max-width: var(--chat-width); }
 .chat > :is(.composer-wrap, .approvals, .question) {
   width: min(var(--chat-width), calc(100% - 2 * var(--chat-gutter)));
@@ -723,20 +724,12 @@ a { text-underline-offset: 3px; }
 .chat-empty { margin-top: clamp(60px, 19vh, 190px); text-align: center; }
 .chat-empty h2 { font-size: 26px; color: var(--fg); letter-spacing: -.035em; font-weight: 500; }
 .chat-empty p { margin: 10px auto; max-width: 320px; font-size: var(--fs-body); line-height: 1.7; }
-.composer { transition: border-color 180ms ease-out, box-shadow 180ms ease-out; }
-.composer:focus-within { border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
+.composer { transition: box-shadow 220ms ease-out; }
 .composer.glow:focus-within { box-shadow: var(--lift), 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent); }
 .composer textarea {
   display: block; min-height: 56px; max-height: min(220px, 27dvh); padding: var(--s1); font-size: 1rem;
 }
 .composer textarea::placeholder { color: var(--muted); }
-/* The box itself marks a suggestion: its edge takes the accent while one is offered and
-   flares once as Tab takes it in. Only colour and shadow change, so nothing moves. */
-.composer.suggesting { border-color: color-mix(in srgb, var(--accent) 80%, transparent); }
-.composer.taken { animation: suggestion-taken 600ms ease-out; }
-@keyframes suggestion-taken {
-  from { border-color: var(--accent); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent); }
-}
 .composer .tab-hint {
   position: absolute; top: 14px; right: 16px; color: var(--muted); font-size: var(--fs-meta); line-height: 16px;
   pointer-events: none;
@@ -871,7 +864,7 @@ fieldset.plain:disabled { opacity: 0.55; }
   .rail > :not(.grow), .sidebar > :not(.scroll) { flex-shrink: 0; }
   .sidebar > .scroll { overflow: visible; flex: none; }
   .chat-empty { margin-top: var(--s3); }
-  .chat > .transcript { padding-block: var(--s3); }
+  .chat > .transcript { padding-block: var(--s3) calc(var(--s3) + var(--foot-fade)); }
   .composer textarea { min-height: var(--control); }
   .composer-wrap { margin-bottom: max(var(--s2), env(safe-area-inset-bottom)); }
 }
@@ -964,6 +957,7 @@ button.link, a.link { background: none; border: 0; padding: 0; color: var(--acce
 .capsule .notice span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .capsule .notice .glyph { width: 14px; height: 14px; flex: none; }
 .capsule .foot { display: flex; align-items: center; gap: var(--s2); height: var(--control); min-width: 0; }
+.capsule .installs { flex: none; font-size: var(--fs-meta); color: var(--muted); white-space: nowrap; }
 .capsule .slot-control { position: relative; z-index: 1; }
 .slot-state { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-meta); font-weight: 500; white-space: nowrap; }
 .slot-state .glyph { width: 14px; height: 14px; }

@@ -40,7 +40,7 @@ pub enum SettingCategory {
     Notifications,
     Updates,
     System,
-    /// Log files, and where traces and the thread record are set.
+    /// Log files and the thread record.
     Advanced,
 }
 
@@ -112,7 +112,7 @@ pub enum SwitchKind {
     DevChannel,
     /// On sets this approval policy.
     Approvals(ApprovalPolicy),
-    /// Off writes no logs and sends no traces.
+    /// Off writes no logs.
     Logging,
     /// Off, chats compact only with `/compact`.
     AutoCompact,

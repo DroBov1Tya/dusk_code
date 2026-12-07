@@ -578,41 +578,41 @@ impl Team {
 /// The shipped role that reviews and checks when the settings name none.
 const DEFAULT_CHECK_ROLE: &str = "code-reviewer";
 
-/// What the core records about its work. Off, nothing is written or sent at all.
+/// What the core records about its work: the log files. Off, nothing is written at all.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Logging {
     #[serde(default = "yes")]
     pub enabled: bool,
-    /// Sends spans of turns, model calls and tool calls over OTLP/HTTP.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub traces: Option<Traces>,
+    /// Whether the file still has `logging.traces`, the collector of the telemetry export
+    /// that was removed. Read so such a file loads, said once in the log, never written.
+    #[serde(
+        default,
+        rename = "traces",
+        skip_serializing,
+        deserialize_with = "present"
+    )]
+    pub old_traces: bool,
 }
 
 impl Default for Logging {
     fn default() -> Self {
         Self {
             enabled: true,
-            traces: None,
+            old_traces: false,
         }
     }
 }
 
 impl Logging {
     pub(in crate::config) fn is_default(&self) -> bool {
-        *self == Self::default()
+        self.enabled
     }
 }
 
-/// An OpenTelemetry collector. `headers` may hold an API key, so they are never logged.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Traces {
-    /// The collector's OTLP/HTTP address, such as `http://127.0.0.1:4318`; spans go to
-    /// `/v1/traces` under it.
-    pub endpoint: String,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub headers: BTreeMap<String, String>,
+/// Takes any value, for a key that is read only to be ignored.
+fn present<'de, D: serde::Deserializer<'de>>(value: D) -> Result<bool, D::Error> {
+    serde::de::IgnoredAny::deserialize(value).map(|_| true)
 }
 
 /// How the client looks and behaves on screen.
@@ -642,6 +642,9 @@ pub struct Appearance {
     /// Whether the graphical clients light the message box up while it is written in.
     #[serde(default = "yes")]
     pub composer_glow: bool,
+    /// How the graphical clients write when a message was sent or an answer received.
+    #[serde(default)]
+    pub time_format: dusk_protocol::config::TimeFormat,
 }
 
 impl Default for Appearance {
@@ -653,6 +656,7 @@ impl Default for Appearance {
             answer_time: true,
             message_time: true,
             composer_glow: true,
+            time_format: Default::default(),
         }
     }
 }

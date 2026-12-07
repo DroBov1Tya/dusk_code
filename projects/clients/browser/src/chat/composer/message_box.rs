@@ -153,9 +153,6 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
     });
     // The user's likely next message, greyed where the placeholder sits.
     let ghost = move || chat.with(|c| c.suggestion.ghost("").map(str::to_owned));
-    // The box's edge flares once as Tab takes the suggestion in; the class goes when the
-    // animation ends, so the next one plays again.
-    let taken = RwSignal::new(false);
     let key_id = id.clone();
     let on_key = move |ev: leptos::ev::KeyboardEvent| {
         if ev.key() == "Enter" && !ev.shift_key() && !ev.is_composing() {
@@ -176,7 +173,6 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                         let _ = area.set_selection_range(end, end);
                     }
                     text.set(taken_text);
-                    taken.set(true);
                 }
             }
             // Over the empty box, Up takes the newest queued message back to edit.
@@ -289,9 +285,7 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
             {panel_open.then(|| view! { <super::panel::Panel /> })}
             <div class="composer"
                 class:glow=move || app.status.with(|s| s.as_ref().is_none_or(|s| s.composer_glow))
-                class:suggesting=move || ghost().is_some() && text.with(String::is_empty)
-                class:taken=move || taken.get()
-                on:animationend=move |_| taken.set(false)>
+                class:suggesting=move || ghost().is_some() && text.with(String::is_empty)>
                 <Show when=move || !suggestions().is_empty()>
                     <ul class="suggest">
                         <For each=suggestions key=|(name, _)| *name let:entry>

@@ -57,8 +57,9 @@ fn main() -> Result<()> {
     let restore_guard = core::Hold::new(std::sync::Mutex::new(app::RestoreGuard::startup(
         &paths, None,
     )?));
-    let telemetry =
-        app::init_logs(&paths, env!("CARGO_CRATE_NAME"), "gui", app::LogRole::Owner).ok();
+    // The app runs without log files when they cannot be opened.
+    let _ = app::init_logs(&paths, env!("CARGO_CRATE_NAME"), "gui", app::LogRole::Owner);
+    platform::appimage::list_at_start(&paths);
     let look_file = paths.config_root().join("gui.json");
     let preference =
         interface::Preference::load(paths.config_root().join("desktop-interface.json"));
@@ -75,9 +76,6 @@ fn main() -> Result<()> {
         // Said in a window: an app started from the Dock has no terminal to print to.
         Err(error) => {
             pages::start_failed::show(error, runtime, look_file);
-            if let Some(telemetry) = telemetry {
-                telemetry.shutdown();
-            }
             return Ok(());
         }
     };
@@ -97,6 +95,7 @@ fn main() -> Result<()> {
         gpui_kit::init(cx);
         workspace::keys::bind(cx);
         platform::icon::set_dock_icon();
+        platform::appimage::restart_from_image(cx);
         ui::theme::init(look_file, cx);
         cx.set_global(preference);
         let core = core::Core::new(
@@ -117,8 +116,5 @@ fn main() -> Result<()> {
         })
         .detach();
     });
-    if let Some(telemetry) = telemetry {
-        telemetry.shutdown();
-    }
     Ok(())
 }
