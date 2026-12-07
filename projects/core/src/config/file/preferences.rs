@@ -3,7 +3,7 @@
 use super::Config;
 use crate::config::{
     Appearance, ApprovalPolicy, Arbiter, Limits, Logging, Memory, RecordMode, Team, ThreadConfig,
-    Traces, VersionControl, WorkHistory,
+    VersionControl, WorkHistory,
 };
 use crate::release::update::Channel;
 use dusk_protocol::client::Saver;
@@ -132,25 +132,6 @@ impl Config {
 
     pub fn set_logging_enabled(&mut self, enabled: bool) {
         self.logging.enabled = enabled;
-    }
-
-    /// The collector traces go to; empty sends none. Headers set by hand stay with it.
-    pub fn set_traces_endpoint(&mut self, endpoint: &str) {
-        let endpoint = endpoint.trim();
-        if endpoint.is_empty() {
-            self.logging.traces = None;
-            return;
-        }
-        let headers = self
-            .logging
-            .traces
-            .take()
-            .map(|traces| traces.headers)
-            .unwrap_or_default();
-        self.logging.traces = Some(Traces {
-            endpoint: endpoint.to_owned(),
-            headers,
-        });
     }
 
     pub fn set_approvals(&mut self, policy: ApprovalPolicy) {

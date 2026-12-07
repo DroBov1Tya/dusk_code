@@ -248,7 +248,6 @@ fn settings(request: &Settings) -> Area {
         | Settings::PlanTextChars(_)
         | Settings::ResumeWithinSeconds(_)
         | Settings::DropKeepTurns(_)
-        | Settings::TracesEndpoint(_)
         | Settings::ClearLogs
         | Settings::Reset(_)
         | Settings::Config { .. }

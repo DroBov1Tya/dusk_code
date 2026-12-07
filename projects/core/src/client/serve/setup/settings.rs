@@ -66,9 +66,6 @@ impl Server {
                 let saved = runtime.config().current().limits().drop_keep_turns;
                 return Ok(Response::Number(saved.into()));
             }
-            SettingsRequest::TracesEndpoint(endpoint) => {
-                runtime.set_traces_endpoint(endpoint.as_deref())?
-            }
             SettingsRequest::ClearLogs => return Ok(Response::Number(runtime.clear_logs()?)),
             SettingsRequest::Reset(keys) => runtime.reset_settings(&keys)?,
             SettingsRequest::Config { key, value } => {

@@ -136,7 +136,6 @@ pub async fn apply(
             settings::set_resume_minutes(client, app, minutes).await
         }
         Action::SetDropKeepTurns(turns) => settings::set_drop_keep_turns(client, app, turns).await,
-        Action::SetTraces(endpoint) => settings::set_traces(client, app, endpoint).await,
         Action::ResetSettings(keys) => settings::reset(client, app, open, keys).await,
         Action::SetConfig { key, value } => {
             settings::set_config(client, app, open, key, value).await

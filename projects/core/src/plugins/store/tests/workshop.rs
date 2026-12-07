@@ -325,6 +325,33 @@ fn the_list_comes_in_trust_order() {
     assert_eq!(names, "cyazb");
 }
 
+#[test]
+fn most_installed_first_then_trust_order() {
+    let item = |name: &str, tier: Tier, installs: Option<u64>| Listing {
+        name: name.into(),
+        tier,
+        installs,
+        ..Listing::default()
+    };
+    let mut listings = vec![
+        item("a", Tier::Official, None),
+        item("b", Tier::Community, Some(5)),
+        item("c", Tier::Official, Some(1200)),
+        item("d", Tier::Official, Some(5)),
+    ];
+    sort(&mut listings, Order::Installs);
+    let names: String = listings.iter().map(|item| item.name.as_str()).collect();
+    assert_eq!(names, "cdba");
+}
+
+/// The count of installs a list gives is read with its entry.
+#[test]
+fn a_signed_list_counts_installs() {
+    let json = list(2, &entry("tool", r#", "installs": 1234"#), "");
+    let index = read(&json).unwrap().0;
+    assert_eq!(index.plugins[0].installs, Some(1234));
+}
+
 /// The official list and a verified mirror carried the store's or a vendor's whole
 /// repository's stars, so they never reach a client, whatever the list says; a mirror
 /// the user added keeps its count, with the repository it belongs to.

@@ -252,7 +252,7 @@ async fn disconnect_closes_that_clients_events() {
 fn an_attached_role_writes_no_core_log() {
     let root = std::env::temp_dir().join(format!("dusk-hub-logs-{}", std::process::id()));
     let paths = Paths::new(root.join("config"), root.join("work"));
-    let _telemetry = init_logs(&paths, "hub_test", "attached", LogRole::Attached).unwrap();
+    init_logs(&paths, "hub_test", "attached", LogRole::Attached).unwrap();
     let logs = paths.logs_dir();
     assert!(logs.join("attached.log").exists());
     assert!(!logs.join("core.log").exists());
