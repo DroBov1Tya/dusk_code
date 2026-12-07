@@ -16,7 +16,9 @@
 //!
 //! A plugin that brings a desktop interface (format 3) is listed as `kind: interface`,
 //! with `interface` naming its title and needs, and read as a plugin: a duskcode before it
-//! leaves the entry out instead of refusing the list over a field it does not know.
+//! leaves the entry out instead of refusing the list over a field it does not know. A
+//! plugin that wraps the agent's commands (`permissions.wrap_commands`) is listed as
+//! `kind: command-wrapper` for the same reason.
 
 use anyhow::{Context, Result, bail, ensure};
 use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
@@ -65,6 +67,8 @@ const SYSTEMS: [&str; 4] = [ANY, "macos", "linux", "windows"];
 pub const RELEASE_CONNECTOR: &str = "release-connector";
 /// The kind a plugin bringing a desktop interface is listed under; see `read_entry`.
 pub const INTERFACE: &str = "interface";
+/// The kind a plugin that wraps commands is listed under; see `read_entry`.
+pub const COMMAND_WRAPPER: &str = "command-wrapper";
 
 /// The list as written; entries are read one by one, so an entry of a kind this
 /// duskcode does not know is left out instead of failing the whole list.
@@ -346,14 +350,16 @@ pub fn parse(json: &[u8], now: DateTime<Utc>) -> Result<Index> {
 ///
 /// A plugin that brings a desktop interface is listed as `interface` for the same reason,
 /// and read as a plugin that must name its `interface`, which a plain plugin must not.
+/// One that wraps commands is listed as `command-wrapper` and must ask `wrap_commands`.
 fn read_entry(mut value: serde_json::Value) -> Result<Option<Entry>> {
     let kind = value.get("kind").and_then(|kind| kind.as_str());
     let release = kind == Some(RELEASE_CONNECTOR);
     let interface = kind == Some(INTERFACE);
+    let wrapper = kind == Some(COMMAND_WRAPPER);
     if release {
         value["kind"] = serde_json::Value::from("connector");
     }
-    if interface {
+    if interface || wrapper {
         value["kind"] = serde_json::Value::from("plugin");
     }
     if let Some(kind) = value.get("kind") {
@@ -386,6 +392,11 @@ fn read_entry(mut value: serde_json::Value) -> Result<Option<Entry>> {
     ensure!(
         entry.interface.is_some() == interface,
         "the list's entry {}: a plugin brings an interface only as `kind: {INTERFACE}`, and one of that kind always does",
+        entry.name
+    );
+    ensure!(
+        entry.permissions.wrap_commands == wrapper,
+        "the list's entry {}: a plugin wraps commands only as `kind: {COMMAND_WRAPPER}`, and one of that kind always does",
         entry.name
     );
     Ok(Some(entry))

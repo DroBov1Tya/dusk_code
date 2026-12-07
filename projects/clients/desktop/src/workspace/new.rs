@@ -140,6 +140,8 @@ impl Workspace {
         .detach();
         let first = status.borrow().clone();
         let legacy_theme = crate::ui::theme::follow(&first.theme, cx);
+        // What this start of the core has to say once, shown as an error is.
+        let notice = (!first.notices.is_empty()).then(|| first.notices.join("\n\n"));
         let mut workspace = Self {
             core,
             home,
@@ -193,7 +195,7 @@ impl Workspace {
             drafts: Default::default(),
             me: crate::pages::settings::about_me::AboutMe::new(window, cx),
             arbiter: crate::pages::settings::arbiter::ArbiterForm::new(window, cx),
-            notice: None,
+            notice,
             toast: None,
             pending: Vec::new(),
             rates: HashMap::new(),

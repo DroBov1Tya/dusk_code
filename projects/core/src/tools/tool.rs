@@ -43,7 +43,18 @@ pub struct ToolContext {
 impl ToolContext {
     /// The policy that decides a request: the thread's own mode when it has one, the
     /// default in the settings otherwise. A failed read falls back to the settings.
+    /// Sandbox without a plugin that confines commands asks as Ask does: nothing would
+    /// keep a command it let through to the project.
     pub async fn approvals_policy(&self) -> ApprovalPolicy {
+        match self.chosen_policy().await {
+            ApprovalPolicy::Sandbox if self.config.command_wrapper().is_none() => {
+                ApprovalPolicy::Ask
+            }
+            policy => policy,
+        }
+    }
+
+    async fn chosen_policy(&self) -> ApprovalPolicy {
         let Some(state) = &self.state else {
             return self.config.approvals();
         };

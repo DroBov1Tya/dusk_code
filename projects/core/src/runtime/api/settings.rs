@@ -162,7 +162,8 @@ impl Runtime {
     /// Full access answers every approval request with yes.
     /// Sets every setting of a preset in one save, so the file never holds half of one.
     pub fn apply_preset(&self, preset: dusk_protocol::config::Preset) -> Result<()> {
-        let settings = preset.settings(self.platform().sandbox);
+        let sandbox = self.config().current().command_wrapper().is_some();
+        let settings = preset.settings(sandbox);
         self.config()
             .update(|config| config.apply_preset(settings))?;
         Ok(())

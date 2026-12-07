@@ -511,8 +511,8 @@ impl SettingsView {
             SettingCategory::Updates => {
                 return Some(Action::Command(Command::Update { channel: None }));
             }
-            // One mode at a time: choosing one is the only move, and Sandbox needs the
-            // system's confinement.
+            // One mode at a time: choosing one is the only move, and Sandbox needs a
+            // plugin that confines commands.
             SettingCategory::Access if row < ApprovalPolicy::ALL.len() => {
                 let policy = ApprovalPolicy::ALL[row];
                 if self.approvals == policy || policy == ApprovalPolicy::Sandbox && !self.sandbox {

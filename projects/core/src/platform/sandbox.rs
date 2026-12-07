@@ -1,7 +1,7 @@
-//! Commands as the tools run them: `sh -c`, and in sandbox mode confined by the system so
-//! they write only in the folders the agent works in and never read the config folder,
-//! where the keys are. Programs of plugins run confined the same way, without a shell and
-//! with tighter rules.
+//! The system's sandbox for the programs of plugins: each runs confined so it writes only
+//! in its own folders and never reads the config folder, where the keys are. Commands of
+//! the agent are not confined here: a plugin that wraps commands does that
+//! (`tools::console::run::wrapper`), and plain `sh -c` runs them otherwise.
 
 use std::path::{Path, PathBuf};
 
@@ -13,12 +13,6 @@ use tokio::process::Command;
 pub struct Confinement {
     pub writable: Vec<PathBuf>,
     pub hidden: Vec<PathBuf>,
-    /// Folders closed to writing inside a writable one, read as before: the user's
-    /// checkout for a team's member that works in a worktree of its own. A folder under
-    /// one of them that is in `writable` and `reopened` stays open. Only macOS keeps to
-    /// them; Landlock grants and never denies, so `guard` is not used on Linux.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
-    pub read_only: Vec<PathBuf>,
     /// Folders inside a hidden one that stay open: read-only, or writable too when they
     /// are also in `writable`.
     pub reopened: Vec<PathBuf>,
@@ -91,7 +85,6 @@ impl Default for Confinement {
         Self {
             writable: Vec::new(),
             hidden: Vec::new(),
-            read_only: Vec::new(),
             reopened: Vec::new(),
             network: Network::Closed,
             keychain: false,
@@ -102,57 +95,6 @@ impl Default for Confinement {
             listed: Vec::new(),
             every_file_right: false,
         }
-    }
-}
-
-impl Confinement {
-    /// The working directory, the thread's workspace and the temporary folders open;
-    /// the protected folder closed.
-    pub fn around(cwd: &Path, workspace: &Path, protected: Option<&Path>) -> Self {
-        let mut writable = vec![cwd.to_path_buf(), workspace.to_path_buf()];
-        writable.extend(temp_folders());
-        writable.dedup();
-        Self {
-            writable,
-            hidden: protected.map(Path::to_path_buf).into_iter().collect(),
-            read_only: Vec::new(),
-            reopened: Vec::new(),
-            network: Network::Open,
-            keychain: true,
-            programs: None,
-            sockets: Vec::new(),
-            hand_off: true,
-            stat: Vec::new(),
-            listed: Vec::new(),
-            every_file_right: false,
-        }
-    }
-}
-
-impl Confinement {
-    /// Everything as an unconfined command has it, but no write under `closed`; the
-    /// folders of `open` stay writable even inside one. `None` where the system cannot
-    /// deny a folder inside an open one.
-    pub fn guard(closed: Vec<PathBuf>, open: Vec<PathBuf>) -> Option<Self> {
-        if !cfg!(target_os = "macos") || !available() {
-            return None;
-        }
-        let mut writable = vec![PathBuf::from("/")];
-        writable.extend(open.iter().cloned());
-        Some(Self {
-            writable,
-            hidden: Vec::new(),
-            read_only: closed,
-            reopened: open,
-            network: Network::Open,
-            keychain: true,
-            programs: None,
-            sockets: Vec::new(),
-            hand_off: true,
-            stat: Vec::new(),
-            listed: Vec::new(),
-            every_file_right: false,
-        })
     }
 }
 
@@ -197,18 +139,11 @@ pub fn temp_folders() -> Vec<PathBuf> {
     folders
 }
 
-/// `sh -c command`, confined when `confinement` is given.
-pub fn shell(command: &str, confinement: Option<&Confinement>) -> Result<Command> {
-    let Some(confinement) = confinement else {
-        let mut plain = Command::new("sh");
-        plain.arg("-c").arg(command);
-        return Ok(plain);
-    };
-    confined(
-        Path::new("sh"),
-        &["-c".to_owned(), command.to_owned()],
-        confinement,
-    )
+/// `sh -c command`, as the agent's commands run without a plugin that wraps them.
+pub fn shell(command: &str) -> Command {
+    let mut plain = Command::new("sh");
+    plain.arg("-c").arg(command);
+    plain
 }
 
 /// `program` with `arguments`, no shell, confined. Fails when this system cannot
@@ -261,7 +196,7 @@ fn confined(program: &Path, arguments: &[String], confinement: &Confinement) -> 
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn confined(_: &Path, _: &[String], _: &Confinement) -> Result<Command> {
-    anyhow::bail!("this system has no sandbox for commands; switch to ask or full access")
+    anyhow::bail!("this system has no sandbox for the programs of plugins")
 }
 
 pub fn available() -> bool {

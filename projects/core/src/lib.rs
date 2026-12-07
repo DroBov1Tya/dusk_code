@@ -3,7 +3,7 @@
 //! to start. Everything else is private to the core.
 //!
 //! The tree follows the subsystems, as a kernel does:
-//! - `platform`: the machine, found first: its system, its screen and its sandbox;
+//! - `platform`: the machine, found first: its system, its screen and the sandbox of plugins;
 //! - `init`: paths, logs and the first start of the config folder;
 //! - `config`: the settings file and its live copy;
 //! - `catalog`: what the user edits as files: skills, agents and mode prompts;

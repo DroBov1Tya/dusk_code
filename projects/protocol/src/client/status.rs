@@ -88,6 +88,10 @@ pub struct Status {
     pub install: Option<InstallProgress>,
     /// Shipped files this start brought to the build's version.
     pub updated_builtin: Vec<String>,
+    /// Notes for the user from this start, each said once ever, such as a setting in the
+    /// config that needs a plugin now.
+    #[serde(default)]
+    pub notices: Vec<String>,
     /// How the sign-in with ChatGPT stands.
     #[serde(default)]
     pub chatgpt: ChatGpt,

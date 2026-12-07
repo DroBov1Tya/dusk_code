@@ -155,8 +155,8 @@ impl Server {
             }),
             Switch::Approvals(ApprovalPolicy::Sandbox) if on => {
                 ensure!(
-                    runtime.platform().sandbox,
-                    "this system has no sandbox for commands"
+                    runtime.config().current().command_wrapper().is_some(),
+                    "no plugin confines commands: install Sandbox from the Workshop"
                 );
                 runtime.set_approvals(ApprovalPolicy::Sandbox)
             }

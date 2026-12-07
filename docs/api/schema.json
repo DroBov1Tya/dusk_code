@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 48,
+  "x-protocol": 49,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -615,7 +615,7 @@
       "type": "object"
     },
     "ApprovalPolicy": {
-      "description": "Ask is the default. Sandbox runs commands without asking, confined by the system to\nthe working folders; paths outside them and the screen are still asked. Full access\nanswers every request with yes. Arbiter hands each request to an agent that decides\nin the user's place. The config folder stays closed either way.",
+      "description": "Ask is the default. Sandbox runs commands without asking, confined to the working\nfolders by the plugin that wraps commands (the Workshop's Sandbox); without one it asks\nas Ask does. Paths outside the folders and the screen are still asked. Full access\nanswers every request with yes. Arbiter hands each request to an agent that decides\nin the user's place. The config folder stays closed either way.",
       "enum": [
         "ask",
         "sandbox",
@@ -10872,7 +10872,7 @@
           "type": "integer"
         },
         "sandbox": {
-          "description": "Commands can run confined on this machine.",
+          "description": "A plugin that confines commands is on, such as the Workshop's Sandbox: the\nSandbox mode is offered only then.",
           "type": "boolean"
         },
         "shape_output": {
@@ -11254,7 +11254,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Sets the whole group of safety settings a preset names, in one save. Balanced\ntakes Sandbox where this system confines commands and Auto where it cannot.",
+          "description": "Sets the whole group of safety settings a preset names, in one save. Balanced\ntakes Sandbox while a plugin confines commands and Auto without one.",
           "properties": {
             "Preset": {
               "$ref": "#/$defs/Preset"
@@ -12227,6 +12227,14 @@
             }
           },
           "description": "The models of the subagent tiers strong, default and weak; an unset one is the\nasking chat's model."
+        },
+        "notices": {
+          "default": [],
+          "description": "Notes for the user from this start, each said once ever, such as a setting in the\nconfig that needs a plugin now.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "notifications": {
           "description": "Whether clients notify at all.",

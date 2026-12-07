@@ -71,12 +71,6 @@ fn profile(confinement: &Confinement) -> Result<String> {
             quoted(folder)?
         ));
     }
-    for folder in &confinement.read_only {
-        profile.push_str(&format!(
-            "(deny file-write* (subpath {}))\n",
-            quoted(folder)?
-        ));
-    }
     // After the closed ones: the later rule wins in Seatbelt.
     for folder in &confinement.stat {
         profile.push_str(&format!(
@@ -175,59 +169,6 @@ mod tests {
         })
     }
 
-    #[test]
-    fn a_confined_command_writes_only_in_the_open_folder() {
-        let root = crate::testing::temp_dir("seatbelt");
-        std::fs::create_dir_all(&root).unwrap();
-        let root = root.canonicalize().unwrap();
-        let (open, closed) = (root.join("open"), root.join("closed"));
-        for folder in [&open, &closed] {
-            std::fs::create_dir_all(folder).unwrap();
-        }
-        let confinement = Confinement {
-            writable: vec![open.clone()],
-            hidden: vec![closed.clone()],
-            ..Confinement::around(&open, &open, None)
-        };
-        let shell = |script: String| run(&confinement, "/bin/sh", &["-c", &script]);
-        assert!(shell(format!("echo yes > {}/file", open.display())));
-        assert!(!shell(format!("echo no > {}/file", root.display())));
-        assert!(!shell(format!("ls {}", closed.display())));
-        assert!(quoted(Path::new("/a\"b")).is_err());
-    }
-
-    /// The guard of a team's member: the user's checkout is read and never written, its
-    /// own worktree is written even inside it, and everything else is as without one.
-    #[test]
-    fn a_guarded_command_reads_the_closed_folder_and_writes_everywhere_else() {
-        let root = crate::testing::temp_dir("seatbelt-guard");
-        std::fs::create_dir_all(&root).unwrap();
-        let root = root.canonicalize().unwrap();
-        let (checkout, other) = (root.join("checkout"), root.join("other"));
-        let own = checkout.join("worktrees/own");
-        for folder in [&own, &other] {
-            std::fs::create_dir_all(folder).unwrap();
-        }
-        std::fs::write(checkout.join("kept"), "the user's\n").unwrap();
-        let confinement = Confinement::guard(vec![checkout.clone()], vec![own.clone()]).unwrap();
-        let shell = |script: String| run(&confinement, "/bin/sh", &["-c", &script]);
-        assert!(shell(format!("cat {}/kept", checkout.display())));
-        assert!(!shell(format!("echo no > {}/a.txt", checkout.display())));
-        assert!(!shell(format!("echo no >> {}/kept", checkout.display())));
-        assert!(!shell(format!("rm {}/kept", checkout.display())));
-        assert!(!shell(format!(
-            "cd {} && echo no > a.txt",
-            checkout.display()
-        )));
-        assert!(shell(format!("echo yes > {}/a.txt", own.display())));
-        assert!(shell(format!("echo yes > {}/a.txt", other.display())));
-        assert!(!checkout.join("a.txt").exists());
-        assert_eq!(
-            std::fs::read_to_string(checkout.join("kept")).unwrap(),
-            "the user's\n"
-        );
-    }
-
     /// A plugin's program: the config root closed but its own folder readable and its
     /// data writable, no network, nothing started from a folder of the user's.
     #[test]
@@ -246,7 +187,6 @@ mod tests {
         let confinement = Confinement {
             writable: vec![data.clone()],
             hidden: vec![root.clone()],
-            read_only: Vec::new(),
             reopened: vec![plugin.clone(), data.clone()],
             network: Network::Closed,
             keychain: false,
@@ -257,6 +197,7 @@ mod tests {
             listed: Vec::new(),
             every_file_right: false,
         };
+        assert!(quoted(Path::new("/a\"b")).is_err());
         let read = |path: &Path| run(&confinement, "/bin/cat", &[&path.display().to_string()]);
         assert!(!read(&root.join("config.yml")), "the config root is closed");
         assert!(read(&plugin.join("own")), "its own folder is open");
