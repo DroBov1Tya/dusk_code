@@ -211,7 +211,12 @@ fn row(
                     })),
             )
     });
-    let mut capsules = div().flex().flex_row().gap(px(grid::GAP));
+    // A listing can appear on several shelves. Give each copy its own interaction state.
+    let mut capsules = div()
+        .id(SharedString::from(format!("shelf-capsules-{shelf:?}")))
+        .flex()
+        .flex_row()
+        .gap(px(grid::GAP));
     for item in items.iter().skip(first).take(grid.columns) {
         capsules = capsules.child(item_capsule(ws, *item, grid.capsule, cx));
     }
