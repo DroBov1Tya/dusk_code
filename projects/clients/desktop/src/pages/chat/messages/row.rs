@@ -55,8 +55,8 @@ impl Workspace {
                 live,
             } => {
                 let spend = spend_of(chat, spent);
-                // Under its turn's answer, the answer's row holds the heading.
-                let foot = ix > 0 && super::foot_of(&self.rows, ix - 1).is_some();
+                // A turn's answer says how long it worked; without one, its group does.
+                let worked_under = super::worked_of(&self.rows, &chat.items, ix + 1).is_none();
                 turn_activity(
                     self,
                     &shown,
@@ -65,7 +65,7 @@ impl Workspace {
                     span,
                     spend,
                     live,
-                    foot,
+                    worked_under,
                     cx,
                 )
                 .into_any_element()
@@ -80,10 +80,11 @@ impl Workspace {
                     } => {
                         let group = SharedString::from(format!("user-row-{key}"));
                         // The message says when it was sent, before its tools.
+                        let format = self.status.time_format;
                         let sent = chat
                             .sent_at(at)
                             .filter(|_| self.status.message_time)
-                            .and_then(crate::pages::chat::timing::received);
+                            .and_then(|at| crate::pages::chat::timing::received(at, format));
                         let mut tools = div()
                             .flex()
                             .flex_row()
@@ -91,9 +92,14 @@ impl Workspace {
                             .gap_1()
                             .invisible()
                             .group_hover(group.clone(), |tools| tools.visible())
-                            .children(
-                                sent.map(|time| div().pr_1().meta().text_color(muted).child(time)),
-                            );
+                            .children(sent.map(|time| {
+                                crate::pages::chat::timing::stamp(
+                                    SharedString::from(format!("sent-time-{key}")),
+                                    time,
+                                    cx,
+                                )
+                                .pr_1()
+                            }));
                         // The copy rule (`keys`): the whole message copies its real text,
                         // keys and all; a selection copies a hidden key as its dots.
                         let copied = text.clone();
@@ -232,26 +238,28 @@ impl Workspace {
                             let copy_id = SharedString::from(format!("copy-{key}"));
                             // A turn's final answer says when it was received, beside
                             // its tools.
+                            let format = self.status.time_format;
                             let received = chat
                                 .answered_at(at)
                                 .filter(|_| self.status.answer_time)
-                                .and_then(crate::pages::chat::timing::received);
-                            // A finished turn's fold stands after them, always in
-                            // sight; the tools keep their room, so it never moves.
-                            let worked = match super::foot_of(&self.rows, ix) {
+                                .and_then(|at| crate::pages::chat::timing::received(at, format));
+                            // A finished turn says how long it worked after them, plain
+                            // text always in sight; the tools keep their room, so it never
+                            // moves.
+                            let worked = match super::worked_of(&self.rows, &chat.items, ix) {
                                 Some(Row::Activity {
-                                    start,
                                     span: Some((began, Some(ended))),
                                     spent,
                                     ..
-                                }) => Some(super::activity::foot_heading(
-                                    self,
-                                    &shown,
-                                    start,
-                                    (began, ended),
-                                    spend_of(chat, spent),
-                                    cx,
-                                )),
+                                }) => Some(
+                                    super::activity::worked(
+                                        began,
+                                        ended,
+                                        spend_of(chat, spent),
+                                        cx,
+                                    )
+                                    .pl_1(),
+                                ),
                                 _ => None,
                             };
                             let tools = div()
@@ -301,11 +309,14 @@ impl Workspace {
                                 .children(crate::pages::chat::pins::fork_button(
                                     self, &shown, at, cx,
                                 ))
-                                .children(
-                                    received.map(|time| {
-                                        div().pl_1().meta().text_color(muted).child(time)
-                                    }),
-                                );
+                                .children(received.map(|time| {
+                                    crate::pages::chat::timing::stamp(
+                                        SharedString::from(format!("answer-time-{key}")),
+                                        time,
+                                        cx,
+                                    )
+                                    .pl_1()
+                                }));
                             answer = answer.child(
                                 div()
                                     .flex()
@@ -363,8 +374,9 @@ impl Workspace {
             (_, true) => TURN_GAP - 8.,
             _ => gutter,
         };
+        // The last row clears the fade at the transcript's foot.
         let bottom = if ix + 1 == self.rows.len() {
-            24.
+            crate::pages::chat::FADE + 8.
         } else {
             gutter
         };
@@ -465,7 +477,7 @@ pub fn label(text: &str) -> String {
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// What a turn spent as its fold says it, and whether that is dearer than the chat's usual.
+/// What a turn spent as its Worked for line says it, and whether that is dearer than the chat's usual.
 fn spend_of(chat: &Transcript, spent: Option<(u64, u64)>) -> Option<(String, bool)> {
     let dear = spent
         .zip(chat.mean_turn_cost())
@@ -475,20 +487,7 @@ fn spend_of(chat: &Transcript, spent: Option<(u64, u64)>) -> Option<(String, boo
 
 /// A row at the chat's reading width, centered.
 fn lane(content: AnyElement) -> AnyElement {
-    div()
-        .w_full()
-        .flex()
-        .justify_center()
-        .px_6()
-        .child(
-            div()
-                .w_full()
-                .max_w(px(780.))
-                .flex()
-                .flex_col()
-                .child(content),
-        )
-        .into_any_element()
+    crate::pages::chat::composer::text_column(content).into_any_element()
 }
 
 impl Workspace {
