@@ -3,9 +3,9 @@
 //! other worktrees are other tasks' or the merge queue's. A command of the member may
 //! read them and must not write there:
 //!
-//! - where the system can deny a folder inside an open one (macOS), every command of
-//!   the member runs under a guard that does (`Confinement::guard`), whatever the chat's
-//!   approval mode: enforced;
+//! - where a plugin confines commands and can deny a folder inside an open one (macOS),
+//!   every command of the member runs under a guard that does (`CommandPolicy::guard`),
+//!   whatever the chat's approval mode: enforced;
 //! - a command that changes directory into one of them is refused before it runs: a
 //!   reading of its text, which a shell can get around;
 //! - where no guard runs, the user's checkout is walked around each command and what
@@ -23,9 +23,9 @@ use tracing::warn;
 
 use crate::runtime::team::members::member::is_member;
 use crate::{
-    platform::Confinement,
     project::ledger::{self, Snapshot},
     state::State,
+    tools::console::wrapper::CommandPolicy,
     tools::{ToolContext, ToolScope},
 };
 
@@ -179,14 +179,14 @@ impl Closed {
     /// The guard every command of the member runs under where the system has one: no
     /// write in a closed checkout; its own worktree and the git data a commit there
     /// writes stay open.
-    pub(crate) fn guard(&self, scope: &ToolScope) -> Option<Confinement> {
+    pub(crate) fn guard(&self, scope: &ToolScope) -> Option<CommandPolicy> {
         let mut closed = vec![self.main.clone()];
         closed.extend(self.others.iter().cloned());
         let mut open = vec![self.own.clone()];
         open.extend(scope.git_writable().iter().cloned());
         // The thread's own scratch folder, should it lie in the project.
         open.push(scope.workspace().to_owned());
-        Confinement::guard(closed, open)
+        CommandPolicy::guard(closed, open)
     }
 
     /// The user's checkout as it is before a command that runs without a guard. `None`

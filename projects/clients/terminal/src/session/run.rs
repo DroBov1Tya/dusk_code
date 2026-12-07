@@ -90,6 +90,10 @@ pub async fn run(
             Tone::Info,
         );
     }
+    // What this start of the core has to say once.
+    for notice in &status.notices {
+        app.transcript.notice(notice.clone(), Tone::Info);
+    }
     let mut greeting = super::welcome::Greeting::start(client, &mut app).await;
     let mut runs_ended = super::runs::start(client);
     let mut keys = EventStream::new();

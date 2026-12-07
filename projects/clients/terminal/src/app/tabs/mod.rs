@@ -458,6 +458,7 @@ pub(crate) mod tests {
             installed_update: None,
             install: None,
             updated_builtin: Vec::new(),
+            notices: Vec::new(),
             chatgpt: ChatGpt::default(),
             chatgpt_model: false,
             plugin_parts: Default::default(),

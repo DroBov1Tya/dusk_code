@@ -59,7 +59,7 @@ pub async fn start_hub(paths: Paths, state_db: Option<PathBuf>) -> Result<Arc<Hu
     Ok(Hub::start(Runtime::start(paths, state_db).await?))
 }
 
-/// The folders every command a thread runs may write in (see `Confinement::around`): the
+/// The folders every command a thread runs may write in (see `CommandPolicy::around`): the
 /// workspace root and the temporary folders. A thread's own working directory adds to
 /// these per command. The core's socket must never lie in one of them.
 pub fn command_writable_folders(paths: &Paths) -> Vec<PathBuf> {

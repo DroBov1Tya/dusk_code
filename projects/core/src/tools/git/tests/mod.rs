@@ -313,13 +313,22 @@ async fn a_confined_commit_writes_only_the_git_data_it_needs() {
     std::fs::write(worktree.join("b.txt"), "b\n").unwrap();
     let common = git::repository(&worktree).await.unwrap().common;
     let confined = |writable: Vec<PathBuf>, line: String| {
+        // As a command in sandbox mode is confined, here by the plugins' own sandbox.
         let confinement = crate::platform::Confinement {
             writable,
-            ..crate::platform::Confinement::around(&worktree, &worktree, None)
+            network: crate::platform::Network::Open,
+            programs: None,
+            ..crate::platform::Confinement::default()
         };
         let worktree = worktree.clone();
         async move {
-            let mut command = crate::platform::shell(&line, Some(&confinement)).unwrap();
+            let arguments = ["-c".to_owned(), line];
+            let mut command = crate::platform::confined_program(
+                std::path::Path::new("/bin/sh"),
+                &arguments,
+                &confinement,
+            )
+            .unwrap();
             command.current_dir(&worktree);
             command.output().await.unwrap().status.success()
         }

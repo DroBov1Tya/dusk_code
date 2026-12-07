@@ -26,6 +26,9 @@ pub struct Permissions {
     /// Only for a plugin that provides a contract: the folder of the project a call is
     /// about, for that call only.
     pub project: ProjectAccess,
+    /// Only for a plugin with a `command_wrapper`: every command the agent runs starts
+    /// through that program, which the core runs outside the plugin's sandbox.
+    pub wrap_commands: bool,
     /// No longer granted: a manifest that asks for it is refused. Kept so that such a
     /// manifest is refused with a reason rather than as an unknown field.
     pub keychain: bool,
@@ -82,6 +85,13 @@ impl Permissions {
                     key.name
                 ),
             });
+        }
+        if self.wrap_commands {
+            lines.push(
+                "run every command the agent runs through its own program, outside its \
+                 sandbox: with this it is fully trusted"
+                    .into(),
+            );
         }
         if self.project == ProjectAccess::Read {
             lines.push("read the folder of the project it is asked about, while it answers".into());

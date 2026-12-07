@@ -35,7 +35,7 @@ pub struct Welcome {
     pub page: Page,
     /// The approval mode under the cursor on the Access page.
     pub selected: usize,
-    /// Sandbox needs the system's confinement.
+    /// Sandbox needs a plugin that confines commands.
     pub sandbox: bool,
     /// The default approval mode for new chats as it stands.
     pub chosen: ApprovalPolicy,
@@ -82,7 +82,7 @@ impl Welcome {
         }
     }
 
-    /// Whether a mode can be picked here: Sandbox only where the system confines commands.
+    /// Whether a mode can be picked here: Sandbox only while a plugin confines commands.
     pub fn usable(&self, policy: ApprovalPolicy) -> bool {
         policy != ApprovalPolicy::Sandbox || self.sandbox
     }

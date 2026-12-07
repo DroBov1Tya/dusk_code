@@ -39,7 +39,7 @@ pub async fn run(runtime: &Runtime) -> Result<Settings> {
         arbiter_default_prompt: crate::runtime::arbiter::default_prompt().unwrap_or_default(),
         notifications: config.notifications(),
         sound_notifications: config.sound_notifications(),
-        sandbox: runtime.platform().sandbox,
+        sandbox: config.command_wrapper().is_some(),
         logging: config.logging().enabled,
         record_reasoning: config.thread().record.records_reasoning(),
         record_changes: config.limits().record_changes,

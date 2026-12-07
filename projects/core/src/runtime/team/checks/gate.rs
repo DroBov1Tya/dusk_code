@@ -27,10 +27,13 @@ use crate::runtime::team::{
 };
 use crate::{
     message::plain::plain,
-    platform::Confinement,
     runtime::{Launcher, thread::start},
     state::{GoalCheck, PassedBy, PlanError, PlanStatus, PlanTask, timestamp_ms},
-    tools::{ToolContext, ToolResult, console::run_check_under, git::in_worktree},
+    tools::{
+        ToolContext, ToolResult,
+        console::{run_check_under, wrapper::CommandPolicy},
+        git::in_worktree,
+    },
 };
 
 /// How the note of a task begins when its gate sent it back; `member::deliver_rework`
@@ -177,7 +180,7 @@ fn run(
     task_id: String,
     command: String,
     context: ToolContext,
-    guard: Option<Confinement>,
+    guard: Option<CommandPolicy>,
 ) -> Pin<Box<dyn Future<Output = ()> + Send>> {
     Box::pin(async move {
         let seconds = context.config.limits().team_gate_seconds;
@@ -294,7 +297,7 @@ async fn contained(
     lead: &str,
     command: &str,
     context: &ToolContext,
-) -> Result<Option<Confinement>> {
+) -> Result<Option<CommandPolicy>> {
     let scope = &*context.scope;
     let Some(closed) = contain::closed_to_gate(&launcher.state, scope, lead).await else {
         return Ok(None);

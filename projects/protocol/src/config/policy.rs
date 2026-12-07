@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 /// not know, and that has no size set under `/settings` > models.
 pub const UNKNOWN_WINDOW: u64 = 128_000;
 
-/// Ask is the default. Sandbox runs commands without asking, confined by the system to
-/// the working folders; paths outside them and the screen are still asked. Full access
+/// Ask is the default. Sandbox runs commands without asking, confined to the working
+/// folders by the plugin that wraps commands (the Workshop's Sandbox); without one it asks
+/// as Ask does. Paths outside the folders and the screen are still asked. Full access
 /// answers every request with yes. Arbiter hands each request to an agent that decides
 /// in the user's place. The config folder stays closed either way.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -22,8 +23,9 @@ pub enum ApprovalPolicy {
     FullAccess,
 }
 
-/// What a client says in place of Sandbox's text where the system cannot confine commands.
-pub const NO_SANDBOX: &str = "Not available here: this system cannot lock commands to the project.";
+/// What a client says in place of Sandbox's text while no plugin confines commands.
+pub const NO_SANDBOX: &str = "Needs the Sandbox plugin, which locks commands to the project: install it under \
+     Plugins, Workshop.";
 
 impl ApprovalPolicy {
     /// The modes from the least the agent does alone to the most, as every client lists them.

@@ -185,3 +185,24 @@ fn the_package_must_bring_the_interface_the_list_shows() {
     .unwrap();
     assert!(asks_more(&folder, entry).unwrap());
 }
+
+/// A plugin that wraps commands is listed under a kind of its own, which a duskcode
+/// before it leaves out, and is read as a plugin that asks for `wrap_commands`.
+#[test]
+fn a_command_wrapper_is_read_only_under_its_kind() {
+    let wraps = r#", "kind": "command-wrapper", "programs": ["./bin/sandbox"], "permissions": {"wrap_commands": true}"#;
+    let index = read(&list(3, &format!("{CREDIT}{wraps}"))).unwrap();
+    let entry = &index.plugins[0];
+    assert_eq!(entry.kind, Kind::Plugin);
+    let consent = entry.consent(Tier::Official);
+    assert!(
+        consent
+            .iter()
+            .any(|line| line.contains("outside its sandbox")),
+        "{consent:?}"
+    );
+    let plain = wraps.replace("command-wrapper", "plugin");
+    assert!(read(&list(3, &format!("{CREDIT}{plain}"))).is_err());
+    let without = wraps.replace("true", "false");
+    assert!(read(&list(3, &format!("{CREDIT}{without}"))).is_err());
+}

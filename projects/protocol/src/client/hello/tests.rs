@@ -102,7 +102,8 @@ fn a_version_outside_the_range_is_refused() {
         (51, Ok(())),
         (52, Ok(())),
         (53, Ok(())),
-        (54, Err(Refusal::Version)),
+        (54, Ok(())),
+        (55, Err(Refusal::Version)),
     ] {
         hello.protocol = protocol;
         assert_eq!(hello.accepted(), expected, "protocol {protocol}");

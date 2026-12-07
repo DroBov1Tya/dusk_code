@@ -275,6 +275,13 @@ impl Plugins {
             if let Err(error) = install::sync(&self.paths, &name, enabled.then_some(&*folder)) {
                 warn!("cannot install the files of plugin {name}: {error:#}");
             }
+            if let (true, Some(wrapper)) = (enabled, &manifest.command_wrapper) {
+                match &plugged.command_wrapper {
+                    // One program confines a command: the first plugin by name.
+                    Some(_) => problem = Some("another plugin already confines commands".into()),
+                    None => plugged.command_wrapper = Some(resolve(wrapper, &folder)),
+                }
+            }
             if enabled {
                 plugged.providers.extend(manifest.providers.clone());
                 buttons.extend(button_specs(&manifest, &folder, isolation.as_ref()));
@@ -540,6 +547,7 @@ pub(in crate::plugins) fn covers(allowed: &Permissions, wanted: &Permissions) ->
         && within(&allowed.read, &wanted.read)
         && within(&allowed.sockets, &wanted.sockets)
         && (wanted.project == ProjectAccess::None || allowed.project == wanted.project)
+        && (!wanted.wrap_commands || allowed.wrap_commands)
         && wanted.keys.iter().all(|key| {
             allowed.keys.iter().any(|had| {
                 had.name == key.name
@@ -651,6 +659,7 @@ fn info(
         (!manifest.buttons.is_empty(), "buttons"),
         (manifest.provides.is_some(), "provides"),
         (manifest.interface.is_some(), "interface"),
+        (manifest.command_wrapper.is_some(), "command_wrapper"),
     ] {
         if has {
             parts.push(part.to_owned());
@@ -788,6 +797,7 @@ mod tests {
             "read: [~/Library]\n",
             "keys: [{name: token, origins: [https://a.example.com], handed: true}]\n",
             "keys: [{name: other, origins: [https://a.example.com]}]\n",
+            "wrap_commands: true\n",
         ] {
             assert!(!covers(&allowed, &read(more)), "{more}");
         }
