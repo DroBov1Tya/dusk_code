@@ -1,0 +1,2 @@
+Removed
+Telemetry export is gone: the OpenTelemetry crates, the `logging.traces` collector setting, its row in Settings > Advanced on desktop, web and terminal, and `SettingsRequest::TracesEndpoint` and `Settings.traces_endpoint` from the protocol. Logging stays the plain log files under `logs/`, with their switch, `DUSKCODE_LOG` level and rotation. A `config.yml` that still has `logging.traces` loads as before; the key is ignored, said once in `core.log`, and dropped the next time the file is saved. Whoever wants telemetry can bring it in a plugin. Protocol 49.

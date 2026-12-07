@@ -60,14 +60,13 @@ pub enum SettingRow {
     Sound,
     DevBuilds,
     LogFiles,
-    Traces,
     KeepReasoning,
     RecordChanges,
 }
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 55] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -121,7 +120,6 @@ impl SettingRow {
         Self::Sound,
         Self::DevBuilds,
         Self::LogFiles,
-        Self::Traces,
         Self::KeepReasoning,
         Self::RecordChanges,
     ];
@@ -177,9 +175,7 @@ impl SettingRow {
             | Self::InterfaceFont => P::Appearance,
             Self::Notifications | Self::Sound => P::Notifications,
             Self::DevBuilds => P::Updates,
-            Self::LogFiles | Self::Traces | Self::KeepReasoning | Self::RecordChanges => {
-                P::Advanced
-            }
+            Self::LogFiles | Self::KeepReasoning | Self::RecordChanges => P::Advanced,
         }
     }
 
@@ -239,7 +235,6 @@ impl SettingRow {
             Self::Sound => "Sound",
             Self::DevBuilds => "Dev builds",
             Self::LogFiles => "Log files",
-            Self::Traces => "Traces",
             Self::KeepReasoning => "Keep reasoning",
             Self::RecordChanges => "Record file changes",
         }
@@ -346,8 +341,7 @@ impl SettingRow {
             }
             Self::Sound => "A short sound with each notification",
             Self::DevBuilds => "Every build of the main branch, before it is released",
-            Self::LogFiles => "Written on this machine only. Off, no traces are sent either",
-            Self::Traces => "The OpenTelemetry collector traces go to, from the next start",
+            Self::LogFiles => "Written on this machine only",
             Self::KeepReasoning => {
                 "Chats keep the model's reasoning and tool calls. Off, only its answers"
             }
@@ -403,7 +397,6 @@ impl SettingRow {
             Self::Sound => "bell ring beep audio sound",
             Self::DevBuilds => "dev channel nightly pre-release updates",
             Self::LogFiles => "logs logging",
-            Self::Traces => "traces telemetry opentelemetry otel",
             Self::KeepReasoning => "reasoning thinking history record",
             Self::RecordChanges => "file changes diffs",
         }
@@ -454,7 +447,6 @@ impl SettingRow {
             Self::Sound => "sound_notifications",
             Self::DevBuilds => "update_channel",
             Self::LogFiles => "logging.enabled",
-            Self::Traces => "logging.traces",
             Self::KeepReasoning => "thread.record",
             Self::RecordChanges => "limits.record_changes",
             // The launcher keeps the chosen model too; it is changed by choosing one.

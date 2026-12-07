@@ -61,18 +61,14 @@ async fn main() -> Result<()> {
         .transpose()?;
     // Keep a shared lock for the full process lifetime, including log initialization.
     let _restore_guard = dusk_core::app::RestoreGuard::startup(&paths, state_db.as_deref())?;
-    let telemetry = match dusk_core::app::init_logs(
+    if let Err(error) = dusk_core::app::init_logs(
         &paths,
         env!("CARGO_CRATE_NAME"),
         "tui",
         dusk_core::app::LogRole::Owner,
     ) {
-        Ok(telemetry) => Some(telemetry),
-        Err(error) => {
-            eprintln!("duskcode: no log files: {error:#}");
-            None
-        }
-    };
+        eprintln!("duskcode: no log files: {error:#}");
+    }
     log_panics();
     info!("duskcode {} starts", env!("CARGO_PKG_VERSION"));
     cli::resources::ensure().await;
@@ -107,9 +103,6 @@ async fn main() -> Result<()> {
     match &result {
         Ok(()) => info!("duskcode exits"),
         Err(error) => error!("duskcode exits: {error:#}"),
-    }
-    if let Some(telemetry) = telemetry {
-        telemetry.shutdown();
     }
     result
 }

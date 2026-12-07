@@ -97,7 +97,6 @@ named! {
     R::Settings(S::PlanTextChars(_)) => "settings.plan_text_chars",
     R::Settings(S::ResumeWithinSeconds(_)) => "settings.resume_within_seconds",
     R::Settings(S::DropKeepTurns(_)) => "settings.drop_keep_turns",
-    R::Settings(S::TracesEndpoint(_)) => "settings.traces_endpoint",
     R::Settings(S::ClearLogs) => "settings.clear_logs",
     R::Settings(S::Reset(_)) => "settings.reset",
     R::Settings(S::Config { .. }) => "settings.config",

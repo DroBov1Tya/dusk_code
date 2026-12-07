@@ -73,12 +73,6 @@ impl Settings<'_> {
         self.number(SettingsRequest::DropKeepTurns(turns)).await
     }
 
-    /// The collector traces go to, from the next start; `None` sends none.
-    pub async fn traces_endpoint(&self, endpoint: Option<&str>) -> Result<()> {
-        self.done(SettingsRequest::TracesEndpoint(endpoint.map(str::to_owned)))
-            .await
-    }
-
     /// Empties the log files; returns the bytes freed.
     pub async fn clear_logs(&self) -> Result<u64> {
         self.number(SettingsRequest::ClearLogs).await

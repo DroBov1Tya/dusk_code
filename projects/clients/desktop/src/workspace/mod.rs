@@ -206,8 +206,6 @@ pub struct Workspace {
     pub model_input: Entity<InputState>,
     /// A new branch prefix, typed in the version control settings.
     pub branch_input: Entity<InputState>,
-    /// The collector for traces, typed in the advanced settings.
-    pub traces_input: Entity<InputState>,
     /// The port the web server listens on, typed beside its switch.
     pub web_port: Entity<InputState>,
     pub outputs: Vec<OutputFile>,

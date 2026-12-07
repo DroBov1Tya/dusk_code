@@ -262,30 +262,11 @@ impl SettingsWindow<'_> {
                 rows
             }
             Some(SettingCategory::Advanced) => {
-                let logs = "    off: no log files and no traces are written or sent, from now on";
-                let sent = self.view.traces_endpoint.as_deref().unwrap_or("none");
-                let mut lines = vec![right(
-                    vec![Span::raw("  traces to")],
-                    Span::styled(format!("{sent}  "), fg(TEXT)),
-                    width,
-                )];
-                if let Some(input) = &self.view.traces_input {
-                    lines.push(manual_context_line(input, width));
-                }
-                let traces = Row {
-                    lines,
-                    switch: None,
-                    lead: 0,
-                };
+                let logs = "    off: no log files are written, from now on";
                 let mut rows = vec![
                     described(
                         switch_row(vec![Span::raw("  logs")], self.view.logging, width),
                         logs,
-                        width,
-                    ),
-                    described(
-                        traces,
-                        "    an OpenTelemetry collector, from the next start; empty sends none",
                         width,
                     ),
                     described(
