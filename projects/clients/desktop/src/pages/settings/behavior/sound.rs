@@ -48,7 +48,7 @@ pub(in crate::pages::settings) fn line(ws: &Workspace, cx: &mut Context<Workspac
             menu
         });
     let play = Button::new("notification-sound-play")
-        .fit(Height::Form)
+        .fit_square(Height::Form)
         .ghost()
         .icon(IconName::Play)
         .disabled(silent)
@@ -58,6 +58,7 @@ pub(in crate::pages::settings) fn line(ws: &Workspace, cx: &mut Context<Workspac
         div()
             .flex()
             .flex_row()
+            .flex_none()
             .items_center()
             .gap_1()
             .child(play)
