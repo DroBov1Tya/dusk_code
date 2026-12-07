@@ -312,6 +312,9 @@ pub enum RepeatRung {
     NoProgress,
     /// Still no progress: the model is asked for a different plan.
     NoProgressReplan,
+    /// Steps went by using only tools that reach beyond the project, the screen or an
+    /// MCP server: the model is asked whether they still serve the user's request.
+    OffProject,
     /// A judge model read the turn after a rule fired and found it not stuck; its
     /// advice goes to the model and the turn goes on.
     JudgeRedirect,

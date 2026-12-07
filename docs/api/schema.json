@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 50,
+  "x-protocol": 51,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -8681,6 +8681,11 @@
         {
           "const": "NoProgressReplan",
           "description": "Still no progress: the model is asked for a different plan.",
+          "type": "string"
+        },
+        {
+          "const": "OffProject",
+          "description": "Steps went by using only tools that reach beyond the project, the screen or an\nMCP server: the model is asked whether they still serve the user's request.",
           "type": "string"
         },
         {
