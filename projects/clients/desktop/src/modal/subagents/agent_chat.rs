@@ -147,6 +147,7 @@ fn rows(chat: &Log) -> Vec<Row> {
                     span: None,
                     spent: None,
                     live: false,
+                    turn: false,
                 });
             }
             continue;

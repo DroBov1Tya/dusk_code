@@ -430,6 +430,9 @@ pub struct Workspace {
     pub texts: crate::pages::chat::messages::Texts,
     /// The rows above the reader already drawn out of sight, so they scroll in made.
     pub warm: crate::pages::chat::messages::Warm,
+    /// The row of a turn's answer that just folded what led to it, and its top below the
+    /// list's, held for the frame after the fold is measured.
+    pub fold_anchor: Option<(usize, Pixels)>,
     /// A row changed height, as when folded: measure every row again.
     pub measure_again: bool,
     /// Proposed sessions whose whole brief is shown, by chat and call.

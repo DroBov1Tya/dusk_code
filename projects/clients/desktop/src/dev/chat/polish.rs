@@ -139,6 +139,10 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             tool("a1", "read_file", "src/lib.rs", ToolState::Done),
             tool("a2", "search_files", "ttl", ToolState::Done),
             tool("a3", "edit_file", "src/lib.rs", ToolState::Done),
+            said(
+                "The deadline is in [the cache](src/lib.rs); now the tests.",
+                "",
+            ),
             tool(
                 "a4",
                 "run_command",
@@ -147,6 +151,17 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             ),
             tool("a5", "edit_file", "src/lib.rs", ToolState::Done),
             tool("a6", "run_command", "cargo test -p cache", ToolState::Done),
+            // A picture the agent showed on the way travels with its answer.
+            Item::Image {
+                card: dusk_protocol::tools::Card {
+                    id: "0000-c4a7".into(),
+                    title: Some("Test run".into()),
+                    description: Some("14 passed after the deadline.".into()),
+                    ..Default::default()
+                },
+                call_id: Some("a7".into()),
+                aside: false,
+            },
             said(ANSWER, ""),
             Item::User {
                 text: "Can `ttl` be changed while the cache runs?".into(),
@@ -175,20 +190,22 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
         0,
     );
     let now = now_ms();
-    chat.activity_boundaries = vec![0, 9, chat.items.len()];
+    chat.activity_boundaries = vec![0, 11, chat.items.len()];
     chat.boundary_times = vec![now - 600_000, now - 466_000, now - 430_000];
     chat.boundary_spend = vec![None, Some((48_200, 212_000)), Some((6_100, 31_000))];
     chat.tokens = Some((58_400, 128_000));
     chat.cost = Some("$0.24".into());
-    for (at, id) in [(0, "m1"), (8, "m2"), (9, "m3"), (11, "m4")] {
+    for (at, id) in [(0, "m1"), (10, "m2"), (11, "m3"), (13, "m4")] {
         chat.set_message_id(at, id.into());
     }
     chat.pins = pins(now);
     chat.tasks = tasks(now);
     // The picture card reads its file from the pictures folder of the throwaway profile.
-    let folder = ws.status.artifacts_dir.join("0000-face");
-    if std::fs::create_dir_all(&folder).is_ok() {
-        let _ = std::fs::write(folder.join("image"), super::super::screenshot::demo_png());
+    for card in ["0000-face", "0000-c4a7"] {
+        let folder = ws.status.artifacts_dir.join(card);
+        if std::fs::create_dir_all(&folder).is_ok() {
+            let _ = std::fs::write(folder.join("image"), super::super::screenshot::demo_png());
+        }
     }
     // What the two edits of the first turn changed, as the ledger would answer.
     let edited = |id: &str, diff: &str| dusk_protocol::project::FileChange {
@@ -226,9 +243,9 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     ];
     let thread_id = ws.shown.clone().unwrap_or_else(|| "shot".to_owned());
     if value == "chat-open" {
-        use crate::pages::chat::messages::ACTIVITY;
-        ws.unfolded.insert((thread_id.clone(), 1 | ACTIVITY));
-        ws.unfolded.insert((thread_id.clone(), 5 | STEP));
+        use crate::pages::chat::messages::TURN;
+        ws.unfolded.insert((thread_id.clone(), 1 | TURN));
+        ws.unfolded.insert((thread_id.clone(), 6 | STEP));
     }
     ws.dock.counts = Some((
         thread_id.clone(),

@@ -48,6 +48,8 @@ pub(crate) const STEP: usize = 1 << 41;
 pub(crate) const ACTIVITY: usize = 1 << 42;
 pub(crate) const SKILL: usize = 1 << 43;
 pub(crate) const FILE: usize = 1 << 44;
+/// A finished turn's fold over its way to the answer, apart from its first group's.
+pub(crate) const TURN: usize = 1 << 45;
 
 /// One row of the list: a visible item, a turn disclosure, or the working figure.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,6 +65,9 @@ pub enum Row {
         /// The group the turn works in now, last in the list: its heading is the
         /// working row, so there is no other.
         live: bool,
+        /// A finished turn's way to its final answer, every step, thought and word before
+        /// it, folded into the line that says how long it worked.
+        turn: bool,
     },
     Working,
 }
@@ -107,11 +112,15 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 Row::Activity { .. } | Row::Working => false,
             })
         });
+    ws.hold_folded_answer(window);
     let changed_from = ws
         .chats
         .get_mut(&shown)
         .and_then(|chat| chat.take_changed());
     sync(ws, &shown, &rows, changed_from, fresh, cx);
+    if ws.fold_anchor.is_some() {
+        window.request_animation_frame();
+    }
     if let Some(at) = jump {
         ws.jump = None;
         if let Some(item_ix) = at {
@@ -194,12 +203,19 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
         .enumerate()
     {
         let first_row = rows.len();
+        let finished = matches!(chat.span(turn), Some((_, Some(_))));
+        // A finished turn's pictures shown by a tool travel with its final answer
+        // (`completed_answer`), so the fold over the steps that showed them hides none.
+        let answered = finished && final_answer(&chat.items[start..end]).is_some();
         let mut group = start;
         for index in start..end {
             let item = &chat.items[index];
             let visible = match item {
                 // A picture the model took to see stays in the right column.
                 Item::Image { aside: true, .. } => false,
+                Item::Image {
+                    call_id: Some(_), ..
+                } if answered => false,
                 Item::Assistant { text, .. } => !text.trim().is_empty(),
                 Item::User { sequence, .. } => sequence.is_some(),
                 Item::Tool(_) | Item::Agent { .. } => false,
@@ -209,12 +225,15 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
                 // Reasoning was recorded together with the public text, but it belongs
                 // above it. Only the reasoning is drawn in the activity disclosure.
                 let through = index + usize::from(primary_activity(item));
-                add_activity(&mut rows, &chat.items, group, through);
+                add_activity(&mut rows, &chat.items, group, through, answered);
                 rows.push(Row::Item(index));
                 group = index + 1;
             }
         }
-        add_activity(&mut rows, &chat.items, group, end);
+        add_activity(&mut rows, &chat.items, group, end, answered);
+        if answered {
+            fold_to_answer(&mut rows, first_row, &chat.items);
+        }
         // Elapsed time and spend describe the whole turn. Show them once.
         if let Some(Row::Activity { span, spent, .. }) = rows[first_row..]
             .iter_mut()
@@ -244,27 +263,103 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
     rows
 }
 
-/// The last group of a finished turn whose answer (of `items`) is at row `ix`: the row before it,
-/// when that holds the turn's span. The answer says how long the turn worked.
-pub(crate) fn worked_of(rows: &[Row], items: &[Item], ix: usize) -> Option<Row> {
-    let Row::Item(at) = *rows.get(ix)? else {
-        return None;
+/// Folds a finished turn's way to its final answer, the last row of the turn's own words,
+/// into one row before it: every group of steps and every word said before, from the
+/// first of them. What the fold does not draw (the user's message, cards, notices, errors)
+/// stays in sight above it. A turn that went on working after its last words, or did
+/// nothing before them, is left as it is.
+fn fold_to_answer(rows: &mut Vec<Row>, turn: usize, items: &[Item]) {
+    let said = |row: &Row| matches!(*row, Row::Item(index) if matches!(items[index], Item::Assistant { .. }));
+    let Some(answer) = rows[turn..].iter().rposition(said).map(|at| turn + at) else {
+        return;
     };
-    if !matches!(items.get(at), Some(Item::Assistant { .. })) {
-        return None;
+    if rows[answer + 1..]
+        .iter()
+        .any(|row| matches!(row, Row::Activity { .. }))
+    {
+        return;
     }
-    rows.get(ix.checked_sub(1)?).copied().filter(|before| {
-        matches!(
-            *before,
-            Row::Activity {
-                span: Some((_, Some(_))),
-                ..
-            }
-        )
-    })
+    let Some(start) = rows[turn..answer].iter().find_map(|row| match *row {
+        Row::Activity { start, .. } => Some(start),
+        Row::Item(index) if matches!(items[index], Item::Assistant { .. }) => Some(index),
+        _ => None,
+    }) else {
+        return;
+    };
+    let Row::Item(at) = rows[answer] else {
+        return;
+    };
+    let kept: Vec<Row> = rows
+        .drain(turn..answer)
+        .filter(|row| matches!(*row, Row::Item(index) if !folded(&items[index])))
+        .collect();
+    let fold = Row::Activity {
+        start,
+        // The answer's own thinking is the last of the way to it.
+        end: at + usize::from(primary_activity(&items[at])),
+        span: None,
+        spent: None,
+        live: false,
+        turn: true,
+    };
+    rows.splice(turn..turn, kept.into_iter().chain(std::iter::once(fold)));
 }
 
-fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
+/// Whether the fold of a turn draws the item, so it is not a row of its own beside it.
+fn folded(item: &Item) -> bool {
+    matches!(
+        item,
+        Item::Assistant { .. } | Item::Agent { .. } | Item::User { sequence: None, .. }
+    )
+}
+
+/// The turn's final answer among its `items`: its last words.
+fn final_answer(items: &[Item]) -> Option<usize> {
+    items
+        .iter()
+        .rposition(|item| matches!(item, Item::Assistant { text, .. } if !text.trim().is_empty()))
+}
+
+/// The items of the finished turn whose final answer is item `at`, else none.
+pub(crate) fn completed_answer(chat: &Transcript, at: usize) -> Option<&[Item]> {
+    let turn = chat.activity_boundaries.partition_point(|&end| end <= at);
+    if !matches!(chat.span(turn), Some((_, Some(_)))) {
+        return None;
+    }
+    let start = turn
+        .checked_sub(1)
+        .map_or(0, |previous| chat.activity_boundaries[previous]);
+    let end = chat
+        .activity_boundaries
+        .get(turn)
+        .copied()
+        .unwrap_or(chat.items.len());
+    let items = &chat.items[start..end];
+    (final_answer(items)? + start == at).then_some(items)
+}
+
+/// The pictures a tool showed in `items`, each once, in order: what a finished turn's
+/// final answer carries under its words.
+pub(crate) fn shown_pictures(items: &[Item]) -> Vec<&dusk_protocol::tools::Card> {
+    let mut seen = std::collections::HashSet::new();
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Image {
+                card,
+                call_id: Some(_),
+                aside: false,
+            } => Some(card),
+            _ => None,
+        })
+        .filter(|card| seen.insert(card.id.clone()))
+        .collect()
+}
+
+/// The rows of `items[start..end]`, which hold no visible item: one group when a step or
+/// a thought is among them, else each item alone. `answered`: pictures a tool showed go
+/// with the turn's final answer instead.
+fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize, answered: bool) {
     let group = &items[start..end];
     if group.iter().any(primary_activity) {
         rows.push(Row::Activity {
@@ -273,13 +368,22 @@ fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
             span: None,
             spent: None,
             live: false,
+            turn: false,
         });
     } else {
         for (offset, item) in group.iter().enumerate() {
+            let shown_by_tool = matches!(
+                item,
+                Item::Image {
+                    call_id: Some(_),
+                    ..
+                }
+            );
             if !matches!(
                 item,
                 Item::Assistant { .. } | Item::Image { aside: true, .. }
-            ) {
+            ) && !(answered && shown_by_tool)
+            {
                 rows.push(Row::Item(start + offset));
             }
         }
@@ -312,6 +416,7 @@ fn sync(
     if !rows.starts_with(&previous[..previous.len().saturating_sub(1)]) {
         ws.warm = Warm::default();
     }
+    let answer = folded_answer(&ws.list, previous, rows);
     sync_list(
         &ws.list,
         previous,
@@ -319,6 +424,54 @@ fn sync(
         changed_from,
         &mut ws.measure_again,
     );
+    if let Some((at, top)) = answer {
+        // The fold is not measured yet: guessed at its one line, then set right once drawn.
+        ws.list.scroll_to(ListOffset {
+            item_ix: at,
+            offset_in_item: px(0.),
+        });
+        ws.list.scroll_by(px(FOLD_LINE) - top);
+        ws.fold_anchor = Some((at, top));
+    }
+}
+
+/// About how tall the line a finished turn folds into is, before it is measured.
+const FOLD_LINE: f32 = 34.;
+
+/// Where the answer of a turn that just folded stood, when the reader is up in the chat:
+/// its row in `rows` and its top below the list's, so it stays there as what was above
+/// it folds away. At the end of the chat the list follows it on its own.
+fn folded_answer(list: &ListState, previous: &[Row], rows: &[Row]) -> Option<(usize, Pixels)> {
+    if list.is_following_tail() {
+        return None;
+    }
+    let fold = rows.iter().position(|row| {
+        matches!(row, Row::Activity { turn: true, .. }) && !previous.contains(row)
+    })?;
+    let answer = rows.get(fold + 1)?;
+    let before = previous.iter().position(|row| row == answer)?;
+    let top = list.bounds_for_item(before)?.top() - list.viewport_bounds().top();
+    Some((fold + 1, top))
+}
+
+impl Workspace {
+    /// Sets the reader back where the answer of a turn that folded stood, now that the
+    /// fold was drawn and measured.
+    fn hold_folded_answer(&mut self, window: &mut Window) {
+        let Some((at, top)) = self.fold_anchor else {
+            return;
+        };
+        match self.list.bounds_for_item(at) {
+            Some(bounds) => {
+                self.fold_anchor = None;
+                let off = bounds.top() - self.list.viewport_bounds().top() - top;
+                if off.abs() >= px(0.5) {
+                    self.list.scroll_by(off);
+                }
+            }
+            None => window.request_animation_frame(),
+        }
+    }
 }
 
 pub(crate) fn sync_list(
@@ -529,8 +682,7 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_turns_answer_says_how_long_it_worked() {
-        use super::worked_of;
+    fn a_finished_turn_folds_its_way_into_one_timed_line_above_its_answer() {
         let answer_to = |id: &str| Message {
             tool_call_id: Some(id.into()),
             ..message(MessageRole::Tool, "ok", Vec::new())
@@ -542,32 +694,98 @@ mod tests {
             message(MessageRole::Assistant, "Now the rest.", vec![call("b")]),
             answer_to("b"),
             message(MessageRole::Assistant, "Done.", Vec::new()),
-            // A turn that ends on a step says it under its group.
+            // A turn that ends on a step keeps its groups.
             message(MessageRole::User, "again", Vec::new()),
             message(MessageRole::Assistant, "Looking.", vec![call("c")]),
             answer_to("c"),
         ]);
         let rows = transcript_rows(&chat);
-        // The groups stay where they were done, before the words that followed them.
         let [
-            Row::Item(_),
-            Row::Activity { span: None, .. },
-            Row::Item(_),
+            Row::Item(asked),
             Row::Activity {
+                start,
+                end,
                 span: Some((_, Some(_))),
+                turn: true,
                 ..
             },
             Row::Item(answer),
-            Row::Item(_),
-            Row::Item(_),
-            Row::Activity { .. },
+            Row::Item(again),
+            Row::Item(looking),
+            Row::Activity { turn: false, .. },
         ] = rows.as_slice()
         else {
-            panic!("the steps stay in order: {:?}", layout(&chat));
+            panic!("one fold, then the answer: {:?}", layout(&chat));
         };
+        assert!(matches!(&chat.items[*asked], Item::User { text, .. } if text == "go"));
         assert!(matches!(&chat.items[*answer], Item::Assistant { text, .. } if text == "Done."));
-        assert!(worked_of(&rows, &chat.items, 4) == Some(rows[3]));
-        assert!((0..rows.len()).all(|ix| ix == 4 || worked_of(&rows, &chat.items, ix).is_none()));
+        // The fold holds every step and the words said on the way, in order.
+        let said = chat.items[*start..*end]
+            .iter()
+            .any(|item| matches!(item, Item::Assistant { text, .. } if text == "Now the rest."));
+        assert!(said && *end <= *answer);
+        assert!(matches!(&chat.items[*again], Item::User { text, .. } if text == "again"));
+        assert!(
+            matches!(&chat.items[*looking], Item::Assistant { text, .. } if text == "Looking.")
+        );
+    }
+
+    #[test]
+    fn a_turn_under_way_or_with_nothing_before_its_answer_does_not_fold() {
+        let mut chat = Transcript::default();
+        chat.working = true;
+        chat.apply(ThreadEvent::ToolStarted(call("a")));
+        chat.apply(ThreadEvent::Model(ModelEvent::Text("final".into())));
+        assert!(
+            !transcript_rows(&chat)
+                .iter()
+                .any(|row| matches!(row, Row::Activity { turn: true, .. })),
+            "nothing folds while the turn works"
+        );
+        let plain = Transcript::from_history(&[
+            message(MessageRole::User, "hi", Vec::new()),
+            message(MessageRole::Assistant, "Hello.", Vec::new()),
+        ]);
+        assert_eq!(layout(&plain), [(0, 0), (1, 1)]);
+    }
+
+    #[test]
+    fn pictures_a_tool_showed_travel_with_the_finished_answer_once() {
+        let show = |id: &str| ToolCall {
+            name: "display_image".into(),
+            ..call(id)
+        };
+        let shown = |id: &str, card: &str| Message {
+            tool_call_id: Some(id.into()),
+            artifacts: vec![dusk_protocol::tools::Card {
+                id: card.into(),
+                ..Default::default()
+            }],
+            ..message(MessageRole::Tool, "shown", Vec::new())
+        };
+        let images = Transcript::from_history(&[
+            message(MessageRole::User, "show it", Vec::new()),
+            message(MessageRole::Assistant, "", vec![show("one")]),
+            shown("one", "photo"),
+            message(MessageRole::Assistant, "", vec![show("two")]),
+            shown("two", "photo"),
+            message(MessageRole::Assistant, "", vec![show("three")]),
+            shown("three", "chart"),
+            message(MessageRole::Assistant, "Here they are.", Vec::new()),
+        ]);
+        let answer = images
+            .items
+            .iter()
+            .position(
+                |item| matches!(item, Item::Assistant { text, .. } if text == "Here they are."),
+            )
+            .unwrap();
+        let carried = super::shown_pictures(super::completed_answer(&images, answer).unwrap());
+        let ids: Vec<&str> = carried.iter().map(|card| card.id.as_str()).collect();
+        assert_eq!(ids, ["photo", "chart"]);
+        // Only the answer draws them, and only the turn's final answer carries them.
+        assert!(!transcript_rows(&images).iter().any(|row| matches!(row, Row::Item(index) if matches!(images.items[*index], Item::Image { .. }))));
+        assert!(super::completed_answer(&images, 0).is_none());
     }
 
     #[test]
@@ -594,6 +812,7 @@ mod tests {
             span: None,
             spent: None,
             live: true,
+            turn: false,
         }];
         assert!(transcript_rows(&chat) == live);
         let steps = |chat: &Transcript| {
@@ -695,6 +914,7 @@ mod tests {
                 span: None,
                 spent: None,
                 live: false,
+                turn: false,
             },
             Row::Item(0),
         ];

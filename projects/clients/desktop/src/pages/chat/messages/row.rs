@@ -53,10 +53,14 @@ impl Workspace {
                 span,
                 spent,
                 live,
+                turn,
             } => {
                 let spend = spend_of(chat, spent);
-                // A turn's answer says how long it worked; without one, its group does.
-                let worked_under = super::worked_of(&self.rows, &chat.items, ix + 1).is_none();
+                // A turn's fold stands just above its answer.
+                let answer = match (turn, self.rows.get(ix + 1)) {
+                    (true, Some(Row::Item(answer))) => Some(*answer),
+                    _ => None,
+                };
                 turn_activity(
                     self,
                     &shown,
@@ -65,7 +69,7 @@ impl Workspace {
                     span,
                     spend,
                     live,
-                    worked_under,
+                    answer,
                     cx,
                 )
                 .into_any_element()
@@ -228,6 +232,15 @@ impl Workspace {
                                 &mut self.texts,
                                 cx,
                             ));
+                            // What a tool showed on the way is the answer's too, under its
+                            // words, so the fold over the steps hides none of it.
+                            let shown_by_tools = super::completed_answer(chat, at)
+                                .map(super::shown_pictures)
+                                .unwrap_or_default();
+                            answer =
+                                answer.children(shown_by_tools.into_iter().map(|card| {
+                                    picture(&self.status.artifacts_dir, &card.into(), cx)
+                                }));
                             // Copies the real answer, its keys whole, as the user's own.
                             let (copied, spoken) = (text.clone(), text.clone());
                             let listening = self.audio.listening.as_deref() == Some(key.as_str());
@@ -243,25 +256,6 @@ impl Workspace {
                                 .answered_at(at)
                                 .filter(|_| self.status.answer_time)
                                 .and_then(|at| crate::pages::chat::timing::received(at, format));
-                            // A finished turn says how long it worked after them, plain
-                            // text always in sight; the tools keep their room, so it never
-                            // moves.
-                            let worked = match super::worked_of(&self.rows, &chat.items, ix) {
-                                Some(Row::Activity {
-                                    span: Some((began, Some(ended))),
-                                    spent,
-                                    ..
-                                }) => Some(
-                                    super::activity::worked(
-                                        began,
-                                        ended,
-                                        spend_of(chat, spent),
-                                        cx,
-                                    )
-                                    .pl_1(),
-                                ),
-                                _ => None,
-                            };
                             let tools = div()
                                 .flex()
                                 .flex_row()
@@ -312,15 +306,7 @@ impl Workspace {
                                     )
                                     .pl_1()
                                 }));
-                            answer = answer.child(
-                                div()
-                                    .flex()
-                                    .flex_row()
-                                    .items_center()
-                                    .gap_1()
-                                    .child(tools)
-                                    .children(worked),
-                            );
+                            answer = answer.child(tools);
                         }
                         answer.into_any_element()
                     }
