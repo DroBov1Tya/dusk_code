@@ -1,5 +1,5 @@
 //! Scheduled tasks: prompts the core sends on a timetable, each run in a new chat of its
-//! project. This page lists them; `editor` is the window that makes or changes one.
+//! project, or of none. This page lists them; `editor` is the window that makes or changes one.
 
 pub mod editor;
 pub mod report;
@@ -63,7 +63,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         .child(div().flex_1().child(ui::page_title(
                             "Scheduled tasks",
                             "Prompts that run on their own while duskcode is open, each in a \
-                             new chat of its project.",
+                             new chat of its project, or of none.",
                             cx,
                         )))
                         .child(
@@ -85,11 +85,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
 /// on its text opens it in the editor.
 fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>) -> Div {
     let muted = cx.theme().muted_foreground;
-    let project = ws
-        .projects
-        .iter()
-        .find(|project| project.id == task.project_id)
-        .map_or("a removed project", |project| project.name.as_str());
+    let project = project_name(ws, &task);
     let when = match task.repeat {
         Repeat::Once { at } => format!("Once, {}", moment(at)),
         ref repeat => repeat.describe(),
@@ -176,6 +172,18 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
                     ws.save_schedule(editor::draft_of(&toggled, *on), cx)
                 })),
         )
+}
+
+/// The name of the task's project: "No project" for one that runs without, and "a
+/// removed project" for one no longer listed.
+pub fn project_name<'a>(ws: &'a Workspace, task: &Schedule) -> &'a str {
+    let Some(id) = &task.project_id else {
+        return editor::NO_PROJECT;
+    };
+    ws.projects
+        .iter()
+        .find(|project| &project.id == id)
+        .map_or("a removed project", |project| project.name.as_str())
 }
 
 /// A moment on this machine's clock: "today 09:30", "Fri 14 Nov 09:30".

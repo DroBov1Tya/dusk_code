@@ -150,6 +150,8 @@ pub enum Picker {
     DefaultModel,
     /// The same list, for a subagent tier's model.
     Tier(dusk_protocol::config::ModelTier),
+    /// The same list, for the model of the scheduled task being edited.
+    Schedule,
 }
 
 pub struct Workspace {

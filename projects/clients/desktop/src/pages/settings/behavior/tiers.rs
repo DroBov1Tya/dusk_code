@@ -77,7 +77,8 @@ fn picker(
     let current = state.chosen.clone().unwrap_or_default();
     let picker = Picker::Tier(tier);
     let query = models_query(ws, cx);
-    let top = same_matches(&query).then(|| same_row(state.chosen.is_none(), cx).into_any_element());
+    let top = same_matches(&query)
+        .then(|| first_row("model-tier-same", SAME, state.chosen.is_none(), cx).into_any_element());
     let button = Button::new(SharedString::from(format!("tier-{}", tier.name())))
         .fit(Height::Form)
         .outline()
@@ -103,16 +104,23 @@ pub fn same_matches(query: &str) -> bool {
     SAME.to_lowercase().contains(query)
 }
 
-/// The first row of a tier's list: the subagent answers on the model of the chat that asks.
-fn same_row(chosen: bool, cx: &mut Context<Workspace>) -> Stateful<Div> {
+/// The row above the providers in a list that may name no model, picking `None`: a
+/// tier's, where the subagent answers on the model of the chat that asks, or a scheduled
+/// task's.
+pub fn first_row(
+    id: &'static str,
+    label: &'static str,
+    chosen: bool,
+    cx: &mut Context<Workspace>,
+) -> Stateful<Div> {
     let accent = cx.theme().primary;
-    widgets::row("model-tier-same", chosen, cx)
+    widgets::row(id, chosen, cx)
         .role(Role::Button)
-        .aria_label(SAME)
+        .aria_label(label)
         .when(chosen, |row| row.aria_description("Selected model"))
         .h(px(size::ROW))
         .flex_none()
-        .child(div().flex_1().min_w_0().truncate().child(SAME))
+        .child(div().flex_1().min_w_0().truncate().child(label))
         .when(chosen, |row| {
             row.child(widgets::icon(IconName::Check, accent))
         })

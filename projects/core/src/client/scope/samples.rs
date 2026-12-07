@@ -483,7 +483,7 @@ fn projects() -> Vec<P> {
         P::SaveSchedule {
             draft: ScheduleDraft {
                 id: None,
-                project_id: word(),
+                project_id: Some(word()),
                 prompt: word(),
                 repeat: Repeat::Once { at: 0 },
                 enabled: true,

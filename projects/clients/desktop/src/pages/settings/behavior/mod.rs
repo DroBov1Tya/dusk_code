@@ -4,7 +4,7 @@
 pub(super) mod advanced;
 pub mod arbiter;
 pub mod compaction;
-pub(super) mod default_model;
+pub mod default_model;
 pub(super) mod economy;
 pub(super) mod limits;
 pub mod tiers;

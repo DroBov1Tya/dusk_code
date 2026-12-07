@@ -63,7 +63,7 @@
 //! - `fake=models`: the chatgpt provider with seven models and one in use, for the model
 //!   menu; `fake=sentpicture`: a user's message with a picture thumbnail under it;
 //!   `viewer=picture`: the same picture large over the window;
-//! - `picker=model|custom|mode|access|new` (`custom` the models with their `custom` section unfolded, `new` the models list of Settings > LLM), `attach`, `menu=chat|path|delete|rename|run`:
+//! - `picker=model|custom|mode|access|new|schedule` (`custom` the models with their `custom` section unfolded, `new` the models list of Settings > LLM, `schedule` the scheduled task's, after `modal=schedule`), `attach`, `menu=chat|path|delete|rename|run`:
 //!   open a menu or window of the chat;
 //! - `hover=X,Y`: move the pointer to a point of the window; `down=X,Y`, `move=X,Y`,
 //!   `up=X,Y`: press the left button there, move with it held, let it go, as a click
@@ -538,6 +538,11 @@ fn act(
             if value == "new" {
                 ws.picker = None;
                 ws.toggle_default_models(window, cx);
+            } else if value == "schedule" {
+                // The models list of the scheduled task's window, after `modal=schedule`.
+                ws.picker = None;
+                let chosen = ws.schedule_model();
+                ws.toggle_models_list(Picker::Schedule, Some(&chosen), window, cx);
             } else if let Some(tier) = value
                 .strip_prefix("tier:")
                 .and_then(dusk_protocol::config::ModelTier::parse)

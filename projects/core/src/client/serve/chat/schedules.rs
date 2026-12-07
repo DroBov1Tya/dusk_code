@@ -1,6 +1,6 @@
 //! Scheduled tasks: the requests that keep the timetable, and the runs it starts. A run
-//! is a new chat in the task's project, sent the task's prompt, with no client attached;
-//! it closes when its turn is over.
+//! is a new chat in the task's project, or where chats without one work, sent the task's
+//! prompt, with no client attached; it closes when its turn is over.
 
 use super::super::Server;
 use crate::project::{self, schedule};
@@ -62,8 +62,11 @@ impl Server {
         let state = runtime.state();
         let now = now_ms();
         schedule::check(&draft, now)?;
-        // Deny by default: a task runs only in a folder the user saved as a project.
-        project::find(state, &draft.project_id).await?;
+        // Deny by default: a task runs only in a folder the user saved as a project, or
+        // where chats without a project work.
+        if let Some(project_id) = &draft.project_id {
+            project::find(state, project_id).await?;
+        }
         let old = match &draft.id {
             Some(id) => Some(
                 state
@@ -141,17 +144,17 @@ impl Server {
         }
     }
 
-    /// A new chat in the task's project, sent the task's prompt, kept running alone.
+    /// A new chat in the task's project, or without one in the workspace root as the
+    /// clients start such chats, sent the task's prompt, kept running alone.
     async fn start_run(&mut self, task: &Schedule) -> Result<String> {
         let runtime = Arc::clone(&self.runtime);
-        let project = project::find(runtime.state(), &task.project_id).await?;
+        let dir = match &task.project_id {
+            Some(project_id) => project::find(runtime.state(), project_id).await?.dir,
+            None => runtime.paths().workspace_root().to_path_buf(),
+        };
         let handle = match &task.model {
-            Some(model) => {
-                runtime
-                    .new_thread_with_model(SOURCE, &project.dir, model)
-                    .await?
-            }
-            None => runtime.new_thread(SOURCE, &project.dir).await?,
+            Some(model) => runtime.new_thread_with_model(SOURCE, &dir, model).await?,
+            None => runtime.new_thread(SOURCE, &dir).await?,
         };
         let thread_id = handle.thread_id.clone();
         self.open(handle);
