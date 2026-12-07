@@ -87,9 +87,10 @@ impl UpdateWatch {
     /// found there.
     async fn watch_installed(self: Arc<Self>) {
         let this = apps::this_app();
+        // A bundle's version is in its plist; an AppImage is one file, as the binary is.
         let file = match this.app {
-            App::Desktop => this.path.join("Contents/Info.plist"),
-            App::Terminal => this.path.clone(),
+            App::Desktop if this.path.is_dir() => this.path.join("Contents/Info.plist"),
+            _ => this.path.clone(),
         };
         let changed = |file: &std::path::Path| {
             std::fs::metadata(file)

@@ -59,6 +59,7 @@ fn main() -> Result<()> {
     )?));
     let telemetry =
         app::init_logs(&paths, env!("CARGO_CRATE_NAME"), "gui", app::LogRole::Owner).ok();
+    platform::appimage::list_at_start(&paths);
     let look_file = paths.config_root().join("gui.json");
     let preference =
         interface::Preference::load(paths.config_root().join("desktop-interface.json"));
@@ -97,6 +98,7 @@ fn main() -> Result<()> {
         gpui_kit::init(cx);
         workspace::keys::bind(cx);
         platform::icon::set_dock_icon();
+        platform::appimage::restart_from_image(cx);
         ui::theme::init(look_file, cx);
         cx.set_global(preference);
         let core = core::Core::new(

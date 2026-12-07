@@ -191,6 +191,7 @@ pub fn show(
         .run(move |cx| {
             gpui_kit::init(cx);
             crate::platform::icon::set_dock_icon();
+            crate::platform::appimage::restart_from_image(cx);
             crate::ui::theme::init(look_file, cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(size(px(720.), px(480.)), cx)),
@@ -199,6 +200,7 @@ pub fn show(
                     ..Default::default()
                 }),
                 app_id: Some(crate::platform::icon::APP_ID.to_owned()),
+                icon: crate::platform::icon::window_icon(),
                 ..Default::default()
             };
             let view = StartFailed::new(&error, runtime);
