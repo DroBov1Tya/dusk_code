@@ -167,7 +167,10 @@ permissions:
 
 While no plugin that is on observes them, nothing is collected or kept. Otherwise the core
 gathers the events and runs the hook every ten seconds while some came in (after the last
-run ended), and once more as it quits, with a batch on stdin:
+run ended). With none, it runs the hook once a minute anyway, with an empty `events` list,
+so the plugin's own send interval and retries go on while the app is idle. On quit it runs
+the hook once more, with the last events, and waits up to five seconds for it to finish so
+the plugin can flush. With a batch on stdin:
 
 ```json
 {"event": "telemetry", "events": [

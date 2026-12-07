@@ -13,7 +13,8 @@
 //!
 //! A `telemetry` hook, of a plugin allowed `observe_events`, is told what was used, as
 //! `{"event": "telemetry", "events": [{"name": "ui.press", "at_ms": …, "control": …}, …]}`
-//! every `TELEMETRY_PERIOD` while some came in (see `record`). Events carry names, counts,
+//! every `TELEMETRY_PERIOD` while some came in, and every `TELEMETRY_IDLE_PERIOD` with an
+//! empty list otherwise, so a plugin's own timers and retries go on (see `record`). Events carry names, counts,
 //! durations and models, never what was written, read or where. While no such hook is on,
 //! nothing is kept.
 
@@ -39,6 +40,8 @@ use super::{
 const MAX_ANSWER_BYTES: u64 = 64 * 1024;
 /// How often the usage events that came in go to the telemetry hooks.
 pub const TELEMETRY_PERIOD: Duration = Duration::from_secs(10);
+/// How often the telemetry hooks are run with no events, to let a plugin's own timers run.
+pub const TELEMETRY_IDLE_PERIOD: Duration = Duration::from_secs(60);
 /// Events kept for one pass; more within a period are dropped.
 const MAX_WAITING: usize = 1000;
 
@@ -127,25 +130,31 @@ impl Hooks {
         }
     }
 
-    /// Hands the events that came in to the telemetry hooks, in one batch.
+    /// Hands the events that came in, possibly none, to the telemetry hooks, in one
+    /// batch. Does nothing while no plugin observes them.
     pub async fn flush(&self) {
-        let events = std::mem::take(&mut *self.waiting.lock());
-        if events.is_empty() {
+        if !self.observed() {
             return;
         }
+        let events = std::mem::take(&mut *self.waiting.lock());
         self.run(HookEvent::Telemetry, None, json!({ "events": events }))
             .await;
     }
 
-    /// Flushes every `TELEMETRY_PERIOD`, each pass after the last one ended, until the
+    /// Flushes every `TELEMETRY_PERIOD` while events wait, and every
+    /// `TELEMETRY_IDLE_PERIOD` otherwise, each pass after the last one ended, until the
     /// hooks are dropped.
     pub async fn deliver(hooks: Weak<Self>) {
+        let mut last = tokio::time::Instant::now();
         loop {
             tokio::time::sleep(TELEMETRY_PERIOD).await;
             let Some(hooks) = hooks.upgrade() else {
                 break;
             };
-            hooks.flush().await;
+            if !hooks.waiting.lock().is_empty() || last.elapsed() >= TELEMETRY_IDLE_PERIOD {
+                hooks.flush().await;
+                last = tokio::time::Instant::now();
+            }
         }
     }
 
@@ -373,7 +382,14 @@ mod tests {
         assert!(events[1]["at_ms"].is_i64());
         assert!(hooks.waiting.lock().is_empty());
         let _ = std::fs::remove_file(&out);
+        // With nothing new, the hook still runs, to let the plugin's timers go on.
+        hooks.flush().await;
+        let idle: Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+        assert_eq!(idle["events"], json!([]));
+        let _ = std::fs::remove_file(&out);
         hooks.set(Vec::new());
+        hooks.flush().await;
+        assert!(!out.exists(), "no hook, nothing run");
         hooks.record("ui.press", json!({}));
         assert!(hooks.waiting.lock().is_empty());
     }
