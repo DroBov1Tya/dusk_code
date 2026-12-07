@@ -157,7 +157,7 @@ pub fn render(
 }
 
 /// How tall the fade at the foot of the transcript is; the last row stands above it.
-pub(crate) const FADE: f32 = 28.;
+pub(crate) const FADE: f32 = 6.;
 
 /// A soft fade from the page's color at the transcript's foot to nothing above it.
 fn foot_fade(cx: &App) -> Div {
