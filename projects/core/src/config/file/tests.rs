@@ -73,23 +73,28 @@ fn an_mcp_server_is_edited_as_its_own_yaml() {
 }
 
 #[test]
-fn traces_go_encrypted_or_stay_on_this_machine() {
-    let traces = |endpoint: &str| {
-        parse(&format!(
-            "logging:\n  traces:\n    endpoint: '{endpoint}'\n"
-        ))
-    };
-    assert!(traces("https://otel.example.com").is_ok());
-    assert!(traces("http://127.0.0.1:4318").is_ok());
-    for wrong in [
-        "http://otel.example.com",
-        "https://k:s@otel.example.com",
-        "otel",
-    ] {
-        assert!(traces(wrong).is_err(), "{wrong}");
-    }
-    let off = parse("logging:\n  enabled: false\n").unwrap();
-    assert!(!off.logging().enabled);
+fn a_file_with_the_removed_traces_still_loads() {
+    let old = parse(
+        "logging:
+  enabled: false
+  traces:
+    endpoint: 'http://otel.example.com'
+    headers:
+      x-key: k
+",
+    )
+    .unwrap();
+    assert!(!old.logging().enabled && old.logging().old_traces);
+    // Saved again, the file no longer has it.
+    let saved = old.to_yaml().unwrap();
+    assert!(!saved.contains("traces"), "{saved}");
+    let off = parse(
+        "logging:
+  enabled: false
+",
+    )
+    .unwrap();
+    assert!(!off.logging().enabled && !off.logging().old_traces);
 }
 
 #[test]

@@ -21,10 +21,10 @@ use dusk_protocol::{
     model::{Effort, ProviderStatus},
 };
 
-/// The advanced page's rows: logs, traces, reasoning, file changes, then the danger
-/// zone's one action. Uninstalling stays the `duskcode remove` command.
-pub const ADVANCED_ROWS: usize = 5;
-pub const REMOVE_PROVIDERS_ROW: usize = 4;
+/// The advanced page's rows: logs, reasoning, file changes, then the danger zone's one
+/// action. Uninstalling stays the `duskcode remove` command.
+pub const ADVANCED_ROWS: usize = 4;
+pub const REMOVE_PROVIDERS_ROW: usize = 3;
 
 /// The rows of the store sources page before the sources added.
 pub const SOURCE_FORM_ROWS: usize = 4;

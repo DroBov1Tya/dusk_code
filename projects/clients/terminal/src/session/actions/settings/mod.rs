@@ -362,24 +362,6 @@ pub async fn set_resume_minutes(client: &Client, app: &mut App, minutes: u32) {
     }
 }
 
-pub async fn set_traces(client: &Client, app: &mut App, endpoint: String) {
-    let endpoint = (!endpoint.is_empty()).then_some(endpoint);
-    match client.settings().traces_endpoint(endpoint.as_deref()).await {
-        Ok(()) => {
-            if let Some(Panel::Settings(list)) = &mut app.panel {
-                list.traces_endpoint = endpoint.clone();
-                list.traces_input = None;
-            }
-            app.flash = Some(match endpoint {
-                Some(endpoint) => format!("Traces go to {endpoint} from the next start"),
-                None => "Traces: none from the next start".to_owned(),
-            });
-        }
-        // The box stays open with the text, so it can be fixed.
-        Err(error) => app.error(format!("cannot save where traces go: {error:#}")),
-    }
-}
-
 pub async fn set_model_timeout(client: &Client, app: &mut App, seconds: u32) {
     match client.settings().model_timeout(seconds).await {
         Ok(()) => {

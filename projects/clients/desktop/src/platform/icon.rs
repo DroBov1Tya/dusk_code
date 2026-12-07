@@ -1,9 +1,27 @@
 //! The app icon. A bare binary has none on macOS (only a bundle does), so the Dock
 //! gets it at start from the picture built into the binary. On Linux the window's
-//! app ID ties it to the installed `duskcode.desktop` and its icon.
+//! app ID ties it to the installed `duskcode.desktop` and its icon; on X11 the window
+//! also carries the picture itself, for a desktop without the entry.
 
-/// The window's app ID; the installer names the desktop entry after it.
-pub const APP_ID: &str = "duskcode";
+use std::sync::Arc;
+
+/// The window's app ID; the desktop entry is named after it.
+pub const APP_ID: &str = dusk_core::app::desktop_entry::APP_ID;
+
+/// The window's own icon on Linux (X11 shows it; Wayland takes the entry's).
+pub fn window_icon() -> Option<Arc<image::RgbaImage>> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    static ICON: &[u8] = include_bytes!("../../assets/window-icon.png");
+    match image::load_from_memory(ICON) {
+        Ok(picture) => Some(Arc::new(picture.into_rgba8())),
+        Err(error) => {
+            tracing::warn!("the built-in window icon is not a picture: {error}");
+            None
+        }
+    }
+}
 
 #[cfg(target_os = "macos")]
 pub fn set_dock_icon() {

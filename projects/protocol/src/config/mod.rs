@@ -6,7 +6,8 @@
 //! - `provider`: provider kinds, secrets and model tiers;
 //! - `voice`: speech endpoints and local speech models;
 //! - `extension`: MCP servers and plugins found at runtime;
-//! - `bounds`: the bounds of the numeric settings.
+//! - `bounds`: the bounds of the numeric settings;
+//! - `time_format`: how the clients write when a message was sent.
 
 mod arbiter;
 pub mod bounds;
@@ -17,6 +18,7 @@ mod policy;
 mod preset;
 mod provider;
 mod settings;
+mod time_format;
 mod version_control;
 mod voice;
 
@@ -34,6 +36,7 @@ pub use settings::{
     ModeInfo, SearchHit, SettingRow, Settings, SettingsGroup, SettingsPage, ToolInfo, ToolKind,
     search,
 };
+pub use time_format::{LocalTime, TimeFormat, full_date};
 pub use version_control::VersionControl;
 pub use voice::{
     LocalState, MAX_RECORDING_BYTES, MAX_SPEECH_CHARS, STT_KEY, SpeechKind, TTS_KEY, VoiceEndpoint,

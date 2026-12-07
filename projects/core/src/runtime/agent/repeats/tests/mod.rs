@@ -4,6 +4,7 @@
 mod chant;
 mod cycles;
 mod judge;
+mod outside;
 mod progress;
 mod signature;
 mod solved;

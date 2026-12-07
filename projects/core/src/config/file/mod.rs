@@ -147,7 +147,7 @@ pub struct Config {
     /// Whether tools ask before a path outside their folders and before every command.
     #[serde(default, skip_serializing_if = "ApprovalPolicy::is_ask")]
     approvals: ApprovalPolicy,
-    /// Log files, and traces for an OpenTelemetry collector.
+    /// The log files.
     #[serde(default, skip_serializing_if = "Logging::is_default")]
     logging: Logging,
     /// The speech servers: where recordings become text and text becomes sound.
@@ -457,20 +457,6 @@ impl Config {
             self.previous_effort != Some(Effort::Off),
             "previous effort cannot be off"
         );
-        if let Some(traces) = &self.logging.traces {
-            // Spans name files and commands; they travel encrypted or stay on this machine.
-            let url = reqwest::Url::parse(&traces.endpoint)
-                .map_err(|_| anyhow!("logging.traces.endpoint is not a URL"))?;
-            ensure!(
-                url.scheme() == "https" && url.host_str().is_some()
-                    || crate::providers::is_loopback(&url),
-                "logging.traces.endpoint must use HTTPS, or HTTP to 127.0.0.1 or [::1]"
-            );
-            ensure!(
-                url.username().is_empty() && url.password().is_none() && url.query().is_none(),
-                "logging.traces.endpoint must not contain credentials or a query"
-            );
-        }
         for (name, policy) in &self.model_contexts {
             let valid = name.split_once('/').is_some_and(|(provider, model)| {
                 !provider.trim().is_empty() && !model.trim().is_empty()

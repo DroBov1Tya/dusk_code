@@ -27,10 +27,11 @@ use crate::{
     workspace::Workspace,
 };
 
-const ORDERS: [(Order, &str); 3] = [
+const ORDERS: [(Order, &str); 4] = [
     (Order::Trust, "Official first"),
     (Order::Newest, "Newest"),
     (Order::Updated, "Recently updated"),
+    (Order::Installs, "Most installed"),
 ];
 
 /// Two columns: the order, tier and kind beside the categories, so all show at once.

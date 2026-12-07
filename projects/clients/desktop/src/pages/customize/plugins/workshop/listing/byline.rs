@@ -1,4 +1,4 @@
-//! A listing's byline, "by <author> · <version> · N skills", and on its page
+//! A listing's byline, "by <author> · <version> · N skills · N installs", and on its page
 //! "· updated <date>" after it; a card has no room for the date. A part the list does not
 //! give is left out, never guessed. An Unverified listing starts with the source it
 //! comes from, and its author is only that source's claim.
@@ -48,6 +48,7 @@ fn parts(listing: &Listing) -> Vec<String> {
     if listing.kind == Kind::Pack && !listing.skills.is_empty() {
         parts.push(widgets::count(listing.skills.len(), "skill"));
     }
+    parts.extend(listing.installs_label());
     parts
 }
 
@@ -99,14 +100,18 @@ mod tests {
             version: "1.2.0".into(),
             kind: Kind::Pack,
             skills: vec!["a".into(), "b".into()],
+            installs: Some(1234),
             updated: Some("2026-11-10T00:00:00Z".into()),
             ..Listing::default()
         };
         assert_eq!(
             dated_byline(&pack),
-            "by some one \u{b7} v1.2.0 \u{b7} 2 skills \u{b7} updated 10 Nov 2026"
+            "by some one \u{b7} v1.2.0 \u{b7} 2 skills \u{b7} 1.2k installs \u{b7} updated 10 Nov 2026"
         );
-        assert_eq!(byline(&pack), "by some one \u{b7} v1.2.0 \u{b7} 2 skills");
+        assert_eq!(
+            byline(&pack),
+            "by some one \u{b7} v1.2.0 \u{b7} 2 skills \u{b7} 1.2k installs"
+        );
         let bare = Listing {
             version: "0.1.0".into(),
             ..Listing::default()

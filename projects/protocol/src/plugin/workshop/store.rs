@@ -70,6 +70,10 @@ pub struct Listing {
     /// never for an official or a verified listing, whose count was not the item's own.
     #[serde(default)]
     pub repo_stars: Option<RepoStars>,
+    /// How many times its packages were downloaded, as its signed list counts them; none
+    /// when the list gives no count.
+    #[serde(default)]
+    pub installs: Option<u64>,
     /// RFC 3339.
     #[serde(default)]
     pub created: Option<String>,
@@ -128,6 +132,13 @@ pub struct Listing {
 }
 
 impl Listing {
+    /// How every client words the count of installs, as "1.2k installs".
+    pub fn installs_label(&self) -> Option<String> {
+        let count = self.installs?;
+        let noun = if count == 1 { "install" } else { "installs" };
+        Some(format!("{} {noun}", crate::thread::short_count(count)))
+    }
+
     /// What every client says above the lines of a connector from a source without a
     /// key, before anything else: nobody vouches for it, where its list comes from, whose
     /// claim its author is, and the exact host its requests, sign-in and keys go to.
@@ -346,6 +357,8 @@ pub enum Order {
     Newest,
     /// Latest `updated` first.
     Updated,
+    /// Most `installs` first.
+    Installs,
 }
 
 /// The answer to `StoreRequest::List`.
@@ -617,5 +630,19 @@ mod tests {
             ..listing
         };
         assert!(skill.unvouched().is_empty());
+    }
+
+    #[test]
+    fn installs_read_short() {
+        let count = |installs| {
+            Listing {
+                installs,
+                ..Listing::default()
+            }
+            .installs_label()
+        };
+        assert_eq!(count(None), None);
+        assert_eq!(count(Some(1)).as_deref(), Some("1 install"));
+        assert_eq!(count(Some(1234)).as_deref(), Some("1.2k installs"));
     }
 }

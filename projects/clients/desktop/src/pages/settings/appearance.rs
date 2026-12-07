@@ -1,7 +1,12 @@
 //! How the window looks: the theme, and the fonts with their sizes.
 
 use gpui_kit::{
-    component::{ActiveTheme, Colorize, IconName, Sizable, button::Button, input::Input},
+    component::{
+        ActiveTheme, Colorize, IconName, Sizable,
+        button::Button,
+        input::Input,
+        menu::{DropdownMenu, PopupMenuItem},
+    },
     prelude::FluentBuilder,
     *,
 };
@@ -15,7 +20,7 @@ use crate::{
     },
     workspace::Workspace,
 };
-use dusk_protocol::config::{SettingRow, bounds::MAX_IDLE_SCREEN_MINUTES};
+use dusk_protocol::config::{SettingRow, TimeFormat, bounds::MAX_IDLE_SCREEN_MINUTES};
 
 pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let prefs = theme::prefs(cx).clone();
@@ -216,6 +221,12 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                 ))
                 .child(type_size(
                     ws,
+                    SettingRow::TimeFormat,
+                    time_format(ws, cx),
+                    cx,
+                ))
+                .child(type_size(
+                    ws,
                     SettingRow::ComposerGlow,
                     div().child(
                         gpui_kit::component::switch::Switch::new("appearance-composer-glow")
@@ -243,6 +254,38 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                 ))
                 .child(font_controls),
         )
+}
+
+/// How times in the chat are written, on a button that opens the formats.
+fn time_format(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    let current = ws.status.time_format;
+    let workspace = cx.weak_entity();
+    let button = Button::new("appearance-time-format")
+        .fit(Height::Form)
+        .outline()
+        .label(current.label())
+        .dropdown_caret(true)
+        .tooltip("How times in the chat are written")
+        .dropdown_menu(move |mut menu, _, _| {
+            for format in TimeFormat::ALL {
+                let workspace = workspace.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(format.label())
+                        .checked(format == current)
+                        .on_click(move |_, _, cx| {
+                            let _ = workspace.update(cx, |ws, cx| {
+                                ws.set_config(
+                                    "appearance.time_format",
+                                    format.name().to_owned(),
+                                    cx,
+                                )
+                            });
+                        }),
+                );
+            }
+            menu
+        });
+    div().child(button)
 }
 
 /// The interface the app opens with: the chosen one on a button that opens the list of

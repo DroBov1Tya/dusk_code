@@ -76,8 +76,6 @@ pub enum Action {
     SetResumeMinutes(u32),
     /// Turns whose tool outputs stay whole while old ones are dropped.
     SetDropKeepTurns(u32),
-    /// The collector traces go to from the next start; empty sends none.
-    SetTraces(String),
     /// Removes these keys of `config.yml`, so they take their defaults.
     ResetSettings(Vec<String>),
     /// `/config key=value`: sets one key of `config.yml` as typed.

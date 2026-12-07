@@ -237,6 +237,7 @@ fn listing_of_kind(source: &Fetched, entry: &Entry, tier: Tier) -> Listing {
             })
             .collect(),
         repo_stars: repo_stars(source.tier, entry),
+        installs: entry.installs,
         created: entry.created.clone(),
         updated: entry.updated.clone(),
         author: entry.author.clone().unwrap_or_default(),
@@ -495,7 +496,7 @@ pub fn newer(available: &str, installed: &str) -> Option<String> {
     (parse(available)? > parse(installed)?).then(|| available.to_owned())
 }
 
-/// Sorts by `order`; ties, and listings without the date sorted on, keep the
+/// Sorts by `order`; ties, and listings without the date or count sorted on, keep the
 /// trust order: Official, Verified, Community, Unverified, Local, then by name.
 pub fn sort(listings: &mut [Listing], order: Order) {
     let trust = |listing: &Listing| (listing.tier, listing.name.clone(), listing.source.clone());
@@ -503,6 +504,7 @@ pub fn sort(listings: &mut [Listing], order: Order) {
         Order::Trust => listings.sort_by_key(trust),
         Order::Newest => listings.sort_by_key(|item| (Reverse(date(&item.created)), trust(item))),
         Order::Updated => listings.sort_by_key(|item| (Reverse(date(&item.updated)), trust(item))),
+        Order::Installs => listings.sort_by_key(|item| (Reverse(item.installs), trust(item))),
     }
 }
 

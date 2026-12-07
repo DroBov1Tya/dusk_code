@@ -1,5 +1,5 @@
-//! Settings > Advanced: logs, traces, what a chat records and the editor files open in,
-//! in titled groups.
+//! Settings > Advanced: logs, what a chat records and the editor files open in, in titled
+//! groups.
 
 use dusk_protocol::{
     client::Switch as CoreSwitch,
@@ -8,14 +8,13 @@ use dusk_protocol::{
 use gpui_kit::{
     component::{
         button::Button,
-        input::Input,
         menu::{DropdownMenu, PopupMenuItem},
     },
     *,
 };
 
 use super::super::behavior::switch_line;
-use super::super::{group, setting, setting_hinted};
+use super::super::{group, setting};
 use crate::ui::controls::{Fit, Height};
 use crate::workspace::Workspace;
 
@@ -23,7 +22,7 @@ pub(in crate::pages::settings) fn groups(
     ws: &Workspace,
     settings: &Settings,
     cx: &mut Context<Workspace>,
-) -> [Div; 4] {
+) -> [Div; 3] {
     let logging = group(
         "Logging",
         [switch_line(
@@ -33,28 +32,6 @@ pub(in crate::pages::settings) fn groups(
             CoreSwitch::Logging,
             cx,
         )],
-        cx,
-    );
-    let sent = match &settings.traces_endpoint {
-        Some(endpoint) => format!("Now: {endpoint}. Used from the next start"),
-        None => "An OpenTelemetry collector to send traces to; none now".to_owned(),
-    };
-    let telemetry = group(
-        "Telemetry",
-        [setting_hinted(ws, SettingRow::Traces, &sent, cx)
-            .child(
-                div()
-                    .w(px(240.))
-                    .child(Input::new(&ws.traces_input).fit(Height::Form)),
-            )
-            .child(
-                Button::new("traces-save")
-                    .fit(Height::Form)
-                    .outline()
-                    .label("Save")
-                    .tooltip("Empty stops sending traces")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.save_traces(cx))),
-            )],
         cx,
     );
     let record = group(
@@ -78,7 +55,7 @@ pub(in crate::pages::settings) fn groups(
         cx,
     );
     let files = group("Files", [editor_line(ws, cx)], cx);
-    [logging, telemetry, record, files]
+    [logging, record, files]
 }
 
 /// What the system opens a file with, or one of the editors found on this machine; the
@@ -125,22 +102,5 @@ impl Workspace {
     fn open_files_with(&mut self, id: Option<&'static str>, cx: &mut Context<Self>) {
         let value = id.map_or_else(|| "null".to_owned(), |id| format!("\"{id}\""));
         self.set_config("open_files_with", value, cx);
-    }
-
-    /// Saves the collector typed in the box; empty stops sending traces.
-    pub fn save_traces(&mut self, cx: &mut Context<Self>) {
-        let typed = self.traces_input.read(cx).value().trim().to_owned();
-        let endpoint = (!typed.is_empty()).then_some(typed);
-        self.core.call(
-            cx,
-            move |client| async move { client.settings().traces_endpoint(endpoint.as_deref()).await },
-            |ws, result, cx| match result {
-                Ok(()) => {
-                    ws.toast("Saved; traces follow it from the next start".to_owned(), cx);
-                    ws.load_settings(cx);
-                }
-                Err(error) => ws.fail(error, cx),
-            },
-        );
     }
 }

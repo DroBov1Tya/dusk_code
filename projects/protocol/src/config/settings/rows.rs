@@ -53,6 +53,7 @@ pub enum SettingRow {
     AnswerTime,
     MessageTime,
     ComposerGlow,
+    TimeFormat,
     InterfaceSize,
     CodeSize,
     InterfaceFont,
@@ -61,7 +62,6 @@ pub enum SettingRow {
     NotificationSound,
     DevBuilds,
     LogFiles,
-    Traces,
     KeepReasoning,
     RecordChanges,
     OpenFilesWith,
@@ -116,6 +116,7 @@ impl SettingRow {
         Self::AnswerTime,
         Self::MessageTime,
         Self::ComposerGlow,
+        Self::TimeFormat,
         Self::InterfaceSize,
         Self::CodeSize,
         Self::InterfaceFont,
@@ -124,7 +125,6 @@ impl SettingRow {
         Self::NotificationSound,
         Self::DevBuilds,
         Self::LogFiles,
-        Self::Traces,
         Self::KeepReasoning,
         Self::RecordChanges,
         Self::OpenFilesWith,
@@ -176,16 +176,15 @@ impl SettingRow {
             | Self::AnswerTime
             | Self::MessageTime
             | Self::ComposerGlow
+            | Self::TimeFormat
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => P::Appearance,
             Self::Notifications | Self::Sound | Self::NotificationSound => P::Notifications,
             Self::DevBuilds => P::Updates,
-            Self::LogFiles
-            | Self::Traces
-            | Self::KeepReasoning
-            | Self::RecordChanges
-            | Self::OpenFilesWith => P::Advanced,
+            Self::LogFiles | Self::KeepReasoning | Self::RecordChanges | Self::OpenFilesWith => {
+                P::Advanced
+            }
         }
     }
 
@@ -238,6 +237,7 @@ impl SettingRow {
             Self::AnswerTime => "Show answer time on hover",
             Self::MessageTime => "Show my message time on hover",
             Self::ComposerGlow => "Composer glow on focus",
+            Self::TimeFormat => "Time format",
             Self::InterfaceSize => "Interface size",
             Self::CodeSize => "Code size",
             Self::InterfaceFont => "Interface font",
@@ -246,7 +246,6 @@ impl SettingRow {
             Self::NotificationSound => "Notification sound",
             Self::DevBuilds => "Dev builds",
             Self::LogFiles => "Log files",
-            Self::Traces => "Traces",
             Self::KeepReasoning => "Keep reasoning",
             Self::RecordChanges => "Record file changes",
             Self::OpenFilesWith => "Open files in",
@@ -346,6 +345,7 @@ impl SettingRow {
                 "The local time each of your messages was sent, beside its buttons"
             }
             Self::ComposerGlow => "A soft light around the message box while it is written in",
+            Self::TimeFormat => "How long ago, or the date and time, for messages and answers",
             Self::InterfaceSize => "Text in every column",
             Self::CodeSize => "Commands, paths and code",
             Self::InterfaceFont => "The font of the interface",
@@ -355,8 +355,7 @@ impl SettingRow {
             Self::Sound => "A short sound with each notification",
             Self::NotificationSound => "Which of the system's sounds plays",
             Self::DevBuilds => "Every build of the main branch, before it is released",
-            Self::LogFiles => "Written on this machine only. Off, no traces are sent either",
-            Self::Traces => "The OpenTelemetry collector traces go to, from the next start",
+            Self::LogFiles => "Written on this machine only",
             Self::KeepReasoning => {
                 "Chats keep the model's reasoning and tool calls. Off, only its answers"
             }
@@ -408,6 +407,7 @@ impl SettingRow {
             Self::AnswerTime => "time clock timestamp answer received",
             Self::MessageTime => "time clock timestamp message sent",
             Self::ComposerGlow => "glow light halo shadow focus composer message box",
+            Self::TimeFormat => "time date clock format relative ago 24h timestamp",
             Self::HideKeys => "mask api key token secret eye",
             Self::InterfaceSize | Self::CodeSize => "font size zoom text",
             Self::InterfaceFont => "font typeface",
@@ -416,7 +416,6 @@ impl SettingRow {
             Self::NotificationSound => "audio tone chime glass ping",
             Self::DevBuilds => "dev channel nightly pre-release updates",
             Self::LogFiles => "logs logging",
-            Self::Traces => "traces telemetry opentelemetry otel",
             Self::KeepReasoning => "reasoning thinking history record",
             Self::RecordChanges => "file changes diffs",
             Self::OpenFilesWith => "editor ide vscode cursor zed xcode sublime jetbrains nova",
@@ -464,12 +463,12 @@ impl SettingRow {
             Self::AnswerTime => "appearance.answer_time",
             Self::MessageTime => "appearance.message_time",
             Self::ComposerGlow => "appearance.composer_glow",
+            Self::TimeFormat => "appearance.time_format",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",
             Self::NotificationSound => "notification_sound",
             Self::DevBuilds => "update_channel",
             Self::LogFiles => "logging.enabled",
-            Self::Traces => "logging.traces",
             Self::KeepReasoning => "thread.record",
             Self::RecordChanges => "limits.record_changes",
             Self::OpenFilesWith => "open_files_with",

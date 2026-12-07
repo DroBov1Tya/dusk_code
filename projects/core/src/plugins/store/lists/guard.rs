@@ -19,7 +19,7 @@ pub const BRINGS: &str = "It may bring only skills, packs and agents whose text 
     a program. Nobody vouches for them.";
 
 /// Keeps of an unsigned list only what an Unverified source may bring, without its
-/// pictures and stars, and says what it left out.
+/// pictures, stars and install counts, and says what it left out.
 pub fn admit(index: &mut Index) {
     let (mut plugins, mut packaged, mut local) = (0, 0, 0);
     index.plugins.retain_mut(|entry| {
@@ -34,6 +34,7 @@ pub fn admit(index: &mut Index) {
                 entry.cover = None;
                 entry.screenshots.clear();
                 entry.stars = 0;
+                entry.installs = None;
                 return true;
             }
             Kind::Connector => local += 1,
@@ -44,6 +45,7 @@ pub fn admit(index: &mut Index) {
                 entry.cover = None;
                 entry.screenshots.clear();
                 entry.stars = 0;
+                entry.installs = None;
                 return true;
             }
         }

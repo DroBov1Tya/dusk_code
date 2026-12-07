@@ -1,5 +1,6 @@
-//! Updating the desktop app in place. The app is `Duskcode.app`; a release carries it as a
-//! disk image. The image is downloaded by this process, so it never gets the quarantine
+//! Updating the desktop app in place. On macOS the app is `Duskcode.app`, which a release
+//! carries in a disk image; on Linux it is an AppImage, replaced whole (see `appimage`).
+//! The disk image is downloaded by this process, so it never gets the quarantine
 //! mark a browser puts on files, and macOS lets the new copy start without asking. The
 //! image is checked against the digest GitHub keeps, its app is copied beside the running
 //! one and checked again, and then the two are swapped by renames: the running copy goes on
@@ -14,12 +15,22 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use tokio::sync::watch;
 
-use super::super::update::{self, InstallProgress, InstallStage, Release};
+use super::{
+    appimage::{self, Staged},
+    update::{self, InstallProgress, InstallStage, Release},
+};
 
 const APP: &str = "Duskcode.app";
 
-/// The app bundle this process runs from; `None` for a bare binary.
+/// The app this process runs from: its bundle on macOS, its AppImage on Linux (the file,
+/// not the copy mounted while it runs); `None` for a bare binary.
 pub fn running_bundle() -> Option<PathBuf> {
+    if cfg!(target_os = "linux") {
+        let image = PathBuf::from(std::env::var_os("APPIMAGE")?);
+        return fs::canonicalize(&image)
+            .ok()
+            .filter(|image| image.is_absolute() && image.is_file());
+    }
     let exe = std::env::current_exe().and_then(fs::canonicalize).ok()?;
     bundle_of(&exe)
 }
@@ -35,9 +46,18 @@ fn bundle_of(exe: &Path) -> Option<PathBuf> {
     shaped.then(|| bundle.to_path_buf())
 }
 
-/// The name of the image a release of `tag` carries.
+/// The name of the image a release of `tag` carries for this machine.
 pub(in crate::release) fn image_name(tag: &str) -> String {
-    format!("Duskcode-{}-macos-arm64.dmg", tag.trim_start_matches('v'))
+    let version = tag.trim_start_matches('v');
+    if cfg!(target_os = "linux") {
+        appimage::name(version, std::env::consts::ARCH)
+    } else {
+        disk_image_name(version)
+    }
+}
+
+fn disk_image_name(version: &str) -> String {
+    format!("Duskcode-{version}-macos-arm64.dmg")
 }
 
 pub async fn install(
@@ -45,10 +65,13 @@ pub async fn install(
     bundle: PathBuf,
     progress: watch::Sender<InstallProgress>,
 ) -> Result<PathBuf> {
+    let linux = cfg!(target_os = "linux");
     ensure!(
-        cfg!(target_os = "macos"),
-        "the app is updated in place on macOS only"
+        linux || cfg!(target_os = "macos"),
+        "the app is updated in place on macOS and Linux only"
     );
+    // A folder the new AppImage cannot be written to is said before the download.
+    let staged = linux.then(|| Staged::beside(&bundle)).transpose()?;
     let name = image_name(tag);
     let client = update::client()?;
     let release: Release = update::release(&client, tag).await?;
@@ -57,12 +80,18 @@ pub async fn install(
         .with_context(|| format!("{tag} has no {name} yet; try again in a few minutes"))?;
     let image = update::fetch(&client, &update::asset_url(tag, &name), &progress).await?;
     progress.send_modify(|value| value.stage = InstallStage::Verifying);
+    let version = tag.trim_start_matches('v').to_owned();
     tokio::task::spawn_blocking(move || {
         ensure!(
             dusk_protocol::text::sha256_hex(&image) == expected,
             "the download does not match its checksum; nothing was changed"
         );
         progress.send_modify(|value| value.stage = InstallStage::Installing);
+        if let Some(staged) = staged {
+            staged.put(&image, &bundle, &version)?;
+            progress.send_modify(|value| value.stage = InstallStage::Complete);
+            return Ok(bundle);
+        }
         let folder = bundle.parent().context("the app has no folder")?;
         let work = folder.join(format!(".duskcode-update-{}", uuid::Uuid::now_v7()));
         let swapped = replace(&image, &work, &bundle);
@@ -213,6 +242,8 @@ mod tests {
 
     #[test]
     fn the_image_is_named_by_the_version() {
-        assert_eq!(image_name("v0.72.1"), "Duskcode-0.72.1-macos-arm64.dmg");
+        assert_eq!(disk_image_name("0.72.1"), "Duskcode-0.72.1-macos-arm64.dmg");
+        let ours = image_name("v0.72.1");
+        assert!(ours.starts_with("Duskcode-0.72.1-"), "{ours}");
     }
 }

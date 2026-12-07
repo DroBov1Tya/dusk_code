@@ -169,8 +169,9 @@ pub fn banner(
         .child(text)
 }
 
-/// The tier's mark, the kind (with its skills for a pack), the version, the category and,
-/// for a mirror the user added, its repository's GitHub stars, on one line that wraps.
+/// The tier's mark, the kind (with its skills for a pack), the version, the category, the
+/// installs and, for a mirror the user added, its repository's GitHub stars, on one line
+/// that wraps.
 pub fn facts(listing: &Listing, cx: &App) -> Div {
     let muted = cx.theme().muted_foreground;
     let word = |text: String| div().meta().text_color(muted).child(text);
@@ -193,6 +194,9 @@ pub fn facts(listing: &Listing, cx: &App) -> Div {
         .child(word(format!("v{}", listing.version)))
         .when(!listing.category.is_empty(), |row| {
             row.child(word(widgets::capitalize(&listing.category)))
+        })
+        .when_some(listing.installs_label(), |row, installs| {
+            row.child(word(installs))
         })
         .when_some(listing.repo_stars.as_ref(), |row, stars| {
             row.child(word(stars.label()))
