@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 51,
+  "x-protocol": 52,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -12224,9 +12224,25 @@
           },
           "description": "The models of the subagent tiers strong, default and weak; an unset one is the\nasking chat's model."
         },
+        "notification_sound": {
+          "default": null,
+          "description": "The system sound a notification plays, by its file's name without the extension,\nsuch as `Glass` (`notification_sound`); `None` plays the default.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "notifications": {
           "description": "Whether clients notify at all.",
           "type": "boolean"
+        },
+        "open_files_with": {
+          "default": null,
+          "description": "The editor a click on a file in the chat opens it in, by its id, such as `vscode`\n(`open_files_with`); `None` leaves it to the system.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "plugin_buttons": {
           "default": [],

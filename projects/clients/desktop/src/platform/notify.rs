@@ -60,7 +60,7 @@ impl Workspace {
         };
         let title = chat.title.clone().unwrap_or_else(|| "duskcode".into());
         if self.status.sound_notifications {
-            dusk_core::app::notify::sound();
+            dusk_core::app::notify::sound(self.status.notification_sound.as_deref());
         }
         post(&title, body, thread_id, cx);
     }

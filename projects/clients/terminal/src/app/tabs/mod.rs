@@ -448,6 +448,8 @@ pub(crate) mod tests {
             auto_compact_at: None,
             notifications: false,
             sound_notifications: false,
+            notification_sound: None,
+            open_files_with: None,
             hide_keys: true,
             mcp: Vec::new(),
             mcp_starting: false,

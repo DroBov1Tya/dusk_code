@@ -184,7 +184,9 @@ impl SettingsPage {
             Self::Keyboard => "Shortcuts for the places you go most.",
             Self::Updates => "The version you run and the newest one.",
             Self::Usage => "What duskcode takes from this machine.",
-            Self::Advanced => "Logs and what a chat records. The defaults suit most work.",
+            Self::Advanced => {
+                "Logs, what a chat records and where files open. The defaults suit most work."
+            }
         }
     }
 }

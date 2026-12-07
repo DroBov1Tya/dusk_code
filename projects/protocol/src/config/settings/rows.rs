@@ -59,15 +59,17 @@ pub enum SettingRow {
     InterfaceFont,
     Notifications,
     Sound,
+    NotificationSound,
     DevBuilds,
     LogFiles,
     KeepReasoning,
     RecordChanges,
+    OpenFilesWith,
 }
 
 impl SettingRow {
     /// Every row, page after page in the order of the menu.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 58] = [
         Self::Model,
         Self::Effort,
         Self::ContextWindow,
@@ -120,10 +122,12 @@ impl SettingRow {
         Self::InterfaceFont,
         Self::Notifications,
         Self::Sound,
+        Self::NotificationSound,
         Self::DevBuilds,
         Self::LogFiles,
         Self::KeepReasoning,
         Self::RecordChanges,
+        Self::OpenFilesWith,
     ];
 
     pub fn page(self) -> SettingsPage {
@@ -176,9 +180,11 @@ impl SettingRow {
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => P::Appearance,
-            Self::Notifications | Self::Sound => P::Notifications,
+            Self::Notifications | Self::Sound | Self::NotificationSound => P::Notifications,
             Self::DevBuilds => P::Updates,
-            Self::LogFiles | Self::KeepReasoning | Self::RecordChanges => P::Advanced,
+            Self::LogFiles | Self::KeepReasoning | Self::RecordChanges | Self::OpenFilesWith => {
+                P::Advanced
+            }
         }
     }
 
@@ -237,10 +243,12 @@ impl SettingRow {
             Self::InterfaceFont => "Interface font",
             Self::Notifications => "Notifications",
             Self::Sound => "Sound",
+            Self::NotificationSound => "Notification sound",
             Self::DevBuilds => "Dev builds",
             Self::LogFiles => "Log files",
             Self::KeepReasoning => "Keep reasoning",
             Self::RecordChanges => "Record file changes",
+            Self::OpenFilesWith => "Open files in",
         }
     }
 
@@ -345,6 +353,7 @@ impl SettingRow {
                 "Tell when a turn ends or a question waits, while the window is away"
             }
             Self::Sound => "A short sound with each notification",
+            Self::NotificationSound => "Which of the system's sounds plays",
             Self::DevBuilds => "Every build of the main branch, before it is released",
             Self::LogFiles => "Written on this machine only",
             Self::KeepReasoning => {
@@ -352,6 +361,9 @@ impl SettingRow {
             }
             Self::RecordChanges => {
                 "Files a command changes are noted with their diffs, for the changes list"
+            }
+            Self::OpenFilesWith => {
+                "Where Cmd+click on a file in a chat opens it; a plain click shows it in its folder"
             }
         }
     }
@@ -401,10 +413,12 @@ impl SettingRow {
             Self::InterfaceFont => "font typeface",
             Self::Notifications => "notify alerts",
             Self::Sound => "bell ring beep audio sound",
+            Self::NotificationSound => "audio tone chime glass ping",
             Self::DevBuilds => "dev channel nightly pre-release updates",
             Self::LogFiles => "logs logging",
             Self::KeepReasoning => "reasoning thinking history record",
             Self::RecordChanges => "file changes diffs",
+            Self::OpenFilesWith => "editor ide vscode cursor zed xcode sublime jetbrains nova",
         }
     }
 
@@ -452,10 +466,12 @@ impl SettingRow {
             Self::TimeFormat => "appearance.time_format",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",
+            Self::NotificationSound => "notification_sound",
             Self::DevBuilds => "update_channel",
             Self::LogFiles => "logging.enabled",
             Self::KeepReasoning => "thread.record",
             Self::RecordChanges => "limits.record_changes",
+            Self::OpenFilesWith => "open_files_with",
             // The launcher keeps the chosen model too; it is changed by choosing one.
             Self::Model
             | Self::ContextWindow

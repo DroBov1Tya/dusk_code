@@ -97,6 +97,10 @@ pub const RESTORE: &str = "icons/dusk/archive-restore.svg";
 /// A pencil: editing what the row names, such as a project.
 pub const PENCIL: &str = "icons/dusk/pencil.svg";
 
+/// Arrows meeting at a line and leaving it: folding every project, and opening them all.
+pub const FOLD_ALL: &str = "icons/dusk/fold-all.svg";
+pub const UNFOLD_ALL: &str = "icons/dusk/unfold-all.svg";
+
 /// The glyphs Phosphor has none of, drawn with its stroke on the same grid.
 macro_rules! own {
     ($shapes:literal) => {
@@ -296,6 +300,8 @@ const TABLE: &[(&str, &[u8], &[u8])] = &[
     ("dusk/archive", svg!("regular/archive"), svg!("fill/archive")),
     ("dusk/archive-restore", svg!("regular/box-arrow-up"), svg!("fill/box-arrow-up")),
     ("dusk/pencil", svg!("regular/pencil"), svg!("fill/pencil")),
+    ("dusk/fold-all", svg!("regular/arrows-in-line-vertical"), svg!("fill/arrows-in-line-vertical")),
+    ("dusk/unfold-all", svg!("regular/arrows-out-line-vertical"), svg!("fill/arrows-out-line-vertical")),
     ("dusk/temporary", TEMPORARY_SVG, svg!("fill/chat-circle")),
     ("dusk/git-pull-request-draft", GIT_PULL_DRAFT_SVG, GIT_PULL_DRAFT_SVG),
     ("dusk/git-pull-request-closed", GIT_PULL_CLOSED_SVG, GIT_PULL_CLOSED_SVG),

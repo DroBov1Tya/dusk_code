@@ -33,7 +33,7 @@ pub enum Order {
     Recent,
 }
 
-pub fn render(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
+pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
     let panel = theme.sidebar;
     div()
@@ -52,10 +52,10 @@ pub fn render(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
                 .track_scroll(&ws.chats_scroll)
                 .overflow_y_scroll()
                 .pb_4()
-                .child(switch(ws, cx))
+                .child(switch(ws, window, cx))
                 .children(pinned(ws, cx))
                 .child(match crate::ui::theme::prefs(cx).chats_by {
-                    Order::Project => projects::render(ws, cx),
+                    Order::Project => projects::render(ws, window, cx),
                     Order::Recent => recent::render(ws, cx),
                 }),
         )
@@ -122,13 +122,24 @@ fn tool(
     active: bool,
     cx: &App,
 ) -> Stateful<Div> {
+    let color = match active {
+        true => cx.theme().foreground,
+        false => cx.theme().muted_foreground,
+    };
+    let glyph = widgets::icon(icons::filled(icon, active), color);
+    tool_drawn(id, glyph.into_any_element(), tip, active, cx)
+}
+
+/// As `tool`, with the glyph already drawn.
+fn tool_drawn(
+    id: &'static str,
+    glyph: AnyElement,
+    tip: impl Into<SharedString>,
+    active: bool,
+    cx: &App,
+) -> Stateful<Div> {
     let theme = cx.theme();
     let (hover, selected) = (theme.list_hover, theme.list_active);
-    let color = if active {
-        theme.foreground
-    } else {
-        theme.muted_foreground
-    };
     let tip = tip.into();
     div()
         .id(id)
@@ -148,7 +159,7 @@ fn tool(
         .press(selected, cx)
         .focusable_row(cx)
         .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-        .child(widgets::icon(icons::filled(icon, active), color))
+        .child(glyph)
 }
 
 impl Workspace {
@@ -162,7 +173,7 @@ impl Workspace {
 }
 
 /// The words that choose the order, and beside them the way to add a project.
-fn switch(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+fn switch(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
     let order = crate::ui::theme::prefs(cx).chats_by;
     // While chats stand under their projects, one click folds or opens them all.
     let fold_all = (order == Order::Project && !ws.projects.is_empty()).then(|| {
@@ -170,9 +181,9 @@ fn switch(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .projects
             .iter()
             .any(|project| !ws.collapsed.contains(&project.id));
-        tool(
+        tool_drawn(
             "fold-projects",
-            IconName::ChevronsUpDown.path(),
+            fold_glyph(fold, window, cx),
             if fold {
                 "Collapse all projects"
             } else {
@@ -225,6 +236,38 @@ fn switch(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .on_click(cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx))),
                 ),
         )
+}
+
+/// Fold all's glyph: arrows meeting while a click folds, arrows parting while it opens.
+/// A click turns one into the other, the old fading and sinking as the new rises in; the
+/// first frame stands still.
+fn fold_glyph(fold: bool, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
+    let t = crate::ui::motion::toward(
+        "fold-projects-glyph",
+        if fold { 1f32 } else { 0. },
+        crate::ui::motion::SWITCH,
+        window,
+        cx,
+    );
+    let color = cx.theme().muted_foreground;
+    let layer = |icon: &'static str, shown: f32| {
+        div()
+            .absolute()
+            .left_0()
+            .top(px((1. - shown) * crate::ui::motion::RISE))
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .opacity(shown)
+            .child(widgets::icon(icons::filled(icon, false), color))
+    };
+    div()
+        .relative()
+        .size(px(crate::ui::size::ICON))
+        .child(layer(icons::FOLD_ALL, t))
+        .child(layer(icons::UNFOLD_ALL, 1. - t))
+        .into_any_element()
 }
 
 /// The chats pinned to the top, in the order they were pinned. A pinned chat stands here
