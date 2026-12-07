@@ -215,8 +215,9 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 cx.listener(move |ws, _, _, cx| ws.toggle_project(&id, cx)),
             );
         list = list.child(header);
-        // Opened, the chats fade in and settle the last pixels down into place; folded,
-        // they fade back up and are gone. The first frame stands still.
+        // Opened, the chats grow to their height as they fade in; folded, they shrink and
+        // fade together inside the project, so the rows under it close up as they go and
+        // nothing is left to jump at the end. The first frame stands still.
         let shown = motion::toward(
             SharedString::from(format!("project-fold-{}", project.id)),
             if open { 1f32 } else { 0. },
@@ -225,13 +226,44 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             cx,
         );
         if open || shown > 0. {
+            // Their height as last laid out, read under the clip whatever its size.
+            let natural = window
+                .use_keyed_state(
+                    SharedString::from(format!("project-chats-height-{}", project.id)),
+                    cx,
+                    |_, _| Rc::new(Cell::new(None::<Pixels>)),
+                )
+                .read(cx)
+                .clone();
+            let measured = natural.clone();
             let chats = threads::render(ws, grouped.of(project), cx)
+                .flex_none()
+                .relative()
+                .child(
+                    canvas(
+                        move |bounds, _, _| measured.set(Some(bounds.size.height)),
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            let height = match (shown < 1., natural.get()) {
+                (false, _) => None,
+                (true, Some(natural)) => Some(natural * shown),
+                // Not measured yet: it starts closed and grows from the next frame.
+                (true, None) => Some(px(0.)),
+            };
+            let fold = div()
+                .flex()
+                .flex_col()
+                .overflow_hidden()
                 .opacity(shown)
-                .mt(px((shown - 1.) * 6.));
+                .when_some(height, |fold, height| fold.h(height))
+                .child(chats);
             // Folding, a click on what is leaving reaches nothing.
             list = list.child(match open {
-                true => chats,
-                false => chats.relative().child(div().absolute().inset_0().occlude()),
+                true => fold,
+                false => fold.relative().child(div().absolute().inset_0().occlude()),
             });
         }
     }
