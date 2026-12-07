@@ -19,7 +19,7 @@ pub use crate::{
     catalog::mentions::complete as complete_mention,
     init::{
         files::write_private,
-        logs::{LogRole, Telemetry, init as init_logs},
+        logs::{LogRole, init as init_logs},
         paths::{Paths, expand_home},
     },
     message::path_completion,
@@ -28,6 +28,7 @@ pub use crate::{
     release::{
         app_update::running_bundle,
         complete::{Step, complete, ensure_installed},
+        desktop_entry,
         mismatch::{Mismatch, find as find_mismatch},
         notes::{Notes, notes_since},
         resources::install_snapshot,

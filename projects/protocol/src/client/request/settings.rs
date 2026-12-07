@@ -37,9 +37,6 @@ pub enum SettingsRequest {
     /// Turns whose tool outputs stay whole while old ones are dropped
     /// (`limits.drop_keep_turns`). Answers with the number saved, after the bounds.
     DropKeepTurns(u32),
-    /// The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers
-    /// stay as `config.yml` has them. Used from the next start.
-    TracesEndpoint(Option<String>),
     /// Deletes the log files. Answers with the bytes freed.
     ClearLogs,
     /// Removes these keys of `config.yml`, each a `SettingRow` key, so each takes its

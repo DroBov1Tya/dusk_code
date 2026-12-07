@@ -118,7 +118,7 @@ impl Render for Workspace {
                 .child(if self.center == Center::Settings {
                     settings::sidebar(self, left_width, cx)
                 } else {
-                    sidebar::render(self, left_width, cx)
+                    sidebar::render(self, left_width, window, cx)
                 })
                 .child(edge::handle(Side::Left, left_width, cx))
         });

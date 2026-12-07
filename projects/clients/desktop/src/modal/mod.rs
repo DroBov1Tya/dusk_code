@@ -562,6 +562,10 @@ impl Workspace {
     /// leaves (see `render`), but for a plugin's window, whose view goes with it, and a
     /// picture, which has the whole window and no panel to see off.
     pub fn drop_modal(&mut self) {
+        // The models list of a scheduled task goes with its window.
+        if self.picker == Some(crate::workspace::Picker::Schedule) {
+            self.picker = None;
+        }
         match self.modal.take() {
             Some(Modal::Plugin(_) | Modal::Picture { .. }) | None => {}
             kept => self.modal_leaving = kept,

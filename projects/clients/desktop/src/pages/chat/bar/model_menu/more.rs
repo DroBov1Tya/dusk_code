@@ -25,6 +25,10 @@ use crate::{
     workspace::{Picker, Workspace},
 };
 
+/// The size of the ring of a provider's limits on its row, as the plan's ring over the
+/// message box.
+const USAGE_RING: f32 = 16.;
+
 /// The models of a provider More models offers: all but the hidden ones, and the one in use
 /// even when hidden, so the menu never loses the current model.
 pub fn shown_models<'a>(provider: &'a ProviderStatus, current: &str) -> Vec<&'a Model> {
@@ -195,6 +199,8 @@ pub fn list(
                 brand::provider(&provider.name, Some(provider.kind)),
                 foreground,
             ))
+            // The name whole: the limits are a ring beside it, their numbers and the
+            // balance at the top of the unfolded section.
             .child(
                 div()
                     .flex_1()
@@ -205,30 +211,8 @@ pub fn list(
                     .text_color(foreground)
                     .child(provider.name.clone()),
             )
-            .children(
-                provider
-                    .balance
-                    .as_ref()
-                    .and_then(|balance| balance.as_ref().ok())
-                    .map(|balance| div().small().text_color(hint).child(balance.text())),
-            )
             .children(provider.limits.as_ref().and_then(|limits| {
-                let fullest = limits.plan.iter().max_by_key(|w| w.used_percent)?;
-                let words: Vec<String> = limits
-                    .plan
-                    .iter()
-                    .map(|w| format!("{} {}%", w.short(), w.used_percent.min(100)))
-                    .collect();
-                let color = match fullest.is_warning() {
-                    true => crate::ui::usage::fill(fullest.used_percent, cx),
-                    false => hint,
-                };
-                Some(
-                    div()
-                        .small()
-                        .text_color(color)
-                        .child(words.join(" \u{00B7} ")),
-                )
+                super::super::ring::provider(&provider.name, limits, USAGE_RING, cx)
             }))
             .child(div().small().text_color(hint).child(count))
             .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
@@ -242,6 +226,7 @@ pub fn list(
         if !open {
             continue;
         }
+        scroll = scroll.children(usage(provider, cx));
         // Its own section says it is still being asked; the others are already usable.
         if ws.models_pending.contains(&provider.name) {
             scroll = scroll.child(widgets::muted("Loading the models...", cx));
@@ -290,6 +275,37 @@ pub fn list(
         scroll = custom(ws, scroll, cx);
     }
     scroll
+}
+
+/// The top of an unfolded provider's section: its balance and a bar for each window of
+/// its limits, with when it resets. None when it reported neither.
+fn usage(provider: &ProviderStatus, cx: &App) -> Option<Div> {
+    let balance = provider
+        .balance
+        .as_ref()
+        .and_then(|balance| balance.as_ref().ok())
+        .map(|balance| {
+            div()
+                .small()
+                .text_color(picker_hint(cx))
+                .child(format!("Balance: {}", balance.text()))
+        });
+    let strip = provider
+        .limits
+        .as_ref()
+        .and_then(|limits| crate::ui::usage::strip(limits, cx));
+    (balance.is_some() || strip.is_some()).then(|| {
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap_1()
+            .pl_6()
+            .pr_2()
+            .py_1()
+            .children(balance)
+            .children(strip)
+    })
 }
 
 /// The `custom` section, folded: unfolded, the box where a model no provider lists is
@@ -444,19 +460,25 @@ impl Workspace {
         match self.picker {
             Some(Picker::Tier(tier)) => self.status.model_tiers.get(tier).chosen.clone(),
             Some(Picker::DefaultModel) => self.status.model.clone(),
+            Some(Picker::Schedule) => Some(self.schedule_model()),
             _ => self.chat_model(),
         }
         .unwrap_or_default()
     }
 
     /// A pick from the list goes where the list was opened for: a tier takes it, `None`
-    /// being the chat's model; otherwise the chat or new chats do.
+    /// being the chat's model, and so does a scheduled task, `None` being the chosen
+    /// model; otherwise the chat or new chats do.
     pub fn choose_listed_model(&mut self, name: Option<String>, cx: &mut Context<Self>) {
         match self.picker {
             Some(Picker::Tier(tier)) => {
                 self.picker = None;
                 self.set_model_tier(tier, name, cx);
                 cx.notify();
+            }
+            Some(Picker::Schedule) => {
+                self.picker = None;
+                self.set_schedule_model(name, cx);
             }
             _ => {
                 if let Some(name) = name {
@@ -474,6 +496,9 @@ impl Workspace {
         }
         let first = match self.picker {
             Some(Picker::Tier(_)) if crate::pages::settings::tiers::same_matches(&query) => {
+                Some(None)
+            }
+            Some(Picker::Schedule) if crate::pages::schedules::editor::chosen_matches(&query) => {
                 Some(None)
             }
             Some(_) => {

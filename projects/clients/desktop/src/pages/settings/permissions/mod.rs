@@ -12,7 +12,11 @@ mod view;
 
 pub use view::{checklist, page};
 
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{
+    collections::HashSet,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use dusk_protocol::system::{PermissionKind, PermissionsReport, PermissionsRequest};
 use gpui_kit::*;
@@ -28,8 +32,9 @@ const POLL: Duration = Duration::from_millis(1500);
 
 /// What a test of a permission showed.
 pub enum Tested {
-    /// The picture of the screen the core took.
-    Screen(Arc<Image>),
+    /// The picture of the screen the core took, and when it came: it fades after
+    /// `SCREEN_SHOWN`.
+    Screen(Arc<Image>, Instant),
     /// The loudest sample of a second of the microphone, 0 to 1.
     Level(f32),
     /// A notice was posted; only the user can say whether it showed.
@@ -173,7 +178,10 @@ impl Workspace {
                 move |ws, result, cx| {
                     let tested = match result {
                         Ok(png) => {
-                            Tested::Screen(Arc::new(Image::from_bytes(ImageFormat::Png, png)))
+                            let picture = Arc::new(Image::from_bytes(ImageFormat::Png, png));
+                            let taken = Instant::now();
+                            ws.forget_screen(taken, cx);
+                            Tested::Screen(picture, taken)
                         }
                         Err(error) => Tested::Failed(format!("{error:#}")),
                     };
@@ -194,6 +202,31 @@ impl Workspace {
         }
     }
 }
+
+impl Workspace {
+    /// The picture taken at `taken` fades once it has been shown `SCREEN_SHOWN`, and then
+    /// goes; one taken since, by a second press of the test, stays its own time.
+    fn forget_screen(&mut self, taken: Instant, cx: &mut Context<Self>) {
+        cx.spawn(async move |ws, cx| {
+            cx.background_executor().timer(SCREEN_SHOWN).await;
+            // Drawn again, it plays its fade.
+            let _ = ws.update(cx, |_, cx| cx.notify());
+            cx.background_executor().timer(SCREEN_FADE).await;
+            let _ = ws.update(cx, |ws, cx| {
+                let tested = &mut ws.permissions.tested;
+                tested
+                    .retain(|(_, result)| !matches!(result, Tested::Screen(_, at) if *at == taken));
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+/// How long the picture a screen test took stays before it fades.
+pub(super) const SCREEN_SHOWN: Duration = Duration::from_secs(5);
+/// How long it takes to fade.
+pub(super) const SCREEN_FADE: Duration = crate::ui::motion::REMOVE;
 
 #[cfg(feature = "screenshot")]
 impl Workspace {

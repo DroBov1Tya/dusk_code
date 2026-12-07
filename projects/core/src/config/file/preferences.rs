@@ -3,7 +3,7 @@
 use super::Config;
 use crate::config::{
     Appearance, ApprovalPolicy, Arbiter, Limits, Logging, Memory, RecordMode, Team, ThreadConfig,
-    Traces, VersionControl, WorkHistory,
+    VersionControl, WorkHistory,
 };
 use crate::release::update::Channel;
 use dusk_protocol::client::Saver;
@@ -47,6 +47,16 @@ impl Config {
 
     pub fn set_sound_notifications(&mut self, on: bool) {
         self.sound_notifications = on;
+    }
+
+    /// The sound a notification plays; `None` is the default.
+    pub fn notification_sound(&self) -> Option<&str> {
+        self.notification_sound.as_deref()
+    }
+
+    /// The editor files are opened in; `None` is the system's opener.
+    pub fn open_files_with(&self) -> Option<&str> {
+        self.open_files_with.as_deref()
     }
 
     /// Whether clients hide the keys found in a chat until clicked.
@@ -132,25 +142,6 @@ impl Config {
 
     pub fn set_logging_enabled(&mut self, enabled: bool) {
         self.logging.enabled = enabled;
-    }
-
-    /// The collector traces go to; empty sends none. Headers set by hand stay with it.
-    pub fn set_traces_endpoint(&mut self, endpoint: &str) {
-        let endpoint = endpoint.trim();
-        if endpoint.is_empty() {
-            self.logging.traces = None;
-            return;
-        }
-        let headers = self
-            .logging
-            .traces
-            .take()
-            .map(|traces| traces.headers)
-            .unwrap_or_default();
-        self.logging.traces = Some(Traces {
-            endpoint: endpoint.to_owned(),
-            headers,
-        });
     }
 
     pub fn set_approvals(&mut self, policy: ApprovalPolicy) {

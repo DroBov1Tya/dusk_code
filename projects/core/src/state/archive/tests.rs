@@ -140,7 +140,7 @@ async fn the_schedules_of_an_archived_project_wait() {
     state.create_project("p", "P", "", "/p").await.unwrap();
     let schedule = Schedule {
         id: "s".into(),
-        project_id: "p".into(),
+        project_id: Some("p".into()),
         prompt: "go".into(),
         repeat: Repeat::Interval { minutes: 60 },
         enabled: true,
@@ -156,4 +156,28 @@ async fn the_schedules_of_an_archived_project_wait() {
     assert_eq!(state.archive().await.unwrap().projects[0].schedules, 1);
     state.unarchive_project("p").await.unwrap();
     assert_eq!(state.due_schedules(20).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_schedule_without_a_project_is_kept_and_comes_due() {
+    use dusk_protocol::project::{Repeat, Schedule};
+    let state = temp_state("schedule-no-project").await;
+    let schedule = Schedule {
+        id: "s".into(),
+        project_id: None,
+        prompt: "go".into(),
+        repeat: Repeat::Interval { minutes: 60 },
+        enabled: true,
+        model: Some("p/m".into()),
+        next_run_at: Some(10),
+        last_run_at: None,
+        last_thread_id: None,
+    };
+    state.save_schedule(&schedule).await.unwrap();
+    assert_eq!(
+        state.list_schedules().await.unwrap(),
+        vec![schedule.clone()]
+    );
+    assert_eq!(state.due_schedules(20).await.unwrap(), vec![schedule]);
+    state.close().await;
 }

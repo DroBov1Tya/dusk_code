@@ -11,12 +11,16 @@ use dusk_protocol::project::{
 };
 use leptos::prelude::*;
 
+/// The project choice of a task that runs without one, where chats without one work.
+const NO_PROJECT: &str = "No project";
+
 const INTERVALS: [u32; 9] = [15, 30, 60, 120, 180, 360, 720, 1440, 2880];
 
 /// The form's fields, as plain text the inputs hold.
 #[derive(Clone)]
 struct Form {
     id: Option<String>,
+    /// The project's id, or empty for no project.
     project_id: String,
     prompt: String,
     kind: String,
@@ -48,7 +52,7 @@ impl Form {
     }
 
     fn of(task: &Schedule) -> Self {
-        let mut form = Self::new(task.project_id.clone());
+        let mut form = Self::new(task.project_id.clone().unwrap_or_default());
         form.id = Some(task.id.clone());
         form.prompt = task.prompt.clone();
         form.enabled = task.enabled;
@@ -92,7 +96,7 @@ impl Form {
         let repeat = kind.repeat(&self.time, self.interval, self.day, self.days, once)?;
         Ok(ScheduleDraft {
             id: self.id.clone(),
-            project_id: self.project_id.clone(),
+            project_id: (!self.project_id.is_empty()).then(|| self.project_id.clone()),
             prompt: self.prompt.clone(),
             repeat,
             enabled: self.enabled,
@@ -134,7 +138,10 @@ pub fn Schedules() -> impl IntoView {
             }
         })
     };
-    let project_name = move |id: &str| {
+    let project_name = move |id: Option<&str>| {
+        let Some(id) = id else {
+            return NO_PROJECT.to_owned();
+        };
         app.projects
             .with(|projects| projects.iter().find(|p| p.id == id).map(|p| p.name.clone()))
             .unwrap_or_else(|| "a removed project".into())
@@ -144,12 +151,9 @@ pub fn Schedules() -> impl IntoView {
             <div class="page-head">
                 <div>
                     <h2>"Scheduled tasks"</h2>
-                    <p class="muted">"Prompts that run on their own while duskcode is open, each in a new chat of its project."</p>
+                    <p class="muted">"Prompts that run on their own while duskcode is open, each in a new chat of its project, or of none."</p>
                 </div>
-                <button class="primary" on:click=move |_| {
-                    let first = app.projects.with(|p| p.first().map(|p| p.id.clone())).unwrap_or_default();
-                    form.set(Some(Form::new(first)));
-                }>"New task"</button>
+                <button class="primary" on:click=move |_| form.set(Some(Form::new(String::new())))>"New task"</button>
             </div>
             {move || form.get().map(|_| view! { <Editor form save /> })}
             {move || match tasks.get() {
@@ -157,10 +161,7 @@ pub fn Schedules() -> impl IntoView {
                 Some(list) if list.is_empty() => view! {
                     <Empty icon=IconName::Calendar
                         line="No scheduled tasks yet. A task sends its prompt to a new chat on its own: once, every few hours, every day or on the days you choose.">
-                        <button class="ghost" on:click=move |_| {
-                            let first = app.projects.with(|p| p.first().map(|p| p.id.clone())).unwrap_or_default();
-                            form.set(Some(Form::new(first)));
-                        }>"New task"</button>
+                        <button class="ghost" on:click=move |_| form.set(Some(Form::new(String::new())))>"New task"</button>
                     </Empty>
                 }.into_any(),
                 Some(list) => view! {
@@ -175,7 +176,7 @@ pub fn Schedules() -> impl IntoView {
                                 (true, None) => "done".into(),
                                 (false, _) => "paused".into(),
                             };
-                            let hint = format!("{when_text} · {} · {next}", project_name(&task.project_id));
+                            let hint = format!("{when_text} · {} · {next}", project_name(task.project_id.as_deref()));
                             let title = task.prompt.lines().next().unwrap_or_default().to_owned();
                             let (edit, toggle, run_id, delete_id) =
                                 (task.clone(), task.clone(), task.id.clone(), task.id.clone());
@@ -242,6 +243,7 @@ fn Editor(
             <h3>{move || if form.with(|f| f.as_ref().is_some_and(|f| f.id.is_some())) { "Edit task" } else { "New task" }}</h3>
             <label>"Project"
                 <select prop:value=move || get(|f| f.project_id.clone()) on:change=field(|f, v| f.project_id = v)>
+                    <option value="">{NO_PROJECT}</option>
                     {move || app.projects.get().into_iter().map(|p| view! { <option value=p.id.clone()>{p.name}</option> }).collect_view()}
                 </select>
             </label>

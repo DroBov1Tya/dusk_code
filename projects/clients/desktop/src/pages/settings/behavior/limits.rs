@@ -1,5 +1,6 @@
 //! Settings > Limits: how much runs at once, how long a model call may take, and when a
-//! turn cut off by a restart goes on.
+//! turn cut off by a restart goes on. A change here waits for Apply, which saves them all
+//! at once, or Discard. Leaving the page keeps it waiting.
 
 use dusk_protocol::{
     client::Switch as CoreSwitch,
@@ -13,17 +14,74 @@ use dusk_protocol::{
         },
     },
 };
-use gpui_kit::*;
+use gpui_kit::{
+    component::{
+        Disableable,
+        button::{Button, ButtonVariants},
+        switch::Switch,
+    },
+    *,
+};
 
-use super::super::behavior::{Limit, stepper, switch_line};
+use super::super::behavior::{Limit, save_limit, stepper};
 use super::super::{group, setting};
-use crate::workspace::Workspace;
+use crate::{
+    ui::controls::{Fit, Height},
+    workspace::Workspace,
+};
+
+/// The changes made on the page and not yet applied: numbers and switches, each against
+/// the value saved when it was changed. One set back to that value waits no more.
+#[derive(Default)]
+pub struct Pending {
+    limits: Vec<(Limit, u64)>,
+    switches: Vec<(CoreSwitch, bool)>,
+}
+
+impl Pending {
+    pub(super) fn set_limit(&mut self, limit: Limit, value: u64, saved: u64) {
+        self.limits.retain(|(waiting, _)| *waiting != limit);
+        if value != saved {
+            self.limits.push((limit, value));
+        }
+    }
+
+    pub(super) fn limit(&self, limit: Limit) -> Option<u64> {
+        self.limits
+            .iter()
+            .find_map(|(waiting, value)| (*waiting == limit).then_some(*value))
+    }
+
+    fn set_switch(&mut self, switch: CoreSwitch, on: bool, saved: bool) {
+        self.switches.retain(|(waiting, _)| *waiting != switch);
+        if on != saved {
+            self.switches.push((switch, on));
+        }
+    }
+
+    fn switch(&self, switch: &CoreSwitch) -> Option<bool> {
+        self.switches
+            .iter()
+            .find_map(|(waiting, on)| (waiting == switch).then_some(*on))
+    }
+
+    fn is_empty(&self) -> bool {
+        self.limits.is_empty() && self.switches.is_empty()
+    }
+}
+
+impl super::LimitEdit {
+    /// The number waiting for Apply, if this limit has one.
+    pub(super) fn pending_limit(&self, limit: Limit) -> Option<u64> {
+        self.pending.limit(limit)
+    }
+}
 
 pub(in crate::pages::settings) fn groups(
     ws: &Workspace,
     settings: &Settings,
     cx: &mut Context<Workspace>,
-) -> [Div; 3] {
+) -> [Div; 4] {
     let agents = settings.max_agents_at_work as u64;
     let bounds = |min: u32, max: u32| (u64::from(min), u64::from(max));
     let work = group(
@@ -101,5 +159,97 @@ pub(in crate::pages::settings) fn groups(
         ))],
         cx,
     );
-    [work, calls, restarts]
+    [work, calls, restarts, apply_bar(ws, cx)]
+}
+
+/// A switch of the page: it shows what waits for Apply, and a flip waits too.
+fn switch_line(
+    ws: &Workspace,
+    row: SettingRow,
+    saved: bool,
+    switch: CoreSwitch,
+    cx: &mut Context<Workspace>,
+) -> Div {
+    let on = ws.limit_edit.pending.switch(&switch).unwrap_or(saved);
+    setting(ws, row, cx).child(Switch::new(row.label()).checked(on).on_click(cx.listener(
+        move |ws, on: &bool, _, cx| {
+            ws.limit_edit.pending.set_switch(switch.clone(), *on, saved);
+            cx.notify();
+        },
+    )))
+}
+
+/// Discard and Apply, at the foot of the page; both wait for a change.
+fn apply_bar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
+    let idle = ws.limit_edit.pending.is_empty();
+    div()
+        .flex()
+        .flex_row()
+        .justify_end()
+        .gap_2()
+        .child(
+            Button::new("limits-discard")
+                .fit(Height::Form)
+                .outline()
+                .label("Discard")
+                .disabled(idle)
+                .on_click(cx.listener(|ws, _, _, cx| ws.discard_limits(cx))),
+        )
+        .child(
+            Button::new("limits-apply")
+                .fit(Height::Form)
+                .primary()
+                .label("Apply")
+                .disabled(idle)
+                .on_click(cx.listener(|ws, _, _, cx| ws.apply_limits(cx))),
+        )
+}
+
+impl Workspace {
+    /// Saves every change of the page, one after another. What was saved waits no more;
+    /// a change made meanwhile, or one after a refused one, still does.
+    fn apply_limits(&mut self, cx: &mut Context<Self>) {
+        let pending = &self.limit_edit.pending;
+        let (limits, switches) = (pending.limits.clone(), pending.switches.clone());
+        self.core.call(
+            cx,
+            move |client| async move {
+                let mut saved = Pending::default();
+                for (limit, value) in limits {
+                    if let Err(error) = save_limit(&client, limit, value).await {
+                        return Ok((saved, Some(error)));
+                    }
+                    saved.limits.push((limit, value));
+                }
+                for (switch, on) in switches {
+                    if let Err(error) = client.settings().switch(switch.clone(), on).await {
+                        return Ok((saved, Some(error)));
+                    }
+                    saved.switches.push((switch, on));
+                }
+                anyhow::Ok((saved, None))
+            },
+            |ws, result, cx| {
+                let pending = &mut ws.limit_edit.pending;
+                if let Ok((saved, _)) = &result {
+                    pending
+                        .limits
+                        .retain(|change| !saved.limits.contains(change));
+                    pending
+                        .switches
+                        .retain(|change| !saved.switches.contains(change));
+                }
+                match result {
+                    Ok((_, Some(error))) | Err(error) => ws.fail(error, cx),
+                    Ok((_, None)) => {}
+                }
+                ws.load_settings(cx);
+            },
+        );
+    }
+
+    fn discard_limits(&mut self, cx: &mut Context<Self>) {
+        self.limit_edit.pending = Pending::default();
+        cx.notify();
+    }
 }

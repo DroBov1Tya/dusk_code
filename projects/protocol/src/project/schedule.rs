@@ -1,5 +1,5 @@
-//! Scheduled tasks: a prompt the core sends, on a timetable, to a new chat in a project,
-//! and how a client reads one from a form or from typed words.
+//! Scheduled tasks: a prompt the core sends, on a timetable, to a new chat in a project
+//! or in none, and how a client reads one from a form or from typed words.
 
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +16,9 @@ pub const MAX_INTERVAL_MINUTES: u32 = 7 * 24 * 60;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Schedule {
     pub id: String,
-    pub project_id: String,
+    /// `None` runs it without a project, where chats without one work: the workspace root.
+    #[serde(default)]
+    pub project_id: Option<String>,
     pub prompt: String,
     pub repeat: Repeat,
     pub enabled: bool,
@@ -36,7 +38,9 @@ pub struct Schedule {
 pub struct ScheduleDraft {
     /// `None` makes a new one.
     pub id: Option<String>,
-    pub project_id: String,
+    /// `None` runs it without a project.
+    #[serde(default)]
+    pub project_id: Option<String>,
     pub prompt: String,
     pub repeat: Repeat,
     pub enabled: bool,

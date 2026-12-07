@@ -178,7 +178,7 @@ impl Workspace {
         } else {
             if matches!(
                 picker,
-                Picker::Model | Picker::DefaultModel | Picker::Tier(_)
+                Picker::Model | Picker::DefaultModel | Picker::Tier(_) | Picker::Schedule
             ) && self.providers.is_empty()
             {
                 self.load_models(cx);

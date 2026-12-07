@@ -64,10 +64,7 @@ pub async fn apply(client: &Client, app: &mut App, action: ScheduleAction) {
             }
             ScheduleAction::New => {
                 let names = project_names(client).await?;
-                if names.is_empty() {
-                    anyhow::bail!("add a project first: /projects");
-                }
-                // Without this folder's project the form starts at the first one.
+                // Without this folder's project the form starts at No project.
                 let here = match super::actions::here(client).await {
                     Ok(here) => here,
                     Err(error) => {
@@ -198,8 +195,14 @@ async fn ran_since(client: &Client, until: i64) -> Result<Vec<(Schedule, String)
         .map(|task| {
             let name = names
                 .iter()
-                .find(|(id, _)| *id == task.project_id)
-                .map_or("a removed project".to_owned(), |(_, name)| name.clone());
+                .find(|(id, _)| Some(id) == task.project_id.as_ref())
+                .map_or_else(
+                    || match task.project_id {
+                        Some(_) => "a removed project".to_owned(),
+                        None => crate::app::NO_PROJECT.to_owned(),
+                    },
+                    |(_, name)| name.clone(),
+                );
             (task, name)
         })
         .collect())
@@ -216,11 +219,11 @@ async fn project_names(client: &Client) -> Result<Vec<(String, String)>> {
 }
 
 /// The saved project whose folder this terminal is in; a task runs only in one.
-async fn this_project(client: &Client) -> Result<String> {
-    super::actions::here(client)
+/// This folder's project; none outside a saved one, where the task runs without one.
+async fn this_project(client: &Client) -> Result<Option<String>> {
+    Ok(super::actions::here(client)
         .await?
-        .map(|project| project.id)
-        .context("this folder is not a saved project; a task runs only in one")
+        .map(|project| project.id))
 }
 
 fn show(app: &mut App, tasks: Vec<Schedule>) {

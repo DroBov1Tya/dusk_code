@@ -214,11 +214,11 @@ fn project_group(
                     on:click=move |_| { app.project.set(Some(id.clone())); crate::pages::project::open(id.clone()); }>
                     {project.name.clone()}
                 </button>
-                <button class="icon" title="New chat here" aria-label="New chat here"
+                <button class="icon tool" title="New chat here" aria-label="New chat here"
                     on:click=move |_| app.new_chat(Some(new_id.clone()))>
                     <Icon name=IconName::Plus />
                 </button>
-                <button class="icon" title="Edit project" aria-label="Edit project"
+                <button class="icon tool" title="Edit project" aria-label="Edit project"
                     on:click=move |_| editing.set(Some(Some(edit_project.clone())))>
                     <Icon name=IconName::Pencil />
                 </button>

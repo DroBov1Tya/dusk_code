@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 49,
+  "x-protocol": 54,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -5003,6 +5003,16 @@
             "null"
           ]
         },
+        "installs": {
+          "default": null,
+          "description": "How many times its packages were downloaded, as its signed list counts them; none\nwhen the list gives no count.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "interface": {
           "description": "For a plugin that brings a desktop interface: its title. What the interface may\ndo is in `permissions`.",
           "type": [
@@ -5783,6 +5793,11 @@
         {
           "const": "updated",
           "description": "Latest `updated` first.",
+          "type": "string"
+        },
+        {
+          "const": "installs",
+          "description": "Most `installs` first.",
           "type": "string"
         }
       ]
@@ -8669,6 +8684,11 @@
           "type": "string"
         },
         {
+          "const": "OffProject",
+          "description": "Steps went by using only tools that reach beyond the project, the screen or an\nMCP server: the model is asked whether they still serve the user's request.",
+          "type": "string"
+        },
+        {
           "const": "JudgeRedirect",
           "description": "A judge model read the turn after a rule fired and found it not stuck; its\nadvice goes to the model and the turn goes on.",
           "type": "string"
@@ -10568,7 +10588,12 @@
           ]
         },
         "project_id": {
-          "type": "string"
+          "default": null,
+          "description": "`None` runs it without a project, where chats without one work: the workspace root.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "prompt": {
           "type": "string"
@@ -10579,7 +10604,6 @@
       },
       "required": [
         "id",
-        "project_id",
         "prompt",
         "repeat",
         "enabled"
@@ -10607,7 +10631,12 @@
           ]
         },
         "project_id": {
-          "type": "string"
+          "default": null,
+          "description": "`None` runs it without a project.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "prompt": {
           "type": "string"
@@ -10617,7 +10646,6 @@
         }
       },
       "required": [
-        "project_id",
         "prompt",
         "repeat",
         "enabled"
@@ -10803,7 +10831,7 @@
           "type": "integer"
         },
         "logging": {
-          "description": "Log files and traces; off writes and sends nothing.",
+          "description": "Log files; off writes nothing.",
           "type": "boolean"
         },
         "max_agents_at_work": {
@@ -10923,14 +10951,6 @@
             "$ref": "#/$defs/ToolInfo"
           },
           "type": "array"
-        },
-        "traces_endpoint": {
-          "default": null,
-          "description": "The OpenTelemetry collector traces go to, `logging.traces.endpoint`; none sends no\ntraces. Read when the core starts.",
-          "type": [
-            "string",
-            "null"
-          ]
         },
         "update_channel": {
           "$ref": "#/$defs/Channel"
@@ -11150,22 +11170,6 @@
           },
           "required": [
             "DropKeepTurns"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "The OpenTelemetry collector traces go to; `None` or empty sends none. Its headers\nstay as `config.yml` has them. Used from the next start.",
-          "properties": {
-            "TracesEndpoint": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          "required": [
-            "TracesEndpoint"
           ],
           "type": "object"
         },
@@ -12236,9 +12240,25 @@
           },
           "type": "array"
         },
+        "notification_sound": {
+          "default": null,
+          "description": "The system sound a notification plays, by its file's name without the extension,\nsuch as `Glass` (`notification_sound`); `None` plays the default.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "notifications": {
           "description": "Whether clients notify at all.",
           "type": "boolean"
+        },
+        "open_files_with": {
+          "default": null,
+          "description": "The editor a click on a file in the chat opens it in, by its id, such as `vscode`\n(`open_files_with`); `None` leaves it to the system.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "plugin_buttons": {
           "default": [],
@@ -12277,6 +12297,11 @@
           "default": "",
           "description": "The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.",
           "type": "string"
+        },
+        "time_format": {
+          "$ref": "#/$defs/TimeFormat",
+          "default": "relative",
+          "description": "How the graphical clients write when a message was sent or an answer received\n(`appearance.time_format`)."
         },
         "updated_builtin": {
           "description": "Shipped files this start brought to the build's version.",
@@ -15953,6 +15978,40 @@
         "weak"
       ],
       "type": "object"
+    },
+    "TimeFormat": {
+      "oneOf": [
+        {
+          "const": "relative",
+          "description": "\"5 minutes ago\", \"3 days ago\"; the date once it is more than eight weeks old.",
+          "type": "string"
+        },
+        {
+          "const": "24h",
+          "description": "`14:32` today, `Dec 5, 14:32` another day.",
+          "type": "string"
+        },
+        {
+          "const": "dd.mm.yyyy",
+          "description": "`05.12.2026 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "dd.mm.yy",
+          "description": "`05.12.26 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "yyyy-mm-dd",
+          "description": "`2026-12-05 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "mm/dd/yyyy",
+          "description": "`12/05/2026 2:32 pm`.",
+          "type": "string"
+        }
+      ]
     },
     "TokenCounts": {
       "description": "Estimated tokens by who wrote them.",

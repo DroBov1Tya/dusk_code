@@ -150,6 +150,8 @@ pub enum Picker {
     DefaultModel,
     /// The same list, for a subagent tier's model.
     Tier(dusk_protocol::config::ModelTier),
+    /// The same list, for the model of the scheduled task being edited.
+    Schedule,
 }
 
 pub struct Workspace {
@@ -206,8 +208,6 @@ pub struct Workspace {
     pub model_input: Entity<InputState>,
     /// A new branch prefix, typed in the version control settings.
     pub branch_input: Entity<InputState>,
-    /// The collector for traces, typed in the advanced settings.
-    pub traces_input: Entity<InputState>,
     /// The port the web server listens on, typed beside its switch.
     pub web_port: Entity<InputState>,
     pub outputs: Vec<OutputFile>,
@@ -380,8 +380,6 @@ pub struct Workspace {
     pub suggestions: HashMap<String, dusk_protocol::thread::Suggestion>,
     /// What the composer's empty box says now: the placeholder or a suggestion.
     pub placeholder_shown: String,
-    /// When Tab last took a suggestion in, for the box's flare.
-    pub suggestion_taken: Option<std::time::Instant>,
     /// The sent messages of the chat `rows_key` names, by transcript row and item. Read
     /// through `sent_messages`, which gives none while another chat or none is shown.
     pub sent_rows: Vec<(usize, usize)>,

@@ -73,23 +73,28 @@ fn an_mcp_server_is_edited_as_its_own_yaml() {
 }
 
 #[test]
-fn traces_go_encrypted_or_stay_on_this_machine() {
-    let traces = |endpoint: &str| {
-        parse(&format!(
-            "logging:\n  traces:\n    endpoint: '{endpoint}'\n"
-        ))
-    };
-    assert!(traces("https://otel.example.com").is_ok());
-    assert!(traces("http://127.0.0.1:4318").is_ok());
-    for wrong in [
-        "http://otel.example.com",
-        "https://k:s@otel.example.com",
-        "otel",
-    ] {
-        assert!(traces(wrong).is_err(), "{wrong}");
-    }
-    let off = parse("logging:\n  enabled: false\n").unwrap();
-    assert!(!off.logging().enabled);
+fn a_file_with_the_removed_traces_still_loads() {
+    let old = parse(
+        "logging:
+  enabled: false
+  traces:
+    endpoint: 'http://otel.example.com'
+    headers:
+      x-key: k
+",
+    )
+    .unwrap();
+    assert!(!old.logging().enabled && old.logging().old_traces);
+    // Saved again, the file no longer has it.
+    let saved = old.to_yaml().unwrap();
+    assert!(!saved.contains("traces"), "{saved}");
+    let off = parse(
+        "logging:
+  enabled: false
+",
+    )
+    .unwrap();
+    assert!(!off.logging().enabled && !off.logging().old_traces);
 }
 
 #[test]
@@ -188,6 +193,24 @@ fn notifications_default_to_on_and_stay_off_when_set() {
     assert!(!off.notifications() && off.sound_notifications());
     let silent = parse("sound_notifications: false\n").unwrap();
     assert!(silent.notifications() && !silent.sound_notifications());
+}
+
+#[test]
+fn the_notification_sound_and_the_editor_are_set_by_key() {
+    let plain = parse(PROVIDERS).unwrap();
+    assert_eq!(plain.notification_sound(), None);
+    assert_eq!(plain.open_files_with(), None);
+    let (chosen, shown) = plain.set_key("notification_sound", "\"Ping\"").unwrap();
+    assert_eq!(
+        (chosen.notification_sound(), shown.as_str()),
+        (Some("Ping"), "Ping")
+    );
+    let (chosen, _) = chosen.set_key("open_files_with", "\"zed\"").unwrap();
+    assert_eq!(chosen.open_files_with(), Some("zed"));
+    let again = parse(&chosen.to_yaml().unwrap()).unwrap();
+    assert_eq!(again.notification_sound(), Some("Ping"));
+    let (back, _) = again.set_key("notification_sound", "null").unwrap();
+    assert_eq!(back.notification_sound(), None);
 }
 
 #[test]

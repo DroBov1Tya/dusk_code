@@ -243,7 +243,6 @@ fn settings() -> Vec<S> {
         S::PlanTextChars(1),
         S::ResumeWithinSeconds(60),
         S::DropKeepTurns(1),
-        S::TracesEndpoint(Some(word())),
         S::ClearLogs,
         S::Reset(vec![word()]),
         S::Config {
@@ -483,7 +482,7 @@ fn projects() -> Vec<P> {
         P::SaveSchedule {
             draft: ScheduleDraft {
                 id: None,
-                project_id: word(),
+                project_id: Some(word()),
                 prompt: word(),
                 repeat: Repeat::Once { at: 0 },
                 enabled: true,
