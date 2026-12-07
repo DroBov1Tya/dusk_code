@@ -1,2 +1,0 @@
-Added
-The Workshop shows how many times each plugin and pack was installed ("1.2k installs") on its card and its page, in the desktop app, the web client and the terminal, and the store sorts by it as "Most installed". The count is an optional `installs` field of a list's entry (the official list sums GitHub's download counts of each item's released packages when it is signed) and `Listing.installs` in the protocol, with `Order::Installs`; a list without a key cannot set it. Protocol 50.

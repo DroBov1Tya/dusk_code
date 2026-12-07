@@ -6,6 +6,61 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.80.0 - 2026-12-07
+
+The first full release since 0.79.0: it also carries everything in the 0.79.1 and
+0.79.2-beta.1 pre-releases, listed under them below.
+
+### Added
+
+- The Linux desktop app run as its AppImage updates itself as the macOS app does: Settings → Updates offers the release on the chosen channel, downloads `Duskcode-<version>-linux-<arch>.AppImage`, checks it against GitHub's digest and its own version, puts it in place of the running file with one rename, and restarts from it; a folder that cannot be written is named. The terminal client's update brings the AppImage along too. At its first start, and after each update or move, the AppImage puts Duskcode in the applications list (`~/.local/share/applications/duskcode.desktop`) with its icon in every theme size and as SVG; Settings → Updates can remove it from the list and add it back. The AppImage carries the icon in all sizes and `.DirIcon`, and on X11 the window shows it too.
+
+- The Workshop shows how many times each plugin and pack was installed ("1.2k installs") on its card and its page, in the desktop app, the web client and the terminal, and the store sorts by it as "Most installed". The count is an optional `installs` field of a list's entry (the official list sums GitHub's download counts of each item's released packages when it is signed) and `Listing.installs` in the protocol, with `Order::Installs`; a list without a key cannot set it. Protocol 50.
+
+### Changed
+
+- The agent stays on the user's task. The chat and agent prompts now say to check work in the project with its own tests, build and commands, to use tools that reach beyond the project (the screen, a browser, a phone, a TV or another device, an MCP server's app) only for requests about them, and to stop and say what blocks it instead of exploring. A turn whose steps use only such tools for 8 steps in a row gets a note asking whether they still serve the request, since every new screenshot or page looked like progress to the loop checks (`RepeatRung::OffProject`). Protocol 51.
+
+- The chat reads more calmly. The message box no longer takes an accent edge, by itself or
+  while it is written in: focused, a soft glow comes up over a moment and fades as it is left
+  (`appearance.composer_glow` still turns it off). The box is exactly as wide as the text
+  column, and the text fades out as it scrolls down to it. A group of steps shows its latest
+  step, which unfolds the rest; a finished turn says how long it worked as plain text beside
+  its answer's buttons. Times in the chat read "5 minutes ago" by default, with the whole date
+  under the pointer; `appearance.time_format` (Settings > Appearance > Time format) picks a
+  24-hour clock, `dd.mm.yyyy`, `dd.mm.yy`, `yyyy-mm-dd` or `mm/dd/yyyy` instead. In the
+  desktop app a right click on a picture in the chat saves it or copies it. Protocol 49:
+  `Status.time_format`.
+
+- The Project graph view moved out of the apps into the Workshop plugin Project Graph (`project-graph`): the desktop page, the web page and the terminal panel are gone, and the plugin draws the graph in a window of its own. `/graph`, `/graph update` and `/graph <path>` no longer send a prompt into the chat: the agent describes the project in a background run outside every chat, which a client starts, stops and reads (`ProjectRequest::GraphDescribe`, `GraphStop`, `GraphRun`, `Event::GraphRun`). `project_graph` now refuses a `record` that leaves the file or any node without a one-line summary, and `status` lists the files whose nodes have none. For plugins: a button action `window` starts a program of the plugin that opens its own window and talks to the core as a client, and `ProjectRequest::GraphEdges` reads the graph's edges resolved, a page at a time. Protocol 48.
+
+- The models menu shows each provider's name whole: its usage limits are a ring of four
+  quarters beside it, filled as far as its fullest window, with every window in the ring's
+  tooltip, and its balance and limit bars sit at the top of its unfolded section. A scheduled
+  task picks its model from the same list as the message box, with its search, providers,
+  logos and favourites, and may run without a project, in the folder where chats without
+  one work (protocol 53).
+
+- Connecting a provider is redone in every client: the kinds come first as a short list (Custom, Anthropic, Google AI, and the kinds plugins bring), the chosen kind shows only the fields it needs, the address and key are checked as they are typed, the connection is tested by itself and says how many models it found, and Connect stays off until the form is complete. OpenAI moved out of the core into the Workshop plugin OpenAI (`openai`): the sign-in with a ChatGPT plan, its token renewal and plan usage, and the OpenAI API kind. A custom provider still reaches `api.openai.com` with a key. A provider saved as `kind: chatgpt` or `kind: openai` is kept as it is, and every client says "Install the OpenAI plugin from the Workshop to keep using your ChatGPT account" with a button to it; it works again once the plugin is on. For plugins: the `provider` contract lets a plugin bring kinds of model provider, each speaking `openai_compatible` or the new built-in `responses` API, with a key or with a sign-in its program runs (`sign_in`, `finish_sign_in`, `headers`, `models`, `usage`); see docs/plugins.md, Providers. Protocol: `ProviderKind` is the API (`OpenAi` and `ChatGpt` removed, `Responses` added), `ProviderType` names a provider's kind, `SettingsRequest::SignIn { kind }` replaces `SignInChatGpt`, and `Status` has `plugin_kinds`, `missing_plugins` and `usage_url` in place of `chatgpt` and `chatgpt_model`. Protocol 55.
+
+  ### Fixed
+
+  - A local model server can be named `http://localhost:<port>`, as Ollama and LM Studio print it; plain HTTP was allowed only to `127.0.0.1` and `::1`.
+
+- The command sandbox moved out of Dusk Code into the Workshop's Sandbox plugin. Commands
+  run unconfined unless a plugin confines them: a plugin's `command_wrapper` (with
+  `permissions: {wrap_commands: true}`) gets every command the Sandbox mode or a team's
+  worktree guard confines, with the folders it may write in, and runs it confined. The
+  Sandbox mode is offered only while such a plugin is on; a chat set to it without one asks
+  before each command, and a config that chooses it says once where to get the plugin. The
+  plugins' own sandbox stays in the core. Protocol 54.
+
+- Settings and sidebar polish in the desktop app. A project row's new-chat and edit buttons fade in only under the pointer or the keyboard (the web app too). Collapse all projects turns its icon between folding and opening arrows, and a project's chats fade in and out as it opens and folds. Settings > Limits keeps changes waiting until Apply, with Discard beside it; leaving the page keeps them waiting. The Screen Recording test's picture fades after 5 seconds; testing again shows a fresh one. Settings > Notifications chooses the notification sound from the system's sounds (`notification_sound`), with a button that plays it. Settings > Advanced chooses where Cmd+click opens a text file from a chat: the system, or an editor found on this machine (VS Code, VSCodium, Cursor, Zed, Xcode, Sublime Text, Nova, JetBrains IDEs), at its line where the editor takes one (`open_files_with`). Protocol 52.
+
+### Removed
+
+- Telemetry export is gone: the OpenTelemetry crates, the `logging.traces` collector setting, its row in Settings > Advanced on desktop, web and terminal, and `SettingsRequest::TracesEndpoint` and `Settings.traces_endpoint` from the protocol. Logging stays the plain log files under `logs/`, with their switch, `DUSKCODE_LOG` level and rotation. A `config.yml` that still has `logging.traces` loads as before; the key is ignored, said once in `core.log`, and dropped the next time the file is saved. Whoever wants telemetry can bring it in a plugin. Protocol 50.
+
 ## 0.79.2 - 2026-12-06
 
 ### Added
