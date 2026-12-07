@@ -66,7 +66,10 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         R::LogFiles => (C::Advanced, 0),
         R::KeepReasoning => (C::Advanced, 1),
         R::RecordChanges => (C::Advanced, 2),
-        R::PlanText
+        // The terminal rings its bell and opens no editor.
+        R::NotificationSound
+        | R::OpenFilesWith
+        | R::PlanText
         | R::Sky
         | R::Mist
         | R::Fireflies
@@ -215,7 +218,7 @@ mod tests {
             .into_iter()
             .filter(|row| place(*row).is_none())
             .count();
-        assert_eq!(unplaced, 12);
+        assert_eq!(unplaced, 15);
     }
 
     /// `/settings access` opens the approvals, not the web access page whose name only

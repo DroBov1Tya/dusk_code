@@ -70,6 +70,14 @@ pub struct Config {
     /// profile may silence the bell; off, notifications stay silent here.
     #[serde(default = "yes")]
     sound_notifications: bool,
+    /// The system sound a notification plays, by its file's name without the extension;
+    /// the default when left out or not found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notification_sound: Option<String>,
+    /// The editor a click that opens a file in a chat opens it in, by its id in the
+    /// desktop client's list; the system's own opener when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    open_files_with: Option<String>,
     /// Whether clients notify at all; off keeps them silent whatever sound says.
     #[serde(default = "yes")]
     notifications: bool,

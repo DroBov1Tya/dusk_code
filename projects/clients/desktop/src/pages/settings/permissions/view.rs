@@ -211,22 +211,35 @@ fn row(ws: &Workspace, permission: &Permission, cx: &mut Context<Workspace>) -> 
     let shown = ws.permissions.tested(kind).map(|tested| {
         let words = |text: String, color: Hsla| div().small().text_color(color).child(text);
         let body = match tested {
-            Tested::Screen(picture) => div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    img(picture.clone())
-                        .max_w(px(THUMBNAIL))
-                        .rounded_md()
-                        .object_fit(ObjectFit::Contain),
-                )
-                .child(words(
-                    "This is what a screenshot shows. If it is only your wallpaper, the \
-                     permission is still off."
-                        .into(),
-                    muted,
-                )),
+            Tested::Screen(picture, taken) => {
+                let shot = div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        img(picture.clone())
+                            .max_w(px(THUMBNAIL))
+                            .rounded_md()
+                            .object_fit(ObjectFit::Contain),
+                    )
+                    .child(words(
+                        "This is what a screenshot shows. If it is only your wallpaper, the \
+                         permission is still off."
+                            .into(),
+                        muted,
+                    ));
+                // Its time up, it fades where it stands, then the page lets it go.
+                if taken.elapsed() < super::SCREEN_SHOWN {
+                    shot.into_any_element()
+                } else {
+                    shot.with_animation(
+                        SharedString::from(format!("screen-test-fade-{taken:?}")),
+                        crate::ui::motion::once(super::SCREEN_FADE, crate::ui::motion::ease_away),
+                        |shot, t| shot.opacity(1. - t),
+                    )
+                    .into_any_element()
+                }
+            }
             Tested::Level(level) => div()
                 .flex()
                 .flex_col()
@@ -240,14 +253,16 @@ fn row(ws: &Workspace, permission: &Permission, cx: &mut Context<Workspace>) -> 
                             .into(),
                     },
                     muted,
-                )),
+                ))
+                .into_any_element(),
             Tested::Notified => words(
                 "A notice was posted. If none showed, notices are off for duskcode or a \
                  Focus is on."
                     .into(),
                 muted,
-            ),
-            Tested::Failed(error) => words(error.clone(), danger),
+            )
+            .into_any_element(),
+            Tested::Failed(error) => words(error.clone(), danger).into_any_element(),
         };
         // Under the words of the row, clear of its icon.
         div().pl(px(crate::ui::size::ICON + 12.)).child(body)

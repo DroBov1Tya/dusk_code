@@ -49,6 +49,16 @@ impl Config {
         self.sound_notifications = on;
     }
 
+    /// The sound a notification plays; `None` is the default.
+    pub fn notification_sound(&self) -> Option<&str> {
+        self.notification_sound.as_deref()
+    }
+
+    /// The editor files are opened in; `None` is the system's opener.
+    pub fn open_files_with(&self) -> Option<&str> {
+        self.open_files_with.as_deref()
+    }
+
     /// Whether clients hide the keys found in a chat until clicked.
     pub fn hide_keys(&self) -> bool {
         self.hide_keys
