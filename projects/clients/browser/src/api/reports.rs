@@ -5,11 +5,16 @@ use crate::link::request;
 use dusk_protocol::{
     client::{Answer, Command, Request, Response},
     config::Settings,
-    system::SystemReport,
+    system::{LinkPreview, SystemReport},
     thread::ContextReport,
 };
 
 use super::*;
+
+/// A web page's title and description, as the core read them, for a link's hover card.
+pub async fn link_preview(url: String) -> Res<Option<LinkPreview>> {
+    ask!(Request::LinkPreview { url }, Response::LinkPreview(preview) => preview)
+}
 
 pub async fn command(command: Command) -> Res<Answer> {
     ask!(Request::Command(command), Response::Answer(a) => *a)

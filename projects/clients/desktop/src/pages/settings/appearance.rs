@@ -236,6 +236,18 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                             })),
                     ),
                     cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::LinkPreviews,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-link-previews")
+                            .checked(ws.status.link_previews)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                ws.set_config("appearance.link_previews", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
                 )),
         )
         .child(

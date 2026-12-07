@@ -25,6 +25,8 @@ pub fn Appearance() -> impl IntoView {
     let diffs = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.edit_diffs)));
     let answer_time = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.answer_time)));
     let message_time = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.message_time)));
+    let link_previews =
+        Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.link_previews)));
     let glow = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.composer_glow)));
     let time_format = Memo::new(move |_| app.status.with(|s| s.as_ref().map(|s| s.time_format)));
     let marks = use_context::<Marks>();
@@ -88,6 +90,18 @@ pub fn Appearance() -> impl IntoView {
                 <Switch on change=move |on: bool| {
                     let value = if on { "true" } else { "false" };
                     run(api::config("appearance.message_time", value), move |_| {
+                        if let Some(marks) = marks {
+                            marks.reload.run(());
+                        }
+                    });
+                } />
+            </Setting>
+        })}
+        {move || link_previews.get().map(|on| view! {
+            <Setting row=SettingRow::LinkPreviews>
+                <Switch on change=move |on: bool| {
+                    let value = if on { "true" } else { "false" };
+                    run(api::config("appearance.link_previews", value), move |_| {
                         if let Some(marks) = marks {
                             marks.reload.run(());
                         }

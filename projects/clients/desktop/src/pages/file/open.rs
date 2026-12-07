@@ -141,12 +141,7 @@ impl Workspace {
     /// Another file opens in its own app; a folder, a program or a file without an
     /// extension, which no app reads, is shown in Finder all the same.
     pub fn open_link(&mut self, link: &str, open: bool, cx: &mut Context<Self>) {
-        let (name, line) = match link.rsplit_once(':') {
-            Some((name, line)) if line.bytes().all(|b| b.is_ascii_digit()) => {
-                (name, line.parse().ok())
-            }
-            _ => (link, None),
-        };
+        let (name, line) = split_line(link);
         let dir = self.project_dir().unwrap_or_else(|| self.home.clone());
         let path = resolve(name, &dir);
         let Ok(meta) = std::fs::metadata(&path) else {
@@ -165,6 +160,12 @@ impl Workspace {
             LinkAction::Viewer => self.open_file(path, line, cx),
             LinkAction::App => cx.open_with_system(&path),
         }
+    }
+
+    /// The file or folder a link names, in full: what `open_link` would open.
+    pub fn link_path(&self, link: &str) -> PathBuf {
+        let dir = self.project_dir().unwrap_or_else(|| self.home.clone());
+        resolve(split_line(link).0, &dir)
     }
 
     /// Opens the file in the editor Settings chose; false when none is chosen or the
@@ -238,6 +239,14 @@ fn executable(meta: &std::fs::Metadata) -> bool {
 #[cfg(not(unix))]
 fn executable(_: &std::fs::Metadata) -> bool {
     false
+}
+
+/// A link's file and the line after its last `:`, when that is a number.
+fn split_line(link: &str) -> (&str, Option<u32>) {
+    match link.rsplit_once(':') {
+        Some((name, line)) if line.bytes().all(|b| b.is_ascii_digit()) => (name, line.parse().ok()),
+        _ => (link, None),
+    }
 }
 
 #[cfg(test)]
