@@ -185,7 +185,7 @@ impl SettingsPage {
             Self::Updates => "The version you run and the newest one.",
             Self::Usage => "What duskcode takes from this machine.",
             Self::Advanced => {
-                "Logs, telemetry and what a chat records. The defaults suit most work."
+                "Logs, telemetry, what a chat records and where files open. The defaults suit most work."
             }
         }
     }

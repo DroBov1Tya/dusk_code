@@ -4,6 +4,7 @@
 #[cfg(any(test, target_os = "macos"))]
 pub mod badge;
 pub mod dock;
+pub mod editors;
 pub mod icon;
 pub mod motion;
 pub mod notify;

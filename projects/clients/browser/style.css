@@ -1424,6 +1424,9 @@ button.icon.fold .glyph { width: 14px; height: 14px; transition: transform var(-
 button.icon.fold[aria-expanded="false"] .glyph { transform: rotate(-90deg); }
 .project-head { padding-left: 2px; }
 .project-head .project-name { padding-left: var(--s1); }
+/* A project's own buttons fade in under the pointer or the keyboard, as in the app. */
+.project-head .tool { opacity: 0; transition: opacity 100ms ease-out; }
+.project-head:hover .tool, .project-head:focus-within .tool { opacity: 1; transition-duration: 60ms; }
 .project > .chat-row { margin-left: 30px; }
 .group-head .grow { flex: 1; }
 .group-head button.icon { min-width: var(--control-compact); min-height: var(--control-compact); }

@@ -39,6 +39,8 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
             .then_some(config.limits().auto_compact_percent),
         notifications: config.notifications(),
         sound_notifications: config.sound_notifications(),
+        notification_sound: config.notification_sound().map(str::to_owned),
+        open_files_with: config.open_files_with().map(str::to_owned),
         hide_keys: config.hide_keys(),
         // Read before the statuses: a server that settles in between still shows.
         mcp_starting: runtime.mcp_starting(),
@@ -81,6 +83,8 @@ pub fn blank_status() -> Status {
         auto_compact_at: None,
         notifications: false,
         sound_notifications: false,
+        notification_sound: None,
+        open_files_with: None,
         hide_keys: true,
         mcp: Vec::new(),
         mcp_starting: false,

@@ -136,9 +136,10 @@ impl Workspace {
 
     /// Acts on a path a link in the chat names, `path` or `path:line`, relative to the
     /// project, absolute or under `~/`. A click shows it in Finder, selected in its folder.
-    /// With Cmd (`open`) a text file of the project opens in the viewer, another file in
-    /// its own app; a folder, a program or a file without an extension, which no app
-    /// reads, is shown in Finder all the same.
+    /// With Cmd (`open`) a text file opens in the editor Settings chose, at its line; with
+    /// none chosen, or one no longer here, a text file of the project opens in the viewer.
+    /// Another file opens in its own app; a folder, a program or a file without an
+    /// extension, which no app reads, is shown in Finder all the same.
     pub fn open_link(&mut self, link: &str, open: bool, cx: &mut Context<Self>) {
         let (name, line) = match link.rsplit_once(':') {
             Some((name, line)) if line.bytes().all(|b| b.is_ascii_digit()) => {
@@ -152,11 +153,38 @@ impl Workspace {
             self.fail(anyhow::anyhow!("{} was not found", path.display()), cx);
             return;
         };
-        match link_action(&path, &meta, &dir, open) {
+        let action = link_action(&path, &meta, &dir, open);
+        if action != LinkAction::Reveal
+            && kind(&path) == OutputKind::Text
+            && self.open_in_editor(&path, line, cx)
+        {
+            return;
+        }
+        match action {
             LinkAction::Reveal => cx.reveal_path(&path),
             LinkAction::Viewer => self.open_file(path, line, cx),
             LinkAction::App => cx.open_with_system(&path),
         }
+    }
+
+    /// Opens the file in the editor Settings chose; false when none is chosen or the
+    /// chosen one is not on this machine, so the file opens as it would without one.
+    fn open_in_editor(&mut self, path: &Path, line: Option<u32>, cx: &mut Context<Self>) -> bool {
+        let Some(editor) = self
+            .status
+            .open_files_with
+            .as_deref()
+            .and_then(crate::platform::editors::known)
+        else {
+            return false;
+        };
+        let Some(launch) = editor.find() else {
+            return false;
+        };
+        if let Err(error) = editor.open(&launch, path, line) {
+            self.fail(anyhow::anyhow!("cannot start {}: {error}", editor.name), cx);
+        }
+        true
     }
 
     /// The chosen project's folder.

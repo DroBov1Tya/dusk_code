@@ -191,6 +191,24 @@ fn notifications_default_to_on_and_stay_off_when_set() {
 }
 
 #[test]
+fn the_notification_sound_and_the_editor_are_set_by_key() {
+    let plain = parse(PROVIDERS).unwrap();
+    assert_eq!(plain.notification_sound(), None);
+    assert_eq!(plain.open_files_with(), None);
+    let (chosen, shown) = plain.set_key("notification_sound", "\"Ping\"").unwrap();
+    assert_eq!(
+        (chosen.notification_sound(), shown.as_str()),
+        (Some("Ping"), "Ping")
+    );
+    let (chosen, _) = chosen.set_key("open_files_with", "\"zed\"").unwrap();
+    assert_eq!(chosen.open_files_with(), Some("zed"));
+    let again = parse(&chosen.to_yaml().unwrap()).unwrap();
+    assert_eq!(again.notification_sound(), Some("Ping"));
+    let (back, _) = again.set_key("notification_sound", "null").unwrap();
+    assert_eq!(back.notification_sound(), None);
+}
+
+#[test]
 fn the_model_timeout_and_attempts_stay_inside_their_bounds() {
     let plain = parse(PROVIDERS).unwrap();
     assert_eq!(plain.limits().model_timeout_seconds, 120);

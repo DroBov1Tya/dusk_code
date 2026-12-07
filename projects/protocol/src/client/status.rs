@@ -71,6 +71,14 @@ pub struct Status {
     /// Whether clients notify at all.
     pub notifications: bool,
     pub sound_notifications: bool,
+    /// The system sound a notification plays, by its file's name without the extension,
+    /// such as `Glass` (`notification_sound`); `None` plays the default.
+    #[serde(default)]
+    pub notification_sound: Option<String>,
+    /// The editor a click on a file in the chat opens it in, by its id, such as `vscode`
+    /// (`open_files_with`); `None` leaves it to the system.
+    #[serde(default)]
+    pub open_files_with: Option<String>,
     /// Whether clients draw the keys and tokens found in a chat's text hidden, each
     /// revealed by a click (`text::find_keys`). Logs hide them whatever this says.
     #[serde(default = "crate::config::yes")]

@@ -306,7 +306,7 @@ impl Workspace {
     }
 
     /// Sets a key of the core's config; the status brings the new value back.
-    fn set_config(&mut self, key: &'static str, value: String, cx: &mut Context<Self>) {
+    pub(super) fn set_config(&mut self, key: &'static str, value: String, cx: &mut Context<Self>) {
         self.core.call(
             cx,
             move |client| async move { client.settings().config(key, &value).await },
