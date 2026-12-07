@@ -163,17 +163,18 @@ fn this_program() -> Result<PathBuf> {
 }
 
 /// The app bundle on a Mac, the one this program runs from wherever it was put too, the
-/// desktop entry and the icon elsewhere. Only what exists is listed.
+/// desktop entry and its icons elsewhere. Only what exists is listed.
 fn desktop_leftovers(home: &Path, install_dir: &Path, exe: &Path) -> Vec<PathBuf> {
     let data_home = install_dir.parent().unwrap_or(home);
     let candidates = [
         Some(home.join("Applications/Duskcode.app")),
         own_bundle(exe),
-        Some(data_home.join("applications/duskcode.desktop")),
-        Some(data_home.join("icons/hicolor/512x512/apps/duskcode.png")),
-    ];
+    ]
+    .into_iter()
+    .flatten()
+    .chain(crate::release::desktop_entry::files(data_home));
     let mut found: Vec<PathBuf> = Vec::new();
-    for path in candidates.into_iter().flatten() {
+    for path in candidates {
         if fs::symlink_metadata(&path).is_ok() && !found.contains(&path) {
             found.push(path);
         }

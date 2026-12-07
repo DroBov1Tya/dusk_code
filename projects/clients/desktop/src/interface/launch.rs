@@ -215,6 +215,7 @@ fn open_window(events: mpsc::UnboundedReceiver<Event>, then: Then, cx: &mut App)
             ..Default::default()
         }),
         app_id: Some(platform::icon::APP_ID.to_owned()),
+        icon: platform::icon::window_icon(),
         ..Default::default()
     };
     let opened = gpui_kit::open_window(options, cx, |window, cx| {
@@ -270,8 +271,10 @@ pub fn relaunch(cx: &mut App) -> Result<()> {
             "dusk-reopen",
         ])
         .arg(std::process::id().to_string());
+    // An AppImage starts again from its file: the copy mounted while it runs goes with it.
     match dusk_core::app::running_bundle() {
-        Some(bundle) => helper.arg("/usr/bin/open").arg(bundle),
+        Some(bundle) if cfg!(target_os = "macos") => helper.arg("/usr/bin/open").arg(bundle),
+        Some(image) => helper.arg(image),
         None => helper.arg(std::env::current_exe()?),
     };
     helper
