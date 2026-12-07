@@ -788,6 +788,10 @@ impl Agent {
                     unwatched,
                     ledger: self.ledger_count(call, &limits).await,
                     edits: self.call_edits(call, read_only, &limits).await,
+                    outside: matches!(
+                        self.tools.kind_of(&call.name),
+                        Some(crate::tools::ToolKind::Computer | crate::tools::ToolKind::Mcp)
+                    ),
                 };
                 let mut repeats = self.repeats.lock();
                 repeats.note(&turn.turn_id, call, result, &content, &facts, &limits)

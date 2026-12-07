@@ -12,6 +12,8 @@
 //!   plan does (`judge` has what the judge reads and how its answer is taken);
 //! - the model's text going round, one piece written again and again (`chant`,
 //!   `limits.text_loops`), read as it streams so the answer is cut short;
+//! - steps in a row that only use tools reaching beyond the project, the screen or an MCP
+//!   server (`outside`), which a fresh screenshot or page hides from the progress rule;
 //! - when `limits.failure_ladder` is on, the same error through calls that differ
 //!   (`errors::ladder`, with `errors::signature` saying when two errors are the same, and a test run's
 //!   failing ids standing for its error). The same count tells, with `limits.episodes`
@@ -26,6 +28,7 @@ mod chant;
 mod cycles;
 mod errors;
 mod judge;
+mod outside;
 mod progress;
 mod test_runs;
 #[cfg(test)]
@@ -69,6 +72,8 @@ pub struct Facts {
     /// The ledger's rows for the call, as (path, state after); read only for a call that
     /// may write, with `limits.no_progress` and `limits.record_changes` on.
     pub edits: Option<Vec<(String, String)>>,
+    /// The call reached beyond the project: a tool of the screen or of an MCP server.
+    pub outside: bool,
 }
 
 /// A call that may write anywhere, as an unknown tool may.
@@ -80,6 +85,7 @@ impl Default for Facts {
             unwatched: false,
             ledger: None,
             edits: None,
+            outside: false,
         }
     }
 }
@@ -131,6 +137,7 @@ pub struct Repeats {
     cycles: cycles::Cycles,
     test_runs: test_runs::TestRuns,
     progress: progress::Progress,
+    outside: outside::Outside,
     /// The last result of each test runner in the turn, at most `MAX_TEST_RUNNERS`.
     tests: BTreeMap<String, TestOutcome>,
     ladder: errors::ladder::Ladder,
@@ -162,6 +169,7 @@ impl Repeats {
         self.enter(turn_id);
         self.steps = self.steps.saturating_add(1);
         self.progress.step();
+        self.outside.step();
     }
 
     /// Notes a call that ran; `content` is what the model will read of its result. When
@@ -273,6 +281,7 @@ impl Repeats {
         notices.extend(rerun);
         notices.extend(cycle);
         notices.extend(moved);
+        notices.extend(self.outside.note(facts.outside));
         let notice = notices
             .into_iter()
             .min_by_key(|(rung, ..)| weight(*rung))
@@ -467,7 +476,10 @@ fn weight(rung: RepeatRung) -> u8 {
         RepeatRung::CycleReplan | RepeatRung::NoProgressReplan => 3,
         RepeatRung::TestRerun => 4,
         RepeatRung::SameError => 5,
-        RepeatRung::Cycle | RepeatRung::NoProgress | RepeatRung::JudgeRedirect => 6,
+        RepeatRung::Cycle
+        | RepeatRung::NoProgress
+        | RepeatRung::OffProject
+        | RepeatRung::JudgeRedirect => 6,
         RepeatRung::SameCall => 7,
     }
 }
