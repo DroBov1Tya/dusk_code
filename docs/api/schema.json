@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 56,
+  "x-protocol": 57,
   "x-oldest": 43,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -6672,6 +6672,13 @@
             "type": "array"
           },
           "type": "array"
+        },
+        "title": {
+          "description": "The title clients show for it, such as on its tab, when its manifest gives one.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "version": {
           "type": "string"

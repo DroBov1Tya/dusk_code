@@ -346,6 +346,8 @@ impl Preview {
 /// A plugin as the plugins panel shows it.
 pub struct PluginRow {
     pub name: String,
+    /// Its title when the manifest gives one, else its name.
+    pub label: String,
     pub version: String,
     pub duskcode_version: Option<String>,
     pub description: String,

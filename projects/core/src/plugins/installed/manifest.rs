@@ -33,6 +33,8 @@ pub struct Manifest {
     pub name: String,
     #[serde(default)]
     pub version: String,
+    /// What clients call the plugin, such as on its tab in Settings; its name when left out.
+    pub title: Option<String>,
     /// The Dusk Code version it was written for.
     pub duskcode_version: Option<String>,
     #[serde(default)]

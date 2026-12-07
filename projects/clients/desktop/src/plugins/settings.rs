@@ -81,6 +81,11 @@ pub fn shown_tab(ws: &Workspace) -> Option<String> {
         .or_else(|| tabs.into_iter().next())
 }
 
+/// What a tab and the page under it call the plugin: its title, else its name.
+pub fn tab_label(ws: &Workspace, name: &str) -> String {
+    info(ws, name).map_or_else(|| name.to_owned(), |plugin| plugin.label().to_owned())
+}
+
 fn info<'a>(ws: &'a Workspace, name: &str) -> Option<&'a PluginInfo> {
     ws.status.plugins.iter().find(|plugin| plugin.name == name)
 }
@@ -139,7 +144,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().title().child(plugin.name.clone()))
+                .child(div().title().child(plugin.label().to_owned()))
                 .when(!plugin.description.is_empty(), |about| {
                     about.child(
                         div()

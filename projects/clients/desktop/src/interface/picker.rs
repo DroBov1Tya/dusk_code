@@ -563,6 +563,7 @@ mod tests {
     fn plugin(name: &str, title: Option<&str>) -> PluginInfo {
         PluginInfo {
             name: name.to_owned(),
+            title: None,
             version: "1.0.0".to_owned(),
             duskcode_version: None,
             description: String::new(),

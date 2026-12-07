@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginInfo {
     pub name: String,
+    /// The title clients show for it, such as on its tab, when its manifest gives one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     pub version: String,
     /// The Dusk Code version it was written for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -42,6 +45,13 @@ pub struct PluginInfo {
     /// Settings, Plugins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<PluginField>,
+}
+
+impl PluginInfo {
+    /// What clients call it: its title, else its name.
+    pub fn label(&self) -> &str {
+        self.title.as_deref().unwrap_or(&self.name)
+    }
 }
 
 /// One setting of a plugin, as its manifest describes it, with the value it has.

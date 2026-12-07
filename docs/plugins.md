@@ -24,6 +24,7 @@ rules/plugins/my-plugin/
 
 ```yaml
 name: my-plugin            # the same as the folder
+title: My Plugin           # optional: what Settings, Plugins and /plugins call it; the name when left out
 version: 0.1.0
 duskcode_version: "0.74.2"  # optional: Dusk Code version used to write the plugin
 description: What it brings, in a line.

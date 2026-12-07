@@ -66,11 +66,12 @@ pub fn PluginsPage() -> impl IntoView {
             <div class="tabs">
                 {move || plugins.get().into_iter().map(|plugin| {
                     let name = plugin.name.clone();
+                    let label = plugin.label().to_owned();
                     let picked = name.clone();
                     view! {
                         <button class="tab" class:active=move || shown.with(|p| p.as_ref().is_some_and(|p| p.name == name))
                             data-ui="settings.plugin_tab" on:click=move |_| chosen.set(Some(picked.clone()))>
-                            {plugin.name.clone()}
+                            {label}
                         </button>
                     }
                 }).collect_view()}
@@ -97,7 +98,7 @@ fn PluginForm(plugin: PluginInfo) -> impl IntoView {
         .collect_view();
     view! {
         <section class="section">
-            <h3>{plugin.name.clone()}</h3>
+            <h3>{plugin.label().to_owned()}</h3>
             <p class="muted">{plugin.description.clone()}</p>
             {rows}
             {(!actions.is_empty()).then(|| view! {
