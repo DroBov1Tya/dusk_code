@@ -378,6 +378,19 @@ mod tests {
         assert!(hooks.waiting.lock().is_empty());
     }
 
+    #[test]
+    fn an_event_keeps_its_own_name_beside_the_plugin_it_is_about() {
+        let hooks = Hooks::default();
+        hooks.set(vec![hook(HookEvent::Telemetry, "cat")]);
+        hooks.record(
+            "plugin.install",
+            json!({ "kind": "plugin", "plugin": "opentelemetry", "name": "other" }),
+        );
+        let waiting = hooks.waiting.lock();
+        assert_eq!(waiting[0]["name"], "plugin.install");
+        assert_eq!(waiting[0]["plugin"], "opentelemetry");
+    }
+
     #[tokio::test]
     async fn a_check_before_a_tool_denies_and_fails_closed() {
         let denied = before_tool(r#"echo '{"decision":"deny","reason":"no"}'"#, "run_command");

@@ -127,7 +127,7 @@ impl Runtime {
                         tracing::info!("{kind:?} {name} {version} installed from {source}");
                         self.launcher.hooks.record(
                             "plugin.install",
-                            serde_json::json!({ "kind": format!("{kind:?}").to_lowercase(), "name": name, "version": version }),
+                            serde_json::json!({ "kind": format!("{kind:?}").to_lowercase(), "plugin": name, "version": version }),
                         );
                         if kind == Kind::Plugin {
                             self.set_plugin_enabled(&name, true).await?;
@@ -142,7 +142,7 @@ impl Runtime {
                         tracing::info!("connector {name} {version} added from {source}");
                         self.launcher.hooks.record(
                             "plugin.install",
-                            serde_json::json!({ "kind": "connector", "name": name, "version": version }),
+                            serde_json::json!({ "kind": "connector", "plugin": name, "version": version }),
                         );
                     }
                 }
@@ -151,7 +151,7 @@ impl Runtime {
                 tracing::info!("connector {name} removed");
                 self.launcher.hooks.record(
                     "plugin.remove",
-                    serde_json::json!({ "kind": "connector", "name": name }),
+                    serde_json::json!({ "kind": "connector", "plugin": name }),
                 );
             }
             StoreRequest::Remove { name } => {
@@ -163,7 +163,7 @@ impl Runtime {
                 tracing::info!("{kind:?} {name} removed");
                 self.launcher.hooks.record(
                     "plugin.remove",
-                    serde_json::json!({ "kind": format!("{kind:?}").to_lowercase(), "name": name }),
+                    serde_json::json!({ "kind": format!("{kind:?}").to_lowercase(), "plugin": name }),
                 );
                 let plugins = Arc::clone(&self.plugins);
                 tokio::task::spawn_blocking(move || plugins.scan());

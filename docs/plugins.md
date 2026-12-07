@@ -186,7 +186,7 @@ run ended), and once more as it quits, with a batch on stdin:
 | `tool.call` | `tool`, `duration_ms`, `ok` |
 | `error` | `kind`: `turn`, or `provider.` and what went wrong (`unreachable`, `timedout`, `ratelimited`, `overloaded`, `auth`, `quota`, `refused`, `toolong`, `interrupted`) |
 | `approval.ask`, `approval.answer` | `kind`: `read`, `write`, `command`, `screen`, `system_pointer`, `window`, `keyboard`, `settings`, `git` or `terminal`; `answer`: `once`, `session`, `deny` or `closed` |
-| `plugin.install`, `plugin.remove` | `kind`, `name`, `version` (install only) |
+| `plugin.install`, `plugin.remove` | `kind`, `plugin`: the id of the plugin or connector (`name` is always the event's own name), `version` (install only) |
 | `setting.change` | `key`, such as `appearance.answer_time` or `plugins.<name>.<key>`; never the value |
 
 No event carries what was written, read or where: no message text, prompts, file
