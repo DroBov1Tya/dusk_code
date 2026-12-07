@@ -34,7 +34,7 @@ impl App {
         let trimmed = text.trim();
         match trimmed {
             "/connect" => {
-                self.panel = Some(Panel::Connect(Connection::default()));
+                self.panel = Some(Panel::Connect(Connection::of(&self.status)));
                 return Action::None;
             }
             "/resend" => {
@@ -235,7 +235,7 @@ impl App {
         }
         // Connection secrets belong only in the masked form, never in recall/history.
         if trimmed.split_whitespace().next() == Some("/connect") {
-            self.panel = Some(Panel::Connect(Connection::default()));
+            self.panel = Some(Panel::Connect(Connection::of(&self.status)));
             self.flash = Some("Enter connection details in the form".into());
             return Action::None;
         }

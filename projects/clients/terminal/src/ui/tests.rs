@@ -18,7 +18,7 @@ use ratatui::{Terminal, backend::TestBackend, layout::Rect};
 
 use crate::app::{
     Activity, AgentWindow, App, Connection, DiffView, EventLog, FilesView, GitBar, JobsView,
-    ModelList, OverviewView, Panel, PasteEditor, Preset, ProjectRow, ProjectsView, PullList,
+    ModelList, OverviewView, Panel, PasteEditor, ProjectRow, ProjectsView, PullList,
     ScheduleEditor, TaskList, ThreadList, Transcript, ViewTarget, Viewer, WorkPanel,
     approval_batch,
     settings::tests::view as settings_view,
@@ -642,7 +642,7 @@ fn screens() -> Vec<(&'static str, Make)> {
             "connect form",
             panel(|| {
                 let mut form = Connection::default();
-                form.pick(Preset::OpenAi);
+                form.pick(form.preset_at(2).expect("Anthropic"));
                 Panel::Connect(form)
             }),
         ),

@@ -263,12 +263,12 @@ fn settings() -> Vec<S> {
         S::NextMode,
         S::Mode(word()),
         S::Connect {
-            kind: ProviderKind::OpenAi,
+            kind: ProviderKind::Responses.into(),
             name: None,
             base_url: word(),
             api_key: Some(secret()),
         },
-        S::SignInChatGpt,
+        S::SignIn { kind: word() },
         S::CheckProvider(ProviderTarget::Saved { name: word() }),
         S::ReconnectProvider {
             name: word(),

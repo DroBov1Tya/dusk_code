@@ -160,7 +160,7 @@ pub async fn apply(
         }
         Action::OpenMcp(name) => files::open_mcp(client, app, name).await,
         Action::SaveMcp { old, text } => files::save_mcp(client, app, open, old, text).await,
-        Action::SignInChatGpt => browser::sign_in_chatgpt(client, app).await,
+        Action::SignIn(kind) => browser::sign_in(client, app, kind).await,
         Action::SignInMcp(name) => browser::sign_in_mcp(client, app, name).await,
         Action::RestartMcp(name) => settings::restart_mcp(client, app, open, name).await,
         Action::Resend(id) => thread::resend(client, app, open, id).await,

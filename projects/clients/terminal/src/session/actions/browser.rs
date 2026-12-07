@@ -4,18 +4,26 @@ use dusk_core::client::Client;
 
 use crate::app::{App, Tone};
 
-pub async fn sign_in_chatgpt(client: &Client, app: &mut App) {
-    match client.settings().sign_in_chatgpt().await {
-        Ok(page) => {
+/// Signs in to a plugin's kind of provider, by its id: the core answers with the page.
+pub async fn sign_in(client: &Client, app: &mut App, kind: String) {
+    let title = app
+        .status
+        .plugin_kinds
+        .iter()
+        .find(|plugged| plugged.id == kind)
+        .map_or_else(|| kind.clone(), |plugged| plugged.spec.title.clone());
+    match client.settings().sign_in(&kind).await {
+        Ok(page) if dusk_protocol::client::connect::sign_in_page(&page) => {
             let notice = match open_in_browser(&page) {
                 // The address too, for a browser other than the system's own.
-                true => format!("Sign-in with ChatGPT opened in the browser; or open {page}"),
-                false => format!("Sign in with ChatGPT: open {page} in a browser"),
+                true => format!("Sign-in with {title} opened in the browser; or open {page}"),
+                false => format!("Sign in with {title}: open {page} in a browser"),
             };
             app.transcript.notice(notice, Tone::Info);
             app.flash = Some("the provider is saved once you have signed in".into());
         }
-        Err(error) => app.flash = Some(format!("cannot sign in with ChatGPT: {error:#}")),
+        Ok(_) => app.flash = Some("refused to open the sign-in page".into()),
+        Err(error) => app.flash = Some(format!("cannot sign in with {title}: {error:#}")),
     }
 }
 

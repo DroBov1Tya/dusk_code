@@ -14,7 +14,7 @@ mod thread;
 mod updates;
 mod voice;
 
-pub(super) use provider::chatgpt::keep_renewed as keep_renewed_chatgpt;
+pub(super) use provider::sign_in::keep_renewed;
 
 use super::{Launcher, Runtime};
 

@@ -337,6 +337,7 @@ impl Plugins {
         self.ui.set(interfaces);
         self.buttons.set(buttons);
         self.contracts.set(served);
+        crate::providers::plugged::set(&self.contracts);
         *self.interfaces.write() = desktops;
         for info in &mut found {
             info.choose = self.choices(&config, &info.name);

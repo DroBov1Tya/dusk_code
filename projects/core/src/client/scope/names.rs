@@ -108,7 +108,7 @@ named! {
     R::Settings(S::NextMode) => "settings.next_mode",
     R::Settings(S::Mode(_)) => "settings.mode",
     R::Settings(S::Connect { .. }) => "settings.connect",
-    R::Settings(S::SignInChatGpt) => "settings.sign_in_chatgpt",
+    R::Settings(S::SignIn { .. }) => "settings.sign_in",
     R::Settings(S::CheckProvider(_)) => "settings.check_provider",
     R::Settings(S::ReconnectProvider { .. }) => "settings.reconnect_provider",
     R::Settings(S::RemoveProvider { .. }) => "settings.remove_provider",

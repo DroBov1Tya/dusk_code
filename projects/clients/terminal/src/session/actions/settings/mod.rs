@@ -9,7 +9,7 @@ use anyhow::Result;
 use dusk_core::client::Client;
 use dusk_protocol::{
     client::{Command, Switch},
-    config::{ContextPolicy, ModelTier, ProviderKind},
+    config::{ContextPolicy, ModelTier, ProviderType},
     model::chats_moved_note,
 };
 use ratatui::DefaultTerminal;
@@ -106,7 +106,7 @@ pub async fn connect(
     app: &mut App,
     open: &mut Option<OpenThread>,
     terminal: &mut DefaultTerminal,
-    kind: ProviderKind,
+    kind: ProviderType,
     name: Option<String>,
     base_url: String,
     api_key: Option<String>,

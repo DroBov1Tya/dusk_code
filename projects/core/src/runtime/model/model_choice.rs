@@ -583,7 +583,7 @@ pub async fn check_provider(
     };
     let kind = settings
         .as_ref()
-        .map(|settings| settings.kind)
+        .map(|settings| crate::providers::plugged::api(&settings.kind))
         .unwrap_or_default();
     let hidden = settings
         .map(|settings| settings.hidden_models.into_iter().collect())

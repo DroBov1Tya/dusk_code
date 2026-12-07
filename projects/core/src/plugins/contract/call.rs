@@ -33,12 +33,12 @@ const MAX_RESULT: usize = 512 * 1024;
 /// and for a descendant that held the pipe.
 const GRACE: Duration = Duration::from_secs(1);
 
-/// Runs one call of `served` about the project in `folder` (canonical).
+/// Runs one call of `served` about the project in `folder` (canonical), or, without a
+/// project, in the plugin's own confinement.
 pub(super) async fn run(
     served: &Served,
     call: &Call,
-    folder: &Path,
-    others: &[PathBuf],
+    project: Option<(&Path, &[PathBuf])>,
 ) -> Result<Answer, ContractError> {
     let plugin = &served.plugin;
     // Waits for a slot before anything starts, so a queued call holds no process.
@@ -47,17 +47,21 @@ pub(super) async fn run(
         .acquire()
         .await
         .map_err(|_| failed("its calls were closed".into()))?;
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .ok_or_else(|| failed("HOME is not set".into()))?;
-    // Built anew every call: it asks git, outside any sandbox, where the git dir is.
-    let isolation = served.isolation.clone();
-    let (project, others) = (folder.to_owned(), others.to_vec());
-    let isolation =
-        tokio::task::spawn_blocking(move || isolation.for_call(&home, &project, &others))
-            .await
-            .map_err(|error| failed(format!("cannot confine the call: {error}")))?
-            .map_err(|error| failed(format!("cannot confine the call: {error:#}")))?;
+    let isolation = match project {
+        Some((folder, others)) => {
+            let home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .ok_or_else(|| failed("HOME is not set".into()))?;
+            // Built anew every call: it asks git, outside any sandbox, where the git dir is.
+            let isolation = served.isolation.clone();
+            let (project, others) = (folder.to_owned(), others.to_vec());
+            tokio::task::spawn_blocking(move || isolation.for_call(&home, &project, &others))
+                .await
+                .map_err(|error| failed(format!("cannot confine the call: {error}")))?
+                .map_err(|error| failed(format!("cannot confine the call: {error:#}")))?
+        }
+        None => served.isolation.clone(),
+    };
     let mut child = isolation
         .command(&served.command)
         .and_then(|mut command| {

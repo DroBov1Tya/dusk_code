@@ -177,7 +177,9 @@ the keychain are out of their reach, and a plugin gets nothing it does not ask f
   `handed`, and you are told plainly that the plugin will see it. Even then it can only
   send it to the origins it may reach.
 - **Your keys.** The keys of your providers and your sign-ins are never given to a
-  plugin, by any message or setting.
+  plugin, by any message or setting. The one exception is a plugin's own sign-in: a
+  plugin that brings a kind of provider you sign in to (see Providers) is handed the
+  record of that sign-in, which it made, with each call about it, and no other.
 
 ```yaml
 permissions:
@@ -813,7 +815,7 @@ permissions:
   project: read                  # the folder of the project a call is about, for that call
 provides:
   command: [./bin/github]        # the contract program; ./ is the plugin's folder
-  forge:                         # one field per contract; `forge` is the only one so far
+  forge:                         # one field per contract: `forge` or `provider`
     versions: [1]                # contract versions the program speaks
     hosts: [github.com]          # git remote hosts it serves
 ```
@@ -1053,6 +1055,98 @@ and at most 500 bytes, else it becomes empty (never repaired).
   branch's.
 - Checks: at most 500 are counted and at most 50 listed, ordered failed, running,
   queued, passed, skipped; the roll-up (counts and the worst state) is the core's.
+
+## Providers
+
+A plugin can bring kinds of model provider: the contract name is `provider`, version 1.
+The core makes every model request itself, with its own streaming, retries and tool
+calls; a kind only says which API its server speaks and how its requests are let in.
+The OpenAI plugin of the Workshop brings ChatGPT (a sign-in with a ChatGPT plan) and
+OpenAI API (a key) this way.
+
+```yaml
+permissions:
+  network: [https://auth.openai.com, https://api.openai.com]
+provides:
+  command: [./bin/openai]
+  provider:
+    versions: [1]
+    kinds:
+      chatgpt:                     # what a provider's `kind:` in config.yml names
+        title: ChatGPT             # one line, 1 to 40 characters
+        about: Sign in with your ChatGPT plan; no API key   # at most 120
+        api: responses             # openai_compatible | responses
+        base_url: https://api.openai.com/v1
+        auth: sign_in              # key | sign_in
+        usage_url: https://chatgpt.com/settings/usage      # optional
+      openai:
+        title: OpenAI API
+        api: responses
+        base_url: https://api.openai.com/v1
+        auth: key
+        key_url: https://platform.openai.com/api-keys      # optional
+```
+
+Checked when the plugin loads: 1 to 8 kinds; an id is 1 to 32 characters of `a-z`,
+`0-9`, `_` and `-`, and not a name of the core's own (`openai_compatible`, `responses`,
+`anthropic`, `google`); every address is https. A kind two plugins bring goes to the
+better tier, then the first name. Before you switch the plugin on, it is shown as "brings
+the model providers ChatGPT, OpenAI API; it runs their sign-in and is handed that sign-in
+on each use". An update that brings another kind, or one that turns a `key` kind into a
+`sign_in` one, stays off until you switch it on again.
+
+Each kind is offered in the connect form of every client. A `key` kind needs no call at
+all: the core keeps the key in the keychain, sends it as `Authorization: Bearer`, and
+lists models with `GET {base_url}/models`. A `sign_in` kind is connected with a button;
+its program runs the sign-in and gives the headers each request carries. Its provider is
+saved under the kind's id, with the kind's `base_url`; the core sends the sign-in's
+headers to that address only.
+
+A provider whose kind no plugin that is on brings is kept in the config as it is, left
+out of the model menus, and every client says which plugin to install: "Install the
+OpenAI plugin from the Workshop to keep using your ChatGPT account". Once the plugin is
+on, the provider works again.
+
+### The calls
+
+As for every contract (see Contracts): one process per call, one `call` line, `log` lines,
+then one `result`, within 45 seconds. A provider call is about no project: `folder` is the
+plugin's data folder, and the program runs in its own folder with its usual permissions.
+Every `args` carries `kind`, the kind's id.
+
+The record of a sign-in, `credential`, is the plugin's own text, at most 64 KiB, which the
+core keeps in the keychain as the provider's key and hands in with each call; it is never
+in the environment. Any answer may carry a new `credential`, as after a token is renewed:
+the core saves it before anything else and hands it in from then on. The core asks about
+one provider one call at a time and reads the stored record again before each, so two
+processes of duskcode never spend the same refresh token.
+
+| Op | `args` | `ok` |
+| --- | --- | --- |
+| `sign_in` | `redirect_uri`, `earlier` (the record signed in before, or `null`) | `url` (https), `state`, `pending` |
+| `finish_sign_in` | `callback` (the whole URL the browser came back to), `pending`, `earlier` | `credential`, `account` (who signed in, one line) |
+| `headers` | `credential`, `refused` | `headers` (name to value), `expires_in` (seconds), `credential`? |
+| `models` | `credential` | `models` (`[{"id", "context_window"}]`), `usage`?, `credential`? |
+| `usage` | `credential` | `usage`, `credential`? |
+
+- `sign_in`: the core listens on `redirect_uri` (`http://127.0.0.1:<port>/auth/callback`),
+  opens `url` in the browser, and waits up to 5 minutes for a callback that carries
+  `state`. `pending` comes back unchanged in `finish_sign_in`: keep the PKCE verifier and
+  the nonce there.
+- `headers`: the core adds them to every request of the provider for `expires_in`
+  seconds (at most an hour, less a minute). `refused: true` means the server just
+  answered 401 to the headers given last: renew them now. The request is then sent once
+  more.
+- `models` and `usage` may be answered `unsupported`: the core then lists the models with
+  `GET {base_url}/models` and the headers, and shows no use. `usage` is asked when the
+  provider is checked and at most once a minute after a turn on it. A window is
+  `{"name": "weekly", "minutes": 10080, "used_percent": 12.5, "resets_in": 3600}`; 300,
+  1440 and 10080 minutes show as the five-hour, daily and weekly windows, any other by
+  its `name`.
+
+Error kinds: `signed_out` when the sign-in has ended (the settings say "sign in again"),
+`unavailable` when the service did not answer, `unsupported`, and `failed`; `not_found`
+and `refused` read as `failed`.
 
 ## The store
 

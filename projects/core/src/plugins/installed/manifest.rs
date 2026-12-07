@@ -366,6 +366,13 @@ fn check_provides(manifest: &Manifest) -> Result<()> {
             ensure!(seen.insert(host), "the forge host {host} is named twice");
         }
     }
+    if let Some(problem) = provides
+        .provider
+        .as_ref()
+        .and_then(|provider| provider.problem())
+    {
+        anyhow::bail!("{problem}");
+    }
     Ok(())
 }
 

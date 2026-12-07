@@ -158,7 +158,7 @@ impl Workspace {
             "left" | "right"
                 if crate::pages::welcome::shown(self)
                     && self.modal.is_none()
-                    && !self.welcome.typing(window, cx) =>
+                    && !self.welcome_typing(window, cx) =>
             {
                 self.welcome_turn(if keys.key == "right" { 1 } else { -1 }, window, cx)
             }

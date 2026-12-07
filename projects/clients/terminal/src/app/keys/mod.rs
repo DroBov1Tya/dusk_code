@@ -10,11 +10,7 @@ mod providers;
 mod work;
 mod workshop;
 
-use super::{
-    Action, App, Focus, Panel, TabMove,
-    mouse::inside,
-    panels::{Connection, Preset},
-};
+use super::{Action, App, Focus, Panel, TabMove, mouse::inside, panels::Connection};
 use crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
@@ -126,14 +122,12 @@ impl App {
                         area.is_some_and(|area| inside(area, mouse.column, mouse.row))
                     })
                 {
-                    match form.preset {
+                    match (&form.preset, form.preset_at(index)) {
                         // It has no form: the click chooses it, Enter signs in.
-                        None if Preset::ALL.get(index) == Some(&Preset::ChatGpt) => {
-                            form.choice = index;
-                        }
-                        None if index < Preset::ALL.len() => form.pick(Preset::ALL[index]),
-                        None => {}
-                        Some(_) => form.selected = index.min(Connection::FIELDS - 1),
+                        (None, Some(preset)) if preset.signs_in() => form.choice = index,
+                        (None, Some(preset)) => form.pick(preset),
+                        (None, None) => {}
+                        (Some(_), _) => form.selected = index.min(Connection::FIELDS - 1),
                     }
                 }
                 Action::None

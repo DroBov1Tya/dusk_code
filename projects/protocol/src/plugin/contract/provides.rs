@@ -16,6 +16,8 @@ pub struct Provides {
     pub command: Vec<String>,
     #[serde(default)]
     pub forge: Option<ForgeProvides>,
+    #[serde(default)]
+    pub provider: Option<super::provider::ProviderProvides>,
     #[serde(flatten, skip_serializing)]
     pub unknown: BTreeMap<String, IgnoredAny>,
 }
@@ -39,17 +41,30 @@ impl Provides {
                 forge.hosts.join(", ")
             ));
         }
+        if let Some(provider) = &self.provider {
+            lines.push(provider.line());
+        }
         lines
     }
 
     /// Whether `self` serves every contract and host `wanted` does; an update that
     /// fails this asks for more than the installed plugin was allowed.
     pub fn covers(&self, wanted: &Provides) -> bool {
-        match (&wanted.forge, &self.forge) {
+        let forge = match (&wanted.forge, &self.forge) {
             (None, _) => true,
             (Some(_), None) => false,
             (Some(want), Some(have)) => want.hosts.iter().all(|host| have.hosts.contains(host)),
-        }
+        };
+        // The same kinds, each let in the same way: a kind that comes to sign in is more.
+        let provider = match (&wanted.provider, &self.provider) {
+            (None, _) => true,
+            (Some(_), None) => false,
+            (Some(want), Some(have)) => want
+                .kinds
+                .iter()
+                .all(|(id, spec)| have.kinds.get(id).is_some_and(|had| had.auth == spec.auth)),
+        };
+        forge && provider
     }
 }
 

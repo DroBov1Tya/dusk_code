@@ -87,6 +87,9 @@ pub struct AppState {
     pub settings_query: RwSignal<String>,
     /// The settings row a search hit opened; it outlives the page, which is drawn anew.
     pub settings_focus: RwSignal<Option<dusk_protocol::config::SettingRow>>,
+    /// What the Workshop of plugins opens searched for, such as a plugin saved providers
+    /// wait for; taken by the Workshop as it opens.
+    pub workshop_query: RwSignal<Option<String>>,
 }
 
 thread_local! {
@@ -98,6 +101,14 @@ thread_local! {
 pub fn state() -> AppState {
     APP.with(|app| app.get())
         .expect("the shell installs the state first")
+}
+
+impl AppState {
+    /// The Workshop of plugins, searched for `plugin` when one is named.
+    pub fn open_workshop(self, plugin: Option<String>) {
+        self.workshop_query.set(Some(plugin.unwrap_or_default()));
+        self.show(View::Customize(crate::pages::customize::Tab::Plugins));
+    }
 }
 
 pub fn install(app: AppState) {
@@ -134,6 +145,7 @@ impl AppState {
             inspector_asked: RwSignal::new(0),
             model_chat: RwSignal::new(None),
             settings_query: RwSignal::new(String::new()),
+            workshop_query: RwSignal::new(None),
             settings_focus: RwSignal::new(None),
         }
     }

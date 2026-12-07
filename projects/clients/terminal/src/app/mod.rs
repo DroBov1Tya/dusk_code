@@ -28,9 +28,9 @@ pub use panels::providers;
 pub use panels::settings;
 pub use panels::{
     AgentRow, AgentWindow, AtOnceEdit, Connection, DiffView, FileButton, FileEditor, HitTarget,
-    JobsView, McpRow, ModelList, OverviewView, Panel, PlansAsk, PluginRow, Preset, Preview,
-    SecretEntry, SettingCategory, SettingsHit, SettingsView, SourceReader, SubagentView,
-    SwitchKind, THEME_ROWS, ThreadList,
+    JobsView, McpRow, ModelList, OverviewView, Panel, PlansAsk, PluginRow, Preview, SecretEntry,
+    SettingCategory, SettingsHit, SettingsView, SourceReader, SubagentView, SwitchKind, THEME_ROWS,
+    ThreadList,
 };
 pub use panels::{
     AwayView, ContentsView, Field, FilesAction, FilesTab, FilesView, FormField, GitAction, GitAsk,

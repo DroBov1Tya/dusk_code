@@ -322,7 +322,13 @@ pub fn Workshop(scope: Scope) -> impl IntoView {
         categories: RwSignal::new(Vec::new()),
         tiers: RwSignal::new(Vec::new()),
         kinds: RwSignal::new(Vec::new()),
-        query: RwSignal::new(String::new()),
+        query: RwSignal::new(
+            crate::state::state()
+                .workshop_query
+                .try_update(Option::take)
+                .flatten()
+                .unwrap_or_default(),
+        ),
         menu: RwSignal::new(false),
         hero: RwSignal::new(0),
         shelf: RwSignal::new(None),

@@ -51,13 +51,18 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         installed_update: runtime.installed_update(),
         install,
         updated_builtin: runtime.updated_builtin().to_vec(),
-        chatgpt: runtime.chatgpt(),
+        plugin_kinds: runtime.plugin_kinds(),
+        missing_plugins: runtime.missing_plugins(),
         plugin_parts: runtime.plugin_parts(),
         plugin_buttons: runtime.plugin_buttons().offered(),
         limits: provider.and_then(|settings| crate::providers::Account::of(settings).limits()),
         provider_health: runtime.provider_health(),
-        chatgpt_model: provider
-            .is_some_and(|settings| settings.kind == crate::config::ProviderKind::ChatGpt),
+        usage_url: provider.and_then(|settings| match &settings.kind {
+            crate::config::ProviderType::Plugin(id) => {
+                crate::providers::plugged::kind(id)?.spec.usage_url
+            }
+            crate::config::ProviderType::Builtin(_) => None,
+        }),
         artifacts_dir: runtime.paths().artifacts_dir(),
         workspace_dir: runtime.paths().workspace_root().to_path_buf(),
     }
@@ -95,8 +100,9 @@ pub fn blank_status() -> Status {
         installed_update: None,
         install: None,
         updated_builtin: Vec::new(),
-        chatgpt: dusk_protocol::client::ChatGpt::SignedOut,
-        chatgpt_model: false,
+        plugin_kinds: Vec::new(),
+        missing_plugins: Vec::new(),
+        usage_url: None,
         plugin_parts: Arc::default(),
         plugin_buttons: Arc::default(),
         limits: None,

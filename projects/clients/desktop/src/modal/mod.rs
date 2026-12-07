@@ -224,7 +224,7 @@ fn layer(
             640.,
             div()
                 .p_3()
-                .child(crate::pages::settings::providers::connect_card(ws, cx)),
+                .child(crate::pages::settings::providers::connect_window(ws, cx)),
         ),
         Modal::Project(form) => (
             if form.id.is_some() {
@@ -552,6 +552,10 @@ impl Workspace {
         if let Some(Modal::Plugin(key)) = &self.modal {
             let key = key.clone();
             self.close_plugin_part(key, cx);
+        }
+        // The next connection starts from the kinds again.
+        if matches!(self.modal, Some(Modal::ConnectProvider)) {
+            self.providers_page.forget_connected();
         }
         self.drop_modal();
         self.team_unpick(cx);

@@ -59,7 +59,7 @@ pub fn Customize(tab: Tab) -> impl IntoView {
     reload();
     // Discover or Installed as the user chose; until then Discover while nothing is
     // installed on the tab, as in the desktop app.
-    let discover = RwSignal::new(None::<bool>);
+    let discover = RwSignal::new(app.workshop_query.get_untracked().map(|_| true));
     let discovering = Signal::derive(move || {
         discover.get().unwrap_or_else(|| {
             tab.scope()

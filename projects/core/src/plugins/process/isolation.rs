@@ -259,6 +259,11 @@ impl Isolation {
     /// once and drop it, which closes the core's copy of the program's end of the pair,
     /// so a program that dies before it hands its socket over is seen at once
     /// (`contract::call` does so).
+    /// The plugin's data folder.
+    pub fn data(&self) -> &Path {
+        &self.data
+    }
+
     pub fn command(&self, line: &[String]) -> Result<Command> {
         let (program, arguments) = line.split_first().context("no command")?;
         let found = locate(program);

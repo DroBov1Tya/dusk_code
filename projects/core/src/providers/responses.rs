@@ -1,19 +1,14 @@
-//! The Responses API on a ChatGPT plan: what a sign-in with ChatGPT may ask. The whole
-//! history goes with every request, nothing is stored at OpenAI (`store: false`), and
-//! the answer is always a stream. The route refuses `max_output_tokens`, `temperature`
-//! and system messages; the system prompt goes as `instructions`.
+//! The Responses API, as OpenAI defined it. The whole history goes with every request,
+//! nothing is stored on the server (`store: false`) and the answer is always a stream.
+//! Some routes, as a ChatGPT plan's, refuse `max_output_tokens`, `temperature` and
+//! system messages, so none is sent: the system prompt goes as `instructions`.
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::HashMap, time::Duration};
 
-use anyhow::{Result, anyhow, bail, ensure};
-use dusk_protocol::client::CHATGPT_USAGE_URL;
+use anyhow::{Result, anyhow, bail};
 use reqwest::{
     Client, Response, StatusCode, Url,
-    header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue},
+    header::{ACCEPT, CONTENT_TYPE},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -21,7 +16,7 @@ use serde_json::{Value, json};
 use crate::{
     config::{Effort, ProviderConfig},
     providers::{
-        account::limits::{Account, Headers, PlanUse},
+        account::limits::{Account, Headers},
         errors::{
             ProviderError, ProviderErrorKind, UnsupportedPictures, ended_early, unreadable_event,
         },
@@ -29,100 +24,51 @@ use crate::{
         registry::Model,
         request::{ChatMessage, ChatRequest, Picture, arguments_text},
         transport::{
+            auth::Auth,
             http,
             sse::{EventParser, SseDecoder, SseStream},
         },
     },
 };
 
-use super::sign_in::Session;
-
 const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 const CATALOGUE_TIMEOUT: Duration = Duration::from_secs(30);
 const ERROR_BODY_TIMEOUT: Duration = Duration::from_secs(5);
-const SIGN_IN_AGAIN: &str =
-    "ChatGPT did not accept the sign-in; sign in again in the provider settings";
 
-pub struct ChatGpt {
+pub struct Responses {
     client: Client,
     models_url: Url,
     responses_url: Url,
-    /// None when the record of the sign-in cannot be read, as with a locked keychain:
-    /// the provider then says so when asked, and the others go on working.
-    session: Option<Arc<Session>>,
+    auth: Auth,
     account: Account,
 }
 
 #[derive(Deserialize)]
 struct Catalogue {
-    /// The plan's list; `data` is how the same endpoint answers an API key.
-    #[serde(default, alias = "data")]
-    models: Vec<Entry>,
+    data: Vec<Entry>,
 }
 
 #[derive(Deserialize)]
 struct Entry {
-    #[serde(alias = "id")]
-    slug: String,
-    visibility: Option<String>,
+    id: String,
     context_window: Option<u64>,
 }
 
-impl ChatGpt {
-    /// `config.api_key` holds the sign-in record, not a key.
-    pub fn new(config: &ProviderConfig) -> Result<Self> {
-        // The tokens are for OpenAI's API alone; a changed address would send them elsewhere.
-        ensure!(
-            config.base_url.trim_end_matches('/') == super::sign_in::RESOURCE,
-            "a ChatGPT sign-in works only with {}",
-            super::sign_in::RESOURCE
-        );
-        let base_url = http::base_url(&config.base_url, false)?;
+impl Responses {
+    pub fn new(config: &ProviderConfig, auth: Auth) -> Result<Self> {
+        let base_url = http::base_url(&config.base_url, config.allow_http)?;
         Ok(Self {
             client: http::client()?,
             models_url: http::endpoint(&base_url, &["models"])?,
             responses_url: http::endpoint(&base_url, &["responses"])?,
-            session: Session::of(&config.api_key.0).ok(),
+            auth,
             account: Account::of(config),
         })
     }
 
-    async fn bearer(&self, refused: Option<&str>) -> Result<(String, HeaderValue)> {
-        let session = self
-            .session
-            .as_ref()
-            .ok_or_else(|| anyhow!("{SIGN_IN_AGAIN}"))?;
-        let token = session.access_token(&self.client, refused).await?;
-        let mut value = HeaderValue::from_str(&format!("Bearer {token}"))
-            .map_err(|_| anyhow!("the ChatGPT sign-in gave an unusable token"))?;
-        value.set_sensitive(true);
-        Ok((token, value))
-    }
-
-    /// Sends the request made by `build`, once more with a renewed token when the first
-    /// one was refused as unauthorized.
-    async fn send(
-        &self,
-        build: impl Fn() -> reqwest::RequestBuilder,
-        failed: impl Fn(reqwest::Error) -> anyhow::Error,
-    ) -> Result<Response> {
-        let mut refused: Option<String> = None;
-        loop {
-            let (token, bearer) = self.bearer(refused.as_deref()).await?;
-            let response = build()
-                .header(AUTHORIZATION, bearer)
-                .send()
-                .await
-                .map_err(&failed)?;
-            if response.status() != StatusCode::UNAUTHORIZED || refused.is_some() {
-                return Ok(response);
-            }
-            refused = Some(token);
-        }
-    }
-
     pub async fn list_models(&self) -> Result<Vec<Model>> {
         let response = self
+            .auth
             .send(
                 || {
                     self.client
@@ -133,25 +79,17 @@ impl ChatGpt {
                 |_| anyhow!("provider model request failed"),
             )
             .await?;
-        self.account.note(Headers::ChatGpt, response.headers());
+        self.account.note(Headers::OpenAi, response.headers());
         let status = response.status();
         if !status.is_success() {
             bail!(refusal(response, "model").await);
         }
         let catalogue: Catalogue = serde_json::from_slice(&body(response).await?)
             .map_err(|_| anyhow!("invalid provider model catalogue JSON"))?;
-        let mut models = BTreeMap::new();
-        for model in catalogue.models {
-            // Only what the account's own picker lists.
-            if model
-                .visibility
-                .as_deref()
-                .is_some_and(|shown| shown != "list")
-            {
-                continue;
-            }
-            http::check_model_id(&model.slug)?;
-            models.insert(model.slug, (model.context_window, None));
+        let mut models = std::collections::BTreeMap::new();
+        for model in catalogue.data {
+            http::check_model_id(&model.id)?;
+            models.insert(model.id, (model.context_window, None));
         }
         Ok(http::models(models))
     }
@@ -163,6 +101,7 @@ impl ChatGpt {
         });
         let wire = wire_request(&request);
         let response = self
+            .auth
             .send(
                 || {
                     self.client
@@ -173,7 +112,7 @@ impl ChatGpt {
                 |error| http::unsent(error).into(),
             )
             .await?;
-        self.account.note(Headers::ChatGpt, response.headers());
+        self.account.note(Headers::OpenAi, response.headers());
         let status = response.status();
         if !status.is_success() {
             // A missing service comes back; a spent plan does not until the user acts.
@@ -186,8 +125,8 @@ impl ChatGpt {
             }
             bail!(self.account.explain(refusal(response, "completion").await));
         }
-        // The documentation names the events, not the content type: anything but JSON is
-        // read as events, and JSON is an answer that says why there is no stream.
+        // Anything but JSON is read as events; JSON is an answer that says why there is no
+        // stream.
         if !http::is_event_stream(&response) {
             let kind = response
                 .headers()
@@ -195,19 +134,11 @@ impl ChatGpt {
                 .and_then(|value| value.to_str().ok())
                 .unwrap_or("none")
                 .to_owned();
-            // ChatGPT names no type for its stream, so only another type is worth a note.
-            if kind != "none" {
-                tracing::warn!(content_type = %kind, "ChatGPT answered without an event stream");
-            }
             if kind.starts_with("application/json") {
                 bail!(refusal(response, "completion").await);
             }
         }
-        let parser = Parser {
-            account: Some(self.account),
-            ..Parser::default()
-        };
-        Ok(SseStream::new(response, parser))
+        Ok(SseStream::new(response, Parser::default()))
     }
 }
 
@@ -235,14 +166,10 @@ async fn refusal(response: Response, what: &str) -> ProviderError {
         StatusCode::TOO_MANY_REQUESTS => ProviderErrorKind::Quota,
         _ => kind,
     };
-    let fallback = match status {
-        // There is no key to change here: the token was renewed once and refused again.
-        StatusCode::UNAUTHORIZED => SIGN_IN_AGAIN.to_owned(),
-        // The server's own words, short and with no key in them, say more than the status.
-        _ => match http::provider_words(&body) {
-            Some(words) => format!("{headline}: {words}"),
-            None => headline,
-        },
+    // The server's own words, short and with no key in them, say more than the status.
+    let fallback = match http::provider_words(&body) {
+        Some(words) => format!("{headline}: {words}"),
+        None => headline,
     };
     let (kind, message) = said(field("code")).unwrap_or((kind, fallback));
     ProviderError {
@@ -251,37 +178,17 @@ async fn refusal(response: Response, what: &str) -> ProviderError {
     }
 }
 
-/// The plan's own refusals, in words that tell the user what to do.
+/// Refusals the API names by a code, in words that tell the user what to do.
 fn said(code: &str) -> Option<(ProviderErrorKind, String)> {
     use ProviderErrorKind::*;
     Some(match code {
-        "subscription_sharing_usage_limit_exceeded" => (
-            Quota,
-            format!("the ChatGPT plan's limit for apps is used up; see {CHATGPT_USAGE_URL}"),
-        ),
-        "usage_limit_reached" | "rate_limit_exceeded" | "insufficient_quota" => (
-            Quota,
-            format!("the ChatGPT plan's usage limit is reached; see {CHATGPT_USAGE_URL}"),
-        ),
-        "usage_not_included" => (
-            Quota,
-            format!("this ChatGPT plan does not include use in apps; see {CHATGPT_USAGE_URL}"),
-        ),
+        "usage_limit_reached" | "rate_limit_exceeded" | "insufficient_quota" => {
+            (Quota, "the account's usage limit is reached".to_owned())
+        }
         "context_length_exceeded" => (
             TooLong,
             "the chat is longer than the model takes; /compact makes it shorter".to_owned(),
         ),
-        "subscription_sharing_user_not_eligible" => (
-            Auth,
-            "this ChatGPT account may not use its plan in apps".to_owned(),
-        ),
-        "subscription_sharing_unsupported_capability" => (
-            Refused,
-            "the ChatGPT plan does not take this model or one of the request's features".to_owned(),
-        ),
-        "subscription_sharing_invalid_user"
-        | "chatpass_v2_scope_not_authorized"
-        | "chatpass_v2_invalid_authorization_context" => (Auth, SIGN_IN_AGAIN.to_owned()),
         _ => return None,
     })
 }
@@ -387,16 +294,12 @@ pub type ResponseStream = SseStream<Parser>;
 #[derive(Default)]
 pub struct Parser {
     decoder: SseDecoder,
-    /// Where the plan's windows the stream reports are kept.
-    account: Option<Account>,
     /// The tool calls so far, by the place of their item in the output: the number the
     /// agent knows them by, and whether their arguments came in pieces.
     calls: HashMap<u64, (u32, bool)>,
     done: bool,
     /// The tool calls counted; the map may not grow when a stream repeats a place.
     counted: u32,
-    /// The plan's windows, when the stream reported them.
-    plan: Vec<[Option<PlanUse>; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -409,24 +312,6 @@ struct Event {
     response: Option<Finished>,
     code: Option<String>,
     error: Option<Reason>,
-    /// Read apart, so a malformed window cannot interrupt the answer.
-    rate_limits: Option<Value>,
-    metered_limit_name: Option<Value>,
-    limit_name: Option<Value>,
-}
-
-/// The provider's slots do not imply a fixed duration. A malformed window is ignored.
-#[derive(Deserialize)]
-struct PlanWindows {
-    #[serde(default, deserialize_with = "lenient")]
-    primary: Option<PlanUse>,
-    #[serde(default, deserialize_with = "lenient")]
-    secondary: Option<PlanUse>,
-}
-
-fn lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<PlanUse>, D::Error> {
-    let value = Value::deserialize(deserializer)?;
-    Ok(serde_json::from_value(value).ok())
 }
 
 #[derive(Deserialize)]
@@ -492,17 +377,6 @@ impl EventParser for Parser {
     /// one is a cut stream.
     fn finish(&mut self) -> Result<()> {
         bail!(ended_early())
-    }
-
-    /// The plan's windows are kept after every chunk, even one whose events failed:
-    /// a spent plan reports its windows beside the error.
-    fn fed(&mut self) {
-        let Some(account) = self.account else {
-            return;
-        };
-        for windows in self.plan.drain(..) {
-            account.note_plan(windows);
-        }
     }
 }
 
@@ -574,26 +448,6 @@ impl Parser {
                 };
                 self.complete(event.response, reason, events);
             }
-            // ChatGPT says how much of the plan is used as an event of its own.
-            "codex.rate_limits" => {
-                let bucket = event
-                    .metered_limit_name
-                    .as_ref()
-                    .or(event.limit_name.as_ref());
-                if bucket.is_some_and(|bucket| {
-                    !bucket
-                        .as_str()
-                        .is_some_and(|name| name.trim().eq_ignore_ascii_case("codex"))
-                }) {
-                    return Ok(());
-                }
-                let windows = event
-                    .rate_limits
-                    .and_then(|value| serde_json::from_value::<PlanWindows>(value).ok());
-                if let Some(windows) = windows {
-                    self.plan.push([windows.primary, windows.secondary]);
-                }
-            }
             "response.failed" | "error" => {
                 self.done = true;
                 let code = event
@@ -609,7 +463,7 @@ impl Parser {
                     .filter(char::is_ascii_graphic)
                     .take(64)
                     .collect();
-                tracing::warn!(code = %shown, "ChatGPT ended the stream with an error");
+                tracing::warn!(code = %shown, "the server ended the stream with an error");
                 return Err(match said(&code) {
                     Some((kind, message)) => ProviderError::new(kind, message).into(),
                     None => crate::providers::stream_error(&code),
@@ -677,38 +531,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_plan_windows_of_a_stream_are_read_and_a_strange_one_is_left_out() {
-        let body = stream(&[
-            json!({"type":"codex.rate_limits","plan_type":"plus","rate_limits":{
-                "primary":{"used_percent":12.5,"window_minutes":300,"reset_at":1},
-                "secondary":{"used_percent":40,"window_minutes":10080,"reset_at":2}}}),
-            json!({"type":"response.output_text.delta","delta":"Hi"}),
-        ]);
-        let mut parser = Parser::default();
-        let events = parser.feed(&body).unwrap();
-        assert_eq!(events, [ModelEvent::Text("Hi".into())]);
-        let [[Some(primary), Some(secondary)]] = parser.plan.as_slice() else {
-            panic!("expected two windows");
-        };
-        assert_eq!(
-            (primary.window_minutes, primary.used_percent),
-            (Some(300), 12.5)
-        );
-        assert_eq!(
-            (secondary.window_minutes, secondary.used_percent),
-            (Some(10080), 40.0)
-        );
-
-        let odd = stream(&[json!({"type":"codex.rate_limits","rate_limits":{
-            "primary":{"used_percent":"lots"},"secondary":{"used_percent":3}}})]);
-        let mut parser = Parser::default();
-        assert!(parser.feed(&odd).unwrap().is_empty());
-        assert!(matches!(parser.plan.as_slice(), [[None, Some(_)]]));
-    }
-
     #[tokio::test]
-    async fn authorized_stream_keeps_partial_plan_windows_even_when_inference_fails() {
+    async fn a_key_goes_as_a_bearer_and_a_stream_error_ends_the_answer() {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -725,20 +549,11 @@ mod tests {
                 request.push_str(&line);
             }
             assert!(request.starts_with("POST /v1/responses "));
-            assert!(request.contains("authorization: Bearer fixture-quota-token\r\n"));
-            let body = stream(&[
-                json!({"type":"codex.rate_limits","rate_limits":{
-                    "secondary":{"used_percent":74,"window_minutes":10080}}}),
-                json!({"type":"codex.rate_limits","metered_limit_name":"code-review","rate_limits":{
-                    "primary":{"used_percent":99,"window_minutes":300}}}),
-                json!({"type":"codex.rate_limits","limit_name":"  CoDeX  ","rate_limits":{
-                    "primary":{"used_percent":21}}}),
-                json!({"type":"response.failed","response":{"error":{
-                    "code":"subscription_sharing_usage_limit_exceeded"}}}),
-            ]);
+            assert!(request.contains("authorization: Bearer fixture-key\r\n"));
+            let body = stream(&[json!({"type":"response.failed","response":{"error":{
+                "code":"insufficient_quota"}}})]);
             let headers = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\n\
-                 x-codex-primary-used-percent: 18\r\nx-codex-primary-window-minutes: 300\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\n\r\n",
                 body.len()
             );
             socket
@@ -749,20 +564,11 @@ mod tests {
             socket.get_mut().write_all(&body).await.unwrap();
             socket.get_mut().shutdown().await.unwrap();
         });
-        let record = json!({
-            "client_id":"fixture-authorized-quota-stream","host_id":"fixture","subject":"fixture",
-            "email":null,"access_token":"fixture-quota-token","refresh_token":"",
-            "expires_at":i64::MAX,"saved_at":1,
-        });
         let config: ProviderConfig = serde_json::from_value(json!({
-            "base_url":super::super::sign_in::RESOURCE,
-            "kind":"chatgpt","api_key":record.to_string(),
+            "base_url": format!("http://{addr}/v1"), "kind": "responses", "api_key": "fixture-key",
         }))
         .unwrap();
-        let same_account = Account::of(&config);
-        assert!(same_account.limits().is_none());
-        let mut provider = ChatGpt::new(&config).unwrap();
-        provider.responses_url = format!("http://{addr}/v1/responses").parse().unwrap();
+        let provider = Responses::new(&config, Auth::key(&config).unwrap()).unwrap();
         let request = ChatRequest {
             model: "fixture",
             messages: &[ChatMessage::User("fixture".into())],
@@ -772,15 +578,9 @@ mod tests {
             cache_key: None,
         };
         let mut stream = provider.stream_chat(request).await.unwrap();
-        assert!(stream.next_event().await.is_err());
+        let error = stream.next_event().await.unwrap_err();
+        assert!(error.to_string().contains("usage limit"), "{error}");
         fixture.await.unwrap();
-        let plan = same_account.limits().unwrap().plan;
-        assert_eq!(
-            plan.iter()
-                .map(|p| (p.minutes, p.used_percent))
-                .collect::<Vec<_>>(),
-            [(Some(300), 21), (Some(10_080), 74)]
-        );
     }
 
     #[test]
@@ -873,16 +673,16 @@ mod tests {
             [ModelEvent::Finished(FinishReason::Length)]
         );
         let spent = stream(&[json!({"type":"response.failed","response":{"error":{
-            "code":"subscription_sharing_usage_limit_exceeded","message":"echo of the input"}}})]);
+            "code":"usage_limit_reached","message":"echo of the input"}}})]);
         let error = Parser::default().feed(&spent).unwrap_err().to_string();
         assert!(
-            error.contains(CHATGPT_USAGE_URL) && !error.contains("echo"),
+            error.contains("usage limit") && !error.contains("echo"),
             "{error}"
         );
     }
 
     #[test]
-    fn the_request_follows_the_rules_of_the_plan_route() {
+    fn the_request_leaves_out_what_a_plan_route_refuses() {
         let messages = [
             ChatMessage::System("be brief".into()),
             ChatMessage::User("hi".into()),

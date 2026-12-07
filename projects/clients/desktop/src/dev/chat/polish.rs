@@ -586,7 +586,7 @@ pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
         }
         // The plan's windows near their end: the rings turn amber and red and breathe.
         "limits-high" => {
-            ws.status.chatgpt_model = true;
+            ws.status.usage_url = Some("https://chatgpt.com/codex/settings/usage".into());
             let window = |minutes, used_percent, resets_in| PlanWindow {
                 minutes: Some(minutes),
                 used_percent,
