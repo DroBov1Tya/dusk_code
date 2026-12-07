@@ -154,7 +154,7 @@ pub fn DiffBlock(
             false => view! { <div class="muted">"No diff kept"</div> }.into_any(),
         }}
         {(folded && total > FOLDED_ROWS).then(|| view! {
-            <button class="ghost file-diff-more" aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|o| *o = !*o)>
+            <button class="ghost file-diff-more" data-ui="chat.fold_file_diff" aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|o| *o = !*o)>
                 {move || match open.get() {
                     true => "Show less".to_owned(),
                     false => format!("{} more lines", total - FOLDED_ROWS),

@@ -63,6 +63,9 @@ impl Agent {
             self.begin_skill_check(&conversation, &turn.turn_id).await;
             *self.pace.lock() = Pace::Plan;
             self.emit(ThreadEvent::TurnStarted(turn.clone()));
+            let mut started = self.model_fields();
+            started["depth"] = json!(self.depth);
+            self.hooks.record("turn.start", started);
             self.hook_notes(HookEvent::TurnStart, json!({})).await?;
             // A new task starts with planning; a paused one goes on.
             match self.phase().await {
@@ -350,16 +353,42 @@ impl Agent {
             self.runtime_phase(phase).await;
         }
         let details = json!({ "status": format!("{status:?}").to_lowercase() });
+        let mut ended = self.model_fields();
+        for (field, value) in [
+            ("status", details["status"].clone()),
+            ("depth", json!(self.depth)),
+            ("duration_ms", json!(took.max(0))),
+            ("steps", json!(turn.steps)),
+            ("tokens", json!(turn.tokens)),
+            ("cost_micro_usd", json!(turn.cost_micro_usd)),
+        ] {
+            ended[field] = value;
+        }
+        self.hooks.record("turn.end", ended);
         // A turn whose step failed ends normally for the runner; without this the clients
         // would show it as done with no word of why there is no answer. It is the one
         // event of the failure: `Failed` stays for a thread that stops.
         if let Some(failure) = failure {
+            let kind = match failure.provider {
+                Some(provider) => format!("provider.{:?}", provider.kind).to_lowercase(),
+                None => "turn".to_owned(),
+            };
+            self.hooks.record("error", json!({ "kind": kind }));
             self.emit(ThreadEvent::TurnFailed(failure));
         }
         self.emit(ThreadEvent::TurnFinished(turn));
         self.report_tokens().await;
         self.hook_notes(HookEvent::TurnEnd, details).await?;
         Ok((stop, status))
+    }
+
+    /// The model and provider the agent answers on, for a usage event.
+    fn model_fields(&self) -> serde_json::Value {
+        let choice = self.model.current();
+        json!({
+            "model": choice.as_ref().map(|choice| choice.model.id.clone()),
+            "provider": choice.map(|choice| choice.provider_name),
+        })
     }
 
     /// Only a chat has a goal, and only the user sets it.

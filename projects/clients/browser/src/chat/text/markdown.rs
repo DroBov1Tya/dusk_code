@@ -25,6 +25,7 @@ pub fn Markdown(
 ) -> impl IntoView {
     let root = NodeRef::<html::Div>::new();
     let keys = KeyView::new();
+    super::link_card::listen();
     // A memo, so a status that changes something else does not draw the text again.
     let hide = Memo::new(move |_| hiding());
     Effect::new(move |_| {

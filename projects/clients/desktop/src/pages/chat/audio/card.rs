@@ -2,6 +2,7 @@
 
 use super::player::sound_path;
 use crate::pages::chat::transcript::Clip;
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use crate::{ui::Type, workspace::Workspace};
 use dusk_protocol::thread::clock_words;
@@ -119,7 +120,10 @@ pub fn card(ws: &Workspace, key: &str, clip: &Clip, cx: &mut Context<Workspace>)
                     IconName::Play
                 })
                 .tooltip(if playing { "Pause" } else { "Play" })
-                .on_click(cx.listener(move |ws, _, _, cx| ws.toggle_clip(&play_id, cx))),
+                .on_press(
+                    "chat.play_audio",
+                    cx.listener(move |ws, _, _, cx| ws.toggle_clip(&play_id, cx)),
+                ),
         )
         .child(
             Button::new(SharedString::from(format!("more-{key}")))
@@ -127,12 +131,15 @@ pub fn card(ws: &Workspace, key: &str, clip: &Clip, cx: &mut Context<Workspace>)
                 .rounded(ButtonRounded::Size(px(999.)))
                 .icon(IconName::Ellipsis)
                 .tooltip("More")
-                .on_click(cx.listener(move |ws, event: &ClickEvent, _, cx| {
-                    if let Some(path) = sound_path(&ws.status.artifacts_dir, &menu_id) {
-                        ws.audio.menu = Some((path, event.position()));
-                        cx.notify();
-                    }
-                })),
+                .on_press(
+                    "chat.audio_menu",
+                    cx.listener(move |ws, event: &ClickEvent, _, cx| {
+                        if let Some(path) = sound_path(&ws.status.artifacts_dir, &menu_id) {
+                            ws.audio.menu = Some((path, event.position()));
+                            cx.notify();
+                        }
+                    }),
+                ),
         );
 
     let track = div()

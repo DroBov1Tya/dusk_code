@@ -40,10 +40,10 @@ pub fn Approvals(chat: Chat, id: Option<String>) -> impl IntoView {
                             {(total > 1).then(|| view! {
                                 <div class="approval-place">
                                     <span class="muted">{format!("Approval {place} of {total}")}</span>
-                                    <button class="icon" title="The request before" aria-label="The request before" on:click=move |_| step(false)>
+                                    <button class="icon" title="The request before" aria-label="The request before" data-ui="approval.previous" on:click=move |_| step(false)>
                                         <Icon name=IconName::ChevronLeft />
                                     </button>
-                                    <button class="icon" title="The next request" aria-label="The next request" on:click=move |_| step(true)>
+                                    <button class="icon" title="The next request" aria-label="The next request" data-ui="approval.next" on:click=move |_| step(true)>
                                         <Icon name=IconName::ChevronRight />
                                     </button>
                                 </div>
@@ -98,12 +98,12 @@ fn ApprovalCard(request: ApprovalRequest, who: String, thread: String) -> impl I
                 </div>
             })}
             <div class="approval-actions">
-                <button class="primary" on:click=move |_| answer(Decision::Once)>"Allow once"</button>
+                <button class="primary" data-ui="approval.allow" on:click=move |_| answer(Decision::Once)>"Allow once"</button>
                 // Only what the core can keep for the session is offered, as the other clients do.
                 {session.then(|| view! {
-                    <button class="ghost" on:click=move |_| answer(Decision::Session)>"Allow for this chat"</button>
+                    <button class="ghost" data-ui="approval.allow_chat" on:click=move |_| answer(Decision::Session)>"Allow for this chat"</button>
                 })}
-                <button class="ghost danger" on:click=move |_| answer(Decision::Deny)>"Deny"</button>
+                <button class="ghost danger" data-ui="approval.deny" on:click=move |_| answer(Decision::Deny)>"Deny"</button>
             </div>
         </div>
     }
@@ -146,7 +146,7 @@ pub fn AskUser(chat: Chat, id: Option<String>) -> impl IntoView {
                         <div class="question-text"><KeyedText text=question.question.clone() /></div>
                         <ReplyRow labels live=true pick other />
                         <div class="approval-actions">
-                            <button class="ghost" on:click=skip>"Skip"</button>
+                            <button class="ghost" data-ui="question.skip" on:click=skip>"Skip"</button>
                         </div>
                     </div>
                 }
@@ -216,9 +216,9 @@ pub fn AskUser(chat: Chat, id: Option<String>) -> impl IntoView {
                         on:input=move |ev| own.set(event_target_value(&ev))
                     />
                     <div class="approval-actions">
-                        <button class="primary" on:click=submit>"Answer"</button>
-                        <button class="ghost" on:click=skip>"Skip"</button>
-                        <button class="ghost" on:click=decline>"Decline"</button>
+                        <button class="primary" data-ui="question.answer" on:click=submit>"Answer"</button>
+                        <button class="ghost" data-ui="question.skip" on:click=skip>"Skip"</button>
+                        <button class="ghost" data-ui="question.decline" on:click=decline>"Decline"</button>
                     </div>
                 </div>
             }

@@ -4,6 +4,7 @@
 //! and the arrows round the dots. Narrower than three columns the cover is on top. It
 //! never moves by itself; a change fades in.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::press::Press;
 use dusk_protocol::plugin::{Kind, Listing, Tier};
@@ -90,7 +91,8 @@ pub fn render(
             Button::new("hero-more")
                 .outline()
                 .label("Details")
-                .on_click(
+                .on_press(
+                    "workshop.hero_details",
                     cx.listener(move |ws, _, window, cx| ws.open_listing(&opened, window, cx)),
                 ),
         )
@@ -249,13 +251,13 @@ fn steps(index: usize, count: usize, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
     let (accent, quiet) = (theme.primary, theme.muted_foreground.opacity(0.4));
     let step = |id: &'static str, icon: IconName, by: usize| {
-        Button::new(id)
-            .ghost()
-            .icon(Icon::new(icon))
-            .on_click(cx.listener(move |ws, _, _, cx| {
+        Button::new(id).ghost().icon(Icon::new(icon)).on_press(
+            "workshop.hero_step",
+            cx.listener(move |ws, _, _, cx| {
                 ws.workshop.hero = (ws.workshop.hero % count + by) % count;
                 cx.notify();
-            }))
+            }),
+        )
     };
     let back = step("hero-back", IconName::ChevronLeft, count - 1);
     let next = step("hero-next", IconName::ChevronRight, 1);
@@ -273,10 +275,13 @@ fn steps(index: usize, count: usize, cx: &mut Context<Workspace>) -> Div {
                 .rounded_full()
                 .cursor_pointer()
                 .bg(if current { accent } else { quiet })
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.workshop.hero = each;
-                    cx.notify();
-                }))
+                .on_press(
+                    "workshop.hero_dot",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.workshop.hero = each;
+                        cx.notify();
+                    }),
+                )
         }));
     div()
         .flex()

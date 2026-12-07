@@ -15,8 +15,8 @@ pub fn Editor(
             <textarea rows="18" spellcheck="false" prop:value=move || text.get()
                 on:input=move |ev| text.set(event_target_value(&ev))></textarea>
             <div class="row-actions">
-                <button class="primary" on:click=move |_| save(text.get_untracked())>"Save"</button>
-                <button class="ghost" on:click=move |_| close()>"Close"</button>
+                <button class="primary" data-ui="customize.save" on:click=move |_| save(text.get_untracked())>"Save"</button>
+                <button class="ghost" data-ui="customize.close" on:click=move |_| close()>"Close"</button>
             </div>
         </div>
     }

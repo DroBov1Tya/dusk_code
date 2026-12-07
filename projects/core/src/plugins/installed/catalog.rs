@@ -15,7 +15,7 @@ use parking_lot::{Mutex, RwLock};
 use serde_json::json;
 use tracing::{info, warn};
 
-use dusk_protocol::plugin::{Button, Part, Permissions, ProjectAccess, Provides};
+use dusk_protocol::plugin::{Button, Network, Part, Permissions, ProjectAccess, Provides};
 
 use super::super::{
     broker::{self, Broker, Key, Origin, Policy},
@@ -25,7 +25,7 @@ use super::super::{
     install,
     interface::{self, InterfaceSpec, Need},
     isolation::Isolation,
-    manifest::{ButtonAction, MANIFEST_FILE, Manifest},
+    manifest::{ButtonAction, MANIFEST_FILE, Manifest, SettingConfig},
     platform::{PlatformSpec, Platforms},
     store::Record,
     ui::{UiHost, UiSpec},
@@ -177,6 +177,26 @@ impl Plugins {
         list
     }
 
+    /// The value to keep for `key` of `plugin`: a setting its manifest describes, fitting
+    /// its kind, and for an address the plugin connects to, one it may connect to.
+    pub fn checked_setting(
+        &self,
+        plugin: &str,
+        key: &str,
+        value: Option<&str>,
+    ) -> Result<Option<String>> {
+        ensure!(is_plain_folder_name(plugin), "invalid plugin name");
+        let manifest = Manifest::load(&folder(&self.paths).join(plugin))?;
+        let value = super::fields::checked(&manifest.settings, key, value)?;
+        let reached = manifest.permissions.network.iter().any(
+            |place| matches!(place, Network::FromSetting { from_setting } if from_setting == key),
+        );
+        if let (true, Some(address)) = (reached, &value) {
+            Origin::typed(address)?;
+        }
+        Ok(value)
+    }
+
     /// Keeps a secret setting of `plugin` for this session. Call `scan` after, to apply it.
     pub fn set_secret(&self, plugin: &str, key: &str, value: &str) -> Result<()> {
         ensure!(is_plain_folder_name(plugin), "invalid plugin name");
@@ -220,6 +240,11 @@ impl Plugins {
             };
             let secret_of = |key: &String| secrets.get(&(name.clone(), key.clone()));
             let mut values = settings.settings.clone();
+            for setting in &manifest.settings {
+                if let Some(default) = setting.default_value() {
+                    values.entry(setting.key().to_owned()).or_insert(default);
+                }
+            }
             let mut keys = Vec::new();
             // A key in the file is not read: it is typed in, never saved. Only a key the
             // plugin reads itself is handed to it; the others only its broker puts in.
@@ -235,9 +260,10 @@ impl Plugins {
             let missing_settings: Vec<String> = manifest
                 .settings
                 .iter()
-                .chain(manifest.secrets())
-                .filter(|key| !values.contains_key(*key) && secret_of(key).is_none())
-                .cloned()
+                .filter(|setting| setting.required())
+                .map(|setting| setting.key().to_owned())
+                .chain(manifest.secrets().cloned())
+                .filter(|key| !values.contains_key(key) && secret_of(key).is_none())
                 .collect();
             let secret_state: Vec<(String, bool)> = manifest
                 .secrets()
@@ -329,6 +355,11 @@ impl Plugins {
                 }
             }
             let mut info = info(&manifest, &folder, enabled, missing_settings, secret_state);
+            info.fields = manifest
+                .settings
+                .iter()
+                .map(|setting| setting.shown(settings.settings.get(setting.key())))
+                .collect();
             if info.problem.is_none() {
                 info.problem = problem;
             }
@@ -387,7 +418,7 @@ impl Plugins {
         if permissions.network.is_empty() {
             return isolation(&self.paths, folder, &data, permissions, env, None);
         }
-        let policy = policy(permissions, keys)?;
+        let policy = policy(permissions, keys, values)?;
         let mut brokers = self.brokers.lock();
         match brokers.get(&manifest.name) {
             Some(broker) => broker.set_policy(policy),
@@ -542,8 +573,11 @@ pub(in crate::plugins) fn allowed(settings: &PluginConfig, manifest: &Manifest) 
 
 /// Whether what the user allowed covers all that `wanted` asks for.
 pub(in crate::plugins) fn covers(allowed: &Permissions, wanted: &Permissions) -> bool {
-    let within = |have: &[String], want: &[String]| want.iter().all(|item| have.contains(item));
+    fn within<T: PartialEq>(have: &[T], want: &[T]) -> bool {
+        want.iter().all(|item| have.contains(item))
+    }
     within(&allowed.network, &wanted.network)
+        && (!wanted.observe_events || allowed.observe_events)
         && within(&allowed.exec, &wanted.exec)
         && within(&allowed.read, &wanted.read)
         && within(&allowed.sockets, &wanted.sockets)
@@ -558,16 +592,32 @@ pub(in crate::plugins) fn covers(allowed: &Permissions, wanted: &Permissions) ->
         })
 }
 
-/// What the broker lets out: the origins, and each key typed in with where it may go.
+/// What the broker lets out: the origins, those the user typed into the settings the
+/// manifest names, and each key typed in with where it may go.
 fn policy(
     permissions: &Permissions,
     keys: &[(&dusk_protocol::plugin::KeyUse, String)],
+    values: &BTreeMap<String, String>,
 ) -> Result<Policy> {
     let origins = permissions
         .network
         .iter()
-        .map(|origin| Origin::parse(origin))
+        .filter_map(Network::origin)
+        .map(Origin::parse)
         .collect::<Result<Vec<_>>>()?;
+    let typed = permissions.network.iter().filter_map(|place| match place {
+        Network::FromSetting { from_setting } => values.get(from_setting),
+        Network::Origin(_) => None,
+    });
+    let typed = typed
+        .filter_map(|text| match Origin::typed(text) {
+            Ok(origin) => Some(origin),
+            Err(error) => {
+                warn!("a plugin's typed address is not one to connect to: {error:#}");
+                None
+            }
+        })
+        .collect();
     let mut granted = Vec::new();
     for (key, value) in keys {
         granted.push(Key {
@@ -580,7 +630,9 @@ fn policy(
                 .collect::<Result<Vec<_>>>()?,
         });
     }
-    Ok(Policy::new(broker::new_token()?, origins, granted))
+    let mut policy = Policy::new(broker::new_token()?, origins, granted);
+    policy.typed = typed;
+    Ok(policy)
 }
 
 fn ui_spec(
@@ -637,8 +689,33 @@ fn button_specs(
         },
         timeout: button.timeout,
         isolation: isolation.cloned(),
+        listed: true,
     });
-    made.collect()
+    // The actions of its settings tab, pressed as buttons are; they are listed nowhere.
+    let actions = manifest
+        .settings
+        .iter()
+        .filter_map(|setting| match setting {
+            SettingConfig::Field(field) => Some((field, field.run.as_ref()?)),
+            SettingConfig::Name(_) => None,
+        });
+    let actions = actions.map(|(field, command)| ButtonSpec {
+        shown: Button {
+            plugin: manifest.name.clone(),
+            id: field.key.clone(),
+            title: field.title.clone().unwrap_or_else(|| field.key.clone()),
+            tooltip: field.description.clone(),
+            icon: None,
+            place: dusk_protocol::plugin::ButtonPlace::Header,
+            clients: manifest.clients.clone(),
+        },
+        offered: true,
+        action: ButtonAction::Run(resolve(command, folder)),
+        timeout: field.timeout,
+        isolation: isolation.cloned(),
+        listed: false,
+    });
+    made.chain(actions).collect()
 }
 
 fn info(
@@ -693,6 +770,7 @@ fn info(
         platforms: manifest.platforms.clone(),
         clients: manifest.clients.clone(),
         choose: Vec::new(),
+        fields: Vec::new(),
     }
 }
 
@@ -729,6 +807,7 @@ fn broken(name: String, enabled: bool, error: &anyhow::Error) -> PluginInfo {
         choose: Vec::new(),
         interface: None,
         problem: Some(format!("{error:#}")),
+        fields: Vec::new(),
     }
 }
 

@@ -3,6 +3,7 @@
 //! figure with a bubble that says what it does this moment: thinking, writing, or the tool
 //! it runs. A figure that works moves; one that is done rests. A click opens its chat.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use dusk_protocol::{
     system::now_ms,
@@ -138,7 +139,10 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
                         .ghost()
                         .label("Clear finished")
                         .tooltip("Take the agents that are done off the list")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.clear_agents(None, cx)))
+                        .on_press(
+                            "subagents.clear_finished",
+                            cx.listener(|ws, _, _, cx| ws.clear_agents(None, cx)),
+                        )
                 })),
         )
         .child(stage)
@@ -342,10 +346,13 @@ fn figure(
                     .ghost()
                     .icon(IconName::Square)
                     .tooltip("Stop this agent")
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        cx.stop_propagation();
-                        ws.stop_agent(&id, cx);
-                    }))
+                    .on_press(
+                        "subagents.stop",
+                        cx.listener(move |ws, _, _, cx| {
+                            cx.stop_propagation();
+                            ws.stop_agent(&id, cx);
+                        }),
+                    )
             } else {
                 let id = id.to_owned();
                 Button::new(SharedString::from(format!("agent-clear-{id}")))
@@ -353,17 +360,23 @@ fn figure(
                     .ghost()
                     .icon(IconName::Close)
                     .tooltip("Take it off the list")
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        cx.stop_propagation();
-                        ws.clear_agents(Some(&id), cx);
-                    }))
+                    .on_press(
+                        "subagents.clear",
+                        cx.listener(move |ws, _, _, cx| {
+                            cx.stop_propagation();
+                            ws.clear_agents(Some(&id), cx);
+                        }),
+                    )
             }
         }))
         .child(widgets::icon(IconName::ChevronRight, muted))
-        .on_click(cx.listener(move |ws, _, window, cx| {
-            ws.open_agent_chat(&open, cx);
-            ws.modal_focus.focus(window, cx);
-        }))
+        .on_press(
+            "subagents.open",
+            cx.listener(move |ws, _, window, cx| {
+                ws.open_agent_chat(&open, cx);
+                ws.modal_focus.focus(window, cx);
+            }),
+        )
 }
 
 /// `backend-engineer · gpt-5.5 · high`: the row is narrow, so the model goes without its

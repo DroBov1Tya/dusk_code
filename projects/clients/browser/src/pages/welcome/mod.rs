@@ -185,7 +185,7 @@ fn Pages(welcome: Welcome) -> impl IntoView {
     };
     view! {
         <div class="welcome" node_ref=root>
-            <button class="link quiet welcome-skip" on:click=move |_| welcome.finish()>"Skip setup"</button>
+            <button class="link quiet welcome-skip" data-ui="welcome.skip" on:click=move |_| welcome.finish()>"Skip setup"</button>
             {move || {
                 let page = page();
                 let body = match page {
@@ -200,7 +200,7 @@ fn Pages(welcome: Welcome) -> impl IntoView {
             <nav class="welcome-nav" aria-label="Welcome pages">
                 <div class="welcome-side">
                     <Show when=move || page() != Page::Hello>
-                        <button class="link quiet" on:click=move |_| welcome.step(-1)>"Back"</button>
+                        <button class="link quiet" data-ui="welcome.back" on:click=move |_| welcome.step(-1)>"Back"</button>
                     </Show>
                 </div>
                 <div class="welcome-dots">
@@ -208,7 +208,7 @@ fn Pages(welcome: Welcome) -> impl IntoView {
                         <button class="welcome-dot" class:on=move || page() == p
                             aria-label=format!("Page {} of {}", p.index() + 1, PAGES.len())
                             aria-current=move || (page() == p).then_some("step")
-                            on:click=move |_| welcome.go(p)></button>
+                            data-ui="welcome.go_page" on:click=move |_| welcome.go(p)></button>
                     })}
                 </div>
                 <div class="welcome-side end">{move || next(welcome, page())}</div>
@@ -225,7 +225,7 @@ fn next(welcome: Welcome, page: Page) -> impl IntoView {
         _ => ("Next", "primary"),
     };
     view! {
-        <button class=class on:click=move |_| match page {
+        <button class=class data-ui="welcome.next" on:click=move |_| match page {
             Page::Ready => welcome.finish(),
             _ => welcome.step(1),
         }>{label}</button>

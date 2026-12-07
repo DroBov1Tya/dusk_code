@@ -140,18 +140,18 @@ fn ChatMenu(id: String, chat: ChatSignal) -> impl IntoView {
     };
     view! {
         <div class="chat-menu">
-            <button class="ghost" title="Rename this chat" on:click=rename>
+            <button class="ghost" title="Rename this chat" data-ui="chat.rename" on:click=rename>
                 <Icon name=IconName::FileText />"Rename"
             </button>
-            <button class="ghost" title="Copy a link to paste into another chat" on:click=move |_| blocks::copy(&link)>
+            <button class="ghost" title="Copy a link to paste into another chat" data-ui="chat.copy_link" on:click=move |_| blocks::copy(&link)>
                 <Icon name=IconName::Copy />"Copy link"
             </button>
             <Show when=plan_hidden>
-                <button class="ghost" title="Show the plan Main mode hides" on:click=move |_| app.plan_reopened.set(true)>
+                <button class="ghost" title="Show the plan Main mode hides" data-ui="chat.show_plan" on:click=move |_| app.plan_reopened.set(true)>
                     <Icon name=IconName::Map />"Show the plan"
                 </button>
             </Show>
-            <button class="ghost" title="Stop using it here; it stays in the list" on:click=close>
+            <button class="ghost" title="Stop using it here; it stays in the list" data-ui="chat.close" on:click=close>
                 <Icon name=IconName::Close />"Close"
             </button>
         </div>

@@ -95,7 +95,7 @@ pub fn Strip(pictures: RwSignal<Vec<Picture>>) -> impl IntoView {
                 {move || pictures.get().into_iter().enumerate().map(|(index, picture)| view! {
                     <div class="picture" title=picture.name.clone()>
                         <img src=picture.preview.clone() alt=picture.name.clone() />
-                        <button class="icon" title="Remove picture" aria-label="Remove picture" on:click=move |_| {
+                        <button class="icon" title="Remove picture" aria-label="Remove picture" data-ui="composer.remove_picture" on:click=move |_| {
                             pictures.update(|list| {
                                 if index < list.len() {
                                     list.remove(index).forget();

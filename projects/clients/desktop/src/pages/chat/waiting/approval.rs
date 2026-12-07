@@ -1,5 +1,6 @@
 //! What waits for the user: a tool's request for a yes, and a question of the agent.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use std::rc::Rc;
 
@@ -54,7 +55,8 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
             Button::new(SharedString::from(format!("once-{id}")))
                 .primary()
                 .label("Allow once")
-                .on_click(
+                .on_press(
+                    "approval.allow",
                     cx.listener(move |ws, _, _, cx| ws.approve(&once, id, Decision::Once, cx)),
                 ),
         );
@@ -62,9 +64,12 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
             buttons = buttons.child(
                 Button::new(SharedString::from(format!("session-{id}")))
                     .label(format!("Allow {scope} for the session"))
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.approve(&session, id, Decision::Session, cx)
-                    })),
+                    .on_press(
+                        "approval.allow_session",
+                        cx.listener(move |ws, _, _, cx| {
+                            ws.approve(&session, id, Decision::Session, cx)
+                        }),
+                    ),
             );
         }
         buttons = buttons.child(
@@ -74,7 +79,8 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
                 .danger()
                 .outline()
                 .label("Deny")
-                .on_click(
+                .on_press(
+                    "approval.deny",
                     cx.listener(move |ws, _, _, cx| ws.approve(&deny, id, Decision::Deny, cx)),
                 ),
         );
@@ -205,7 +211,10 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
                     .hover(move |card| card.border_color(if picked { primary } else { hover }))
                     .child(badge)
                     .child(div().flex_1().min_w_0().child(option.clone()))
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.pick(index, cx))),
+                    .on_press(
+                        "approval.pick_option",
+                        cx.listener(move |ws, _, _, cx| ws.pick(index, cx)),
+                    ),
             );
         }
         let mut card = card(cx)
@@ -236,7 +245,10 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
                 Button::new("answer-chosen")
                     .primary()
                     .label("Answer")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.answer_picked(cx))),
+                    .on_press(
+                        "approval.answer",
+                        cx.listener(|ws, _, _, cx| ws.answer_picked(cx)),
+                    ),
             );
         }
         card = card.child(actions.child(skip_button(cx)));
@@ -254,7 +266,10 @@ fn stepper(place: usize, total: usize, cx: &mut Context<Workspace>) -> Div {
             .xsmall()
             .icon(icon)
             .tooltip(tip)
-            .on_click(cx.listener(move |ws, _, _, cx| ws.step_approval(forward, cx)))
+            .on_press(
+                "approval.step",
+                cx.listener(move |ws, _, _, cx| ws.step_approval(forward, cx)),
+            )
     };
     div()
         .flex()
@@ -331,12 +346,15 @@ fn code(
                     .text_color(cx.theme().muted_foreground)
                     .cursor_pointer()
                     .child(if open { "Show less" } else { "Show all" })
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        if !ws.approval_open.remove(&key) {
-                            ws.approval_open.insert(key);
-                        }
-                        cx.notify();
-                    })),
+                    .on_press(
+                        "approval.fold_command",
+                        cx.listener(move |ws, _, _, cx| {
+                            if !ws.approval_open.remove(&key) {
+                                ws.approval_open.insert(key);
+                            }
+                            cx.notify();
+                        }),
+                    ),
             )
         })
 }
@@ -410,10 +428,10 @@ fn light_question(
 
 /// Leaves the question to the agent: a quiet button, since the choice is the main thing.
 fn skip_button(cx: &mut Context<Workspace>) -> Button {
-    Button::new("skip-question")
-        .ghost()
-        .label("Skip")
-        .on_click(cx.listener(|ws, _, _, cx| ws.skip_question(cx)))
+    Button::new("skip-question").ghost().label("Skip").on_press(
+        "approval.skip",
+        cx.listener(|ws, _, _, cx| ws.skip_question(cx)),
+    )
 }
 
 fn card(cx: &App) -> Div {

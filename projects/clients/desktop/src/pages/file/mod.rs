@@ -5,6 +5,7 @@
 
 mod open;
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use std::path::PathBuf;
 
@@ -123,7 +124,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .ghost()
                 .icon(IconName::ArrowLeft)
                 .label("Back")
-                .on_click(cx.listener(|ws, _, _, cx| ws.close_file(cx))),
+                .on_press("viewer.back", cx.listener(|ws, _, _, cx| ws.close_file(cx))),
         )
         .child(
             div()
@@ -143,7 +144,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                         .ghost()
                         .label("Discard")
                         .tooltip("Go back to the file as it is on disk")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.discard_file(cx))),
+                        .on_press(
+                            "viewer.discard",
+                            cx.listener(|ws, _, _, cx| ws.discard_file(cx)),
+                        ),
                 )
         })
         .child(
@@ -153,7 +157,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .label(if ws.file.saving { "Saving..." } else { "Save" })
                 .disabled(!ws.file.dirty || ws.file.saving)
                 .tooltip("Save the file")
-                .on_click(cx.listener(|ws, _, _, cx| ws.save_file(cx))),
+                .on_press("viewer.save", cx.listener(|ws, _, _, cx| ws.save_file(cx))),
         )
         .child(div().meta().text_color(muted).child(match ws.file.load {
             Load::Ready => widgets::count(ws.file.lines, "line"),
@@ -165,7 +169,9 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .ghost()
                 .icon(clipboard::icon(&copy_id, cx))
                 .tooltip("Copy the path")
-                .on_click(move |_, _, cx| clipboard::copy(&copy_id, copied.clone(), cx)),
+                .on_press("viewer.copy_path", move |_, _, cx| {
+                    clipboard::copy(&copy_id, copied.clone(), cx)
+                }),
         )
         .child(
             Button::new("file-system")
@@ -173,7 +179,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .ghost()
                 .icon(IconName::ExternalLink)
                 .tooltip("Open in the system")
-                .on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&path))),
+                .on_press(
+                    "viewer.open_external",
+                    cx.listener(move |_, _, _, cx| cx.open_with_system(&path)),
+                ),
         );
     let body = match (&ws.file.load, &ws.file.editor) {
         (Load::Ready, Some(editor)) => div()

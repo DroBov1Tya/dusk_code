@@ -14,6 +14,7 @@ use crate::{
     release::watch::UpdateWatch, state::State,
 };
 use anyhow::Result;
+use serde_json::json;
 use std::{
     path::PathBuf,
     sync::Arc,
@@ -27,6 +28,8 @@ const CONFIG_CHECK_PERIOD: Duration = Duration::from_secs(60);
 
 /// How long shutdown waits for stopped subagents to end.
 const AGENTS_STOP_WAIT: Duration = Duration::from_secs(5);
+/// How long the last usage events may take to reach the plugins that observe them.
+const QUIT_FLUSH_WAIT: Duration = Duration::from_secs(3);
 
 pub struct Runtime {
     pub(super) launcher: Launcher,
@@ -163,6 +166,7 @@ impl Runtime {
                 crate::terminal::login_shell(),
             )),
         };
+        launcher.approvals.set_hooks(Arc::clone(&hooks));
         launcher
             .approvals
             .set_judge(Arc::new(super::arbiter::Arbiter::new(
@@ -176,6 +180,7 @@ impl Runtime {
             // Its own approvals: an arbiter keeps what it was asked, and that must stay
             // in memory too. The numbers start far from the others'.
             let approvals = Arc::new(crate::tools::Approvals::starting_at(1 << 40));
+            approvals.set_hooks(Arc::clone(&launcher.hooks));
             approvals.set_judge(Arc::new(super::arbiter::Arbiter::new(
                 Arc::clone(&memory),
                 Arc::clone(&launcher.model),
@@ -210,6 +215,13 @@ impl Runtime {
         #[cfg(target_os = "linux")]
         let _ = tokio::task::spawn_blocking(crate::platform::netns::available).await;
         plugins.scan();
+        tokio::spawn(crate::plugins::Hooks::deliver(Arc::downgrade(
+            &launcher.hooks,
+        )));
+        launcher.hooks.record(
+            "app.start",
+            json!({ "version": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS }),
+        );
         let notices = super::notices::at_start(&launcher.paths, &config.current());
         let plugins_check = tokio::spawn(Arc::clone(&plugins).watch(CONFIG_CHECK_PERIOD));
         let model_discovery = if !config.current().all_providers().is_empty() {
@@ -257,6 +269,9 @@ impl Runtime {
     /// Lets every chat finish its queue, stops the agents still at work, stops the
     /// config check and closes the database.
     pub async fn shutdown(self) {
+        // What was used to the end goes before the plugins' programs stop.
+        self.launcher.hooks.record("app.quit", json!({}));
+        let _ = tokio::time::timeout(QUIT_FLUSH_WAIT, self.launcher.hooks.flush()).await;
         // A platform would keep its thread open, so it goes before the threads end.
         self.platforms.stop_all();
         self.plugins.ui().stop_all();

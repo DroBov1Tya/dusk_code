@@ -54,7 +54,7 @@ pub fn MissingPlugins() -> impl IntoView {
                         <span>{entry.notice.clone()}</span>
                         <span class="muted small">{format!("Saved and waiting: {}", entry.providers.join(", "))}</span>
                     </div>
-                    <button class="ghost" on:click=move |_| app.open_workshop(plugin.clone())>"Open in the Workshop"</button>
+                    <button class="ghost" data-ui="settings.open_workshop" on:click=move |_| app.open_workshop(plugin.clone())>"Open in the Workshop"</button>
                 </div>
             }
         }).collect_view()}
@@ -203,7 +203,7 @@ pub fn ConnectForm(
                     (true, _) => "With an API key".to_owned(),
                 };
                 view! {
-                    <button class="connect-kind" on:click=move |_| pick(Some(picked.clone()))>
+                    <button class="connect-kind" data-ui="settings.connect_kind" on:click=move |_| pick(Some(picked.clone()))>
                         <b>{kind.title.clone()}</b>
                         <span class="muted small">{about}</span>
                     </button>
@@ -213,7 +213,7 @@ pub fn ConnectForm(
         view! {
             <div class="connect-kinds">
                 {tiles}
-                <button class="connect-kind" on:click=move |_| app.open_workshop(None)>
+                <button class="connect-kind" data-ui="settings.open_workshop" on:click=move |_| app.open_workshop(None)>
                     <b>"More in the Workshop"</b>
                     <span class="muted small">"Plugins bring more providers"</span>
                 </button>
@@ -224,7 +224,7 @@ pub fn ConnectForm(
         let head = view! {
             <div class="connect-head">
                 <button class="icon" title="All kinds of provider" aria-label="All kinds of provider"
-                    on:click=move |_| pick(None)><Icon name=IconName::ChevronLeft /></button>
+                    data-ui="settings.connect_back" on:click=move |_| pick(None)><Icon name=IconName::ChevronLeft /></button>
                 <div>
                     <b>{kind.title.clone()}</b>
                     <p class="muted small">{kind.about.clone()}</p>
@@ -255,7 +255,7 @@ pub fn ConnectForm(
                     {move || wrong().map(|wrong| view! { <p class="error small">{wrong}</p> })}
                     <div class="connect-presets">
                         {LOCAL_SERVERS.map(|(title, url)| view! {
-                            <button class="chip" title=url on:click=move |_| { address.set(url.to_owned()); typed.update(|n| *n += 1); ask(); }>{title}</button>
+                            <button class="chip" title=url data-ui="settings.local_preset" on:click=move |_| { address.set(url.to_owned()); typed.update(|n| *n += 1); ask(); }>{title}</button>
                         })}
                     </div>
                 </Show>
@@ -289,13 +289,13 @@ pub fn ConnectForm(
                                 {detail.map(|detail| view! { <p class="muted small">{detail}</p> })}
                             </div>
                             <Show when=move || done>
-                                <button class="ghost" on:click=move |_| ask()>"Check again"</button>
+                                <button class="ghost" data-ui="settings.check_provider" on:click=move |_| ask()>"Check again"</button>
                             </Show>
                         </div>
                     }
                 })}
                 <div class="form-actions">
-                    <button class="primary" disabled=move || !ready() on:click=move |_| connect()>
+                    <button class="primary" disabled=move || !ready() data-ui="settings.connect" on:click=move |_| connect()>
                         {move || if busy.get() { "Connecting\u{2026}" } else { "Connect" }}
                     </button>
                 </div>
@@ -351,7 +351,7 @@ fn SignInRow(kind: ConnectKind) -> impl IntoView {
     view! {
         <div class="connect-fields">
             <div class="form-actions">
-                <button class="primary" disabled=move || state_wait() == SignIn::Waiting on:click=sign_in>
+                <button class="primary" disabled=move || state_wait() == SignIn::Waiting data-ui="settings.sign_in" on:click=sign_in>
                     {move || match state_of() {
                         SignIn::SignedIn { .. } => "Sign in again".to_owned(),
                         _ => format!("Sign in with {title}"),

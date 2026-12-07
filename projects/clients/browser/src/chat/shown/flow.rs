@@ -40,7 +40,7 @@ pub fn FlowView(flow: Flow) -> impl IntoView {
                 </div>
             }).collect_view()}
             <Show when=move || folded.get()>
-                <button class="ghost flow-more" aria-expanded="false" on:click=move |_| folded.set(false)>
+                <button class="ghost flow-more" aria-expanded="false" data-ui="chat.unfold_flow" on:click=move |_| folded.set(false)>
                     {format!("Show all {total} layers")}
                 </button>
             </Show>

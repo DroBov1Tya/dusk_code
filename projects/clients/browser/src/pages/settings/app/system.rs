@@ -59,7 +59,7 @@ pub fn Updates(
                 <Row name="Running" hint=u.current.clone()><span></span></Row>
                 <Row name="Newest" hint=format!("{}{}{}", u.latest, if u.prerelease { " (pre-release)" } else { "" }, if u.newer { "" } else { ": nothing newer on this channel" })>
                     {u.to_install().then(|| view! {
-                        <button class="primary" on:click=move |_| {
+                        <button class="primary" data-ui="settings.install_update" on:click=move |_| {
                             let tag = tag.clone();
                             run(api::install_update(tag), move |said| app.tell(format!("Installed: {said}")));
                         }>"Install"</button>
@@ -72,7 +72,7 @@ pub fn Updates(
         })}
         {move || view! {
             <Row name="Last check" hint=ago().unwrap_or_else(|| "Asking GitHub...".to_owned())>
-                <button class="ghost" on:click=move |_| check()>"Check again"</button>
+                <button class="ghost" data-ui="settings.check_updates" on:click=move |_| check()>"Check again"</button>
             </Row>
         }}
         {move || panel.get().map(|p| {
@@ -109,7 +109,7 @@ pub fn Usage() -> impl IntoView {
             <Row name="Artifacts" hint=""><span>{size(r.artifacts_bytes)}</span></Row>
             <Row name="Logs" hint="Written on the machine the core runs on; chats and pictures stay when they are cleared">
                 <span>{size(r.logs_bytes)}</span>
-                <button class="ghost" disabled=r.logs_bytes == 0 on:click=move |_| clear()>"Clear logs"</button>
+                <button class="ghost" disabled=r.logs_bytes == 0 data-ui="settings.clear_logs" on:click=move |_| clear()>"Clear logs"</button>
             </Row>
             <Row name="Chats" hint=""><span>{format!("{} threads, {} messages", r.threads, r.messages)}</span></Row>
         })}

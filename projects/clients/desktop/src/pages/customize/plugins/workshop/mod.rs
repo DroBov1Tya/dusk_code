@@ -15,6 +15,7 @@ mod pack;
 mod shelves;
 pub mod suggested;
 
+use crate::ui::Reported;
 use covers::placeholder;
 pub use detail::{connectors, contents};
 pub use listing::tier;
@@ -286,10 +287,13 @@ fn update_report(report: &UpdateReport, cx: &mut Context<Workspace>) -> Div {
                 .ghost()
                 .icon(Icon::new(IconName::Close))
                 .tooltip("Close")
-                .on_click(cx.listener(|ws, _, _, cx| {
-                    ws.workshop.report = None;
-                    cx.notify();
-                })),
+                .on_press(
+                    "workshop.close_report",
+                    cx.listener(|ws, _, _, cx| {
+                        ws.workshop.report = None;
+                        cx.notify();
+                    }),
+                ),
         )
 }
 
@@ -298,10 +302,10 @@ fn unreachable_store(error: &str, cx: &mut Context<Workspace>) -> Div {
     crate::ui::empty(
         IconName::Inbox,
         &format!("The store could not be read: {error}"),
-        Some(
-            crate::ui::action("workshop-retry", "Retry")
-                .on_click(cx.listener(|ws, _, _, cx| ws.load_store(cx))),
-        ),
+        Some(crate::ui::action("workshop-retry", "Retry").on_press(
+            "workshop.retry",
+            cx.listener(|ws, _, _, cx| ws.load_store(cx)),
+        )),
         cx,
     )
 }
@@ -313,8 +317,10 @@ pub fn switch(ws: &Workspace, scope: Scope, cx: &mut Context<Workspace>) -> Div 
     let open = ws.view(scope) == View::Discover;
     let view = |id: &'static str, label: &'static str, this: View| {
         let id = SharedString::from(format!("{}-{id}", scope.noun()));
-        controls::text_choice(id, label, ws.view(scope) == this, cx)
-            .on_click(cx.listener(move |ws, _, _, cx| ws.show_view(scope, this, cx)))
+        controls::text_choice(id, label, ws.view(scope) == this, cx).on_press(
+            "workshop.view",
+            cx.listener(move |ws, _, _, cx| ws.show_view(scope, this, cx)),
+        )
     };
     let mut row = div()
         .flex()
@@ -334,7 +340,10 @@ pub fn switch(ws: &Workspace, scope: Scope, cx: &mut Context<Workspace>) -> Div 
                     .label("Update all")
                     .loading(ws.workshop.updating)
                     .tooltip("Update everything whose update asks for nothing more")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.update_all(cx))),
+                    .on_press(
+                        "workshop.update_all",
+                        cx.listener(|ws, _, _, cx| ws.update_all(cx)),
+                    ),
             )
             .child(
                 Button::new("workshop-refresh")
@@ -342,7 +351,10 @@ pub fn switch(ws: &Workspace, scope: Scope, cx: &mut Context<Workspace>) -> Div 
                     .icon(Icon::default().path(crate::ui::icons::REFRESH))
                     .loading(ws.workshop.loading)
                     .tooltip("Read the store again")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.load_store(cx))),
+                    .on_press(
+                        "workshop.refresh",
+                        cx.listener(|ws, _, _, cx| ws.load_store(cx)),
+                    ),
             );
     }
     row
@@ -692,10 +704,10 @@ pub fn nothing_installed(scope: Scope, cx: &mut Context<Workspace>) -> Div {
             "Nothing installed yet. Discover {} in the Workshop.",
             scope.noun()
         ),
-        Some(
-            crate::ui::action(id, "Discover")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.discover(scope, cx))),
-        ),
+        Some(crate::ui::action(id, "Discover").on_press(
+            "workshop.discover",
+            cx.listener(move |ws, _, _, cx| ws.discover(scope, cx)),
+        )),
         cx,
     )
 }

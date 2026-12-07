@@ -87,8 +87,8 @@ fn ArbiterForm(
                     prop:value=move || prompt.get() on:input=move |ev| prompt.set(event_target_value(&ev))></textarea>
             </label>
             <div class="row-actions">
-                <button class="primary" on:click=move |_| save(false, Box::new(reload.clone()))>"Save"</button>
-                <button class="ghost" on:click=move |_| save(true, Box::new(reset_reload.clone()))>"Reset to default"</button>
+                <button class="primary" data-ui="settings.save_approvals" on:click=move |_| save(false, Box::new(reload.clone()))>"Save"</button>
+                <button class="ghost" data-ui="settings.reset_approvals" on:click=move |_| save(true, Box::new(reset_reload.clone()))>"Reset to default"</button>
             </div>
         </Section>
     }

@@ -65,15 +65,15 @@ pub fn ChangesTab(id: String) -> impl IntoView {
                 </ul>
             })}
             <div class="row-actions">
-                <button class="ghost" on:click=move |_| load()>"Refresh"</button>
-                <button class="ghost" on:click=move |_| show_all(None)>"All changes"</button>
+                <button class="ghost" data-ui="inspector.refresh_changes" on:click=move |_| load()>"Refresh"</button>
+                <button class="ghost" data-ui="inspector.all_changes" on:click=move |_| show_all(None)>"All changes"</button>
             </div>
             <ul class="files">
                 {move || changes.get().into_iter().map(|change| {
                     let path = change.path.clone();
                     let show = show.clone();
                     view! {
-                        <li><button class="file" on:click=move |_| show(Some(path.clone()))>
+                        <li><button class="file" data-ui="inspector.open_change" on:click=move |_| show(Some(path.clone()))>
                             <span class="mark">{change_mark(change.kind)}</span>{change.path.clone()}
                         </button></li>
                     }

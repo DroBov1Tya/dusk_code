@@ -68,7 +68,7 @@ pub fn node_view(
         view! {
             <button class="icon fold" aria-label=label aria-expanded=move || open.get().to_string()
                 title=move || if open.get() { "Collapse" } else { "Expand" }
-                on:click=move |_| open.update(|open| *open = !*open)>
+                data-ui="customize.fold_agent" on:click=move |_| open.update(|open| *open = !*open)>
                 <Icon name=IconName::ChevronDown />
             </button>
         }
@@ -88,7 +88,7 @@ pub fn node_view(
                         <span class="node-count num">{format!("{count} more")}</span>
                     </Show>
                 })}
-                <button class="ghost" on:click=move |_| edit(edit_name.clone())>"Edit"</button>
+                <button class="ghost" data-ui="customize.edit_agent" on:click=move |_| edit(edit_name.clone())>"Edit"</button>
             </div>
             {(!children.is_empty()).then(|| view! { <ul hidden=move || !open.get()>{children}</ul> })}
         </li>

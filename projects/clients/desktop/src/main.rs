@@ -104,6 +104,7 @@ fn main() -> Result<()> {
             Arc::clone(&hub),
             restore_guard.clone(),
         );
+        ui::reported::install(core.clone(), cx);
         interface::launch::start(choice, core, home, events, status, cx);
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         cx.on_app_quit(move |_| {

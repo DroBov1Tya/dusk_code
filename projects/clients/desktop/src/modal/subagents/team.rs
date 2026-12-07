@@ -1,6 +1,7 @@
 //! Steering a running team: stopping it, after a yes, and changing how many members work
 //! at once.
 
+use crate::ui::Reported;
 use dusk_protocol::config::bounds::MIN_TEAM_AT_ONCE;
 use dusk_protocol::thread::{MAX_TEAM_AT_ONCE, Team};
 use gpui_kit::{
@@ -51,14 +52,20 @@ pub fn stop(cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Keep it running")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "subagents.stop_team_keep",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("team-stop-confirm")
                         .fit(Height::Form)
                         .danger()
                         .label("Stop team")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.stop_team(cx))),
+                        .on_press(
+                            "subagents.stop_team_confirm",
+                            cx.listener(|ws, _, _, cx| ws.stop_team(cx)),
+                        ),
                 ),
         )
 }
@@ -72,8 +79,14 @@ pub fn at_once(form: &AtOnceForm, cx: &mut Context<Workspace>) -> Div {
         at_once,
         (u64::from(MIN_TEAM_AT_ONCE), u64::from(MAX_TEAM_AT_ONCE)),
         at_once.to_string(),
-        cx.listener(|ws, _, _, cx| ws.step_team_at_once(-1, cx)),
-        cx.listener(|ws, _, _, cx| ws.step_team_at_once(1, cx)),
+        cx.listener(|ws, _, _, cx| {
+            crate::ui::reported::report("subagents.at_once_less", cx);
+            ws.step_team_at_once(-1, cx)
+        }),
+        cx.listener(|ws, _, _, cx| {
+            crate::ui::reported::report("subagents.at_once_more", cx);
+            ws.step_team_at_once(1, cx)
+        }),
         cx,
     );
     div()
@@ -102,14 +115,20 @@ pub fn at_once(form: &AtOnceForm, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "subagents.at_once_cancel",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("team-at-once-save")
                         .fit(Height::Form)
                         .primary()
                         .label("Save")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.save_team_at_once(cx))),
+                        .on_press(
+                            "subagents.at_once_save",
+                            cx.listener(|ws, _, _, cx| ws.save_team_at_once(cx)),
+                        ),
                 ),
         )
 }

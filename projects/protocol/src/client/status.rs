@@ -87,6 +87,14 @@ pub struct Status {
     /// (`appearance.composer_glow`).
     #[serde(default = "crate::config::yes")]
     pub composer_glow: bool,
+    /// Whether the graphical clients show a web link's page title and description under
+    /// the pointer, which the core fetches (`appearance.link_previews`).
+    #[serde(default = "crate::config::yes")]
+    pub link_previews: bool,
+    /// Whether a plugin that is on observes usage events, so clients report the controls
+    /// pressed (`Request::Pressed`); off, they report nothing.
+    #[serde(default)]
+    pub ui_events: bool,
     /// How the graphical clients write when a message was sent or an answer received
     /// (`appearance.time_format`).
     #[serde(default)]

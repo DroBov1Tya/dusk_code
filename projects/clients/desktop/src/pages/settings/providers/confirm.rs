@@ -1,5 +1,6 @@
 //! What the one button that forgets every provider says before it does.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use gpui_kit::{
     component::{
@@ -35,14 +36,20 @@ pub fn confirm_remove_all(cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "settings.remove_providers_cancel",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("providers-remove-all")
                         .fit(Height::Form)
                         .danger()
                         .label("Remove all")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.remove_all_providers(cx))),
+                        .on_press(
+                            "settings.remove_providers_confirm",
+                            cx.listener(|ws, _, _, cx| ws.remove_all_providers(cx)),
+                        ),
                 ),
         )
 }

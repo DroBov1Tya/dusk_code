@@ -1,5 +1,6 @@
 //! What `...` on a card offers.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use crate::{ui::widgets, workspace::Workspace};
 use gpui_kit::{
@@ -54,23 +55,29 @@ pub fn menu(
                         } else {
                             "Show in files"
                         })
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.audio.menu = None;
-                            cx.reveal_path(&reveal);
-                            cx.notify();
-                        })),
+                        .on_press(
+                            "chat.audio_reveal",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.audio.menu = None;
+                                cx.reveal_path(&reveal);
+                                cx.notify();
+                            }),
+                        ),
                 )
                 .child(
                     widgets::menu_item("audio-menu-copy", cx)
                         .child(widgets::icon(IconName::Copy, muted))
                         .child("Copy path")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.audio.menu = None;
-                            cx.write_to_clipboard(ClipboardItem::new_string(
-                                copy.display().to_string(),
-                            ));
-                            cx.notify();
-                        })),
+                        .on_press(
+                            "chat.audio_copy_path",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.audio.menu = None;
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    copy.display().to_string(),
+                                ));
+                                cx.notify();
+                            }),
+                        ),
                 )
                 .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
                     ws.audio.menu = None;

@@ -40,6 +40,23 @@ impl Origin {
         Ok(origin)
     }
 
+    /// The origin of an address the user typed into a plugin's setting: https anywhere,
+    /// or http to this machine or a private network, as a provider's address may be.
+    pub fn typed(text: &str) -> Result<Self> {
+        let url = Url::parse(text.trim()).with_context(|| format!("{text} is not an address"))?;
+        ensure!(
+            url.username().is_empty() && url.password().is_none(),
+            "{text}: no user or password in the address"
+        );
+        let plain_here = crate::providers::is_loopback(&url)
+            || crate::providers::transport::http::is_private(&url);
+        ensure!(
+            url.scheme() == "https" || plain_here,
+            "{text}: https, or http to this machine or a private network"
+        );
+        Self::of(&url)
+    }
+
     pub(super) fn of(url: &Url) -> Result<Self> {
         Ok(Self {
             scheme: url.scheme().to_owned(),
@@ -67,6 +84,9 @@ pub struct Policy {
     /// What the plugin's programs prove they are with.
     pub token: Secret,
     pub origins: Vec<Origin>,
+    /// Origins the user typed into the plugin's settings, which may be on this machine
+    /// or a private network, and over http there.
+    pub typed: Vec<Origin>,
     pub keys: Vec<Key>,
     /// Off only in tests, which serve on this machine.
     pub(crate) public_only: bool,
@@ -77,19 +97,28 @@ impl Policy {
         Self {
             token,
             origins,
+            typed: Vec::new(),
             keys,
             public_only: true,
         }
     }
 
     pub(super) fn allows(&self, origin: &Origin) -> bool {
-        self.origins.contains(origin)
+        self.origins.contains(origin) || self.typed.contains(origin)
     }
 
-    /// Where `host` resolves to, when every address is a public one. A name a fake-IP
-    /// proxy answered passes: the addresses are pinned, and its tunnel catches them.
-    pub(super) async fn resolve(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>> {
-        if self.public_only {
+    /// Whether requests to `origin` must be public and over https: all but the ones the
+    /// user typed.
+    pub(super) fn public_for(&self, origin: &Origin) -> bool {
+        self.public_only && !self.typed.contains(origin)
+    }
+
+    /// Where `origin`'s host resolves to, when every address is a public one or the user
+    /// typed the origin. A name a fake-IP proxy answered passes: the addresses are pinned,
+    /// and its tunnel catches them.
+    pub(super) async fn resolve(&self, origin: &Origin) -> Result<Vec<SocketAddr>> {
+        let (host, port) = (origin.host.as_str(), origin.port);
+        if self.public_for(origin) {
             return public::resolve(host, port).await;
         }
         let addresses = public::lookup(host, port)
@@ -148,6 +177,34 @@ mod tests {
         ] {
             assert!(Origin::parse(wrong).is_err(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn a_typed_address_may_be_plain_only_here_or_on_a_private_network() {
+        assert_eq!(
+            Origin::typed("https://collector.example.com/v1/metrics").unwrap(),
+            Origin::parse("https://collector.example.com").unwrap()
+        );
+        for plain in [
+            "http://127.0.0.1:4318/v1/metrics",
+            "http://localhost:4318",
+            "http://10.0.0.5:4318",
+        ] {
+            assert!(Origin::typed(plain).is_ok(), "{plain}");
+        }
+        for wrong in [
+            "http://collector.example.com",
+            "https://u:p@example.com",
+            "ftp://x",
+            "x",
+        ] {
+            assert!(Origin::typed(wrong).is_err(), "{wrong}");
+        }
+        let mut policy = Policy::new(Secret("t".into()), Vec::new(), Vec::new());
+        let typed = Origin::typed("http://127.0.0.1:4318").unwrap();
+        assert!(!policy.allows(&typed));
+        policy.typed.push(typed.clone());
+        assert!(policy.allows(&typed) && !policy.public_for(&typed));
     }
 
     #[test]

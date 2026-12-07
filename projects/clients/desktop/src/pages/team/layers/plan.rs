@@ -1,6 +1,7 @@
 //! The Plan layer: the tasks in waves, each with its owner, word and marks, the done
 //! waves of a long plan folded into one column that a click unfolds.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::{
     TaskMerge, TaskStatus,
     team_layout::{Folded, Lit, Pick, Plan, Related, TaskNode},
@@ -67,10 +68,13 @@ fn fold(folded: &Folded, cx: &mut Context<Workspace>) -> Stateful<Div> {
                 .child(folded.tasks.to_string()),
         )
         .child("done")
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.team_page.unfold = true;
-            cx.notify();
-        }))
+        .on_press(
+            "team.fold_done_waves",
+            cx.listener(|ws, _, _, cx| {
+                ws.team_page.unfold = true;
+                cx.notify();
+            }),
+        )
 }
 
 /// A task: its glyph, number and words on two lines; under them its owner or role, its
@@ -107,11 +111,14 @@ fn node(task: &TaskNode, lit: Option<Lit>, cx: &mut Context<Workspace>) -> State
                 .underline()
                 .cursor_pointer()
                 .child(task.word)
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    // The node under it opens the card; this click only confirms.
-                    cx.stop_propagation();
-                    ws.confirm_task(&task_id, cx)
-                }))
+                .on_press(
+                    "team.confirm_task",
+                    cx.listener(move |ws, _, _, cx| {
+                        // The node under it opens the card; this click only confirms.
+                        cx.stop_propagation();
+                        ws.confirm_task(&task_id, cx)
+                    }),
+                )
                 .into_any_element()
         }
         // A reviewed task that is done: the chip says it all.
@@ -154,7 +161,10 @@ fn node(task: &TaskNode, lit: Option<Lit>, cx: &mut Context<Workspace>) -> State
         .on_hover(
             cx.listener(move |ws, inside: &bool, _, cx| ws.team_hover(over.clone(), *inside, cx)),
         )
-        .on_click(cx.listener(move |ws, _, _, cx| ws.team_open(open.clone(), cx)));
+        .on_press(
+            "team.open_node",
+            cx.listener(move |ws, _, _, cx| ws.team_open(open.clone(), cx)),
+        );
     let face = graph::lit(face, lit, cx);
     face.child(
         div()

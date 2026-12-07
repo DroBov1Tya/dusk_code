@@ -68,7 +68,7 @@ fn SuggestedRow(
             <div class="suggested-text">
                 <div class="suggested-name">
                     <button class="open" title=row.name.clone()
-                        on:click=move |_| state().show(View::Customize(tab))>{row.name.clone()}</button>
+                        data-ui="workshop.open_suggested" on:click=move |_| state().show(View::Customize(tab))>{row.name.clone()}</button>
                     <span class="kind">{kind_word(row.kind)}</span>
                     {mark(row.tier)}
                     {(row.tier == Tier::Unverified).then(|| view! {

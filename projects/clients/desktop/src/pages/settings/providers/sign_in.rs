@@ -1,6 +1,7 @@
 //! A kind the user signs in to: no key, the browser asks, and the plugin that brings the
 //! kind runs the sign-in. The status says how it stands.
 
+use crate::ui::Reported;
 use dusk_protocol::client::{
     SignIn,
     connect::{ConnectKind, sign_in_line, sign_in_page},
@@ -54,7 +55,10 @@ pub fn render(ws: &Workspace, kind: &ConnectKind, cx: &mut Context<Workspace>) -
                         .label(label)
                         .disabled(waiting)
                         .tooltip("Opens the sign-in page in your browser")
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.sign_in(&id, cx))),
+                        .on_press(
+                            "settings.provider_sign_in",
+                            cx.listener(move |ws, _, _, cx| ws.sign_in(&id, cx)),
+                        ),
                 )
                 // While the browser is out, the page can be opened in another browser too.
                 .when_some(
@@ -67,7 +71,7 @@ pub fn render(ws: &Workspace, kind: &ConnectKind, cx: &mut Context<Workspace>) -
                                 .icon(IconName::Copy)
                                 .label("Copy URL")
                                 .tooltip("Copy the sign-in page to open it in another browser")
-                                .on_click(move |_, _, cx| {
+                                .on_press("settings.provider_copy_sign_in", move |_, _, cx| {
                                     cx.write_to_clipboard(ClipboardItem::new_string(url.clone()))
                                 }),
                         )

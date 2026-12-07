@@ -23,7 +23,7 @@ pub(super) async fn open(
     if !policy.allows(&origin) {
         return Err(refuse(&mut stream, 403, "this origin is not allowed".into()).await);
     }
-    let addresses = match policy.resolve(&origin.host, origin.port).await {
+    let addresses = match policy.resolve(&origin).await {
         Ok(addresses) => addresses,
         Err(error) => return Err(refuse(&mut stream, 403, format!("{error:#}")).await),
     };

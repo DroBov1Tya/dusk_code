@@ -54,10 +54,11 @@ pub enum IconName {
     ExternalLink,
     Archive,
     Pencil,
+    Globe,
 }
 
 impl IconName {
-    fn href(self) -> &'static str {
+    pub(crate) fn href(self) -> &'static str {
         match self {
             Self::Menu => "#dusk-icon-menu",
             Self::PanelRightOpen => "#dusk-icon-panel-right-open",
@@ -108,6 +109,7 @@ impl IconName {
             Self::ExternalLink => "#dusk-icon-external-link",
             Self::Archive => "#dusk-icon-archive",
             Self::Pencil => "#dusk-icon-pencil",
+            Self::Globe => "#dusk-icon-globe",
         }
     }
 }

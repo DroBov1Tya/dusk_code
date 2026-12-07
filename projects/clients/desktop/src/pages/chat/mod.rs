@@ -17,6 +17,7 @@ mod waiting;
 mod welcome;
 pub mod working;
 
+use crate::ui::Reported;
 pub use bar::access_menu;
 pub use bar::{mode_menu, model_menu};
 use bar::{model_bar, parts, ring};
@@ -92,10 +93,13 @@ pub fn render(
                     .xsmall()
                     .icon(IconName::Close)
                     .tooltip("Dismiss")
-                    .on_click(cx.listener(|ws, _, _, cx| {
-                        ws.notice = None;
-                        cx.notify();
-                    })),
+                    .on_press(
+                        "chat.dismiss_notice",
+                        cx.listener(|ws, _, _, cx| {
+                            ws.notice = None;
+                            cx.notify();
+                        }),
+                    ),
             )
     });
     let body = if ws.shown.is_some() {
@@ -157,7 +161,7 @@ pub fn render(
 }
 
 /// How tall the fade at the foot of the transcript is; the last row stands above it.
-pub(crate) const FADE: f32 = 28.;
+pub(crate) const FADE: f32 = 6.;
 
 /// A soft fade from the page's color at the transcript's foot to nothing above it.
 fn foot_fade(cx: &App) -> Div {
@@ -215,7 +219,7 @@ pub fn to_end_button(
                     .rounded(gpui_kit::component::button::ButtonRounded::Size(px(999.)))
                     .icon(IconName::ArrowDown)
                     .tooltip("To the newest message")
-                    .on_click(to_end),
+                    .on_press("chat.to_end", to_end),
             ),
     )
 }
@@ -226,9 +230,12 @@ pub fn open_permissions(id: impl Into<ElementId>, cx: &mut Context<Workspace>) -
         .outline()
         .xsmall()
         .label("Open Permissions")
-        .on_click(cx.listener(|ws, _, _, cx| {
-            cx.stop_propagation();
-            ws.notice = None;
-            ws.open_permissions(cx);
-        }))
+        .on_press(
+            "chat.open_permissions",
+            cx.listener(|ws, _, _, cx| {
+                cx.stop_propagation();
+                ws.notice = None;
+                ws.open_permissions(cx);
+            }),
+        )
 }

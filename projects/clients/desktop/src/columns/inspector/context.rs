@@ -1,6 +1,7 @@
 //! What the shown chat's next request carries, as one bar in colored parts and a row
 //! per part: its tokens and its share of the window, then the free space.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use dusk_protocol::{
     client::{Answer, Command},
@@ -108,12 +109,15 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             row(color(index), section.name.clone(), section.tokens)
                 .id(("context-part", index))
                 .cursor_pointer()
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    if !ws.context_open.remove(&name) {
-                        ws.context_open.insert(name.clone());
-                    }
-                    cx.notify();
-                })),
+                .on_press(
+                    "inspector.fold_context_part",
+                    cx.listener(move |ws, _, _, cx| {
+                        if !ws.context_open.remove(&name) {
+                            ws.context_open.insert(name.clone());
+                        }
+                        cx.notify();
+                    }),
+                ),
         );
         if open {
             column = column.child(items(section, muted, cx));

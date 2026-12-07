@@ -1,6 +1,7 @@
 //! The mode menu over the bar, like the model's: each mode with the first sentence of
 //! its prompt, a check on the one in use. Tab still walks them in order.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{ActiveTheme, IconName},
     prelude::FluentBuilder,
@@ -81,7 +82,10 @@ pub fn render(ws: &Workspace, down: bool, cx: &mut Context<Workspace>) -> Statef
             .when(current, |row| {
                 row.child(widgets::icon(IconName::Check, accent))
             })
-            .on_click(cx.listener(move |ws, _, _, cx| ws.choose_mode(&name, cx))),
+            .on_press(
+                "composer.pick_mode",
+                cx.listener(move |ws, _, _, cx| ws.choose_mode(&name, cx)),
+            ),
         );
     }
     list.on_mouse_down_out(cx.listener(|ws, _, _, cx| {

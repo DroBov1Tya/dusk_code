@@ -3,6 +3,7 @@
 //! long it has run or how long ago it ended; a line opens the check's page. The core
 //! orders the checks, the ones that need a look first, and caps them.
 
+use crate::ui::Reported;
 use std::collections::HashMap;
 
 use dusk_protocol::project::{Check, CheckStage, PullStatus};
@@ -76,7 +77,7 @@ pub fn window(
                             .xsmall()
                             .icon(IconName::ExternalLink)
                             .tooltip("Open the checks in the browser")
-                            .on_click(move |_, _, cx| open(&page, cx)),
+                            .on_press("inspector.open_checks", move |_, _, cx| open(&page, cx)),
                     )
                 }),
         )
@@ -152,7 +153,7 @@ fn group(
             }),
             muted,
         ))
-        .on_click(move |_, _, cx| {
+        .on_press("inspector.fold_checks", move |_, _, cx| {
             // A closed window has no workspace left to fold anything in.
             let _ = ws.update(cx, |ws, cx| {
                 ws.checks_open.insert((number, name), !unfolded);
@@ -186,7 +187,7 @@ fn group(
                     .meta()
                     .text_color(muted)
                     .child(format!("+{more} more"))
-                    .on_click(move |_, _, cx| open(&page, cx)),
+                    .on_press("inspector.more_checks", move |_, _, cx| open(&page, cx)),
             );
         }
         column = column.child(lines);
@@ -234,7 +235,7 @@ fn line(number: u64, index: usize, check: &Check, now: i64, cx: &App) -> Statefu
         .children(
             timing(check, now).map(|said| div().flex_none().meta().text_color(muted).child(said)),
         )
-        .on_click(move |_, _, cx| open(&url, cx))
+        .on_press("inspector.open_check", move |_, _, cx| open(&url, cx))
 }
 
 /// Passed green, failed red, running yellow and turning, queued and skipped muted.

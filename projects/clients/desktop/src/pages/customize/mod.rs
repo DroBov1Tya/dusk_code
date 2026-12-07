@@ -9,6 +9,7 @@ pub mod plugins;
 mod skills;
 mod tools;
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use dusk_protocol::client::{Answer, Command, Switch as CoreSwitch};
 use gpui_kit::{
@@ -119,13 +120,16 @@ pub fn render(
                 .when_some((count > 0).then_some(count), |tab, count| {
                     tab.child(div().meta().text_color(muted).child(count.to_string()))
                 })
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.shelf = shelf;
-                    if shelf == Shelf::Skills {
-                        ws.load_packs(cx);
-                    }
-                    cx.notify();
-                })),
+                .on_press(
+                    "customize.shelf",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.shelf = shelf;
+                        if shelf == Shelf::Skills {
+                            ws.load_packs(cx);
+                        }
+                        cx.notify();
+                    }),
+                ),
         );
     }
     let query = ws.shelf_search.read(cx).value().trim().to_lowercase();
@@ -197,11 +201,14 @@ pub fn render(
 
 /// The button of an empty search: it clears the page's search box.
 fn clear_search(id: &'static str, cx: &mut Context<Workspace>) -> Button {
-    crate::ui::action(id, "Clear the search").on_click(cx.listener(|ws, _, window, cx| {
-        ws.shelf_search
-            .update(cx, |search, cx| search.set_value("", window, cx));
-        cx.notify();
-    }))
+    crate::ui::action(id, "Clear the search").on_press(
+        "customize.clear_search",
+        cx.listener(|ws, _, window, cx| {
+            ws.shelf_search
+                .update(cx, |search, cx| search.set_value("", window, cx));
+            cx.notify();
+        }),
+    )
 }
 
 /// One card of rows, as wide as the Workshop's grid at most.
@@ -222,7 +229,10 @@ fn matches(query: &str, texts: &[&str]) -> bool {
 fn toggle(id: String, on: bool, switch: CoreSwitch, cx: &mut Context<Workspace>) -> Switch {
     Switch::new(SharedString::from(id))
         .checked(on)
-        .on_click(cx.listener(move |ws, on: &bool, _, cx| ws.switch(switch.clone(), *on, cx)))
+        .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+            crate::ui::reported::report("customize.switch", cx);
+            ws.switch(switch.clone(), *on, cx)
+        }))
 }
 
 impl Workspace {

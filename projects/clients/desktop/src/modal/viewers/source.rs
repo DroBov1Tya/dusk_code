@@ -3,6 +3,7 @@
 //! else by its name and size. The core gives text out in parts by the source's id, never
 //! by a path; a long one grows by a part a press, up to `MAX_SHOWN`.
 
+use crate::ui::Reported;
 use std::{path::PathBuf, sync::Arc};
 
 use dusk_protocol::thread::{Source, SourceChunk, SourceKind};
@@ -99,13 +100,16 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
                     "Copy the whole text"
                 })
                 // The text is taken at the press, not copied on every frame.
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    if let Some(Modal::Source(view)) = &ws.modal
-                        && let Reading::Text { text, .. } = &view.reading
-                    {
-                        clipboard::copy(&copy_id, text.clone(), cx);
-                    }
-                }))
+                .on_press(
+                    "viewer.copy",
+                    cx.listener(move |ws, _, _, cx| {
+                        if let Some(Modal::Source(view)) = &ws.modal
+                            && let Reading::Text { text, .. } = &view.reading
+                        {
+                            clipboard::copy(&copy_id, text.clone(), cx);
+                        }
+                    }),
+                )
         }))
         .children(local.map(|path| {
             Button::new("source-open")
@@ -113,7 +117,9 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
                 .ghost()
                 .icon(IconName::ExternalLink)
                 .label("Open externally")
-                .on_click(move |_, _, cx| cx.open_with_system(&path))
+                .on_press("viewer.open_external", move |_, _, cx| {
+                    cx.open_with_system(&path)
+                })
         }));
     let body = match &view.reading {
         Reading::Loading => widgets::muted("Loading...", cx).into_any_element(),
@@ -177,7 +183,10 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
                         .ghost()
                         .loading(*more)
                         .label(format!("Show more \u{00B7} {} left", widgets::short(left)))
-                        .on_click(cx.listener(|ws, _, _, cx| ws.read_more_source(cx)))
+                        .on_press(
+                            "viewer.show_more",
+                            cx.listener(|ws, _, _, cx| ws.read_more_source(cx)),
+                        )
                         .into_any_element()
                 }
             });

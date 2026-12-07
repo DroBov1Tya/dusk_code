@@ -3,6 +3,7 @@
 //! tasks, and a task to who holds it, its last note and what can be done about it. The
 //! waves are the protocol's (`team_layout::waves`); only the folds are the window's.
 
+use crate::ui::Reported;
 use std::{collections::HashMap, time::Instant};
 
 use dusk_protocol::thread::{
@@ -307,11 +308,14 @@ fn wave_block(
                 .text_color(muted)
                 .child(format!("{done}/{}", wave.len())),
         )
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            // The click flips what shows now, whatever made it show.
-            of(ws).mine(&chat).waves.insert(index, !open);
-            cx.notify();
-        }));
+        .on_press(
+            "team.fold_wave",
+            cx.listener(move |ws, _, _, cx| {
+                // The click flips what shows now, whatever made it show.
+                of(ws).mine(&chat).waves.insert(index, !open);
+                cx.notify();
+            }),
+        );
     let dots = div()
         .pl(px(view.inset))
         .pr(px(view.inset - 12.))
@@ -457,14 +461,17 @@ fn task_block(
         .children(chip)
         .children(branch)
         .children(right.map(|right| right.min_w_0().truncate().meta()))
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            let folds = of(ws).mine(&chat);
-            folds.task = match folds.task.as_deref() == Some(id.as_str()) {
-                true => None,
-                false => Some(id.clone()),
-            };
-            cx.notify();
-        }));
+        .on_press(
+            "team.fold_task",
+            cx.listener(move |ws, _, _, cx| {
+                let folds = of(ws).mine(&chat);
+                folds.task = match folds.task.as_deref() == Some(id.as_str()) {
+                    true => None,
+                    false => Some(id.clone()),
+                };
+                cx.notify();
+            }),
+        );
     let block = div().flex().flex_col().child(row);
     if !open {
         return block;
@@ -637,7 +644,10 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
             .fit(Height::Compact)
             .primary()
             .label("Confirm")
-            .on_click(cx.listener(move |ws, _, _, cx| ws.confirm_task(&id, cx))),
+            .on_press(
+                "team.confirm_task",
+                cx.listener(move |ws, _, _, cx| ws.confirm_task(&id, cx)),
+            ),
         );
     }
     if failed && task.duty == TaskDuty::Work {
@@ -648,7 +658,10 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
                 .primary()
                 .label("Retry")
                 .tooltip(RETRY_TIP)
-                .on_click(cx.listener(move |ws, _, _, cx| ws.retry_task(&id, cx))),
+                .on_press(
+                    "team.retry_task",
+                    cx.listener(move |ws, _, _, cx| ws.retry_task(&id, cx)),
+                ),
         );
     }
     if let Some(owner) = &task.owner {
@@ -658,7 +671,10 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
                 .fit(Height::Compact)
                 .ghost()
                 .label("Open transcript")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread, cx))),
+                .on_press(
+                    "team.open_transcript",
+                    cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread, cx)),
+                ),
         );
     }
     let id = task.task_id.clone();
@@ -667,7 +683,10 @@ fn details(task: &Task, run: Option<&Subagent>, view: &View, cx: &mut Context<Wo
             .fit(Height::Compact)
             .ghost()
             .label("Details")
-            .on_click(cx.listener(move |ws, _, _, cx| ws.open_task_card(&id, cx))),
+            .on_press(
+                "team.task_details",
+                cx.listener(move |ws, _, _, cx| ws.open_task_card(&id, cx)),
+            ),
     );
     div()
         .flex()

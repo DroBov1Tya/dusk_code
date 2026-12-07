@@ -7,6 +7,7 @@
 //! switching another plugin on moves a default pin only when its name ranks first. A
 //! place shows at most `SHOWN` pinned icons; the rest are reached from the menu.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use dusk_protocol::plugin::{ButtonPlace, Client, Opens, Part, Place};
 use gpui_kit::{
@@ -142,7 +143,10 @@ fn square(
         .focusable_row(cx)
         .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
         .child(icon(part, glyph, color))
-        .on_click(cx.listener(move |ws, _, _, cx| ws.open_plugin_part(key.clone(), cx)))
+        .on_press(
+            "plugins.open_part",
+            cx.listener(move |ws, _, _, cx| ws.open_plugin_part(key.clone(), cx)),
+        )
 }
 
 /// The header's pinned icons and buttons, then the button of the menu of all of them.
@@ -176,7 +180,10 @@ pub fn header(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<AnyElement>
             use gpui_kit::component::Selectable;
             button.selected(true)
         })
-        .on_click(cx.listener(|ws, _, _, cx| ws.toggle_plugins_menu(cx)));
+        .on_press(
+            "header.plugins",
+            cx.listener(|ws, _, _, cx| ws.toggle_plugins_menu(cx)),
+        );
     Some(
         div()
             .flex()

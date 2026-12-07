@@ -1,5 +1,6 @@
 //! The Voice tab: the two server cards, where to start, and the models to try.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use crate::{
     pages::settings::providers::Check,
@@ -123,7 +124,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .primary()
                         .label("Save voice settings")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.save_voice(cx))),
+                        .on_press(
+                            "settings.voice_save",
+                            cx.listener(|ws, _, _, cx| ws.save_voice(cx)),
+                        ),
                 ),
         );
     div()
@@ -191,7 +195,10 @@ fn other_models(cx: &mut Context<Workspace>) -> Div {
                     .child(div().body().font_weight(FontWeight::MEDIUM).child(name))
                     .child(div().meta().text_color(muted).child(title))
                     .tooltip(|window, cx| Tooltip::new("Open on Hugging Face").build(window, cx))
-                    .on_click(cx.listener(move |_, _, _, cx| cx.open_url(url))),
+                    .on_press(
+                        "settings.voice_model_page",
+                        cx.listener(move |_, _, _, cx| cx.open_url(url)),
+                    ),
             );
         }
         column = column.child(row);
@@ -235,16 +242,19 @@ fn preset(
         .px_4()
         .child(div().body().font_weight(FontWeight::MEDIUM).child(label))
         .child(div().meta().text_color(muted).child(about))
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            let endpoint = |model: &str, voice: &str| VoiceEndpoint {
-                base_url: url.to_owned(),
-                model: model.to_owned(),
-                voice: (!voice.is_empty()).then(|| voice.to_owned()),
-            };
-            ws.voice_form.fill = Some(VoiceSettings {
-                stt: Some(endpoint(stt, "")),
-                tts: Some(endpoint(tts, voice)),
-            });
-            cx.notify();
-        }))
+        .on_press(
+            "settings.voice_provider",
+            cx.listener(move |ws, _, _, cx| {
+                let endpoint = |model: &str, voice: &str| VoiceEndpoint {
+                    base_url: url.to_owned(),
+                    model: model.to_owned(),
+                    voice: (!voice.is_empty()).then(|| voice.to_owned()),
+                };
+                ws.voice_form.fill = Some(VoiceSettings {
+                    stt: Some(endpoint(stt, "")),
+                    tts: Some(endpoint(tts, voice)),
+                });
+                cx.notify();
+            }),
+        )
 }

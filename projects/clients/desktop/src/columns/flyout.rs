@@ -2,6 +2,7 @@
 //! hidden, the timetable from any other page. It floats beside the rail, closes a moment
 //! after the pointer leaves both, and a click on the icon opens the place for good.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use std::time::Duration;
 
@@ -85,11 +86,14 @@ fn schedules(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
             widgets::row("flyout-new-task", false, cx)
                 .child(widgets::icon(IconName::Plus, muted))
                 .child("New task")
-                .on_click(cx.listener(|ws, _, window, cx| {
-                    ws.flyout = None;
-                    ws.open_schedules(cx);
-                    ws.open_schedule_editor(None, window, cx);
-                })),
+                .on_press(
+                    "sidebar.new_task",
+                    cx.listener(|ws, _, window, cx| {
+                        ws.flyout = None;
+                        ws.open_schedules(cx);
+                        ws.open_schedule_editor(None, window, cx);
+                    }),
+                ),
         );
     match &ws.schedules {
         Some(tasks) if !tasks.is_empty() => {
@@ -108,10 +112,13 @@ fn schedules(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
                                 .child(div().truncate().child(title))
                                 .child(div().meta().text_color(muted).truncate().child(when)),
                         )
-                        .on_click(cx.listener(|ws, _, _, cx| {
-                            ws.flyout = None;
-                            ws.open_schedules(cx);
-                        })),
+                        .on_press(
+                            "sidebar.open_task",
+                            cx.listener(|ws, _, _, cx| {
+                                ws.flyout = None;
+                                ws.open_schedules(cx);
+                            }),
+                        ),
                 );
             }
         }

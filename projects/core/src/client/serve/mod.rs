@@ -35,13 +35,15 @@ use crate::{
     runtime::{Runtime, ThreadInput},
     terminal::Terminals,
 };
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, ensure};
 use dusk_protocol::client::{
     Busy, Command, Event, PluginRequest, ProjectRequest, Request, Response, Status, ThreadRequest,
+    is_control,
 };
 use dusk_protocol::thread::Turn;
 use dusk_protocol::tools::Question;
 use parking_lot::Mutex;
+use serde_json::json;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
@@ -268,11 +270,19 @@ impl Server {
                         if owner && self.owner.is_none() {
                             self.owner = Some(client);
                         }
+                        self.runtime.hooks().record("session.start", json!({ "client": source }));
                         self.clients.insert(client, Attached::labelled(source, scope, transport));
                         self.refresh_busy();
                     }
                     Some(Message::Stop) => break None,
                     Some(Message::Detach(client)) => {
+                        if let Some(attached) = self.clients.get(&client) {
+                            let lasted = chrono::Utc::now().timestamp() - attached.since;
+                            self.runtime.hooks().record(
+                                "session.end",
+                                json!({ "client": attached.source, "duration_ms": lasted.max(0) * 1000 }),
+                            );
+                        }
                         self.refused_out.remove(&client);
                         self.detach(client).await;
                         self.refresh_busy();
@@ -300,6 +310,7 @@ impl Server {
                             Request::Store(request) => {
                                 self.store(request, self.error_view(client, area), reply)
                             }
+                            Request::LinkPreview { url } => self.link_preview(url, reply),
                             Request::Plugin(PluginRequest::Press { plugin, button, context }) => {
                                 self.press(plugin, button, context, self.error_view(client, area), reply)
                             }
@@ -469,11 +480,20 @@ impl Server {
                 self.runtime.usage_report(since_ms).await?,
             )),
             Request::Plugin(request) => self.plugin(request).await,
+            Request::Pressed { control } => {
+                ensure!(is_control(&control), "not the id of a control: {control:?}");
+                let client = self.label(self.caller);
+                self.runtime
+                    .hooks()
+                    .record("ui.press", json!({ "control": control, "client": client }));
+                Ok(Response::Done)
+            }
             Request::Clients => Ok(Response::Clients(self.attached())),
             Request::Disconnect { id } => self.disconnect(id).await,
-            Request::InstallUpdate { .. } | Request::Store(_) | Request::Shutdown => {
-                Err(anyhow!("this request is answered by the loop"))
-            }
+            Request::InstallUpdate { .. }
+            | Request::Store(_)
+            | Request::LinkPreview { .. }
+            | Request::Shutdown => Err(anyhow!("this request is answered by the loop")),
         }
     }
 }

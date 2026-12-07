@@ -1,5 +1,6 @@
 //! How the window looks: the theme, and the fonts with their sizes.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{
         ActiveTheme, Colorize, IconName, Sizable,
@@ -41,15 +42,18 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                     cx,
                 )
                 .label(format!("{size:.0}"))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    theme::change(cx, |prefs| {
-                        if mono {
-                            prefs.mono_size = size;
-                        } else {
-                            prefs.font_size = size;
-                        }
-                    });
-                })),
+                .on_press(
+                    "settings.text_size",
+                    cx.listener(move |_, _, _, cx| {
+                        theme::change(cx, |prefs| {
+                            if mono {
+                                prefs.mono_size = size;
+                            } else {
+                                prefs.font_size = size;
+                            }
+                        });
+                    }),
+                ),
             );
         }
         row
@@ -121,6 +125,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         gpui_kit::component::switch::Switch::new("appearance-sky")
                             .checked(prefs.sky)
                             .on_click(cx.listener(|_, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.sky", cx);
                                 let on = *on;
                                 theme::change(cx, move |prefs| prefs.sky = on);
                             })),
@@ -134,6 +139,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         gpui_kit::component::switch::Switch::new("appearance-fog")
                             .checked(prefs.fog)
                             .on_click(cx.listener(|_, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.fog", cx);
                                 let on = *on;
                                 theme::change(cx, move |prefs| prefs.fog = on);
                             })),
@@ -160,6 +166,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         gpui_kit::component::switch::Switch::new("appearance-fireflies")
                             .checked(prefs.fireflies)
                             .on_click(cx.listener(|_, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.fireflies", cx);
                                 let on = *on;
                                 theme::change(cx, move |prefs| prefs.fireflies = on);
                             })),
@@ -173,6 +180,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         gpui_kit::component::switch::Switch::new("appearance-reduce-motion")
                             .checked(prefs.reduce_motion)
                             .on_click(cx.listener(|_, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.reduce_motion", cx);
                                 let on = *on;
                                 theme::change(cx, move |prefs| prefs.reduce_motion = on);
                             })),
@@ -190,6 +198,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         gpui_kit::component::switch::Switch::new("appearance-edit-diffs")
                             .checked(ws.status.edit_diffs)
                             .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.edit_diffs", cx);
                                 ws.set_config("appearance.edit_diffs", on.to_string(), cx)
                             })),
                     ),
@@ -202,6 +211,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         gpui_kit::component::switch::Switch::new("appearance-answer-time")
                             .checked(ws.status.answer_time)
                             .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.answer_time", cx);
                                 ws.set_config("appearance.answer_time", on.to_string(), cx)
                             })),
                     ),
@@ -214,6 +224,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         gpui_kit::component::switch::Switch::new("appearance-message-time")
                             .checked(ws.status.message_time)
                             .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.message_time", cx);
                                 ws.set_config("appearance.message_time", on.to_string(), cx)
                             })),
                     ),
@@ -232,7 +243,21 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                         gpui_kit::component::switch::Switch::new("appearance-composer-glow")
                             .checked(ws.status.composer_glow)
                             .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.composer_glow", cx);
                                 ws.set_config("appearance.composer_glow", on.to_string(), cx)
+                            })),
+                    ),
+                    cx,
+                ))
+                .child(type_size(
+                    ws,
+                    SettingRow::LinkPreviews,
+                    div().child(
+                        gpui_kit::component::switch::Switch::new("appearance-link-previews")
+                            .checked(ws.status.link_previews)
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                                crate::ui::reported::report("settings.link_previews", cx);
+                                ws.set_config("appearance.link_previews", on.to_string(), cx)
                             })),
                     ),
                     cx,
@@ -273,6 +298,7 @@ fn time_format(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     PopupMenuItem::new(format.label())
                         .checked(format == current)
                         .on_click(move |_, _, cx| {
+                            crate::ui::reported::report("settings.time_format", cx);
                             let _ = workspace.update(cx, |ws, cx| {
                                 ws.set_config(
                                     "appearance.time_format",
@@ -336,7 +362,10 @@ fn theme_row(
         .when(chosen, |row| {
             row.child(widgets::icon(IconName::Check, accent))
         })
-        .on_click(cx.listener(move |ws, _, _, cx| ws.wear_theme(id, cx)))
+        .on_press(
+            "settings.theme",
+            cx.listener(move |ws, _, _, cx| ws.wear_theme(id, cx)),
+        )
 }
 
 impl Workspace {
@@ -426,10 +455,13 @@ fn font_row(
         .when(chosen, |row| {
             row.child(widgets::icon(IconName::Check, accent))
         })
-        .on_click(cx.listener(move |_, _, _, cx| {
-            let family = family.clone();
-            theme::change(cx, |prefs| prefs.font = family);
-        }))
+        .on_press(
+            "settings.font",
+            cx.listener(move |_, _, _, cx| {
+                let family = family.clone();
+                theme::change(cx, |prefs| prefs.font = family);
+            }),
+        )
 }
 
 trait WhenFont {

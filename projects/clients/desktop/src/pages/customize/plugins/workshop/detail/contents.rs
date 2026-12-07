@@ -3,6 +3,7 @@
 //! files, from the copy here or the checked package, and escapes what could hide text; a
 //! file that is not text is shown by its size only.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     catalog::split_front_matter,
     plugin::{Contents, FilePreview, Listing, PREVIEW_BYTES},
@@ -139,9 +140,10 @@ fn tree(contents: &Contents, chosen: Option<&str>, cx: &mut Context<Workspace>) 
             .when(picked, |item| item.bg(accent));
         if file.text {
             let path = file.path.clone();
-            item = item
-                .cursor_pointer()
-                .on_click(cx.listener(move |ws, _, _, cx| ws.open_contents_file(&path, cx)));
+            item = item.cursor_pointer().on_press(
+                "workshop.open_contents_file",
+                cx.listener(move |ws, _, _, cx| ws.open_contents_file(&path, cx)),
+            );
         } else {
             item = item.text_color(muted);
         }

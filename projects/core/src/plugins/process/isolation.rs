@@ -1013,7 +1013,9 @@ mod tests {
         let origins = vec![Origin::parse("https://api.github.com").unwrap()];
         let broker = Broker::start(Policy::new(new_token().unwrap(), origins, Vec::new())).unwrap();
         let permissions = Permissions {
-            network: vec!["https://api.github.com".into()],
+            network: vec![dusk_protocol::plugin::Network::Origin(
+                "https://api.github.com".into(),
+            )],
             ..reads_project()
         };
         let Some(setup) = call_setup("call-network", permissions, Some(&broker)) else {

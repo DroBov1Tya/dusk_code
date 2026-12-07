@@ -1,5 +1,6 @@
 //! The project's files as a tree that opens a folder at a time, colored by git.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use gpui_kit::{
     component::{ActiveTheme, IconName},
@@ -62,13 +63,16 @@ fn folder(ws: &Workspace, path: &str, depth: usize, column: &mut Div, cx: &mut C
                 .change
                 .map(|kind| div().meta().text_color(color).child(change_letter(kind))),
         )
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            if is_dir {
-                ws.toggle_folder(target.clone(), cx);
-            } else if let Some(dir) = ws.project_dir() {
-                ws.open_file(dir.join(&target), None, cx);
-            }
-        }));
+        .on_press(
+            "inspector.open_file",
+            cx.listener(move |ws, _, _, cx| {
+                if is_dir {
+                    ws.toggle_folder(target.clone(), cx);
+                } else if let Some(dir) = ws.project_dir() {
+                    ws.open_file(dir.join(&target), None, cx);
+                }
+            }),
+        );
         *column = std::mem::replace(column, div()).child(row);
         if entry.is_dir && open {
             folder(ws, &entry.path, depth + 1, column, cx);

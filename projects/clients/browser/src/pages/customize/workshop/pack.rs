@@ -91,7 +91,7 @@ pub fn page(shop: Shop, name: String) -> impl IntoView {
         (None, None) => view! { <p class="muted">"This pack is no longer listed."</p> }.into_any(),
     };
     view! {
-        <div><button class="ghost" on:click=move |_| shop.open.set(None)><Icon name=IconName::ChevronLeft />"Workshop"</button></div>
+        <div><button class="ghost" data-ui="workshop.close_pack" on:click=move |_| shop.open.set(None)><Icon name=IconName::ChevronLeft />"Workshop"</button></div>
         <div class="hero-card">
             <div class="hero-art">{art}</div>
             <div class="hero-panel">

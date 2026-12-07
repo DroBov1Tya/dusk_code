@@ -2,6 +2,7 @@
 //! are, and a click pulls a drawer of them down over the chat; a row goes to its message.
 //! Excerpts are the core's plain text.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Level, shadows};
 use crate::ui::press::Press;
 use std::time::{Duration, Instant};
@@ -98,10 +99,13 @@ pub fn handle(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Di
                 .xsmall()
                 .text_color(muted),
             )
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.pins.open = !ws.pins.open;
-                cx.notify();
-            })),
+            .on_press(
+                "chat.fold_pins",
+                cx.listener(|ws, _, _, cx| {
+                    ws.pins.open = !ws.pins.open;
+                    cx.notify();
+                }),
+            ),
     )
 }
 
@@ -199,17 +203,23 @@ fn list_row(
                 .disabled(ws.pins.busy)
                 .invisible()
                 .group_hover(group, |button| button.visible())
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    cx.stop_propagation();
-                    ws.set_pinned(&thread_id, &message_id, false, cx);
-                })),
+                .on_press(
+                    "chat.unpin",
+                    cx.listener(move |ws, _, _, cx| {
+                        cx.stop_propagation();
+                        ws.set_pinned(&thread_id, &message_id, false, cx);
+                    }),
+                ),
         )
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            ws.go_to_pin(n, cx);
-            ws.pins.at = n;
-            ws.pins.open = false;
-            cx.notify();
-        }))
+        .on_press(
+            "chat.go_to_pin",
+            cx.listener(move |ws, _, _, cx| {
+                ws.go_to_pin(n, cx);
+                ws.pins.at = n;
+                ws.pins.open = false;
+                cx.notify();
+            }),
+        )
 }
 
 impl Workspace {
@@ -350,7 +360,8 @@ pub fn button(
             })
             .tooltip(if pinned { "Unpin" } else { "Pin" })
             .disabled(ws.pins.busy)
-            .on_click(
+            .on_press(
+                "chat.pin_message",
                 cx.listener(move |ws, _, _, cx| {
                     ws.set_pinned(&thread_id, &message_id, !pinned, cx)
                 }),
@@ -374,6 +385,9 @@ pub fn fork_button(
             .small()
             .icon(Icon::default().path(icons::GIT_FORK))
             .tooltip("Fork from here")
-            .on_click(cx.listener(move |ws, _, _, cx| ws.fork_at(&thread_id, &message_id, cx))),
+            .on_press(
+                "chat.fork",
+                cx.listener(move |ws, _, _, cx| ws.fork_at(&thread_id, &message_id, cx)),
+            ),
     )
 }

@@ -105,16 +105,16 @@ pub fn ProjectDialog(editing: RwSignal<Option<Option<Project>>>) -> impl IntoVie
                         <textarea rows="3" prop:value=move || description.get()
                             on:input=move |ev| description.set(event_target_value(&ev))></textarea></label>
                     <div class="row-actions">
-                        <button class="primary" on:click=save>"Save"</button>
-                        <button class="ghost" on:click=move |_| dismiss()>"Cancel"</button>
+                        <button class="primary" data-ui="project.save" on:click=save>"Save"</button>
+                        <button class="ghost" data-ui="project.cancel" on:click=move |_| dismiss()>"Cancel"</button>
                         <span class="grow"></span>
                         <Show when=move || editing.get().flatten().is_some()>
-                            <button class="ghost" title="Hides it with its chats; Restore brings them back" on:click=move |_| {
+                            <button class="ghost" title="Hides it with its chats; Restore brings them back" data-ui="project.archive" on:click=move |_| {
                                 if let Some(project) = editing.get_untracked().flatten() {
                                     crate::pages::archive::archive_project(project.id, project.name, dismiss);
                                 }
                             }>"Archive"</button>
-                            <button class="ghost danger" on:click=remove>"Delete"</button>
+                            <button class="ghost danger" data-ui="project.delete" on:click=remove>"Delete"</button>
                         </Show>
                     </div>
                 </div>
@@ -135,7 +135,7 @@ pub fn ProjectPage(id: String) -> impl IntoView {
             <p class="muted">{project.dir.display().to_string()}</p>
             <p>{project.description.clone()}</p>
             <div class="row-actions">
-                <button class="primary" on:click={let id = id.clone(); move |_| app.new_chat(Some(id.clone()))}>"New chat here"</button>
+                <button class="primary" data-ui="project.new_chat" on:click={let id = id.clone(); move |_| app.new_chat(Some(id.clone()))}>"New chat here"</button>
             </div>
             <GitSection id=id.clone() dir=project.dir.clone() />
             <FilesSection id=id.clone() />
@@ -232,13 +232,13 @@ fn GitSection(id: String, dir: std::path::PathBuf) -> impl IntoView {
                         </select>
                         {git.ahead_behind.map(|(a, b)| view! { <span class="muted num">{format!("↑{a} ↓{b}")}</span> })}
                         <span class="grow"></span>
-                        <button class="ghost" on:click=move |_| load()>"Refresh"</button>
-                        <button class="ghost" on:click={let show_all = show_all.clone(); move |_| show_all(None)}>"Review all"</button>
+                        <button class="ghost" data-ui="project.refresh" on:click=move |_| load()>"Refresh"</button>
+                        <button class="ghost" data-ui="project.review_all" on:click={let show_all = show_all.clone(); move |_| show_all(None)}>"Review all"</button>
                     </div>
                     {git.changes.is_empty().then(|| view! { <p class="muted">"No changes since the last commit."</p> })}
                     <ul class="files">{git.changes.clone().into_iter().map(|change| {
                         let (path, show) = (change.path.clone(), show.clone());
-                        view! { <li><button class="file" on:click=move |_| show(Some(path.clone()))>{change.path.clone()}</button></li> }
+                        view! { <li><button class="file" data-ui="project.open_change" on:click=move |_| show(Some(path.clone()))>{change.path.clone()}</button></li> }
                     }).collect_view()}</ul>
                 }.into_any()
             })}
@@ -246,7 +246,7 @@ fn GitSection(id: String, dir: std::path::PathBuf) -> impl IntoView {
                 <div class="error-row" role="alert">
                     <Icon name=IconName::TriangleAlert />
                     <span class="error-text">{error}</span>
-                    <button class="ghost" title="Read the repository again" on:click={
+                    <button class="ghost" title="Read the repository again" data-ui="project.refresh" on:click={
                         let reread = reread.clone();
                         move |_| { failed.set(None); reread(); }
                     }>"Refresh"</button>
@@ -317,7 +317,7 @@ fn inside<L: Fn() + Clone + 'static>(
                 <li class="repo-row">
                     <Icon name=IconName::GitBranch />
                     <span class="repo-name" title=shown>{title}</span>
-                    <button class="ghost" on:click=open_it>{label}</button>
+                    <button class="ghost" data-ui="project.open_repo" on:click=open_it>{label}</button>
                 </li>
             }
         })
@@ -326,7 +326,7 @@ fn inside<L: Fn() + Clone + 'static>(
     view! {
         <div class="git-bar">
             <p class="muted grow">"This folder is not a git repository."</p>
-            <button class="ghost" on:click=move |_| load()>"Refresh"</button>
+            <button class="ghost" data-ui="project.refresh" on:click=move |_| load()>"Refresh"</button>
         </div>
         {(!none).then(|| view! {
             <h4 class="subhead">"Repositories inside"</h4>
@@ -401,7 +401,7 @@ pub fn pull_row(repository: &str, pull: &PullStatus) -> impl IntoView + use<> {
                 <span class="pull-checks">
                     <button class="pull-count" title=said.clone() aria-label=said.clone()
                         aria-expanded=move || open.get().to_string()
-                        on:click=move |_| open.update(|o| *o = !*o)>
+                        data-ui="project.fold_checks" on:click=move |_| open.update(|o| *o = !*o)>
                         <span class=dot></span><span class="num">{count.clone()}</span>
                     </button>
                     <Show when=move || open.get()>
@@ -462,7 +462,7 @@ fn FolderList(id: String, path: String) -> impl IntoView {
                     let open = RwSignal::new(false);
                     view! {
                         <li>
-                            <button class="file dir" on:click=move |_| open.update(|o| *o = !*o)>{format!("{name}/")}</button>
+                            <button class="file dir" data-ui="project.fold_folder" on:click=move |_| open.update(|o| *o = !*o)>{format!("{name}/")}</button>
                             <Show when=move || open.get()>
                                 <FolderList id=id.clone() path=folder.clone() />
                             </Show>
@@ -505,7 +505,7 @@ fn EnvSection(id: String) -> impl IntoView {
                 {move || names.get().into_iter().map(|n| {
                     let (id, remove) = (id.clone(), n.clone());
                     view! { <li><code>{n}</code>
-                        <button class="icon" aria-label=format!("Remove environment variable {remove}") on:click=move |_| {
+                        <button class="icon" aria-label=format!("Remove environment variable {remove}") data-ui="project.remove_env" on:click=move |_| {
                             let (id, remove) = (id.clone(), remove.clone());
                             run(async move { api::remove_env(&id, remove).await }, move |list| names.set(list));
                         }><Icon name=IconName::Close /></button></li> }
@@ -515,7 +515,7 @@ fn EnvSection(id: String) -> impl IntoView {
                 <input placeholder="NAME" prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev)) />
                 <input type="password" autocomplete="off" placeholder="value" prop:value=move || value.get()
                     on:input=move |ev| value.set(event_target_value(&ev)) />
-                <button class="ghost" on:click=add>"Set"</button>
+                <button class="ghost" data-ui="project.set_env" on:click=add>"Set"</button>
             </div>
         </Section>
     }

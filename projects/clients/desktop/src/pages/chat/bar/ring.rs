@@ -3,6 +3,7 @@
 //! models. A ring is four equal quarters, filled as what it measures fills and colored by
 //! how full it is, so its state reads at a glance.
 
+use crate::ui::Reported;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use dusk_protocol::{
@@ -232,7 +233,7 @@ fn limits_card(limits: &RateLimits, usage_page: Option<String>, cx: &App) -> Div
                     .xsmall()
                     .icon(IconName::ExternalLink)
                     .tooltip("Open the plan's usage page")
-                    .on_click(move |_, _, cx| cx.open_url(&page))
+                    .on_press("composer.plan_limits", move |_, _, cx| cx.open_url(&page))
             })),
     );
     for window in &limits.plan {

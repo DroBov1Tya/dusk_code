@@ -11,6 +11,7 @@ mod subagents;
 mod viewers;
 mod whats_new;
 
+use crate::ui::Reported;
 use subagents::{agent_chat, agents, task_card, team};
 use viewers::picture;
 pub use viewers::source;
@@ -408,12 +409,15 @@ fn layer(
                 .ghost()
                 .icon(IconName::ArrowLeft)
                 .tooltip("Back to the subagents")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.modal = Some(Modal::Agents {
-                        thread_id: thread_id.clone(),
-                    });
-                    cx.notify();
-                }))
+                .on_press(
+                    "modal.back",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.modal = Some(Modal::Agents {
+                            thread_id: thread_id.clone(),
+                        });
+                        cx.notify();
+                    }),
+                )
         });
     let agent_focus = matches!(
         ws.modal,
@@ -491,9 +495,12 @@ fn layer(
                             .ghost()
                             .icon(IconName::Close)
                             .tooltip("Close")
-                            .on_click(cx.listener(|ws, _, window, cx| {
-                                ws.close_modal_from_window(window, cx)
-                            })),
+                            .on_press(
+                                "modal.close",
+                                cx.listener(|ws, _, window, cx| {
+                                    ws.close_modal_from_window(window, cx)
+                                }),
+                            ),
                     ),
                 ),
         )
@@ -601,14 +608,20 @@ fn rollback(cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "chat.rollback_cancel",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("rollback-go")
                         .fit(Height::Form)
                         .danger()
                         .label("Go back")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.rollback(cx))),
+                        .on_press(
+                            "chat.rollback_confirm",
+                            cx.listener(|ws, _, _, cx| ws.rollback(cx)),
+                        ),
                 ),
         )
 }

@@ -70,6 +70,17 @@ pub fn plugins(
         for line in wrap::words(vec![Span::styled(about, dim())], width.saturating_sub(3), 0) {
             lines.push(Line::from([vec![Span::raw("   ")], line].concat()));
         }
+        for (key, value) in &plugin.fields {
+            let shown = match value {
+                Some(value) if !value.is_empty() => value.clone(),
+                Some(_) => "not set; press e to edit".to_owned(),
+                None => "runs in the desktop app".to_owned(),
+            };
+            lines.push(Line::from(Span::styled(
+                wrap::clip(&format!("   {key}: {shown}"), width),
+                dim(),
+            )));
+        }
         for (key, set) in &plugin.secrets {
             let status = if *set {
                 "session only, not saved"
@@ -85,8 +96,11 @@ pub fn plugins(
     (lines, row)
 }
 
-/// The masked field: stars only, never the text.
+/// The masked field: stars only, never the text. A setting is typed in the clear.
 fn secret_form(entry: &SecretEntry, width: usize) -> Vec<Line<'static>> {
+    if entry.key.is_empty() {
+        return setting_form(entry, width);
+    }
     let mut lines: Vec<Line<'static>> = wrap::words(
         vec![Span::styled(
             format!(
@@ -110,6 +124,38 @@ fn secret_form(entry: &SecretEntry, width: usize) -> Vec<Line<'static>> {
     value.push_str(&"*".repeat(total - at));
     lines.push(Line::from(Span::styled(
         format!(" {}", wrap::clip(&value, width)),
+        fg(ACCENT).bg(RAISED),
+    )));
+    if let Some(error) = &entry.error {
+        lines.push(Line::default());
+        lines.push(Line::from(Span::styled(error.clone(), fg(NEGATIVE))));
+    }
+    lines
+}
+
+/// A setting typed as `key=value`, saved under plugins: in config.yml.
+fn setting_form(entry: &SecretEntry, width: usize) -> Vec<Line<'static>> {
+    let mut lines: Vec<Line<'static>> = wrap::words(
+        vec![Span::styled(
+            format!(
+                "{}: type key=value to save a setting, or key= to put it back to its default.",
+                entry.plugin
+            ),
+            dim(),
+        )],
+        width,
+        0,
+    )
+    .into_iter()
+    .map(Line::from)
+    .collect();
+    lines.push(Line::default());
+    let (before, after) = entry.input.text.split_at(entry.input.cursor);
+    lines.push(Line::from(Span::styled(
+        format!(
+            " {}",
+            wrap::clip(&format!("{before}\u{258F}{after}"), width)
+        ),
         fg(ACCENT).bg(RAISED),
     )));
     if let Some(error) = &entry.error {

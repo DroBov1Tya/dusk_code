@@ -10,6 +10,7 @@ mod threads;
 
 pub use projects::Reveal;
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{ActiveTheme, IconName, IconNamed, tooltip::Tooltip},
     *,
@@ -90,7 +91,10 @@ fn head(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .child("New chat"),
                 )
                 .tooltip(|window, cx| Tooltip::new("A chat outside the projects").build(window, cx))
-                .on_click(cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx))),
+                .on_press(
+                    "sidebar.new_chat",
+                    cx.listener(|ws, _, window, cx| ws.new_chat(None, window, cx)),
+                ),
         )
         .child(
             tool(
@@ -104,11 +108,16 @@ fn head(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 temporary,
                 cx,
             )
-            .on_click(cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(window, cx))),
+            .on_press(
+                "sidebar.temporary_chat",
+                cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(window, cx)),
+            ),
         )
         .child(
-            tool("sidebar-archive", icons::ARCHIVE, archived, archive, cx)
-                .on_click(cx.listener(|ws, _, _, cx| ws.open_archive(cx))),
+            tool("sidebar-archive", icons::ARCHIVE, archived, archive, cx).on_press(
+                "sidebar.archive",
+                cx.listener(|ws, _, _, cx| ws.open_archive(cx)),
+            ),
         )
 }
 
@@ -192,12 +201,18 @@ fn switch(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> D
             false,
             cx,
         )
-        .on_click(cx.listener(move |ws, _, _, cx| ws.fold_all_projects(fold, cx)))
+        .on_press(
+            "sidebar.fold_projects",
+            cx.listener(move |ws, _, _, cx| ws.fold_all_projects(fold, cx)),
+        )
     });
     let word = |id: &'static str, label: &'static str, to: Order, cx: &mut Context<Workspace>| {
         crate::ui::controls::text_choice(id, label, order == to, cx)
             .small()
-            .on_click(cx.listener(move |ws, _, _, cx| ws.list_chats_by(to, cx)))
+            .on_press(
+                "sidebar.sort_chats",
+                cx.listener(move |ws, _, _, cx| ws.list_chats_by(to, cx)),
+            )
     };
     div()
         .flex()
@@ -233,7 +248,10 @@ fn switch(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> D
                         false,
                         cx,
                     )
-                    .on_click(cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx))),
+                    .on_press(
+                        "sidebar.add_project",
+                        cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx)),
+                    ),
                 ),
         )
 }

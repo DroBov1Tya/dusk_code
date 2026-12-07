@@ -10,6 +10,7 @@ pub(super) mod limits;
 mod sound;
 pub mod tiers;
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::Switch as CoreSwitch,
     config::{ContextPolicy, ContextPreset, SettingRow},
@@ -53,9 +54,12 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                                 .label(ws.status.mode.to_lowercase())
                                 .dropdown_caret(true)
                                 .tooltip("Pick a mode")
-                                .on_click(cx.listener(|ws, _, _, cx| {
-                                    ws.toggle_picker(crate::workspace::Picker::Mode, cx)
-                                })),
+                                .on_press(
+                                    "settings.mode",
+                                    cx.listener(|ws, _, _, cx| {
+                                        ws.toggle_picker(crate::workspace::Picker::Mode, cx)
+                                    }),
+                                ),
                         )
                         .children(
                             matches!(ws.picker, Some(crate::workspace::Picker::Mode)).then(|| {
@@ -126,7 +130,10 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                                 .fit(Height::Form)
                                 .outline()
                                 .label("Save")
-                                .on_click(cx.listener(|ws, _, _, cx| ws.save_branch_prefix(cx))),
+                                .on_press(
+                                    "settings.branch_prefix_save",
+                                    cx.listener(|ws, _, _, cx| ws.save_branch_prefix(cx)),
+                                ),
                         )],
                     cx,
                 ))
@@ -278,9 +285,12 @@ pub(super) fn llm(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                                                 .fit(Height::Form)
                                                 .outline()
                                                 .label("Use")
-                                                .on_click(cx.listener(|ws, _, _, cx| {
-                                                    ws.use_typed_model(cx)
-                                                })),
+                                                .on_press(
+                                                    "settings.model_use",
+                                                    cx.listener(|ws, _, _, cx| {
+                                                        ws.use_typed_model(cx)
+                                                    }),
+                                                ),
                                         ),
                                 )
                                 .children(widgets::reserved_name(
@@ -334,7 +344,10 @@ fn context_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         let button = Button::new(SharedString::from(format!("context-{label}")))
             .compact()
             .label(label)
-            .on_click(cx.listener(move |ws, _, _, cx| ws.set_context_policy(policy, cx)));
+            .on_press(
+                "settings.context_policy",
+                cx.listener(move |ws, _, _, cx| ws.set_context_policy(policy, cx)),
+            );
         row = row.child(controls::choice(button, policy == current, cx));
     }
     let limit = match ws.status.input_limit {
@@ -368,7 +381,10 @@ fn size_line(
                 0 => format!("{}k", size / 1000),
                 _ => widgets::short(size as u64),
             })
-            .on_click(cx.listener(move |ws, _, _, cx| ws.set_chars(memory, size, cx)));
+            .on_press(
+                "settings.memory_chars",
+                cx.listener(move |ws, _, _, cx| ws.set_chars(memory, size, cx)),
+            );
         choices = choices.child(controls::choice(button, size == current, cx).disabled(!enabled));
     }
     let hint = match enabled {
@@ -443,9 +459,13 @@ pub(super) fn stepper(
     // A limit of the Limits page shows the number waiting for Apply.
     let value = ws.limit_edit.pending_limit(limit).unwrap_or(value);
     let less = cx.listener(move |ws, _, _, cx| {
+        crate::ui::reported::report("settings.limit_less", cx);
         ws.edit_limit(limit, value.saturating_sub(step).max(min), cx)
     });
-    let more = cx.listener(move |ws, _, _, cx| ws.edit_limit(limit, (value + step).min(max), cx));
+    let more = cx.listener(move |ws, _, _, cx| {
+        crate::ui::reported::report("settings.limit_more", cx);
+        ws.edit_limit(limit, (value + step).min(max), cx)
+    });
     let middle = if ws.limit_edit.limit == Some((limit, (min, max))) {
         div()
             .w(px(64.))
@@ -471,14 +491,17 @@ pub(super) fn stepper(
             .justify_center()
             .cursor_text()
             .child(value.to_string())
-            .on_click(cx.listener(move |ws, _, window, cx| {
-                ws.limit_edit.limit = Some((limit, (min, max)));
-                ws.limit_edit.input.update(cx, |input, cx| {
-                    input.set_value(value.to_string(), window, cx);
-                    input.focus(window, cx);
-                });
-                cx.notify();
-            }))
+            .on_press(
+                "settings.limit_type",
+                cx.listener(move |ws, _, window, cx| {
+                    ws.limit_edit.limit = Some((limit, (min, max)));
+                    ws.limit_edit.input.update(cx, |input, cx| {
+                        input.set_value(value.to_string(), window, cx);
+                        input.focus(window, cx);
+                    });
+                    cx.notify();
+                }),
+            )
             .into_any_element()
     };
     controls::stepper(id, value, (min, max), middle, less, more, cx)
@@ -563,7 +586,10 @@ fn web_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             Switch::new("web-access")
                 .checked(ws.web.is_some())
                 .disabled(ws.web_busy)
-                .on_click(cx.listener(|ws, on: &bool, _, cx| ws.set_web(*on, cx))),
+                .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                    crate::ui::reported::report("settings.web_access", cx);
+                    ws.set_web(*on, cx)
+                })),
         )
 }
 
@@ -583,6 +609,7 @@ fn web_global_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .disabled(ws.web_busy || ws.web.is_some())
             .tooltip("Stop web access to change this")
             .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                crate::ui::reported::report("settings.web_other_devices", cx);
                 ws.web_global = *on;
                 cx.notify();
             })),
@@ -621,6 +648,7 @@ fn web_address(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     .gap_2()
                     .child(div().flex_1().min_w_0().child(controls::copy_field(
                         "web-copy",
+                        "settings.copy_web_address",
                         url.into(),
                         cx,
                     )))
@@ -631,7 +659,10 @@ fn web_address(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                             .icon(IconName::ExternalLink)
                             .label("Open")
                             .tooltip("Open it in the default browser")
-                            .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&opened))),
+                            .on_press(
+                                "settings.web_open",
+                                cx.listener(move |_, _, _, cx| cx.open_url(&opened)),
+                            ),
                     ),
             ),
     )
@@ -644,11 +675,12 @@ pub(super) fn switch_line(
     switch: CoreSwitch,
     cx: &mut Context<Workspace>,
 ) -> Div {
-    setting(ws, row, cx).child(
-        Switch::new(row.label())
-            .checked(on)
-            .on_click(cx.listener(move |ws, on: &bool, _, cx| ws.switch(switch.clone(), *on, cx))),
-    )
+    setting(ws, row, cx).child(Switch::new(row.label()).checked(on).on_click(cx.listener(
+        move |ws, on: &bool, _, cx| {
+            crate::ui::reported::report("settings.switch", cx);
+            ws.switch(switch.clone(), *on, cx)
+        },
+    )))
 }
 
 impl Workspace {

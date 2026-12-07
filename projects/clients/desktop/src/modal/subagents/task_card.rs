@@ -2,6 +2,7 @@
 //! waits or failed, what it depends on and what it spent, and its member's chat a click
 //! away. The fields are the protocol's (`task_card`); the window only lays them out.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::task_card;
 use gpui_kit::{
     component::{
@@ -65,7 +66,10 @@ pub fn render(ws: &Workspace, task_id: &str, cx: &mut Context<Workspace>) -> Div
             .fit(Height::Form)
             .ghost()
             .label(label)
-            .on_click(cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&owner.thread_id, cx)))
+            .on_press(
+                "subagents.open_owner",
+                cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&owner.thread_id, cx)),
+            )
     });
     // A failed task is tried again from here, as it is now, its later tasks with it.
     let retry = card.retryable.then(|| {
@@ -75,7 +79,10 @@ pub fn render(ws: &Workspace, task_id: &str, cx: &mut Context<Workspace>) -> Div
             .primary()
             .label("Retry")
             .tooltip(RETRY_TIP)
-            .on_click(cx.listener(move |ws, _, _, cx| ws.retry_task(&id, cx)))
+            .on_press(
+                "subagents.retry_task",
+                cx.listener(move |ws, _, _, cx| ws.retry_task(&id, cx)),
+            )
     });
     let foot = (owner.is_some() || retry.is_some()).then(|| {
         div()

@@ -38,7 +38,7 @@ pub fn JobsTab(id: String) -> impl IntoView {
     };
     view! {
         <div class="jobs">
-            <button class="ghost" on:click={let reload = reload.clone(); let read = read.clone(); move |_| {
+            <button class="ghost" data-ui="inspector.refresh_jobs" on:click={let reload = reload.clone(); let read = read.clone(); move |_| {
                 reload();
                 if let Some((job_id, _)) = open.get_untracked() { read(job_id) }
             }}>"Refresh"</button>
@@ -58,7 +58,7 @@ pub fn JobsTab(id: String) -> impl IntoView {
                     };
                     view! {
                         <div class="job" class:open=unfolded.clone()>
-                            <button class="job-row" title=job.command.clone() on:click=move |_| {
+                            <button class="job-row" title=job.command.clone() data-ui="inspector.fold_job" on:click=move |_| {
                                 if open.with_untracked(|open| open.as_ref().is_some_and(|(id, _)| *id == toggle)) {
                                     open.set(None);
                                 } else {
@@ -71,7 +71,7 @@ pub fn JobsTab(id: String) -> impl IntoView {
                                 <span class="muted job-state">{state(&job)}</span>
                             </button>
                             {job.stoppable.then(|| view! {
-                                <button class="ghost danger job-stop" on:click=move |_| {
+                                <button class="ghost danger job-stop" data-ui="inspector.stop_job" on:click=move |_| {
                                     let (thread, job_id, reload) = (stop_thread.clone(), stop_job.clone(), reload.clone());
                                     run(async move { api::stop_job(&thread, &job_id).await }, move |_| reload());
                                 }>"Stop"</button>

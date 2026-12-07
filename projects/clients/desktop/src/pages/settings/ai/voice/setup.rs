@@ -1,5 +1,6 @@
 //! Saving the speech servers, and asking to connect one when a button needs it.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use crate::ui::controls::{Fit, Height};
 use crate::workspace::Workspace;
@@ -56,14 +57,20 @@ pub fn missing(speech: Speech, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Not now")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "settings.voice_setup_cancel",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("voice-missing-connect")
                         .fit(Height::Form)
                         .primary()
                         .label("Connect")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.open_voice_setup(cx))),
+                        .on_press(
+                            "settings.voice_setup_connect",
+                            cx.listener(|ws, _, _, cx| ws.open_voice_setup(cx)),
+                        ),
                 ),
         )
 }

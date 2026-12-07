@@ -24,7 +24,7 @@ pub fn Pins(id: String, chat: Chat) -> impl IntoView {
             <div class="pins">
                 <button class="pins-handle" aria-expanded=move || open.get().to_string()
                     aria-label=move || if open.get() { "Fold the pinned messages" } else { "Show the pinned messages" }
-                    on:click=move |_| open.update(|o| *o = !*o)>
+                    data-ui="chat.fold_pins" on:click=move |_| open.update(|o| *o = !*o)>
                     <span>{move || format!("{} pinned", count())}</span>
                     <Icon name=IconName::ChevronDown />
                 </button>
@@ -43,7 +43,7 @@ pub fn Pins(id: String, chat: Chat) -> impl IntoView {
                                         title=if pin.compacted { "Folded away by a compaction" } else { "" }>
                                         {super::keys::masked(&pin.excerpt.to_string())}
                                     </span>
-                                    <button class="icon pin-unpin" title="Unpin" aria-label="Unpin" on:click=move |_| {
+                                    <button class="icon pin-unpin" title="Unpin" aria-label="Unpin" data-ui="chat.unpin" on:click=move |_| {
                                         let (thread_id, message_id) = (id.get_value(), message_id.clone());
                                         if crate::state::state().refuses_archived(&thread_id) {
                                             return;

@@ -37,7 +37,7 @@ pub fn window(shop: Shop, source: String, name: String) -> impl IntoView {
                     _ => {}
                 }>
                 <div class="window-head"><b>{listing.name.clone()}</b><span class="grow"></span>
-                    <button class="icon" aria-label="Close" on:click=move |_| close()><Icon name=IconName::Close /></button></div>
+                    <button class="icon" aria-label="Close" data-ui="workshop.close_details" on:click=move |_| close()><Icon name=IconName::Close /></button></div>
                 <div class="store-page">
                     <div class="store-main">
                         {gallery(shop, &listing, step)}
@@ -78,7 +78,7 @@ fn gallery(shop: Shop, listing: &Listing, step: impl Fn(isize) + Copy + 'static)
         .map(|(each, (url, _))| {
             view! {
                 <button class="thumb" class:active=each == index aria-label=format!("Picture {}", each + 1)
-                    on:click=move |_| shop.gallery.set(each)>{picture(url.clone(), &listing.name, listing)}</button>
+                    data-ui="workshop.picture" on:click=move |_| shop.gallery.set(each)>{picture(url.clone(), &listing.name, listing)}</button>
             }
         })
         .collect_view();
@@ -87,8 +87,8 @@ fn gallery(shop: Shop, listing: &Listing, step: impl Fn(isize) + Copy + 'static)
             <div class="stage">
                 {picture(shown, &listing.name, listing)}
                 {(count > 1).then(|| view! {
-                    <button class="round back" aria-label="Previous picture" on:click=move |_| step(-1)><Icon name=IconName::ChevronLeft /></button>
-                    <button class="round next" aria-label="Next picture" on:click=move |_| step(1)><Icon name=IconName::ChevronRight /></button>
+                    <button class="round back" aria-label="Previous picture" data-ui="workshop.previous_picture" on:click=move |_| step(-1)><Icon name=IconName::ChevronLeft /></button>
+                    <button class="round next" aria-label="Next picture" data-ui="workshop.next_picture" on:click=move |_| step(1)><Icon name=IconName::ChevronRight /></button>
                 })}
             </div>
             {caption.map(|text| view! { <p class="caption muted">{text}</p> })}
@@ -137,7 +137,7 @@ fn side(shop: Shop, listing: &Listing) -> impl IntoView {
                 let short = skill.strip_prefix(&format!("{}/", listing.name)).unwrap_or(skill).to_owned();
                 view! { <li title=skill.clone()>{short}</li> }
             }).collect_view()}</ul>
-            <button class="link" on:click=move |_| { shop.window.set(None); shop.open.set(Some(opened.clone())); }>"Open the pack's page"</button>
+            <button class="link" data-ui="workshop.open_pack" on:click=move |_| { shop.window.set(None); shop.open.set(Some(opened.clone())); }>"Open the pack's page"</button>
         }
     });
     let day = |text: &Option<String>| {

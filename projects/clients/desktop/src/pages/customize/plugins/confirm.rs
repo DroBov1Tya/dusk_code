@@ -1,6 +1,7 @@
 //! The yes before the store changes this machine: what a plugin may do before it is
 //! installed, and what is lost before one is removed.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     catalog::DiffKind,
     plugin::{Client, ConnectorState, Kind, Listing, Tier},
@@ -117,9 +118,15 @@ pub fn render(
                     .ghost()
                     .track_focus(focus)
                     .label("Cancel")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                    .on_press(
+                        "workshop.confirm_cancel",
+                        cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                    ),
             )
-            .child(button.on_click(cx.listener(|ws, _, _, cx| ws.store_confirmed(cx)))),
+            .child(button.on_press(
+                "workshop.confirm",
+                cx.listener(|ws, _, _, cx| ws.store_confirmed(cx)),
+            )),
     )
 }
 

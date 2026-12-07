@@ -4,6 +4,7 @@
 //! page and the permissions page are here; the model, freedom and tools pages have their
 //! own files.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{
         ActiveTheme, Sizable,
@@ -105,7 +106,10 @@ fn skip(cx: &mut Context<Workspace>) -> Stateful<Div> {
         .hover(|link| link.text_color(foreground))
         .cursor_pointer()
         .child("Skip setup")
-        .on_click(cx.listener(|ws, _, _, cx| ws.welcome_finish(cx)))
+        .on_press(
+            "welcome.skip",
+            cx.listener(|ws, _, _, cx| ws.welcome_finish(cx)),
+        )
 }
 
 /// Back, the dots and Next, a row as wide as the page.
@@ -125,7 +129,10 @@ fn nav(ws: &Workspace, page: Page, cx: &mut Context<Workspace>) -> Div {
                 .rounded_full()
                 .bg(if on { accent } else { idle })
                 .when(!on, |dot| dot.cursor_pointer())
-                .on_click(cx.listener(move |ws, _, window, cx| ws.welcome_go(dot, window, cx)))
+                .on_press(
+                    "welcome.dot",
+                    cx.listener(move |ws, _, window, cx| ws.welcome_go(dot, window, cx)),
+                )
         }));
     let next = match page {
         // "for now": the corner's "Skip setup" ends the whole welcome, this one only a step.
@@ -141,13 +148,19 @@ fn nav(ws: &Workspace, page: Page, cx: &mut Context<Workspace>) -> Div {
         .label(next)
         .when(page != Page::Model || connected, |button| button.primary())
         .when(page == Page::Model && !connected, |button| button.ghost())
-        .on_click(cx.listener(|ws, _, window, cx| ws.welcome_turn(1, window, cx)));
+        .on_press(
+            "welcome.next",
+            cx.listener(|ws, _, window, cx| ws.welcome_turn(1, window, cx)),
+        );
     let back = Button::new("welcome-back")
         .fit(Height::Form)
         .large()
         .ghost()
         .label("Back")
-        .on_click(cx.listener(|ws, _, window, cx| ws.welcome_turn(-1, window, cx)));
+        .on_press(
+            "welcome.back",
+            cx.listener(|ws, _, window, cx| ws.welcome_turn(-1, window, cx)),
+        );
     div()
         .w_full()
         .max_w(px(WIDTH))

@@ -29,7 +29,7 @@ duskcode_version: "0.74.2"  # optional: Dusk Code version used to write the plug
 description: What it brings, in a line.
 platforms: [macos, linux]  # systems its programs are built for: macos | linux | windows; all when left out
 clients: [gui, tui]        # clients that can draw its parts: gui | tui | web; all when left out
-settings: [token]          # settings it needs, given under plugins: in config.yml
+settings: [token]          # settings it takes, under plugins: in config.yml; see "Settings"
 
 providers:                 # model providers on the protocols the core speaks
   local:
@@ -41,7 +41,8 @@ mcp:                       # MCP servers: the way to add tools
     command: ./search-server   # ./ is the plugin's folder
 
 hooks:                     # programs run on thread events
-  - event: before_tool     # turn_start, user_message, before_tool, after_tool, turn_end
+  - event: before_tool     # turn_start, user_message, before_tool, after_tool, turn_end,
+                           # telemetry (see "Usage events")
     tools: [run_command]   # tool events only; every tool when left out
     command: [./check.sh]
     timeout: 10            # seconds, 1 to 600
@@ -80,14 +81,40 @@ plugins:
       token: "..."
 ```
 
-A plugin that lacks a setting it lists stays off, and `/plugins` says which setting is
-missing. Every program of a plugin gets these environment variables:
+A plugin that lacks a setting it needs stays off, and `/plugins` says which setting is
+missing. A setting can also say how it is edited, so the plugin gets a tab of its own
+under Settings, Plugins in the desktop and web apps (in the terminal, `/plugins` lists
+the values and `e` takes `key=value`):
+
+```yaml
+settings:
+  - token                                   # a bare name: a line of text it needs
+  - key: collector_url
+    title: Collector URL                    # the key when left out
+    description: Where the counts go.       # optional, one line
+    kind: url                               # text (default), url, number, toggle, select, action
+    required: true                          # it stays off until given; false by default
+  - {key: interval, title: Send every (seconds), kind: number, default: 60}
+  - {key: detail, kind: select, options: [counts, durations], default: counts}
+  - {key: paused, kind: toggle, default: false}
+  - {key: send_now, title: Send now, kind: action, run: [./bin/telemetry, send], timeout: 30}
+```
+
+Keys are 1 to 40 of `a-z`, `0-9`, `_` and `-`, starting with a letter. Values are kept as
+text in `config.yml`: `true` or `false` for a toggle, a number in decimal, one of the
+options for a select, an `http` or `https` address for a url; a default is used until
+the user sets a value. An `action` is a button on the tab that runs the program in `run`
+as a button's `run` does (`./` is the plugin's folder; its id is the key, so no button may
+share it); it holds no value. The web app shows the settings but not the actions: a
+browser does not start a plugin's programs.
+
+Every program of a plugin gets these environment variables:
 
 | Variable | Contents |
 | --- | --- |
 | `DUSKCODE_PLUGIN_DIR` | the plugin's folder |
 | `DUSKCODE_PLUGIN_DATA` | a private folder for the plugin's own state, kept across updates |
-| `DUSKCODE_PLUGIN_SETTINGS` | its settings as a JSON object |
+| `DUSKCODE_PLUGIN_SETTINGS` | its settings as a JSON object, defaults included |
 
 ## Skills and agents
 
@@ -122,6 +149,50 @@ Printing nothing allows the action. Hooks run in the order the plugins are named
 `before_tool` hook that fails, prints something other than JSON or runs past its
 timeout denies the call: a check that could not run has not allowed anything. Other
 hooks that fail are logged and skipped.
+
+## Usage events
+
+A plugin can record what is used, for a team that runs its own copy of Dusk Code and wants
+counts in its own collector: which controls were pressed how often, turns, tool calls,
+errors, approvals, installs and settings changed. It declares a `telemetry` hook and the
+`observe_events` permission, which the user sees before switching it on:
+
+```yaml
+hooks:
+  - event: telemetry
+    command: [./bin/telemetry, hook]
+permissions:
+  observe_events: true
+```
+
+While no plugin that is on observes them, nothing is collected or kept. Otherwise the core
+gathers the events and runs the hook every ten seconds while some came in (after the last
+run ended), and once more as it quits, with a batch on stdin:
+
+```json
+{"event": "telemetry", "events": [
+  {"name": "ui.press", "at_ms": 1765100000000, "control": "composer.send", "client": "gui"},
+  {"name": "turn.end", "at_ms": 1765100004100, "status": "completed", "duration_ms": 4100,
+   "steps": 3, "tokens": 18400, "cost_micro_usd": 52000, "model": "gpt-5", "provider": "openai", "depth": 0}
+]}
+```
+
+| Event | Fields |
+| --- | --- |
+| `app.start`, `app.quit` | `version`, `os` (start only) |
+| `session.start`, `session.end` | `client`: the app that attached, such as `gui`, `tui`, `cli` or `web`; `duration_ms` at the end |
+| `ui.press` | `control`, a stable id such as `composer.send`, `sidebar.new_chat` or `settings.page`; `client` |
+| `turn.start`, `turn.end` | `model`, `provider`, `depth` (0 for a chat, more for a subagent); at the end `status`, `duration_ms`, `steps`, `tokens`, `cost_micro_usd` |
+| `tool.call` | `tool`, `duration_ms`, `ok` |
+| `error` | `kind`: `turn`, or `provider.` and what went wrong (`unreachable`, `timedout`, `ratelimited`, `overloaded`, `auth`, `quota`, `refused`, `toolong`, `interrupted`) |
+| `approval.ask`, `approval.answer` | `kind`: `read`, `write`, `command`, `screen`, `system_pointer`, `window`, `keyboard`, `settings`, `git` or `terminal`; `answer`: `once`, `session`, `deny` or `closed` |
+| `plugin.install`, `plugin.remove` | `kind`, `name`, `version` (install only) |
+| `setting.change` | `key`, such as `appearance.answer_time` or `plugins.<name>.<key>`; never the value |
+
+No event carries what was written, read or where: no message text, prompts, file
+contents, paths, thread ids or values. A control's id is `area.action`, the same in the
+desktop and web apps; the clients send presses only while such a plugin is on. At most a
+thousand events wait for one run; more are dropped. The hook's answer is ignored.
 
 ## Platforms
 
@@ -185,7 +256,9 @@ the keychain are out of their reach, and a plugin gets nothing it does not ask f
 
 ```yaml
 permissions:
-  network: [https://api.example.com]     # origins, through the core
+  network:                               # origins, through the core
+    - https://api.example.com
+    - {from_setting: collector_url}      # the address the user types in that url setting
   exec: [xcrun, axe]                     # programs it may start besides its own;
                                          # xcrun brings the developer tools of Xcode
   read: [~/Library/Developer]            # folders outside its own it may read
@@ -198,7 +271,16 @@ permissions:
                                      # call is about, for that call (none | read)
   wrap_commands: true                # only with command_wrapper: every confined command
                                      # starts through it, outside the plugin's sandbox
+  observe_events: true               # only with a telemetry hook; see "Usage events"
 ```
+
+`from_setting` lets a plugin reach a server the user chooses, such as a team's own
+collector: the origin of the address typed in that setting (a `url` one), which may be
+`https` anywhere, or `http` to this machine (`localhost`, `127.0.0.1`) or an address of a
+private network, as a provider's may. Such an origin may be on this machine or the local
+network, since the user named it; every other rule of the broker holds. The user is told
+"connect to the address you type in its collector_url setting", and a changed address
+needs no new consent.
 
 `project: read` exists only for a plugin that provides a contract (see Contracts): it
 lets its program read the one project folder a call is about, while it answers, and

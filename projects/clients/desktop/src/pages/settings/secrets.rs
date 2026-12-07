@@ -2,6 +2,7 @@
 //! Hugging Face token is set and cleared here; provider keys go with their providers. And
 //! whether the keys found in a chat are drawn hidden.
 
+use crate::ui::Reported;
 use dusk_protocol::client::Switch as CoreSwitch;
 use dusk_protocol::config::{HUGGINGFACE, SecretInfo, SettingRow};
 use gpui_kit::{
@@ -130,7 +131,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             .h_11()
                             .primary()
                             .label("Save token")
-                            .on_click(cx.listener(|ws, _, _, cx| ws.save_token(cx))),
+                            .on_press("settings.save_token", cx.listener(|ws, _, _, cx| ws.save_token(cx))),
                     ),
             ),
         );
@@ -173,7 +174,10 @@ fn entry_row(entry: &SecretInfo, can_clear: bool, cx: &mut Context<Workspace>) -
                     .fit(Height::Inline)
                     .ghost()
                     .label("Clear")
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.clear_secret(&name, cx))),
+                    .on_press(
+                        "settings.clear_secret",
+                        cx.listener(move |ws, _, _, cx| ws.clear_secret(&name, cx)),
+                    ),
             );
         }
         actions = actions.child(clear);

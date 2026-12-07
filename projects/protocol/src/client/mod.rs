@@ -23,9 +23,10 @@ pub use hello::{
 #[cfg(not(target_arch = "wasm32"))]
 pub use hello::{nonce, try_nonce};
 pub use request::{
-    CatalogRequest, GitRequest, MAX_PICTURE_UPLOAD, MAX_TERMINAL_INPUT, MAX_TERMINAL_SIDE,
-    MAX_TERMINALS, PluginRequest, ProjectRequest, ProviderTarget, Request, Saver, SettingsRequest,
-    Switch, TerminalRequest, ThreadRequest, VoiceRequest, WorkRequest, wav,
+    CatalogRequest, GitRequest, MAX_CONTROL, MAX_PICTURE_UPLOAD, MAX_TERMINAL_INPUT,
+    MAX_TERMINAL_SIDE, MAX_TERMINALS, PluginRequest, ProjectRequest, ProviderTarget, Request,
+    Saver, SettingsRequest, Switch, TerminalRequest, ThreadRequest, VoiceRequest, WorkRequest,
+    is_control, wav,
 };
 pub use response::Response;
 pub use secret::Secret;

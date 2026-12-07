@@ -37,11 +37,11 @@ pub fn Secrets() -> impl IntoView {
                         {entry.editable.then(|| view! {
                             <input type="password" autocomplete="off" placeholder="new value"
                                 prop:value=move || value.get() on:input=move |ev| value.set(event_target_value(&ev)) />
-                            <button class="ghost" on:click=move |_| {
+                            <button class="ghost" data-ui="settings.save_secret" on:click=move |_| {
                                 let (name, v) = (set_name.clone(), value.get_untracked());
                                 run(api::set_secret(name, v), move |()| { value.set(String::new()); load(); });
                             }>"Save"</button>
-                            <button class="ghost danger" on:click=move |_| {
+                            <button class="ghost danger" data-ui="settings.delete_secret" on:click=move |_| {
                                 if !confirm(&format!("Delete {label}? It cannot be brought back.")) {
                                     return;
                                 }

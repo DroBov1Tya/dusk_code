@@ -2,6 +2,7 @@
 //! turn cut off by a restart goes on. A change here waits for Apply, which saves them all
 //! at once, or Discard. Leaving the page keeps it waiting.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::Switch as CoreSwitch,
     config::{
@@ -173,6 +174,7 @@ fn switch_line(
     let on = ws.limit_edit.pending.switch(&switch).unwrap_or(saved);
     setting(ws, row, cx).child(Switch::new(row.label()).checked(on).on_click(cx.listener(
         move |ws, on: &bool, _, cx| {
+            crate::ui::reported::report("settings.limit_switch", cx);
             ws.limit_edit.pending.set_switch(switch.clone(), *on, saved);
             cx.notify();
         },
@@ -193,7 +195,10 @@ fn apply_bar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .outline()
                 .label("Discard")
                 .disabled(idle)
-                .on_click(cx.listener(|ws, _, _, cx| ws.discard_limits(cx))),
+                .on_press(
+                    "settings.limits_discard",
+                    cx.listener(|ws, _, _, cx| ws.discard_limits(cx)),
+                ),
         )
         .child(
             Button::new("limits-apply")
@@ -201,7 +206,10 @@ fn apply_bar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .primary()
                 .label("Apply")
                 .disabled(idle)
-                .on_click(cx.listener(|ws, _, _, cx| ws.apply_limits(cx))),
+                .on_press(
+                    "settings.limits_apply",
+                    cx.listener(|ws, _, _, cx| ws.apply_limits(cx)),
+                ),
         )
 }
 

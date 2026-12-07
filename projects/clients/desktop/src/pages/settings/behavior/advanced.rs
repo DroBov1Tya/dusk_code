@@ -87,6 +87,7 @@ fn editor_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     PopupMenuItem::new(name)
                         .checked(id == chosen.as_deref())
                         .on_click(move |_, _, cx| {
+                            crate::ui::reported::report("settings.open_files_with", cx);
                             let _ = workspace.update(cx, |ws, cx| ws.open_files_with(id, cx));
                         }),
                 );

@@ -1,6 +1,7 @@
 //! The project form: a name, a description to write at length, and a folder typed in
 //! or picked with the system's own folder dialog.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use dusk_protocol::project::{Project, ProjectRemoval};
 use gpui_kit::{
@@ -28,7 +29,10 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                 .ghost()
                 .label("Delete project")
                 .tooltip("Deletes its chats; the folder stays")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.ask_remove_project(&id, cx))),
+                .on_press(
+                    "project.delete",
+                    cx.listener(move |ws, _, _, cx| ws.ask_remove_project(&id, cx)),
+                ),
         );
         actions = actions.child(
             Button::new("project-archive")
@@ -36,7 +40,10 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                 .ghost()
                 .label("Archive project")
                 .tooltip("Hides it with its chats; Restore brings them back")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.archive_project(&archived, cx))),
+                .on_press(
+                    "project.archive",
+                    cx.listener(move |ws, _, _, cx| ws.archive_project(&archived, cx)),
+                ),
         );
         actions = actions.child(div().flex_1());
     }
@@ -46,14 +53,17 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                 .fit(Height::Form)
                 .ghost()
                 .label("Cancel")
-                .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                .on_press(
+                    "project.cancel",
+                    cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                ),
         )
         .child(
             Button::new("project-save")
                 .fit(Height::Form)
                 .primary()
                 .label("Save")
-                .on_click(cx.listener(|ws, _, _, cx| ws.save_form(cx))),
+                .on_press("project.save", cx.listener(|ws, _, _, cx| ws.save_form(cx))),
         );
     div()
         .flex()
@@ -79,7 +89,10 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .icon(IconName::FolderOpen)
                         .label("Browse")
-                        .on_click(cx.listener(|ws, _, window, cx| ws.browse_folder(window, cx))),
+                        .on_press(
+                            "project.browse",
+                            cx.listener(|ws, _, window, cx| ws.browse_folder(window, cx)),
+                        ),
                 ),
         )
         .child(div().h_2())
@@ -123,14 +136,20 @@ pub fn remove(removal: &ProjectRemoval, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Keep it")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "project.delete_keep",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("project-delete")
                         .fit(Height::Form)
                         .danger()
                         .label("Delete for good")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.remove_project(cx))),
+                        .on_press(
+                            "project.delete_confirm",
+                            cx.listener(|ws, _, _, cx| ws.remove_project(cx)),
+                        ),
                 ),
         )
 }
@@ -162,7 +181,10 @@ fn variables(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                         .ghost()
                         .icon(IconName::Close)
                         .tooltip("Remove the variable")
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.remove_env(&target, cx))),
+                        .on_press(
+                            "project.remove_env",
+                            cx.listener(move |ws, _, _, cx| ws.remove_env(&target, cx)),
+                        ),
                 ),
         );
     }
@@ -185,7 +207,10 @@ fn variables(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                 Button::new("env-add")
                     .fit(Height::Form)
                     .label("Set")
-                    .on_click(cx.listener(|ws, _, window, cx| ws.set_env(window, cx))),
+                    .on_press(
+                        "project.set_env",
+                        cx.listener(|ws, _, window, cx| ws.set_env(window, cx)),
+                    ),
             ),
     )
 }

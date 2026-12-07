@@ -43,7 +43,10 @@ use crate::{ui::phone::Drawn, workspace::Workspace};
 
 pub use dock::{bottom as bottom_dock, right as right_dock, right_width};
 pub use menu::render as menu;
-pub use settings::{any as any_settings, render as settings_page};
+pub use settings::{
+    any as any_settings, render as settings_page, settle as settle_settings,
+    shown_tab as settings_tab, tabs as settings_tabs,
+};
 pub use view::{Room, render as view};
 
 /// One part of one plugin.
@@ -89,6 +92,10 @@ pub struct Plugins {
     pub bottom_drag: Option<(Pixels, f32)>,
     /// The part shown on the Settings page of plugins.
     pub settings: Option<Key>,
+    /// The plugin whose tab Settings, Plugins shows.
+    pub tab: Option<String>,
+    /// The text boxes of that tab's settings.
+    boxes: settings::Boxes,
     /// The buttons whose press the core has not answered yet: their program runs.
     pressing: HashSet<buttons::Id>,
     dependency_installs: HashSet<Key>,
@@ -136,6 +143,8 @@ impl Plugins {
             bottom_height: dock::HEIGHT,
             bottom_drag: None,
             settings: None,
+            tab: None,
+            boxes: Default::default(),
             pressing: HashSet::new(),
             dependency_installs: HashSet::new(),
             dependency_errors: HashMap::new(),

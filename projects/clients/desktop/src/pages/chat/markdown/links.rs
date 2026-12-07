@@ -5,13 +5,32 @@
 //! One scheme of our own: a path in code, such as `src/main.rs:42` or `/tmp/chart.png`,
 //! becomes such a link. Text of a third party, such as a pack's, is drawn with
 //! `Links::Web`: only web and mail links, never a file.
+//! A link with words of its own says where it goes under the pointer (`LinkPreview`).
+
+use std::time::Duration;
 
 use gpui_kit::{
-    component::text::{TextView, TextViewState},
+    component::{
+        ActiveTheme, IconName, Sizable,
+        button::{Button, ButtonVariants},
+        hover_card::HoverCard,
+        text::{
+            InlineElement, InlineRenderContext, MarkdownNode, MarkdownParseContext, MarkdownPlugin,
+            TextView, TextViewState, markdown_ast,
+        },
+        tooltip::Tooltip,
+    },
+    prelude::FluentBuilder,
     *,
 };
 
-use crate::workspace::Workspace;
+use crate::{
+    ui::{
+        Type,
+        widgets::{self, Focusable},
+    },
+    workspace::Workspace,
+};
 
 const FILE_SCHEME: &str = "dusk-file:";
 /// Extensions a bare file name (no folder) must have to read as a path.
@@ -97,6 +116,274 @@ fn view(view: TextView, links: Links) -> TextView {
                 ImageSource::from(SharedUri::from(""))
             }
         })
+}
+
+/// A link with words of its own, `[label](target)`, drawn as one piece so the pointer
+/// over it can show where it goes: a file's or folder's full path in a tooltip, and a web
+/// page's site, title and description in a card (`appearance.link_previews`), which the
+/// core reads as text. A bare address that names a pull request is its chip instead.
+pub(super) struct LinkPreview;
+
+/// The cards' text by address, as the core answered; none while it reads or when the page
+/// says nothing of itself. The core keeps answers too; this keeps the window from asking
+/// again for every hover.
+#[derive(Default)]
+struct Previews(std::collections::HashMap<String, Option<dusk_protocol::system::LinkPreview>>);
+
+impl Global for Previews {}
+
+/// The most addresses kept; past it the window forgets them all and asks again.
+const MAX_PREVIEWS: usize = 256;
+
+impl MarkdownPlugin for LinkPreview {
+    fn name(&self) -> &str {
+        "dusk-link-preview"
+    }
+
+    fn parse(
+        &self,
+        node: &markdown_ast::Node,
+        _: &MarkdownParseContext<'_>,
+    ) -> Option<MarkdownNode> {
+        let markdown_ast::Node::Link(link) = node else {
+            return None;
+        };
+        let [markdown_ast::Node::Text(label)] = link.children.as_slice() else {
+            return None;
+        };
+        let target = match route(&link.url, Links::Paths) {
+            Route::File(path) => Target::File(path),
+            Route::Web if is_web(&link.url) => Target::Web(link.url.clone()),
+            _ => return None,
+        };
+        // Two links to one place in a text are two elements.
+        let at = link
+            .position
+            .as_ref()
+            .map_or(0, |position| position.start.offset);
+        Some(MarkdownNode::new(self.name(), (target, at)).text(label.value.clone()))
+    }
+
+    fn render_inline(
+        &self,
+        node: &MarkdownNode,
+        _: &InlineRenderContext,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<InlineElement> {
+        let (target, at) = node.data::<(Target, usize)>()?;
+        let label = node.as_text().to_owned();
+        let id = SharedString::from(format!("link-{at}-{}", target.address()));
+        if let Target::Web(url) = target
+            && label == *url
+            && let Some(chip) = super::pull_link::for_url(url, window, cx)
+        {
+            let url = url.clone();
+            return Some(InlineElement::new(
+                div()
+                    .id(id)
+                    .focusable_row(cx)
+                    .role(Role::Link)
+                    .on_click(move |event, _, cx| {
+                        if primary(event) {
+                            cx.open_url(&url);
+                        }
+                    })
+                    .child(chip),
+            ));
+        }
+        let opened = target.clone();
+        let link = cx.theme().link;
+        let trigger = div()
+            .id(id.clone())
+            .focusable_row(cx)
+            .role(Role::Link)
+            .relative()
+            .rounded_sm()
+            .text_color(link)
+            .underline()
+            .cursor_pointer()
+            // Lit softly under the pointer, faded in and out rather than switched.
+            .child(
+                crate::ui::hover::wash(link.opacity(0.14))
+                    .paced(crate::ui::motion::LINK_HOVER)
+                    .over_edge()
+                    .rounded_sm(),
+            )
+            .child(label)
+            .on_click(move |event, window, cx| {
+                if !primary(event) {
+                    return;
+                }
+                match &opened {
+                    Target::Web(url) => cx.open_url(url),
+                    Target::File(path) => match Workspace::of(window, cx) {
+                        Some(workspace) => workspace.update(cx, |ws, cx| {
+                            ws.open_link(path, event.modifiers().platform, cx)
+                        }),
+                        None => tracing::warn!("a file link was clicked outside the workspace"),
+                    },
+                }
+            });
+        let url = match target {
+            Target::File(path) => {
+                let path = path.clone();
+                return Some(InlineElement::new(trigger.tooltip(move |window, cx| {
+                    let full = Workspace::of(window, cx).map_or_else(
+                        || path.clone(),
+                        |ws| ws.read(cx).link_path(&path).display().to_string(),
+                    );
+                    Tooltip::new(full).build(window, cx)
+                })));
+            }
+            Target::Web(url) => url.clone(),
+        };
+        let shown = Workspace::of(window, cx).is_some_and(|ws| ws.read(cx).status.link_previews);
+        if !shown {
+            return Some(InlineElement::new(trigger));
+        }
+        let asked = url.clone();
+        Some(InlineElement::new(
+            HoverCard::new(id)
+                .anchor(Anchor::TopLeft)
+                .open_delay(Duration::from_millis(400))
+                .trigger(trigger)
+                .on_open_change(move |open, window, cx| {
+                    if *open {
+                        ask(&asked, window, cx);
+                    }
+                })
+                .content(move |_, _, cx| card(&url, cx)),
+        ))
+    }
+}
+
+/// Where a link goes.
+#[derive(Clone)]
+enum Target {
+    /// A path, as written: the workspace resolves it.
+    File(String),
+    Web(String),
+}
+
+impl Target {
+    fn address(&self) -> &str {
+        match self {
+            Self::File(path) => path,
+            Self::Web(url) => url,
+        }
+    }
+}
+
+/// Asks the core for `url`'s preview once; the card is drawn again when it comes.
+fn ask(url: &str, window: &mut Window, cx: &mut App) {
+    let previews = &mut cx.default_global::<Previews>().0;
+    if previews.contains_key(url) {
+        return;
+    }
+    if previews.len() >= MAX_PREVIEWS {
+        previews.clear();
+    }
+    previews.insert(url.to_owned(), None);
+    let Some(workspace) = Workspace::of(window, cx) else {
+        return;
+    };
+    let url = url.to_owned();
+    workspace.update(cx, |ws, cx| {
+        let asked = url.clone();
+        ws.core.call(
+            cx,
+            move |client| async move { client.link_preview(&asked).await },
+            move |_, preview, cx| {
+                cx.default_global::<Previews>()
+                    .0
+                    .insert(url, preview.ok().flatten());
+                cx.refresh_windows();
+            },
+        );
+    });
+}
+
+/// The card under the pointer: the site and a way to open it, then what the page says of
+/// itself, as text.
+fn card(url: &str, cx: &App) -> Div {
+    let theme = cx.theme();
+    let host = site_of(url);
+    let preview = cx
+        .try_global::<Previews>()
+        .and_then(|previews| previews.0.get(url))
+        .and_then(Option::as_ref);
+    let opened = url.to_owned();
+    let site = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .px_3()
+        .py_2()
+        .child(widgets::icon(IconName::Globe, theme.muted_foreground))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .small()
+                .text_color(theme.muted_foreground)
+                .child(host.to_owned()),
+        )
+        .child(
+            Button::new("link-preview-open")
+                .ghost()
+                .small()
+                .label("Open")
+                .icon(IconName::ExternalLink)
+                .on_click(move |_, _, cx| cx.open_url(&opened)),
+        );
+    div()
+        .w(px(340.))
+        .flex()
+        .flex_col()
+        // The card is drawn inside the link and would take its underline and color.
+        .text_decoration_0()
+        .text_color(theme.foreground)
+        .child(site)
+        .children(preview.map(|preview| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .px_3()
+                .pt_2()
+                .pb_3()
+                .border_t_1()
+                .border_color(theme.border)
+                .when(!preview.title.is_empty(), |text| {
+                    text.child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .line_clamp(2)
+                            .text_ellipsis()
+                            .child(preview.title.clone()),
+                    )
+                })
+                .when(!preview.description.is_empty(), |text| {
+                    text.child(
+                        div()
+                            .small()
+                            .text_color(theme.muted_foreground)
+                            .line_clamp(2)
+                            .text_ellipsis()
+                            .child(preview.description.clone()),
+                    )
+                })
+        }))
+}
+
+/// The host of an http(s) address, as the card names the site.
+fn site_of(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    authority.rsplit('@').next().unwrap_or(authority)
 }
 
 /// What a click on a link does.

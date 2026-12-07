@@ -2,6 +2,7 @@
 //! running one. The core says what a command is and does the work; a command that only
 //! shows something opens the window's own place for it.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use dusk_protocol::client::{Answer, COMMANDS, Command, parse};
 use gpui_kit::{component::ActiveTheme, *};
@@ -60,7 +61,8 @@ pub(in crate::pages::chat) fn menu(ws: &Workspace, cx: &mut Context<Workspace>) 
                         .text_color(muted)
                         .child(help),
                 )
-                .on_click(
+                .on_press(
+                    "composer.pick_command",
                     cx.listener(move |ws, _, window, cx| ws.complete_command(name, window, cx)),
                 ),
         );

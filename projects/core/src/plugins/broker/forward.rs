@@ -94,7 +94,7 @@ pub(super) async fn send(
         Ok(body) => body,
         Err(reason) => return Err(refuse(stream, 400, reason).await),
     };
-    let addresses = match policy.resolve(&origin.host, origin.port).await {
+    let addresses = match policy.resolve(&origin).await {
         Ok(addresses) => addresses,
         Err(error) => return Err(refuse(stream, 403, format!("{error:#}")).await),
     };
@@ -104,7 +104,7 @@ pub(super) async fn send(
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(redirect::Policy::none())
-        .https_only(policy.public_only)
+        .https_only(policy.public_for(&origin))
         .timeout(TIME)
         .connect_timeout(Duration::from_secs(10))
         // The addresses checked are the ones connected to.
@@ -167,7 +167,7 @@ pub(super) async fn send(
 fn target(text: &str, policy: &Policy) -> Result<(String, Origin), String> {
     let url = Url::parse(text).map_err(|_| "the target must be an absolute URL".to_owned())?;
     let origin = Origin::of(&url).map_err(|error| format!("{error:#}"))?;
-    if policy.public_only && origin.scheme != "https" {
+    if policy.public_for(&origin) && origin.scheme != "https" {
         return Err("only https targets are let through".into());
     }
     Ok((text.to_owned(), origin))

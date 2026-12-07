@@ -1,5 +1,6 @@
 //! The `@` names a message may carry: the menu over the box, and completing the word.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
 use gpui_kit::*;
@@ -28,7 +29,10 @@ pub fn mention_menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> 
             crate::ui::widgets::row(("mention", index), index == 0, cx)
                 .small()
                 .child(label)
-                .on_click(cx.listener(move |ws, _, _, cx| ws.complete_mention(name.clone(), cx))),
+                .on_press(
+                    "composer.pick_mention",
+                    cx.listener(move |ws, _, _, cx| ws.complete_mention(name.clone(), cx)),
+                ),
         );
     }
     Some(menu)

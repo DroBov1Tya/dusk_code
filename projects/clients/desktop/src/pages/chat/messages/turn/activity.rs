@@ -9,9 +9,12 @@ use gpui_kit::{
     *,
 };
 
-use super::super::{ACTIVITY, Texts, step::step};
+use super::super::{ACTIVITY, TURN, Texts, step::step};
 use crate::{
-    pages::chat::{keys, links, transcript::Item},
+    pages::chat::{
+        keys, links,
+        transcript::{Item, Transcript},
+    },
     ui::{
         Type, sticky,
         widgets::{self, Focusable},
@@ -19,6 +22,9 @@ use crate::{
     workspace::Workspace,
 };
 
+/// A group of the turn's steps and thoughts, folded into its heading; or, with `answer`,
+/// a finished turn's whole way to its final answer (that item), folded into the line that
+/// says how long it worked, its words in order among its steps.
 #[allow(clippy::too_many_arguments)]
 pub fn turn_activity(
     ws: &Workspace,
@@ -28,10 +34,11 @@ pub fn turn_activity(
     span: Option<crate::pages::chat::timing::Span>,
     spend: Option<(String, bool)>,
     live: bool,
-    worked_under: bool,
+    answer: Option<usize>,
     cx: &mut Context<Workspace>,
 ) -> Div {
-    let open = ws.unfolded.contains(&(shown.to_owned(), start | ACTIVITY));
+    let key = start | if answer.is_some() { TURN } else { ACTIVITY };
+    let open = ws.unfolded.contains(&(shown.to_owned(), key));
     let ended = matches!(span, Some((_, Some(_))));
     let working = ws.chats.get(shown).filter(|chat| chat.working && !ended);
     // The group the turn works in now, when it is the last row, is the working row: one
@@ -57,53 +64,29 @@ pub fn turn_activity(
     };
     let id = shown.to_owned();
     let foot_id = id.clone();
-    let foot_title = title.clone();
     let header = disclosure(
         SharedString::from(format!("activity-{shown}-{start}")),
         open,
         cx,
-    )
-    .flex_1()
-    .aria_label(format!("Turn activity, {title}"))
-    .child(disclosure_icon(open, step_muted(cx)));
-    let header = match &live {
-        Some((chat, status)) => header
-            .child(crate::pages::chat::activity::mark_swapping(
-                super::working_row::PLACE,
-                &status.work,
-                &chat.swaps,
-                cx,
-            ))
-            .child(super::working_row::line(status, chat, cx).text_color(cx.theme().foreground)),
-        None => header.child(
-            div()
-                .min_w_0()
-                .truncate()
-                .text_color(cx.theme().foreground)
-                // The phrase of a turn under way changes with its steps: one takes the
-                // other's place in a short swap, as the working row's words do.
-                .child(match working {
-                    Some(chat) => crate::pages::chat::activity::phrase_swapping(
-                        SharedString::from(format!("heading-{start}")),
-                        title.into(),
-                        &chat.swaps,
-                        cx,
-                    )
-                    .into_any_element(),
-                    None => title.into_any_element(),
-                }),
+    );
+    let (header, foot_title) = match (answer, span) {
+        // Above a finished turn's answer: how long it worked, then the chevron.
+        (Some(_), Some((began, Some(ended)))) => (
+            // As wide as its words, which stand in line with the answer's.
+            header
+                .self_start()
+                .ml(px(-8.))
+                .aria_label("How the turn worked")
+                .child(worked(began, ended, spend.clone(), cx))
+                .child(disclosure_icon(open, step_muted(cx))),
+            "How the turn worked".to_owned(),
         ),
-    }
-    // An earlier group of the turn whose step still runs carries the step's live mark.
-    .children(
-        (live.is_none()
-            && working.is_some()
-            && items
-                .iter()
-                .any(|item| matches!(item, Item::Tool(tool) if tool.state == ToolState::Running)))
-        .then(|| crate::pages::chat::activity::live_mark(cx)),
-    )
-    .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, start | ACTIVITY, cx)));
+        _ => (
+            group_heading(header, open, &live, working, (start, &title, items), cx),
+            title,
+        ),
+    };
+    let header = header.on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, key, cx)));
     let mut block = div().flex().flex_col().gap_1().child(header);
     // A change to a file or a skill stays in sight when the turn is folded; open, its
     // step shows it. While the turn works in this group, they wait for it to end.
@@ -133,17 +116,39 @@ pub fn turn_activity(
             let index = start + offset;
             detail = match item {
                 Item::Tool(tool) => detail.child(step(ws, shown, index, tool, cx)),
-                Item::Assistant { reasoning, .. } if !reasoning.trim().is_empty() => {
+                Item::Assistant { reasoning, text } => {
                     let growing = growing(ws, shown, index);
-                    detail.child(activity_text(
-                        ws,
-                        shown,
-                        index,
-                        ("Thinking", IconName::Asterisk),
-                        reasoning,
-                        |cx| selectable(format!("thought-{shown}-{index}"), reasoning, growing, cx),
-                        cx,
-                    ))
+                    let thought = (!reasoning.trim().is_empty()).then(|| {
+                        activity_text(
+                            ws,
+                            shown,
+                            index,
+                            ("Thinking", IconName::Asterisk),
+                            reasoning,
+                            |cx| {
+                                selectable(
+                                    format!("thought-{shown}-{index}"),
+                                    reasoning,
+                                    growing,
+                                    cx,
+                                )
+                            },
+                            cx,
+                        )
+                    });
+                    // The words a finished turn said on the way are drawn here, as the
+                    // chat drew them; a group's are rows of their own, as is the answer.
+                    let said = answer
+                        .filter(|answer| *answer != index && !text.trim().is_empty())
+                        .map(|_| {
+                            let key = SharedString::from(format!("said-{shown}-{index}"));
+                            div()
+                                .px_2()
+                                .py_1()
+                                .text_color(cx.theme().foreground)
+                                .child(ws.texts.message(key, index, text, cx))
+                        });
+                    detail.children(thought).children(said)
                 }
                 Item::Agent { from, text, .. } => detail.child(agent_report(
                     ws,
@@ -180,20 +185,73 @@ pub fn turn_activity(
                     foot_title,
                     cx,
                 )
-                .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, start | ACTIVITY, cx))),
+                .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, key, cx))),
             );
         }
     }
-    // A finished turn that ends on its steps says how long it worked under them; one that
-    // ends on an answer says it in the answer's row.
-    if let (true, Some((began, Some(ended)))) = (worked_under, span) {
+    // A finished turn that ends on its steps, with no answer after them, says how long it
+    // worked under them, plainly; one with an answer says it on its fold.
+    if let (None, Some((began, Some(ended)))) = (answer, span) {
         block = block.child(div().px_2().child(worked(began, ended, spend, cx)));
     }
     block
 }
 
+/// A group's heading: the live line of the step the turn works on now, else the phrase of
+/// its latest step, with the live mark when a step of it still runs.
+fn group_heading(
+    header: Stateful<Div>,
+    open: bool,
+    live: &Option<(&Transcript, super::working_row::Status)>,
+    working: Option<&Transcript>,
+    (start, title, items): (usize, &str, &[Item]),
+    cx: &App,
+) -> Stateful<Div> {
+    let header = header
+        .flex_1()
+        .aria_label(format!("Turn activity, {title}"))
+        .child(disclosure_icon(open, step_muted(cx)));
+    match live {
+        Some((chat, status)) => header
+            .child(crate::pages::chat::activity::mark_swapping(
+                super::working_row::PLACE,
+                &status.work,
+                &chat.swaps,
+                cx,
+            ))
+            .child(super::working_row::line(status, chat, cx).text_color(cx.theme().foreground)),
+        None => header.child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_color(cx.theme().foreground)
+                // The phrase of a turn under way changes with its steps: one takes the
+                // other's place in a short swap, as the working row's words do.
+                .child(match working {
+                    Some(chat) => crate::pages::chat::activity::phrase_swapping(
+                        SharedString::from(format!("heading-{start}")),
+                        title.to_owned().into(),
+                        &chat.swaps,
+                        cx,
+                    )
+                    .into_any_element(),
+                    None => title.to_owned().into_any_element(),
+                }),
+        ),
+    }
+    // An earlier group of the turn whose step still runs carries the step's live mark.
+    .children(
+        (live.is_none()
+            && working.is_some()
+            && items
+                .iter()
+                .any(|item| matches!(item, Item::Tool(tool) if tool.state == ToolState::Running)))
+        .then(|| crate::pages::chat::activity::live_mark(cx)),
+    )
+}
+
 /// How long a finished turn worked and what it spent, as plain quiet text.
-pub fn worked(began: i64, ended: i64, spend: Option<(String, bool)>, cx: &App) -> Div {
+fn worked(began: i64, ended: i64, spend: Option<(String, bool)>, cx: &App) -> Div {
     let theme = cx.theme();
     div()
         .flex()

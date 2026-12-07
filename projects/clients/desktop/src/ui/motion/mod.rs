@@ -47,6 +47,9 @@ use gpui_kit::{
 pub const HOVER_IN: Duration = Duration::from_millis(60);
 /// Colour going when the pointer has left, and the chosen row's fill moving to another.
 pub const HOVER_OUT: Duration = Duration::from_millis(100);
+/// A link in the text lights and goes out over this, each way: softer than a row, as it
+/// is read more than aimed at.
+pub const LINK_HOVER: Duration = Duration::from_millis(140);
 /// A menu, a popup or a note appearing.
 pub const OPEN: Duration = Duration::from_millis(160);
 /// A menu, a popup or a note going.

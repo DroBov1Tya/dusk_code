@@ -138,11 +138,22 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .msg-actions { display: flex; gap: 8px; opacity: 0; transition: opacity .15s; }
 .msg:hover .msg-actions, .msg:focus-within .msg-actions { opacity: 1; }
 .msg-time { align-self: center; color: var(--muted); font-size: var(--fs-meta); }
-/* Under an answer: its actions, which come up on hover and keep their place, and how long
-   its turn worked, plain text always in sight. */
+/* Under an answer: its actions, which come up on hover and keep their place. */
 .msg-foot { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .msg-foot > .msg-actions { flex: none; }
-.worked { color: var(--muted); font-size: var(--fs-meta); white-space: nowrap; }
+/* How long a turn that ended on its steps worked, plain text after them. */
+.worked { margin: calc(-1 * var(--s2)) auto var(--s3); color: var(--muted); font-size: var(--fs-meta); white-space: nowrap; }
+/* A turn that ended on its answer: one quiet line above it, "Worked for …" and a
+   chevron, that unfolds all it did and said on the way. */
+.worked-fold { margin: var(--s3) auto; }
+.worked-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--s1); width: fit-content; color: var(--muted); font-size: var(--fs-meta); }
+.worked-fold > summary::-webkit-details-marker { display: none; }
+.worked-fold > summary:hover { color: var(--fg2); }
+.worked-fold > summary .glyph { width: 12px; height: 12px; transition: transform var(--t-fold) var(--ease); }
+.worked-fold[open] > summary .glyph { transform: rotate(90deg); }
+.worked-history { margin: var(--s2) 0 0 5px; padding-left: var(--s4); border-left: 1px solid var(--line); }
+/* What the agent said on its way reads as its messages do. */
+.worked-history .step-said:not(.muted) { color: var(--fg); font-size: inherit; }
 .reasoning { color: var(--muted); margin-bottom: 6px; }
 .reasoning summary { cursor: pointer; }
 .notice { color: var(--muted); font-size: var(--fs-small); margin: 8px auto; }
@@ -1450,3 +1461,14 @@ button.icon.fold[aria-expanded="false"] .glyph { transform: rotate(-90deg); }
 .missing-plugin { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); margin-bottom: var(--s3); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); border-radius: var(--r); }
 .missing-plugin > svg { color: var(--warn); flex: none; }
 .missing-plugin-words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* A web link's card under the pointer: a globe and its host, Open, and the page's title
+   and description as text, two lines each at most. */
+.link-card { position: fixed; z-index: 50; width: 300px; max-width: calc(100vw - 12px); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s1); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); font-size: var(--fs-small); line-height: 1.4; animation: rise var(--t-open) var(--ease); }
+.link-card-head { display: flex; align-items: center; gap: var(--s2); color: var(--muted); }
+.link-card-head .glyph { width: 14px; height: 14px; }
+.link-card-host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-card-open { flex: none; padding: 1px var(--s2); border-radius: var(--r); background: var(--raised); color: var(--fg); text-decoration: none; }
+.link-card-open:hover { background: color-mix(in srgb, var(--accent) 12%, var(--raised)); }
+.link-card-title, .link-card-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.link-card-title { color: var(--fg); font-weight: 600; }
+.link-card-about { color: var(--muted); }

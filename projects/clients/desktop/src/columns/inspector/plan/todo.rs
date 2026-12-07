@@ -1,6 +1,7 @@
 //! The shown chat's task board, as its agents keep it: each task a card with how far it
 //! is, and its items down a line, the one being worked on lit.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use crate::ui::press::Press;
 use std::time::Duration;
@@ -75,10 +76,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             muted,
         ))
         .child(format!("Done ({})", over.len()))
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.todo_done_open = !ws.todo_done_open;
-            cx.notify();
-        }));
+        .on_press(
+            "inspector.fold_done",
+            cx.listener(|ws, _, _, cx| {
+                ws.todo_done_open = !ws.todo_done_open;
+                cx.notify();
+            }),
+        );
     column = column.child(head);
     if shown {
         for task in over {
@@ -127,7 +131,10 @@ fn card(task: &Task, cx: &mut Context<Workspace>) -> Div {
                 .ghost()
                 .icon(IconName::Close)
                 .tooltip("Delete task")
-                .on_click(cx.listener(move |ws, _, _, cx| ws.delete_task(&doomed, cx))),
+                .on_press(
+                    "inspector.delete_task",
+                    cx.listener(move |ws, _, _, cx| ws.delete_task(&doomed, cx)),
+                ),
         );
     div()
         .group(group)

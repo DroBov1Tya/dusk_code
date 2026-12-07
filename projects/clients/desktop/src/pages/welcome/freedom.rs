@@ -4,6 +4,7 @@
 //! unfolds the settings themselves. Nothing is picked for the user: the card marked at
 //! first is the one today's settings already are.
 
+use crate::ui::Reported;
 use dusk_protocol::{
     client::Switch as CoreSwitch,
     config::{Preset, PresetSettings, SettingRow},
@@ -74,10 +75,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             })
             .small(),
         )
-        .on_click(cx.listener(|ws, _, _, cx| {
-            ws.welcome.customize = !ws.welcome.customize;
-            cx.notify();
-        }));
+        .on_press(
+            "welcome.customize",
+            cx.listener(|ws, _, _, cx| {
+                ws.welcome.customize = !ws.welcome.customize;
+                cx.notify();
+            }),
+        );
     div()
         .flex()
         .flex_col()
@@ -130,7 +134,10 @@ fn card(preset: Preset, sandbox: bool, on: bool, cx: &mut Context<Workspace>) ->
         .child(div().pt_0p5().child(mark(Mark::Radio, on, cx)))
         .child(text)
         .when(!on, |row| {
-            row.on_click(cx.listener(move |ws, _, _, cx| ws.choose_preset(preset, cx)))
+            row.on_press(
+                "welcome.preset",
+                cx.listener(move |ws, _, _, cx| ws.choose_preset(preset, cx)),
+            )
         });
     div().child(row)
 }
@@ -141,9 +148,10 @@ fn single(ws: &Workspace, now: PresetSettings, cx: &mut Context<Workspace>) -> D
         line(row.label(), row.hint(), cx).child(
             Switch::new(SharedString::from(format!("welcome-{}", row.label())))
                 .checked(on)
-                .on_click(
-                    cx.listener(move |ws, on: &bool, _, cx| ws.switch(switch.clone(), *on, cx)),
-                ),
+                .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+                    crate::ui::reported::report("welcome.switch", cx);
+                    ws.switch(switch.clone(), *on, cx)
+                })),
         )
     };
     let switches = [

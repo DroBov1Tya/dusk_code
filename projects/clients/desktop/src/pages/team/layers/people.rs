@@ -1,6 +1,7 @@
 //! The People layer: the lead, its members as nodes, the done ones as a line or folded
 //! into chips, and the edges between them with their words.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::{
     Team, Work, WorkKind,
     team_layout::{EdgeTone, FoldChip, MemberNode, People, Pick, Related},
@@ -147,7 +148,10 @@ fn node(
         .on_hover(
             cx.listener(move |ws, inside: &bool, _, cx| ws.team_hover(over.clone(), *inside, cx)),
         )
-        .on_click(cx.listener(move |ws, _, _, cx| ws.team_open(open.clone(), cx)));
+        .on_press(
+            "team.open_node",
+            cx.listener(move |ws, _, _, cx| ws.team_open(open.clone(), cx)),
+        );
     let face = graph::lit(face, lit, cx);
     let spend = member
         .spend

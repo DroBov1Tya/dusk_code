@@ -1,6 +1,7 @@
 //! A project's chats, and opening one: a chat opened in this window stays open, so its
 //! work goes on while another one is shown.
 
+use crate::ui::Reported;
 use std::{borrow::Cow, collections::HashMap, path::PathBuf};
 
 use dusk_protocol::{project::Project, thread::Thread};
@@ -185,13 +186,14 @@ pub fn chat_row(
                     .child(place),
             )
         })
-        .on_click({
+        .on_press("sidebar.open_chat", {
             let id = id.clone();
             cx.listener(move |ws, _, _, cx| ws.open_chat(&id, cx))
         })
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
+                crate::ui::reported::report("sidebar.chat_menu", cx);
                 ws.chat_menu = Some((id.clone(), event.position));
                 cx.notify();
             }),
@@ -227,10 +229,13 @@ fn archive_button(group: &SharedString, id: &str, cx: &mut Context<Workspace>) -
                 .xsmall()
                 .icon(Icon::default().path(crate::ui::icons::ARCHIVE))
                 .tooltip("Archive")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    cx.stop_propagation();
-                    ws.archive_chat(&id, cx);
-                })),
+                .on_press(
+                    "sidebar.archive_chat",
+                    cx.listener(move |ws, _, _, cx| {
+                        cx.stop_propagation();
+                        ws.archive_chat(&id, cx);
+                    }),
+                ),
         )
 }
 

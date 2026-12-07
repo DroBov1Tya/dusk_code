@@ -43,7 +43,7 @@ pub fn Plugins(discover: RwSignal<Option<bool>>) -> impl IntoView {
                                     <span>{format!("{key} ({})", if set { "set" } else { "not set" })}</span>
                                     <input type="password" autocomplete="off" prop:value=move || value.get()
                                         on:input=move |ev| value.set(event_target_value(&ev)) />
-                                    <button class="ghost" on:click=move |_| {
+                                    <button class="ghost" data-ui="customize.save_plugin_secret" on:click=move |_| {
                                         let request = SettingsRequest::PluginSecret {
                                             plugin: name.clone(), key: key_name.clone(),
                                             value: dusk_protocol::client::Secret(value.get_untracked()),
@@ -57,7 +57,7 @@ pub fn Plugins(discover: RwSignal<Option<bool>>) -> impl IntoView {
                             let (name, chosen) = (plugin.name.clone(), host.clone());
                             view! {
                                 <div class="row-actions">
-                                    <button class="ghost" on:click=move |_| {
+                                    <button class="ghost" data-ui="customize.choose_host" on:click=move |_| {
                                         let request = SettingsRequest::SetContractPlugin {
                                             contract: "forge".to_owned(),
                                             host: chosen.clone(),

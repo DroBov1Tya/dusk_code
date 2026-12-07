@@ -161,7 +161,7 @@ pub fn restore_bar(id: Option<String>) -> impl IntoView {
         Some(view! {
             <div class="archive-bar">
                 <span class="grow">{line}" Restore it to write here again."</span>
-                <button class="primary" on:click=restore>"Restore"</button>
+                <button class="primary" data-ui="archive.restore_chat" on:click=restore>"Restore"</button>
             </div>
         })
     }
@@ -272,8 +272,8 @@ fn project_row(app: AppState, archived: ArchivedProject) -> impl IntoView {
                 <div class="row-hint">{hint.join(" · ")}</div>
             </div>
             <div class="row-control">
-                <button class="ghost" on:click=move |_| restore_project(app, restore.clone())>"Restore"</button>
-                <button class="ghost danger" on:click=move |_| delete_project(app, delete.clone())>"Delete permanently"</button>
+                <button class="ghost" data-ui="archive.restore_project" on:click=move |_| restore_project(app, restore.clone())>"Restore"</button>
+                <button class="ghost danger" data-ui="archive.delete_project" on:click=move |_| delete_project(app, delete.clone())>"Delete permanently"</button>
             </div>
         </div>
     }
@@ -292,13 +292,13 @@ fn chat_row(app: AppState, chat: ArchivedChat) -> impl IntoView {
     let (open, restore) = (chat.id.clone(), chat.id.clone());
     view! {
         <div class="row">
-            <div class="row-text grow clickable" title="Read it" on:click=move |_| app.open_chat(open.clone())>
+            <div class="row-text grow clickable" title="Read it" data-ui="archive.open_chat" on:click=move |_| app.open_chat(open.clone())>
                 <div class="tile-name">{title}</div>
                 <div class="row-hint">{hint}</div>
             </div>
             <div class="row-control">
-                <button class="ghost" on:click=move |_| restore_chat(app, restore.clone())>"Restore"</button>
-                <button class="ghost danger" on:click=move |_| delete_chat(app, &chat)>"Delete permanently"</button>
+                <button class="ghost" data-ui="archive.restore_chat" on:click=move |_| restore_chat(app, restore.clone())>"Restore"</button>
+                <button class="ghost danger" data-ui="archive.delete_chat" on:click=move |_| delete_chat(app, &chat)>"Delete permanently"</button>
             </div>
         </div>
     }

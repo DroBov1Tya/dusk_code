@@ -15,7 +15,7 @@ use gpui_kit::{
     *,
 };
 
-use crate::ui::{motion, widgets};
+use crate::ui::{Reported, motion, widgets};
 use crate::workspace::{Center, Picker, Workspace};
 
 /// The access of the chat's tools, beside the attach button inside the box; on a new
@@ -33,7 +33,10 @@ pub fn access(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                     .icon(IconName::CircleCheck)
                     .label(super::access_menu::current(ws).name())
                     .tooltip("What this chat's tools may do without asking")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.toggle_picker(Picker::Access, cx))),
+                    .on_press(
+                        "composer.access",
+                        cx.listener(|ws, _, _, cx| ws.toggle_picker(Picker::Access, cx)),
+                    ),
             )
             .children(menu),
     )
@@ -52,12 +55,15 @@ pub fn mode(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
                 .small()
                 .label(format!("{} mode", ws.status.mode.to_lowercase()))
                 .tooltip("Pick a mode; Tab walks them")
-                .on_click(cx.listener(|ws, _, _, cx| {
-                    if ws.settings.is_none() {
-                        ws.load_settings(cx);
-                    }
-                    ws.toggle_picker(Picker::Mode, cx);
-                })),
+                .on_press(
+                    "composer.mode",
+                    cx.listener(|ws, _, _, cx| {
+                        if ws.settings.is_none() {
+                            ws.load_settings(cx);
+                        }
+                        ws.toggle_picker(Picker::Mode, cx);
+                    }),
+                ),
         )
         .children(menu)
 }
@@ -96,7 +102,10 @@ pub fn models(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 .icon(mark)
                 .label(short_model(&model))
                 .tooltip(format!("{} \u{00B7} {effort}", short_model(&model)))
-                .on_click(cx.listener(|ws, _, window, cx| ws.toggle_models(window, cx))),
+                .on_press(
+                    "composer.model",
+                    cx.listener(|ws, _, window, cx| ws.toggle_models(window, cx)),
+                ),
         )
         .children(menu)
 }

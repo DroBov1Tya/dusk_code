@@ -46,6 +46,7 @@ impl Workspace {
             if let Some(shown) = self.plugins.settings.clone().filter(|shown| *shown != key) {
                 self.close_plugin_part(shown, cx);
             }
+            self.plugins.tab = Some(key.plugin.clone());
             self.plugins.settings = Some(key);
             self.center = Center::Settings;
             self.settings_page = SettingsPage::Plugins;

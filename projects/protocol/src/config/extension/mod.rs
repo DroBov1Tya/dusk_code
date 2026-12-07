@@ -5,4 +5,4 @@ mod mcp;
 mod plugin;
 
 pub use mcp::{AddedFrom, McpInfo, McpState, McpStatus, McpToolInfo};
-pub use plugin::PluginInfo;
+pub use plugin::{FieldKind, PluginField, PluginInfo};

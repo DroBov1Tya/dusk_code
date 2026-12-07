@@ -1,6 +1,7 @@
 //! The "About me" page: who the user is and the files `@me` attaches, then the
 //! snippets each `@name` brings. The core keeps both as files under its rules folder.
 
+use crate::ui::Reported;
 use dusk_protocol::config::{Profile, ProfileFile, Snippet, is_name};
 use gpui_kit::{
     component::{
@@ -186,6 +187,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     .child(div().small().text_color(muted).child("Send"))
                     .child(Switch::new(("me-send", index)).checked(file.send).on_click(
                         cx.listener(move |ws, on: &bool, _, cx| {
+                            crate::ui::reported::report("settings.profile_file_send", cx);
                             if let Some(file) = ws
                                 .me
                                 .profile
@@ -204,15 +206,18 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                             .ghost()
                             .icon(IconName::Close)
                             .tooltip("Remove from the profile")
-                            .on_click(cx.listener(move |ws, _, _, cx| {
-                                if let Some(profile) = ws.me.profile.as_mut()
-                                    && index < profile.files.len()
-                                {
-                                    profile.files.remove(index);
-                                }
-                                ws.me.profile_save = SaveState::Quiet;
-                                cx.notify();
-                            })),
+                            .on_press(
+                                "settings.profile_file_remove",
+                                cx.listener(move |ws, _, _, cx| {
+                                    if let Some(profile) = ws.me.profile.as_mut()
+                                        && index < profile.files.len()
+                                    {
+                                        profile.files.remove(index);
+                                    }
+                                    ws.me.profile_save = SaveState::Quiet;
+                                    cx.notify();
+                                }),
+                            ),
                     ),
             );
     }
@@ -228,7 +233,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     .fit(Height::Form)
                     .icon(IconName::Plus)
                     .label("Add files")
-                    .on_click(cx.listener(|ws, _, _, cx| ws.add_profile_files(cx))),
+                    .on_press(
+                        "settings.profile_add_files",
+                        cx.listener(|ws, _, _, cx| ws.add_profile_files(cx)),
+                    ),
             )
             .child(
                 div()
@@ -246,7 +254,10 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                                 "Save profile"
                             })
                             .disabled(ws.me.profile_saving)
-                            .on_click(cx.listener(|ws, _, _, cx| ws.save_profile(cx))),
+                            .on_press(
+                                "settings.profile_save",
+                                cx.listener(|ws, _, _, cx| ws.save_profile(cx)),
+                            ),
                     ),
             ),
     );
@@ -306,7 +317,10 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .when(open, |button| button.primary())
                 .when(!open, |button| button.ghost())
                 .label(format!("@{name}"))
-                .on_click(cx.listener(move |ws, _, _, cx| ws.open_snippet(&name, cx))),
+                .on_press(
+                    "settings.snippet_open",
+                    cx.listener(move |ws, _, _, cx| ws.open_snippet(&name, cx)),
+                ),
         );
     }
     names = names.child(
@@ -314,13 +328,16 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .fit(Height::Form)
             .icon(IconName::Plus)
             .label("New snippet")
-            .on_click(cx.listener(|ws, _, _, cx| {
-                ws.me.snippet_revision += 1;
-                ws.me.open = None;
-                ws.me.fill_snippet = Some((String::new(), String::new()));
-                ws.me.snippet_save = SaveState::Quiet;
-                cx.notify();
-            })),
+            .on_press(
+                "settings.snippet_new",
+                cx.listener(|ws, _, _, cx| {
+                    ws.me.snippet_revision += 1;
+                    ws.me.open = None;
+                    ws.me.fill_snippet = Some((String::new(), String::new()));
+                    ws.me.snippet_save = SaveState::Quiet;
+                    cx.notify();
+                }),
+            ),
     );
     let delete = ws.me.open.is_some().then(|| {
         Button::new("snippet-delete")
@@ -328,11 +345,14 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .ghost()
             .label("Delete")
             .disabled(ws.me.snippet_saving)
-            .on_click(cx.listener(|ws, _, _, cx| {
-                if let Some(name) = ws.me.open.clone() {
-                    ws.write_snippet(name, String::new(), cx);
-                }
-            }))
+            .on_press(
+                "settings.snippet_delete",
+                cx.listener(|ws, _, _, cx| {
+                    if let Some(name) = ws.me.open.clone() {
+                        ws.write_snippet(name, String::new(), cx);
+                    }
+                }),
+            )
     });
     section(
         "Snippets",
@@ -378,7 +398,10 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         "Save snippet"
                     })
                     .disabled(ws.me.snippet_saving)
-                    .on_click(cx.listener(|ws, _, _, cx| ws.save_snippet(cx))),
+                    .on_press(
+                        "settings.snippet_save",
+                        cx.listener(|ws, _, _, cx| ws.save_snippet(cx)),
+                    ),
             ),
     )
 }

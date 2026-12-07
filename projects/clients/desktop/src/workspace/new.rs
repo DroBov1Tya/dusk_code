@@ -301,6 +301,7 @@ impl Workspace {
             list_chat: None,
             texts: Default::default(),
             warm: Default::default(),
+            fold_anchor: None,
             measure_again: false,
             briefs_open: Default::default(),
             welcome: crate::pages::welcome::Welcome::new(),

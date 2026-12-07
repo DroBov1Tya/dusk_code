@@ -33,13 +33,13 @@ pub fn hero(shop: Shop, picks: Vec<Listing>) -> impl IntoView {
                 {move || text(&current(), at(), count)}
                 <div class="hero-foot">
                     {move || card::slot(&current())}
-                    <button class="ghost" on:click=open>"Details"</button>
+                    <button class="ghost" data-ui="workshop.details" on:click=open>"Details"</button>
                     {(count > 1).then(|| view! {
                         <span class="pager">
-                            <button class="icon" aria-label="Previous pick" on:click=move |_| step(count - 1)>
+                            <button class="icon" aria-label="Previous pick" data-ui="workshop.previous_pick" on:click=move |_| step(count - 1)>
                                 <Icon name=IconName::ChevronLeft /></button>
                             <span class="dots" aria-hidden="true">{dots}</span>
-                            <button class="icon" aria-label="Next pick" on:click=move |_| step(1)>
+                            <button class="icon" aria-label="Next pick" data-ui="workshop.next_pick" on:click=move |_| step(1)>
                                 <Icon name=IconName::ChevronRight /></button>
                         </span>
                     })}

@@ -16,11 +16,13 @@ pub mod elevation;
 pub mod icons;
 pub mod layout;
 pub mod motion;
+pub mod reported;
 pub mod sticky;
 pub mod theme;
 pub mod widgets;
 
 pub use motion::{hover, looping, press};
+pub use reported::Reported;
 pub use widgets::{avatar, clipboard, controls, phone, usage};
 
 use std::time::Duration;

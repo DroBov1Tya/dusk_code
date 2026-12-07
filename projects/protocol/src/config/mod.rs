@@ -23,7 +23,9 @@ mod version_control;
 mod voice;
 
 pub use arbiter::{Arbiter, MAX_ARBITER_PROMPT_CHARS};
-pub use extension::{AddedFrom, McpInfo, McpState, McpStatus, McpToolInfo, PluginInfo};
+pub use extension::{
+    AddedFrom, FieldKind, McpInfo, McpState, McpStatus, McpToolInfo, PluginField, PluginInfo,
+};
 pub use memory::{Memory, WorkHistory, default_memory_chars, yes};
 pub use mention::{MAX_NAME_CHARS, ME, Profile, ProfileFile, Snippet, find, is_name, is_name_char};
 pub use policy::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, UNKNOWN_WINDOW};

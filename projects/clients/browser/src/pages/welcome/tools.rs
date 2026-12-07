@@ -28,11 +28,11 @@ pub fn Tools() -> impl IntoView {
             <p class="muted">"Most tools are on already. These stay off until you switch them on."</p>
             {move || panel.get().map(|p| offered(p.tools, reload))}
             <div class="welcome-links">
-                <button class="welcome-link" on:click=move |_| app.show(View::Customize(Tab::Voice))>
+                <button class="welcome-link" data-ui="welcome.voice" on:click=move |_| app.show(View::Customize(Tab::Voice))>
                     <b>"Voice"</b>
                     <span class="muted">"Talk to the agent and hear it answer. Needs speech servers set up."</span>
                 </button>
-                <button class="welcome-link" on:click=move |_| app.show(View::Customize(Tab::Mcp))>
+                <button class="welcome-link" data-ui="welcome.mcp" on:click=move |_| app.show(View::Customize(Tab::Mcp))>
                     <b>"Workshop"</b>
                     <span class="muted">"Connectors and plugins: add services and apps the agent can use."</span>
                 </button>

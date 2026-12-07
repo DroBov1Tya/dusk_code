@@ -3,6 +3,7 @@
 //! repeats, and under that the choice the repeat needs: a date, an interval, a day or
 //! days, and a time typed in or picked from a list.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use chrono::{Days, Local, NaiveTime, TimeZone};
 use dusk_protocol::project::{
@@ -217,6 +218,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     Switch::new("schedule-enabled")
                         .checked(editor.enabled)
                         .on_click(cx.listener(|ws, on: &bool, _, cx| {
+                            crate::ui::reported::report("schedules.enable", cx);
                             let on = *on;
                             ws.edit_schedule(cx, move |editor| editor.enabled = on);
                         })),
@@ -228,14 +230,20 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .fit(Height::Form)
                         .ghost()
                         .label("Cancel")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
+                        .on_press(
+                            "schedules.cancel",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
                 )
                 .child(
                     Button::new("schedule-save")
                         .fit(Height::Form)
                         .primary()
                         .label("Save")
-                        .on_click(cx.listener(|ws, _, _, cx| ws.submit_schedule(cx))),
+                        .on_press(
+                            "schedules.save",
+                            cx.listener(|ws, _, _, cx| ws.submit_schedule(cx)),
+                        ),
                 ),
         )
 }
@@ -253,11 +261,14 @@ fn model_picker(ws: &Workspace, editor: &Editor, cx: &mut Context<Workspace>) ->
         .outline()
         .label(editor.model.clone().unwrap_or_else(|| CHOSEN.to_owned()))
         .dropdown_caret(true)
-        .on_click(cx.listener(|ws, _, window, cx| {
-            let chosen = ws.schedule_model();
-            ws.edit_schedule(cx, |editor| editor.menu = None);
-            ws.toggle_models_list(Picker::Schedule, Some(&chosen), window, cx);
-        }));
+        .on_press(
+            "schedules.model",
+            cx.listener(|ws, _, window, cx| {
+                let chosen = ws.schedule_model();
+                ws.edit_schedule(cx, |editor| editor.menu = None);
+                ws.toggle_models_list(Picker::Schedule, Some(&chosen), window, cx);
+            }),
+        );
     div()
         .flex()
         .child(div().relative().child(button).children(models_list(
@@ -312,13 +323,16 @@ fn picker(
             panel = panel.child(
                 widgets::menu_item((SharedString::from(id), index), cx)
                     .child(label)
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        let pick = std::rc::Rc::clone(&pick);
-                        ws.edit_schedule(cx, move |editor| {
-                            pick(editor);
-                            editor.menu = None;
-                        });
-                    })),
+                    .on_press(
+                        "schedules.pick",
+                        cx.listener(move |ws, _, _, cx| {
+                            let pick = std::rc::Rc::clone(&pick);
+                            ws.edit_schedule(cx, move |editor| {
+                                pick(editor);
+                                editor.menu = None;
+                            });
+                        }),
+                    ),
             );
         }
         widgets::on_top(widgets::appear(
@@ -334,11 +348,14 @@ fn picker(
                 .outline()
                 .label(label)
                 .dropdown_caret(true)
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.edit_schedule(cx, move |editor| {
-                        editor.menu = (editor.menu != Some(menu)).then_some(menu);
-                    });
-                })),
+                .on_press(
+                    "schedules.picker",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.edit_schedule(cx, move |editor| {
+                            editor.menu = (editor.menu != Some(menu)).then_some(menu);
+                        });
+                    }),
+                ),
         )
         .children(list)
 }
@@ -374,9 +391,12 @@ fn time_field(editor: &Editor, cx: &mut Context<Workspace>) -> Div {
             panel = panel.child(
                 widgets::menu_item(("schedule-time", index), cx)
                     .child(text)
-                    .on_click(cx.listener(move |ws, _, window, cx| {
-                        ws.pick_schedule_time(value.clone(), window, cx)
-                    })),
+                    .on_press(
+                        "schedules.pick_time",
+                        cx.listener(move |ws, _, window, cx| {
+                            ws.pick_schedule_time(value.clone(), window, cx)
+                        }),
+                    ),
             );
         }
         widgets::on_top(widgets::appear("schedule-time-fade", panel))
@@ -404,11 +424,14 @@ fn time_field(editor: &Editor, cx: &mut Context<Workspace>) -> Div {
                 .ghost()
                 .icon(IconName::ChevronDown)
                 .tooltip("Pick a time")
-                .on_click(cx.listener(|ws, _, _, cx| {
-                    ws.edit_schedule(cx, |editor| {
-                        editor.menu = (editor.menu != Some(Menu::Time)).then_some(Menu::Time);
-                    });
-                })),
+                .on_press(
+                    "schedules.time_list",
+                    cx.listener(|ws, _, _, cx| {
+                        ws.edit_schedule(cx, |editor| {
+                            editor.menu = (editor.menu != Some(Menu::Time)).then_some(Menu::Time);
+                        });
+                    }),
+                ),
         )
         .children(list)
 }
@@ -424,9 +447,12 @@ fn day_chips(days: u8, cx: &mut Context<Workspace>) -> Div {
                 .fit(Height::Inline)
                 .label(*name)
                 .map(|chip| if on { chip.primary() } else { chip.outline() })
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.edit_schedule(cx, move |editor| editor.days ^= bit);
-                })),
+                .on_press(
+                    "schedules.day",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.edit_schedule(cx, move |editor| editor.days ^= bit);
+                    }),
+                ),
         );
     }
     row

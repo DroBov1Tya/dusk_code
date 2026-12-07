@@ -441,6 +441,8 @@ pub(crate) mod tests {
             answer_time: true,
             message_time: true,
             composer_glow: true,
+            link_previews: true,
+            ui_events: false,
             time_format: Default::default(),
             auto_compact_at: None,
             notifications: false,

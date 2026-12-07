@@ -3,6 +3,7 @@
 //! keeps its own once it has one; the message box changes that. The subagent tiers pick
 //! theirs from the same list (`models_list`).
 
+use crate::ui::Reported;
 use dusk_protocol::model::Effort;
 use gpui_kit::{
     component::{
@@ -40,7 +41,10 @@ pub fn picker(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .label(label)
                 .dropdown_caret(true)
                 .tooltip("Pick the model new chats start with")
-                .on_click(cx.listener(|ws, _, window, cx| ws.toggle_default_models(window, cx))),
+                .on_press(
+                    "settings.default_model",
+                    cx.listener(|ws, _, window, cx| ws.toggle_default_models(window, cx)),
+                ),
         )
         .children(models_list(ws, Picker::DefaultModel, &current, None, cx))
 }
@@ -95,6 +99,7 @@ pub fn effort(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     PopupMenuItem::new(widgets::capitalize(level))
                         .checked(*level == current)
                         .on_click(move |_, _, cx| {
+                            crate::ui::reported::report("settings.default_effort", cx);
                             let _ = workspace.update(cx, |ws, cx| ws.choose_effort(level, cx));
                         }),
                 );

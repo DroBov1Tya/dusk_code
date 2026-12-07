@@ -293,9 +293,9 @@ pub fn ViewSwitch(discover: RwSignal<Option<bool>>, discovering: Signal<bool>) -
         <div class="shelf-head" role="group" aria-label="Workshop">
             <h3>"Workshop"</h3>
             <button class="tab" class:active=move || discovering.get()
-                on:click=move |_| discover.set(Some(true))>"Discover"</button>
+                data-ui="workshop.discover" on:click=move |_| discover.set(Some(true))>"Discover"</button>
             <button class="tab" class:active=move || !discovering.get()
-                on:click=move |_| discover.set(Some(false))>"Installed"</button>
+                data-ui="workshop.installed" on:click=move |_| discover.set(Some(false))>"Installed"</button>
         </div>
     }
 }
@@ -305,7 +305,7 @@ pub fn nothing_installed(scope: Scope, discover: RwSignal<Option<bool>>) -> impl
     view! {
         <div class="row-actions">
             <p class="muted">{format!("Nothing installed yet. Discover {} in the Workshop.", scope.noun())}</p>
-            <button class="ghost" on:click=move |_| discover.set(Some(true))>"Discover"</button>
+            <button class="ghost" data-ui="workshop.discover" on:click=move |_| discover.set(Some(true))>"Discover"</button>
         </div>
     }
 }
@@ -357,7 +357,7 @@ pub fn Workshop(scope: Scope) -> impl IntoView {
                     on:input=move |ev| shop.query.set(event_target_value(&ev)) />
                 {filters::button(shop)}
                 <button class="icon" title="Read the store again" aria-label="Read the store again"
-                    on:click=move |_| shop.load()><Icon name=IconName::RefreshCw /></button>
+                    data-ui="workshop.reload" on:click=move |_| shop.load()><Icon name=IconName::RefreshCw /></button>
             </div>
             {move || filters::chips(shop)}
             {move || match shop.open.get() {
@@ -402,7 +402,7 @@ fn storefront(shop: Shop) -> impl IntoView {
         let items = items(shop, shelf, &list, &shown);
         view! {
             <section class="shelf">
-                <div><button class="ghost" on:click=move |_| shop.shelf.set(None)>
+                <div><button class="ghost" data-ui="workshop.close_shelf" on:click=move |_| shop.shelf.set(None)>
                     <Icon name=IconName::ChevronLeft />"All shelves"</button></div>
                 {heading(Some(shelf), shelf.title(), items.len(), None)}
                 <div class="capsules">{capsules(shop, items)}</div>
@@ -511,10 +511,10 @@ fn shelf_row(shop: Shop, shelf: Shelf, items: Vec<Item>) -> AnyView {
     let end = move || {
         (count > shop.columns.get()).then(|| view! {
             <button class="icon" aria-label=format!("Previous row of {title}") aria-disabled=first
-                on:click=move |_| page.set(shown().saturating_sub(1))><Icon name=IconName::ChevronLeft /></button>
+                data-ui="workshop.previous_row" on:click=move |_| page.set(shown().saturating_sub(1))><Icon name=IconName::ChevronLeft /></button>
             <button class="icon" aria-label=format!("Next row of {title}") aria-disabled=last
-                on:click=move |_| page.set((shown() + 1).min(pages() - 1))><Icon name=IconName::ChevronRight /></button>
-            <button class="ghost quiet" on:click=move |_| shop.shelf.set(Some(shelf))>"See all"</button>
+                data-ui="workshop.next_row" on:click=move |_| page.set((shown() + 1).min(pages() - 1))><Icon name=IconName::ChevronRight /></button>
+            <button class="ghost quiet" data-ui="workshop.see_all" on:click=move |_| shop.shelf.set(Some(shelf))>"See all"</button>
         })
     };
     let row = move || {

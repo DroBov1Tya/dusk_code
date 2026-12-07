@@ -2,6 +2,7 @@
 //! pill that says where it stands, and the buttons that move it. What a test showed
 //! stands under its row.
 
+use crate::ui::Reported;
 use dusk_protocol::system::{Permission, PermissionKind, PermissionStatus};
 use gpui_kit::{
     component::{
@@ -39,7 +40,10 @@ pub fn page(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .outline()
             .fit(Height::Form)
             .label("Run setup again")
-            .on_click(cx.listener(|ws, _, _, cx| ws.welcome_again(cx))),
+            .on_press(
+                "settings.run_setup_again",
+                cx.listener(|ws, _, _, cx| ws.welcome_again(cx)),
+            ),
     );
     div()
         .flex()
@@ -166,7 +170,10 @@ fn row(ws: &Workspace, permission: &Permission, cx: &mut Context<Workspace>) -> 
                 .label("Test")
                 .loading(busy)
                 .disabled(ws.permissions.testing.is_some())
-                .on_click(cx.listener(move |ws, _, _, cx| ws.test_permission(kind, cx))),
+                .on_press(
+                    "settings.permission_test",
+                    cx.listener(move |ws, _, _, cx| ws.test_permission(kind, cx)),
+                ),
         );
     }
     if permission.restart_may_be_needed && asked {
@@ -175,7 +182,10 @@ fn row(ws: &Workspace, permission: &Permission, cx: &mut Context<Workspace>) -> 
                 .outline()
                 .fit(Height::Form)
                 .label("Relaunch")
-                .on_click(cx.listener(|_, _, _, cx| cx.restart())),
+                .on_press(
+                    "settings.permission_relaunch",
+                    cx.listener(|_, _, _, cx| cx.restart()),
+                ),
         );
     }
     if permission.can_request {
@@ -195,7 +205,10 @@ fn row(ws: &Workspace, permission: &Permission, cx: &mut Context<Workspace>) -> 
                 .label(label)
                 .when(needed, |button| button.primary())
                 .when(!needed, |button| button.outline())
-                .on_click(cx.listener(move |ws, _, _, cx| ws.request_permission(kind, cx))),
+                .on_press(
+                    "settings.permission_ask",
+                    cx.listener(move |ws, _, _, cx| ws.request_permission(kind, cx)),
+                ),
         );
     } else if granted {
         buttons = buttons.child(widgets::icon(IconName::CircleCheck, cx.theme().success));

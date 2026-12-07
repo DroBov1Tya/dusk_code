@@ -36,11 +36,11 @@ pub fn SubagentWindow() -> impl IntoView {
                             parent_chat.with(|c| c.agent(&id_for_state).map(|a| state_text(&a.state)))
                                 .unwrap_or_default()
                         }}</span>
-                        <button class="ghost danger" on:click=move |_| {
+                        <button class="ghost danger" data-ui="subagent.stop" on:click=move |_| {
                             let id = stop_id.clone();
                             run(async move { api::stop_agent(&id).await }, |()| ());
                         }><Icon name=IconName::Square />"Stop"</button>
-                        <button id="subagent-close" class="icon" aria-label="Close subagent chat" on:click=move |_| app.subagent.set(None)>
+                        <button id="subagent-close" class="icon" aria-label="Close subagent chat" data-ui="subagent.close" on:click=move |_| app.subagent.set(None)>
                             <Icon name=IconName::Close />
                         </button>
                     </header>

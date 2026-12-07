@@ -1,6 +1,7 @@
 //! Saved providers whose kind no plugin that is on brings: a notice for each plugin they
 //! wait for, with the way to it in the Workshop.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{ActiveTheme, Icon, IconName, button::Button},
     *,
@@ -63,9 +64,12 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .fit(Height::Form)
                         .outline()
                         .label("Open in the Workshop")
-                        .on_click(cx.listener(move |ws, _, window, cx| {
-                            ws.open_in_workshop(plugin.as_deref(), window, cx)
-                        })),
+                        .on_press(
+                            "settings.provider_workshop",
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.open_in_workshop(plugin.as_deref(), window, cx)
+                            }),
+                        ),
                 ),
         );
     }

@@ -3,6 +3,7 @@
 
 mod clock;
 mod permissions;
+mod preview;
 mod report;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -10,4 +11,5 @@ pub use clock::now_ms;
 pub use permissions::{
     Permission, PermissionKind, PermissionStatus, PermissionsReport, PermissionsRequest,
 };
+pub use preview::LinkPreview;
 pub use report::{Children, ProcessUsage, SystemReport, UsageBucket};

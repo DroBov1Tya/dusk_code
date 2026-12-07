@@ -74,6 +74,35 @@ pub async fn press_button(
     Ok(())
 }
 
+pub async fn set_plugin_setting(
+    client: &Client,
+    app: &mut App,
+    plugin: String,
+    key: String,
+    value: Option<String>,
+) {
+    match client
+        .settings()
+        .plugin_setting(&plugin, &key, value.as_deref())
+        .await
+    {
+        Ok(()) => {
+            if let Some(Panel::Plugins { entry, .. }) = &mut app.panel {
+                *entry = None;
+            }
+            app.flash = Some(format!("{plugin} / {key} saved"));
+        }
+        Err(error) => {
+            if let Some(Panel::Plugins {
+                entry: Some(entry), ..
+            }) = &mut app.panel
+            {
+                entry.error = Some(format!("not kept: {error:#}"));
+            }
+        }
+    }
+}
+
 pub async fn set_plugin_secret(
     client: &Client,
     app: &mut App,

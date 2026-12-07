@@ -4,6 +4,7 @@
 //! when the summary is written; it shows here until then. Up over the empty composer, or
 //! Edit, takes the newest back into the composer and it is not sent.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{
         ActiveTheme, IconName, Sizable,
@@ -92,7 +93,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .small()
                         .label("Edit")
                         .tooltip("Back into the composer; it is not sent")
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.edit_pending(index, cx))),
+                        .on_press(
+                            "composer.edit_pending",
+                            cx.listener(move |ws, _, _, cx| ws.edit_pending(index, cx)),
+                        ),
                 )
                 .child(
                     Button::new(("pending-now", index))
@@ -100,7 +104,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .small()
                         .label("Send now")
                         .tooltip("Stop the turn and send this")
-                        .on_click(
+                        .on_press(
+                            "composer.send_pending_now",
                             cx.listener(move |ws, _, _, cx| ws.send_pending(index, true, cx)),
                         ),
                 )
@@ -110,12 +115,15 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .small()
                         .icon(IconName::Close)
                         .tooltip("Remove")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            if index < ws.pending.len() {
-                                ws.pending.remove(index);
-                            }
-                            cx.notify();
-                        })),
+                        .on_press(
+                            "composer.remove_pending",
+                            cx.listener(move |ws, _, _, cx| {
+                                if index < ws.pending.len() {
+                                    ws.pending.remove(index);
+                                }
+                                cx.notify();
+                            }),
+                        ),
                 ),
         );
     }
@@ -175,7 +183,10 @@ fn sent_row(ws: &Workspace, index: usize, newest: bool, cx: &mut Context<Workspa
             .small()
             .label("Edit")
             .tooltip("Back into the composer; it is not sent")
-            .on_click(cx.listener(move |ws, _, _, cx| ws.edit_pending(index, cx)))
+            .on_press(
+                "composer.edit_pending",
+                cx.listener(move |ws, _, _, cx| ws.edit_pending(index, cx)),
+            )
     });
     div()
         .flex()

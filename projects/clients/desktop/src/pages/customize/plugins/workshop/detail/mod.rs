@@ -10,6 +10,7 @@ pub mod connectors;
 pub mod contents;
 pub(super) mod gallery;
 
+use crate::ui::Reported;
 use dusk_protocol::plugin::{Client, Kind, Listing};
 use gpui_kit::{
     component::{
@@ -162,15 +163,16 @@ fn tabs(listing: &Listing, shown: &[Tab], open: Tab, cx: &mut Context<Workspace>
         let id = SharedString::from(format!("detail-tab-{}", this.label().to_lowercase()));
         let listing = listing.clone();
         row = row.child(
-            controls::text_choice(id, this.label(), open == this, cx).on_click(cx.listener(
-                move |ws, _, _, cx| {
+            controls::text_choice(id, this.label(), open == this, cx).on_press(
+                "workshop.detail_tab",
+                cx.listener(move |ws, _, _, cx| {
                     ws.workshop.tab = this;
                     if this == Tab::Contents {
                         ws.open_contents(&listing, cx);
                     }
                     cx.notify();
-                },
-            )),
+                }),
+            ),
         );
     }
     row
@@ -194,10 +196,13 @@ fn skills(ws: &Workspace, listing: &Listing, cx: &mut Context<Workspace>) -> Div
             Button::new("detail-pack-page")
                 .link()
                 .label("Open the pack's page")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.workshop.pack = Some(opened.clone());
-                    ws.close_modal(cx);
-                })),
+                .on_press(
+                    "workshop.open_pack",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.workshop.pack = Some(opened.clone());
+                        ws.close_modal(cx);
+                    }),
+                ),
         ),
     )
 }
@@ -499,7 +504,7 @@ fn link(id: &'static str, label: &'static str, url: &str, cx: &App) -> Option<Di
                         .icon(Icon::new(IconName::ExternalLink))
                         .label(shown)
                         .tooltip(url.clone())
-                        .on_click(move |_, _, cx| cx.open_url(&url)),
+                        .on_press("workshop.open_link", move |_, _, cx| cx.open_url(&url)),
                 ),
             ),
     )

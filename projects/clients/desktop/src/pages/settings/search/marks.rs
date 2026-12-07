@@ -2,6 +2,7 @@
 //! that comes up on hover, and the light a search hit leaves on it. The page's own reset
 //! sits beside its title and asks once before it acts.
 
+use crate::ui::Reported;
 use dusk_protocol::config::SettingRow;
 use gpui_kit::{
     component::{
@@ -77,7 +78,8 @@ pub fn reset(ws: &Workspace, row: SettingRow, cx: &mut Context<Workspace>) -> Op
                     .ghost()
                     .label("Reset")
                     .tooltip("Back to the default")
-                    .on_click(
+                    .on_press(
+                        "settings.reset",
                         cx.listener(move |ws, _, _, cx| {
                             ws.reset_settings(vec![key.to_owned()], cx)
                         }),
@@ -168,20 +170,26 @@ pub fn page_reset(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace
                 .fit(Height::Form)
                 .ghost()
                 .label("Cancel")
-                .on_click(cx.listener(|ws, _, _, cx| {
-                    ws.settings_find.confirm = None;
-                    cx.notify();
-                })),
+                .on_press(
+                    "settings.reset_page_cancel",
+                    cx.listener(|ws, _, _, cx| {
+                        ws.settings_find.confirm = None;
+                        cx.notify();
+                    }),
+                ),
         )
         .child(
             Button::new("page-reset-confirm")
                 .fit(Height::Form)
                 .danger()
                 .label("Reset")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.settings_find.confirm = None;
-                    ws.reset_settings(changed.clone(), cx);
-                })),
+                .on_press(
+                    "settings.reset_page_confirm",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.settings_find.confirm = None;
+                        ws.reset_settings(changed.clone(), cx);
+                    }),
+                ),
         )
     } else {
         body.child(
@@ -190,10 +198,13 @@ pub fn page_reset(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace
                 .ghost()
                 .label("Reset page")
                 .tooltip("Every changed setting on this page back to its default")
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.settings_find.confirm = Some(page);
-                    cx.notify();
-                })),
+                .on_press(
+                    "settings.reset_page",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.settings_find.confirm = Some(page);
+                        cx.notify();
+                    }),
+                ),
         )
     })
 }

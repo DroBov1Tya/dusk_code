@@ -61,11 +61,13 @@ pub fn extensions(marked: bool) -> MarkdownExtensions {
     static PLAIN: LazyLock<MarkdownExtensions> = LazyLock::new(|| {
         MarkdownExtensions::default()
             .plugin(PullLink)
+            .plugin(super::links::LinkPreview)
             .plugin(super::keys::KeyChip)
     });
     static MARKED: LazyLock<MarkdownExtensions> = LazyLock::new(|| {
         super::marks::extensions()
             .plugin(PullLink)
+            .plugin(super::links::LinkPreview)
             .plugin(super::keys::KeyChip)
     });
     if marked {
@@ -118,15 +120,7 @@ impl MarkdownPlugin for PullLink {
             return None;
         };
         let url = text.value.trim();
-        // Any https address with a number in its path, as the browser client chips
-        // them; the core's prefix decides in `render_inline` which are pull requests.
-        let path = url.split(['#', '?']).next().unwrap_or_default();
-        (url.starts_with("https://")
-            && url.len() <= 300
-            && path
-                .split('/')
-                .any(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())))
-        .then(|| MarkdownNode::new(NODE, url.to_owned()).text(text.value.clone()))
+        candidate(url).then(|| MarkdownNode::new(NODE, url.to_owned()).text(text.value.clone()))
     }
 
     fn render_inline(
@@ -137,23 +131,36 @@ impl MarkdownPlugin for PullLink {
         cx: &mut App,
     ) -> Option<InlineElement> {
         let url = node.data::<String>()?;
-        let links = cx.try_global::<PullLinks>()?;
-        let prefix = links.prefix.clone()?;
-        let number = pull_number(url, &prefix)?;
-        if let Some(pull) = links.pull(number) {
-            return Some(InlineElement::new(chip(&links.repository, pull, cx)));
-        }
-        if !links.looked.contains_key(&number) {
-            cx.default_global::<PullLinks>().looked.insert(number, None);
-            window.defer(cx, move |window, cx| {
-                if let Some(ws) = Workspace::of(window, cx) {
-                    ws.update(cx, |ws, cx| ws.look_up_pull(number, cx));
-                }
-            });
-        }
-        // Drawn by the text view as the link it is.
-        None
+        for_url(url, window, cx).map(InlineElement::new)
     }
+}
+
+pub(super) fn for_url(url: &str, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+    let links = cx.try_global::<PullLinks>()?;
+    let prefix = links.prefix.clone()?;
+    let number = pull_number(url, &prefix)?;
+    if let Some(pull) = links.pull(number) {
+        return Some(chip(&links.repository, pull, cx));
+    }
+    if !links.looked.contains_key(&number) {
+        cx.default_global::<PullLinks>().looked.insert(number, None);
+        window.defer(cx, move |window, cx| {
+            if let Some(ws) = Workspace::of(window, cx) {
+                ws.update(cx, |ws, cx| ws.look_up_pull(number, cx));
+            }
+        });
+    }
+    // Drawn by the text view as the link it is.
+    None
+}
+
+fn candidate(url: &str) -> bool {
+    let path = url.split(['#', '?']).next().unwrap_or_default();
+    url.starts_with("https://")
+        && url.len() <= 300
+        && path
+            .split('/')
+            .any(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// The chip in the line, with the card under the pointer.

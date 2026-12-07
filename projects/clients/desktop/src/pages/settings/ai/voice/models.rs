@@ -1,6 +1,7 @@
 //! The models that run on this machine: what each is, where it stands, and the buttons that
 //! install it, use it or take it away. The core does the work; this page asks and shows.
 
+use crate::ui::Reported;
 use std::time::Duration;
 
 use dusk_protocol::config::{LocalState, SpeechKind, VoiceModel, VoiceModels};
@@ -78,7 +79,10 @@ fn need_uv(cx: &mut Context<Workspace>) -> Div {
                     .fit(Height::Form)
                     .outline()
                     .label("How to install uv")
-                    .on_click(cx.listener(|_, _, _, cx| cx.open_url(UV_PAGE))),
+                    .on_press(
+                        "settings.voice_uv_page",
+                        cx.listener(|_, _, _, cx| cx.open_url(UV_PAGE)),
+                    ),
             ),
     )
 }
@@ -111,7 +115,10 @@ fn model_card(model: &VoiceModel, uv_found: bool, cx: &mut Context<Workspace>) -
                     .primary()
                     .disabled(!uv_found)
                     .tooltip(format!("Downloads {}", model.size))
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.install_voice_model(&id, cx))),
+                    .on_press(
+                        "settings.voice_model_install",
+                        cx.listener(move |ws, _, _, cx| ws.install_voice_model(&id, cx)),
+                    ),
             );
         }
         LocalState::Installed | LocalState::Running if model.in_use => {
@@ -119,11 +126,10 @@ fn model_card(model: &VoiceModel, uv_found: bool, cx: &mut Context<Workspace>) -
         }
         LocalState::Installed | LocalState::Running => {
             let id = id.clone();
-            actions = actions.child(
-                button("Use", "use")
-                    .primary()
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.install_voice_model(&id, cx))),
-            );
+            actions = actions.child(button("Use", "use").primary().on_press(
+                "settings.voice_model_use",
+                cx.listener(move |ws, _, _, cx| ws.install_voice_model(&id, cx)),
+            ));
         }
         LocalState::Installing(_) => {
             let id = id.clone();
@@ -131,7 +137,10 @@ fn model_card(model: &VoiceModel, uv_found: bool, cx: &mut Context<Workspace>) -
                 button("Cancel", "cancel")
                     .outline()
                     .tooltip("Stop the install and delete what it made")
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.cancel_voice_model(&id, cx))),
+                    .on_press(
+                        "settings.voice_model_cancel",
+                        cx.listener(move |ws, _, _, cx| ws.cancel_voice_model(&id, cx)),
+                    ),
             );
         }
     }
@@ -143,7 +152,10 @@ fn model_card(model: &VoiceModel, uv_found: bool, cx: &mut Context<Workspace>) -
                 button("Remove", "remove")
                     .ghost()
                     .tooltip("Delete the model and what it downloaded")
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.remove_voice_model(&remove, cx))),
+                    .on_press(
+                        "settings.voice_model_remove",
+                        cx.listener(move |ws, _, _, cx| ws.remove_voice_model(&remove, cx)),
+                    ),
             )
         },
     );

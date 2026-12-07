@@ -1,6 +1,7 @@
 //! The focused agent and its direct reports. Breadcrumbs keep navigation in the
 //! hierarchy; relationship chips link to agents elsewhere in the tree.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use std::collections::BTreeMap;
 
@@ -205,16 +206,19 @@ fn card(
                 .bg(accent.opacity(0.1))
                 .cursor_pointer()
                 .child(format!("{label} {target}"))
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    cx.stop_propagation();
-                    if let Some(path) = &path {
-                        // Shows the level the linked agent sits on.
-                        let mut parent = path.clone();
-                        parent.pop();
-                        ws.agent_path = parent;
-                        cx.notify();
-                    }
-                })),
+                .on_press(
+                    "customize.open_link",
+                    cx.listener(move |ws, _, _, cx| {
+                        cx.stop_propagation();
+                        if let Some(path) = &path {
+                            // Shows the level the linked agent sits on.
+                            let mut parent = path.clone();
+                            parent.pop();
+                            ws.agent_path = parent;
+                            cx.notify();
+                        }
+                    }),
+                ),
         );
     }
     if links.len() > 2 {
@@ -277,6 +281,7 @@ fn card(
                             Switch::new(SharedString::from(format!("agent-switch-{name}")))
                                 .checked(node.enabled)
                                 .on_click(cx.listener(move |ws, on: &bool, _, cx| {
+                                    crate::ui::reported::report("customize.switch_agent", cx);
                                     ws.switch(CoreSwitch::Agent(switch_name.clone()), *on, cx);
                                 })),
                         ),
@@ -297,20 +302,23 @@ fn card(
         .child(div().flex_1())
         .when(!links.is_empty(), |card| card.child(chips))
         // Enters an agent with children of its own; opens the file of one without.
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            if inside > 0 {
-                ws.agent_path.push(enter.clone());
-                cx.notify();
-            } else {
-                ws.open_detail(
-                    Detail::Agent {
-                        name: open.clone(),
-                        file: None,
-                    },
-                    cx,
-                );
-            }
-        }))
+        .on_press(
+            "customize.open_agent",
+            cx.listener(move |ws, _, _, cx| {
+                if inside > 0 {
+                    ws.agent_path.push(enter.clone());
+                    cx.notify();
+                } else {
+                    ws.open_detail(
+                        Detail::Agent {
+                            name: open.clone(),
+                            file: None,
+                        },
+                        cx,
+                    );
+                }
+            }),
+        )
 }
 
 fn crumb(
@@ -330,10 +338,13 @@ fn crumb(
             theme.muted_foreground
         })
         .child(label.to_owned())
-        .on_click(cx.listener(move |ws, _, _, cx| {
-            ws.agent_path.truncate(depth);
-            cx.notify();
-        }))
+        .on_press(
+            "customize.agent_path",
+            cx.listener(move |ws, _, _, cx| {
+                ws.agent_path.truncate(depth);
+                cx.notify();
+            }),
+        )
 }
 
 /// The node `path` leads to, and the part of the path that exists.

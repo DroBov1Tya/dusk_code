@@ -1,5 +1,6 @@
 //! The changed files on the left, each with its added and removed lines.
 
+use crate::ui::Reported;
 use gpui_kit::{component::ActiveTheme, *};
 
 use crate::{
@@ -77,10 +78,13 @@ pub fn files(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
                 } else {
                     String::new()
                 }))
-                .on_click(cx.listener(move |ws, _, _, cx| {
-                    ws.review.select(index);
-                    cx.notify();
-                })),
+                .on_press(
+                    "review.select_file",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.review.select(index);
+                        cx.notify();
+                    }),
+                ),
         );
     }
     column

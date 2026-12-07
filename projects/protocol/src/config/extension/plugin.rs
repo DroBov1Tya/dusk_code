@@ -38,4 +38,62 @@ pub struct PluginInfo {
     pub interface: Option<String>,
     /// Why it cannot load, when it cannot.
     pub problem: Option<String>,
+    /// The settings its manifest describes, with their values, for its tab under
+    /// Settings, Plugins.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<PluginField>,
+}
+
+/// One setting of a plugin, as its manifest describes it, with the value it has.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginField {
+    /// The key under `plugins.<name>.settings`, or the id of an action.
+    pub key: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub kind: FieldKind,
+    /// The plugin stays off until it is given.
+    #[serde(default)]
+    pub required: bool,
+    /// The value in the config, else the manifest's default; none for an action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+}
+
+/// What a setting holds, and so how a client edits it. Values are text in the config:
+/// `true` or `false` for a toggle, a number in decimal.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldKind {
+    Text,
+    /// An http or https address.
+    Url,
+    Number,
+    Toggle,
+    Select {
+        options: Vec<String>,
+    },
+    /// A button that runs the plugin's program, pressed as a plugin button is
+    /// (`PluginRequest::Press` with the field's key).
+    Action,
+}
+
+impl FieldKind {
+    /// Whether `value` fits this kind; an action holds none.
+    pub fn accepts(&self, value: &str) -> bool {
+        match self {
+            Self::Text => !value.chars().any(char::is_control),
+            Self::Url => {
+                (value.starts_with("https://") || value.starts_with("http://"))
+                    && !value.chars().any(|c| c.is_control() || c.is_whitespace())
+            }
+            Self::Number => value.parse::<f64>().is_ok_and(f64::is_finite),
+            Self::Toggle => value == "true" || value == "false",
+            Self::Select { options } => options.iter().any(|option| option == value),
+            Self::Action => false,
+        }
+    }
 }

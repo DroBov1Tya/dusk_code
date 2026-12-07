@@ -1,5 +1,6 @@
 //! Auto mode's arbiter on the Safety page: the model it judges on and its review prompt.
 
+use crate::ui::Reported;
 use dusk_protocol::config::{Arbiter, MAX_ARBITER_PROMPT_CHARS, SettingRow};
 use gpui_kit::{
     component::{
@@ -97,14 +98,20 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                                 .fit(Height::Form)
                                 .primary()
                                 .label("Save")
-                                .on_click(cx.listener(|ws, _, _, cx| ws.save_arbiter(false, cx))),
+                                .on_press(
+                                    "settings.arbiter_save",
+                                    cx.listener(|ws, _, _, cx| ws.save_arbiter(false, cx)),
+                                ),
                         )
                         .child(
                             Button::new("arbiter-reset")
                                 .fit(Height::Form)
                                 .outline()
                                 .label("Reset to default")
-                                .on_click(cx.listener(|ws, _, _, cx| ws.save_arbiter(true, cx))),
+                                .on_press(
+                                    "settings.arbiter_reset",
+                                    cx.listener(|ws, _, _, cx| ws.save_arbiter(true, cx)),
+                                ),
                         ),
                 ),
             cx,

@@ -18,7 +18,7 @@ pub fn VersionControl(
             view! {
                 <Setting row=SettingRow::BranchPrefix>
                     <input prop:value=move || prefix.get() on:input=move |ev| prefix.set(event_target_value(&ev)) />
-                    <button class="ghost" on:click=move |_| {
+                    <button class="ghost" data-ui="settings.save_branch_prefix" on:click=move |_| {
                         let (value, reload) = (prefix.get_untracked(), reload.clone());
                         run(api::set(SettingsRequest::BranchPrefix(value)), move |()| reload());
                     }>"Save"</button>

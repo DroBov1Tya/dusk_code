@@ -1,5 +1,6 @@
 //! What a right click on a tile offers.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use gpui_kit::{
     component::{ActiveTheme, IconName},
@@ -55,22 +56,28 @@ pub fn menu(
                     widgets::menu_item("artifact-menu-open", cx)
                         .child(widgets::icon(IconName::Eye, muted))
                         .child("Open")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.artifact_menu = None;
-                            ws.view_file(open.clone(), cx);
-                        })),
+                        .on_press(
+                            "artifacts.open",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.artifact_menu = None;
+                                ws.view_file(open.clone(), cx);
+                            }),
+                        ),
                 )
                 .child(
                     widgets::menu_item("artifact-menu-copy", cx)
                         .child(widgets::icon(IconName::Copy, muted))
                         .child("Copy path")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.artifact_menu = None;
-                            cx.write_to_clipboard(ClipboardItem::new_string(
-                                copy.display().to_string(),
-                            ));
-                            cx.notify();
-                        })),
+                        .on_press(
+                            "artifacts.copy_path",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.artifact_menu = None;
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    copy.display().to_string(),
+                                ));
+                                cx.notify();
+                            }),
+                        ),
                 )
                 .child(
                     widgets::menu_item("artifact-menu-reveal", cx)
@@ -80,11 +87,14 @@ pub fn menu(
                         } else {
                             "Show in files"
                         })
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.artifact_menu = None;
-                            cx.reveal_path(&reveal);
-                            cx.notify();
-                        })),
+                        .on_press(
+                            "artifacts.reveal",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.artifact_menu = None;
+                                cx.reveal_path(&reveal);
+                                cx.notify();
+                            }),
+                        ),
                 )
                 // What cannot be undone stands apart.
                 .child(div().h(px(1.)).mx_2().my_1().bg(border))
@@ -93,13 +103,16 @@ pub fn menu(
                         .text_color(danger)
                         .child(widgets::icon(IconName::Delete, danger))
                         .child("Delete")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.artifact_menu = None;
-                            ws.modal = Some(crate::modal::Modal::DeleteFile {
-                                path: delete.clone(),
-                            });
-                            cx.notify();
-                        })),
+                        .on_press(
+                            "artifacts.delete",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.artifact_menu = None;
+                                ws.modal = Some(crate::modal::Modal::DeleteFile {
+                                    path: delete.clone(),
+                                });
+                                cx.notify();
+                            }),
+                        ),
                 )
                 .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
                     ws.artifact_menu = None;

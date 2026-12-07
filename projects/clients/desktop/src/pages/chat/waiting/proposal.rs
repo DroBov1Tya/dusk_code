@@ -2,6 +2,7 @@
 //! brief's first lines (the rest on a click), and Start session or Dismiss while it
 //! waits. Start makes a new chat with the brief and shows it; nothing starts otherwise.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::{Proposal, ProposalState};
 use gpui_kit::{
     component::{
@@ -70,14 +71,16 @@ pub fn card(
                 .whitespace_normal()
                 .child(super::super::keys::mask(&brief, cx).into_owned())
                 .when(lines.len() > BRIEF_LINES, |text| {
-                    text.cursor_pointer()
-                        .on_click(cx.listener(move |ws, _, _, cx| {
+                    text.cursor_pointer().on_press(
+                        "chat.fold_brief",
+                        cx.listener(move |ws, _, _, cx| {
                             if !ws.briefs_open.remove(&open_key) {
                                 ws.briefs_open.insert(open_key.clone());
                             }
                             ws.measure_again = true;
                             cx.notify();
-                        }))
+                        }),
+                    )
                 }),
         );
     let actions = div().flex().flex_row().items_center().gap(px(size::GAP_S));
@@ -92,17 +95,23 @@ pub fn card(
                     Button::new(SharedString::from(format!("{key}-start")))
                         .primary()
                         .label("Start session")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.start_proposal(&start.0, &start.1, cx)
-                        })),
+                        .on_press(
+                            "chat.start_proposal",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.start_proposal(&start.0, &start.1, cx)
+                            }),
+                        ),
                 )
                 .child(
                     Button::new(SharedString::from(format!("{key}-dismiss")))
                         .ghost()
                         .label("Dismiss")
-                        .on_click(cx.listener(move |ws, _, _, cx| {
-                            ws.dismiss_proposal(&dismiss.0, &dismiss.1, cx)
-                        })),
+                        .on_press(
+                            "chat.dismiss_proposal",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.dismiss_proposal(&dismiss.0, &dismiss.1, cx)
+                            }),
+                        ),
                 )
         }
         ProposalState::Started { thread_id } => {
@@ -119,7 +128,10 @@ pub fn card(
                         .ghost()
                         .small()
                         .label("Open")
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.show(thread_id.clone(), cx))),
+                        .on_press(
+                            "chat.open_proposal",
+                            cx.listener(move |ws, _, _, cx| ws.show(thread_id.clone(), cx)),
+                        ),
                 )
         }
         ProposalState::Dismissed => {

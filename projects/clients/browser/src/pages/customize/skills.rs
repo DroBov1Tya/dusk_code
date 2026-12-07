@@ -158,12 +158,12 @@ fn section(
             let keyed = show.clone();
             view! {
                 <div class="card-tile skill-tile clickable" role="button" tabindex="0"
-                    on:click=move |_| show()
+                    data-ui="customize.open_skill" on:click=move |_| show()
                     on:keydown=move |ev| if ev.key() == "Enter" { keyed() }>
                     <div class="tile-head">
                         <b class="tile-name">{short}</b>
                         // Neither a click nor Enter on the switch opens the sheet.
-                        <span on:click=|ev| ev.stop_propagation()
+                        <span data-ui="customize.switch_skill" on:click=|ev| ev.stop_propagation()
                             on:keydown=|ev| ev.stop_propagation()>
                             <Switch on=enabled label=format!("Skill {}", skill.name) change=move |on| {
                                 let (toggle, changed) = (toggle.clone(), changed.clone());
@@ -265,12 +265,12 @@ fn skill_sheet(
                 tabindex="-1" on:click=|ev| ev.stop_propagation()
                 on:keydown=move |ev| if ev.key() == "Escape" { close() }>
                 <div class="window-head"><b>{node.name.clone()}</b><span class="grow"></span>
-                    <button class="ghost" on:click=move |_| {
+                    <button class="ghost" data-ui="customize.edit_skill" on:click=move |_| {
                         text.set(whole.clone());
                         open.set(Some(name.clone()));
                         close();
                     }>"Edit"</button>
-                    <button class="icon" aria-label="Close" on:click=move |_| close()><Icon name=IconName::Close /></button></div>
+                    <button class="icon" aria-label="Close" data-ui="customize.close_skill" on:click=move |_| close()><Icon name=IconName::Close /></button></div>
                 <div class="skill-sheet-body">
                     <h4>"When it is used"</h4>
                     <p>{when}</p>

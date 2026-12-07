@@ -7,6 +7,7 @@ pub mod phone;
 pub mod usage;
 pub mod wordmark;
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::hover::wash;
@@ -243,7 +244,7 @@ pub fn copy_shown(id: SharedString, text: &str, cx: &App) -> Div {
             .xsmall()
             .icon(crate::ui::clipboard::icon(&id, cx))
             .tooltip("Copy")
-            .on_click(move |_, _, cx| {
+            .on_press("chat.copy", move |_, _, cx| {
                 cx.stop_propagation();
                 crate::ui::clipboard::copy(&id, text.clone(), cx);
             }),

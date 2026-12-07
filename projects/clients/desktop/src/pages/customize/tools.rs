@@ -1,6 +1,7 @@
 //! The built-in tools of the chat's mode as rows, a card of them for each thing they
 //! work on; a row opens what the tool tells the model. MCP tools live with their servers.
 
+use crate::ui::Reported;
 use crate::ui::Type;
 use dusk_protocol::{
     client::Switch as CoreSwitch,
@@ -61,7 +62,8 @@ pub fn render(settings: &Settings, query: &str, cx: &mut Context<Workspace>) -> 
                     ),
                     cx,
                 )
-                .on_click(
+                .on_press(
+                    "customize.open_tool",
                     cx.listener(move |ws, _, _, cx| ws.open_detail(Detail::Tool(open.clone()), cx)),
                 ),
             );

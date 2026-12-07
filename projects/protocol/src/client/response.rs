@@ -115,6 +115,9 @@ pub enum Response {
     System(SystemReport),
     Permissions(crate::system::PermissionsReport),
     UsageReport(Vec<crate::system::UsageBucket>),
+    /// A web page's title and description; none when it has neither, cannot be read or
+    /// previews are off.
+    LinkPreview(Option<crate::system::LinkPreview>),
     Answer(Box<Answer>),
     /// The answer to `PluginRequest::Press`.
     Pressed(crate::plugin::Pressed),

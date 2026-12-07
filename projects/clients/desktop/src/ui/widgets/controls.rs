@@ -2,6 +2,7 @@
 //! minus and plus, a value to copy, a measured figure. Each part is at least 28 px, the
 //! size a pointer finds without aiming.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use gpui_kit::{
     component::{
@@ -168,8 +169,8 @@ pub fn stepper(
 
 /// A value to read and copy, such as an address: one line in the code face on a sunken
 /// field, cut with "..." when it is long, and a copy button inside the field's right end.
-/// The whole value goes to the clipboard, not the part shown.
-pub fn copy_field(id: &'static str, value: SharedString, cx: &App) -> Div {
+/// The whole value goes to the clipboard, not the part shown; the press reports `press`.
+pub fn copy_field(id: &'static str, press: &'static str, value: SharedString, cx: &App) -> Div {
     let theme = cx.theme();
     let copied = value.clone();
     let key = SharedString::from(id);
@@ -204,7 +205,9 @@ pub fn copy_field(id: &'static str, value: SharedString, cx: &App) -> Div {
                 .icon(clipboard::icon(&key, cx))
                 .label("Copy")
                 .tooltip("Copy the whole address")
-                .on_click(move |_, _, cx| clipboard::copy(&key, copied.to_string(), cx)),
+                .on_press(press, move |_, _, cx| {
+                    clipboard::copy(&key, copied.to_string(), cx)
+                }),
         )
 }
 

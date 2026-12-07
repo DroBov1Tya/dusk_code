@@ -1,6 +1,7 @@
 //! The chat's own access mode, over the bar: what its tools may do without asking. The
 //! setting in Safety is the default; a choice here holds for this chat only.
 
+use crate::ui::Reported;
 use dusk_protocol::config::ApprovalPolicy;
 use gpui_kit::{
     component::{ActiveTheme, IconName},
@@ -94,7 +95,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
             .when(own == policy, |row| {
                 row.child(widgets::icon(IconName::Check, accent))
             })
-            .on_click(cx.listener(move |ws, _, _, cx| ws.choose_access(policy, cx))),
+            .on_press(
+                "composer.pick_access",
+                cx.listener(move |ws, _, _, cx| ws.choose_access(policy, cx)),
+            ),
         );
     }
     list.on_mouse_down_out(cx.listener(|ws, _, _, cx| {

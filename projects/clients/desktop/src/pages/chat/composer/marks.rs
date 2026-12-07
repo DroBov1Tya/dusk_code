@@ -1,5 +1,6 @@
 //! The marks beside the box: the microphone and the chat's subagents.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use crate::ui::{Type, widgets::Focusable};
 use gpui_kit::{
@@ -31,7 +32,10 @@ pub fn mic_button(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .when(on, |button| button.danger())
         .when(!on, |button| button.ghost())
         .tooltip(if on { "Stop dictating" } else { "Dictate" })
-        .on_click(cx.listener(|ws, _, _, cx| ws.toggle_dictation(cx)));
+        .on_press(
+            "composer.dictate",
+            cx.listener(|ws, _, _, cx| ws.toggle_dictation(cx)),
+        );
     let mut holder = div().relative().flex().items_center().justify_center();
     if on {
         // Two rings half a beat apart; each grows from the button's edge and thins out.
@@ -110,14 +114,17 @@ pub fn agents_button(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div>
             color,
             1.0,
         ))
-        .on_click(cx.listener(move |ws, _, window, cx| {
-            ws.modal = Some(crate::modal::Modal::Agents {
-                thread_id: thread_id.clone(),
-            });
-            ws.modal_focus.focus(window, cx);
-            ws.read_agent_contexts(None, cx);
-            cx.notify();
-        }));
+        .on_press(
+            "composer.agents",
+            cx.listener(move |ws, _, window, cx| {
+                ws.modal = Some(crate::modal::Modal::Agents {
+                    thread_id: thread_id.clone(),
+                });
+                ws.modal_focus.focus(window, cx);
+                ws.read_agent_contexts(None, cx);
+                cx.notify();
+            }),
+        );
     // The count sits on the circle's upper right, half outside it.
     const BADGE_ROOM: f32 = 6.;
     Some(

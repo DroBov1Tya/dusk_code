@@ -50,6 +50,8 @@ pub struct Approvals {
     pending: Mutex<HashMap<u64, Pending>>,
     grants: Mutex<Grants>,
     judge: std::sync::OnceLock<std::sync::Arc<dyn Judge>>,
+    /// Told of each request and its answer, by kind, for the plugins that observe usage.
+    hooks: std::sync::OnceLock<std::sync::Arc<crate::plugins::Hooks>>,
 }
 
 impl Approvals {
@@ -64,6 +66,19 @@ impl Approvals {
 
     pub fn set_judge(&self, judge: std::sync::Arc<dyn Judge>) {
         let _ = self.judge.set(judge);
+    }
+
+    pub fn set_hooks(&self, hooks: std::sync::Arc<crate::plugins::Hooks>) {
+        let _ = self.hooks.set(hooks);
+    }
+
+    fn record(&self, name: &str, request: &Request, answer: Option<&str>) {
+        if let Some(hooks) = self.hooks.get() {
+            hooks.record(
+                name,
+                serde_json::json!({ "kind": kind(request), "answer": answer }),
+            );
+        }
     }
 
     /// Waits for the user's answer; an error unless it is yes. Without `progress` no
@@ -321,7 +336,16 @@ impl Approvals {
             events: progress.events.clone(),
         };
         progress.emit(ThreadEvent::Approval(asked));
-        match answer.await {
+        self.record("approval.ask", &request, None);
+        let answer = answer.await;
+        let said = match &answer {
+            Ok(Decision::Once) => "once",
+            Ok(Decision::Session) => "session",
+            Ok(Decision::Deny) => "deny",
+            Err(_) => "closed",
+        };
+        self.record("approval.answer", &request, Some(said));
+        match answer {
             Ok(Decision::Once) => Ok(()),
             Ok(Decision::Session) => {
                 if offered {
@@ -475,6 +499,22 @@ impl Grants {
 
 /// How much a screen request can do, for a merged request to take the strictest kind.
 /// `None` for requests that are not about the screen.
+/// What a request asks for, in a word: never its command, path or text.
+fn kind(request: &Request) -> &'static str {
+    match request {
+        Request::Path { write: false, .. } => "read",
+        Request::Path { write: true, .. } => "write",
+        Request::Command { .. } => "command",
+        Request::Screen { .. } => "screen",
+        Request::SystemPointer { .. } => "system_pointer",
+        Request::Window { .. } => "window",
+        Request::Keyboard { .. } => "keyboard",
+        Request::Settings { .. } => "settings",
+        Request::Git { .. } => "git",
+        Request::Terminal { .. } => "terminal",
+    }
+}
+
 fn strictness(request: &Request) -> Option<u8> {
     match request {
         Request::Screen { .. } => Some(0),
