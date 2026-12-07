@@ -1,4 +1,4 @@
-//! What the second live run got wrong, kept from coming back: a gate does not write in
+//! What the second live run got wrong, kept from coming back: a gate runs and does not go to
 //! the user's checkout, only the user answers the delivery and the lead can only raise
 //! it, a team that stalls again and again ends itself, an empty branch does not ask its
 //! member to invent a change, and a task with files works on a branch of its own unless
@@ -66,32 +66,79 @@ async fn a_gate_that_goes_to_the_users_checkout_is_not_run() {
     assert_eq!(git(&rig.folder, &["status", "--porcelain"]), "");
 }
 
-/// By a path, with no `cd` and no `-C` for the text to show: where the system has a
-/// guard the gate's write into the user's checkout does not happen, as a member's does
-/// not, and its write in its own worktree does.
-#[cfg(target_os = "macos")]
+/// The gate of a task in a worktree of its own runs whether or not a plugin confines
+/// commands. Without a command wrapper it runs unconfined: the core confines nothing.
 #[tokio::test]
-async fn a_gate_cannot_write_into_the_users_checkout() {
-    let rig = Rig::new("team_guard_gate_write", writes_b).await;
+async fn a_gate_runs_without_a_sandbox_plugin() {
+    let rig = Rig::new("team_guard_gate_plain", writes_b).await;
     repository(&rig);
     full_access(&rig).await;
-    let main = rig.folder.canonicalize().unwrap();
-    let gate = format!(
-        "echo own > gate-own.txt; echo out > {}/gate-out.txt",
-        main.display()
-    );
+    let marker = rig.folder.with_file_name("gate-ran");
+    let gate = format!("echo ran > {}", marker.display());
     let id = rig.plan(&[with_gate("make b", &gate)]).await.remove(0);
     rig.run().await;
 
-    // The gate's last command fails under the guard, so the task goes back or fails.
-    until("the gate ran", || async {
-        let task = rig.task(&id).await;
-        task.reworks > 0 || task.status == PlanStatus::Failed
+    until("the gate ran", || async { marker.exists() }).await;
+    until("the task passed its gate and landed", || async {
+        rig.task(&id).await.merge == Some(TaskMerge::Merged)
     })
     .await;
-    assert!(!main.join("gate-out.txt").exists());
     let task = rig.task(&id).await;
-    assert!(task.note.contains("gate failed"), "{}", task.note);
+    assert!(!task.note.contains("gate failed"), "{}", task.note);
+}
+
+/// Where a plugin confines commands (macOS), the gate goes to its wrapper under the
+/// guard, as a member's commands do: the user's checkout closed to writing, the task's
+/// own worktree open inside it. Here the wrapper only notes the policy and runs the
+/// command; the Sandbox plugin's own tests keep the write from happening.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_gate_goes_to_the_wrapper_under_the_guard() {
+    use std::os::unix::fs::PermissionsExt;
+    let rig = Rig::new("team_guard_gate_write", writes_b).await;
+    repository(&rig);
+    let noted = rig.folder.with_file_name("gate-policies");
+    let wrapper = rig.folder.with_file_name("gate-wrapper");
+    std::fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$2\" >> '{}'\nshift 3\nexec \"$@\"\n",
+            noted.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    rig.runtime.config().set_plugged(crate::config::Plugged {
+        command_wrapper: Some(vec![wrapper.display().to_string()]),
+        ..Default::default()
+    });
+    full_access(&rig).await;
+    let main = rig.folder.canonicalize().unwrap();
+    let marker = rig.folder.with_file_name("gate-ran-wrapped");
+    let gate = format!("echo ran > {}", marker.display());
+    let id = rig.plan(&[with_gate("make b", &gate)]).await.remove(0);
+    rig.run().await;
+
+    until("the gate ran", || async { marker.exists() }).await;
+    let own = PathBuf::from(rig.task(&id).await.worktree.unwrap())
+        .canonicalize()
+        .unwrap();
+    // The member's own command went through the wrapper first, the gate's is the last line.
+    let noted = std::fs::read_to_string(&noted).unwrap();
+    let policy: serde_json::Value = serde_json::from_str(noted.lines().last().unwrap()).unwrap();
+    let folders = |key: &str| -> Vec<PathBuf> {
+        let listed = policy[key].as_array().unwrap().iter();
+        let paths = listed
+            .filter_map(serde_json::Value::as_str)
+            .map(PathBuf::from);
+        paths
+            .map(|path| path.canonicalize().unwrap_or(path))
+            .collect()
+    };
+    assert_eq!(folders("read_only")[0], main, "{policy}");
+    let writable = folders("writable");
+    assert_eq!(writable[0], PathBuf::from("/"), "{policy}");
+    assert!(writable.contains(&own), "{policy}");
 }
 
 /// The lead's `deliver` only asks: the question is the user's before and after it,
