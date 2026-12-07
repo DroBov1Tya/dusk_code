@@ -68,10 +68,10 @@ pub enum Row {
 }
 
 pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
-    // Rows stand in a lane at most 780 px wide, with 24 px beside it. An open right dock
+    // Rows stand in the text column, as wide as the box under them. An open right dock
     // takes its width from the chat too, or a diagram is laid out wider than its room.
     let room = ws.chat_width(window, cx) - crate::plugins::right_width(ws);
-    ws.reading_width = (room - 48.).clamp(0., 780.);
+    ws.reading_width = super::composer::lane_width(room);
     let shown = ws.shown.clone().unwrap_or_default();
     let Some(chat) = ws.chats.get(&shown) else {
         // Read again, the chat may be the one the rows were built from: they are not its
@@ -223,19 +223,6 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
             *span = chat.span(turn);
             *spent = chat.boundary_spend.get(turn).copied().flatten();
         }
-        // A finished turn reads answer first: the last group of its steps goes under the
-        // answer that follows it, whose row of tools carries its heading (`foot_of`). A
-        // turn that ends on steps keeps the group where it is, a row of its own.
-        let group = rows[first_row..]
-            .iter()
-            .rposition(|row| matches!(row, Row::Activity { .. }))
-            .map(|ix| first_row + ix);
-        if let Some(group) = group
-            && matches!(chat.span(turn), Some((_, Some(_))))
-            && matches!(rows.get(group + 1), Some(Row::Item(at)) if matches!(chat.items[*at], Item::Assistant { .. }))
-        {
-            rows.swap(group, group + 1);
-        }
         start = end;
     }
     // The group the turn works in, when nothing follows it, says what the turn does on
@@ -257,15 +244,24 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
     rows
 }
 
-/// The group of a finished turn that stands under the answer at row `ix`: the row after
-/// it, when that holds what came before the answer.
-pub(crate) fn foot_of(rows: &[Row], ix: usize) -> Option<Row> {
+/// The last group of a finished turn whose answer (of `items`) is at row `ix`: the row before it,
+/// when that holds the turn's span. The answer says how long the turn worked.
+pub(crate) fn worked_of(rows: &[Row], items: &[Item], ix: usize) -> Option<Row> {
     let Row::Item(at) = *rows.get(ix)? else {
         return None;
     };
-    rows.get(ix + 1)
-        .copied()
-        .filter(|next| matches!(*next, Row::Activity { start, .. } if start <= at))
+    if !matches!(items.get(at), Some(Item::Assistant { .. })) {
+        return None;
+    }
+    rows.get(ix.checked_sub(1)?).copied().filter(|before| {
+        matches!(
+            *before,
+            Row::Activity {
+                span: Some((_, Some(_))),
+                ..
+            }
+        )
+    })
 }
 
 fn add_activity(rows: &mut Vec<Row>, items: &[Item], start: usize, end: usize) {
@@ -533,8 +529,8 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_turns_group_goes_under_its_answer() {
-        use super::foot_of;
+    fn a_finished_turns_answer_says_how_long_it_worked() {
+        use super::worked_of;
         let answer_to = |id: &str| Message {
             tool_call_id: Some(id.into()),
             ..message(MessageRole::Tool, "ok", Vec::new())
@@ -546,33 +542,32 @@ mod tests {
             message(MessageRole::Assistant, "Now the rest.", vec![call("b")]),
             answer_to("b"),
             message(MessageRole::Assistant, "Done.", Vec::new()),
-            // A turn that ends on a step keeps its group at its end, a row of its own.
+            // A turn that ends on a step says it under its group.
             message(MessageRole::User, "again", Vec::new()),
             message(MessageRole::Assistant, "Looking.", vec![call("c")]),
             answer_to("c"),
         ]);
         let rows = transcript_rows(&chat);
-        // The group the turn ended on, which says how long it worked, stands under the
-        // answer; the earlier one stays above the words that followed it.
+        // The groups stay where they were done, before the words that followed them.
         let [
             Row::Item(_),
             Row::Activity { span: None, .. },
             Row::Item(_),
-            Row::Item(answer),
             Row::Activity {
                 span: Some((_, Some(_))),
                 ..
             },
+            Row::Item(answer),
             Row::Item(_),
             Row::Item(_),
             Row::Activity { .. },
         ] = rows.as_slice()
         else {
-            panic!("the answer comes first: {:?}", layout(&chat));
+            panic!("the steps stay in order: {:?}", layout(&chat));
         };
         assert!(matches!(&chat.items[*answer], Item::Assistant { text, .. } if text == "Done."));
-        assert!(foot_of(&rows, 3) == Some(rows[4]));
-        assert!((0..rows.len()).all(|ix| ix == 3 || foot_of(&rows, ix).is_none()));
+        assert!(worked_of(&rows, &chat.items, 4) == Some(rows[3]));
+        assert!((0..rows.len()).all(|ix| ix == 4 || worked_of(&rows, &chat.items, ix).is_none()));
     }
 
     #[test]

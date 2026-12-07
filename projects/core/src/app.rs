@@ -28,6 +28,7 @@ pub use crate::{
     release::{
         app_update::running_bundle,
         complete::{Step, complete, ensure_installed},
+        desktop_entry,
         mismatch::{Mismatch, find as find_mismatch},
         notes::{Notes, notes_since},
         resources::install_snapshot,

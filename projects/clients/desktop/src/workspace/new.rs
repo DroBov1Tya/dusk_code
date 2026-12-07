@@ -190,7 +190,6 @@ impl Workspace {
             rates: HashMap::new(),
             suggestions: HashMap::new(),
             placeholder_shown: crate::pages::chat::composer::PLACEHOLDER.to_owned(),
-            suggestion_taken: None,
             git: None,
             repository: None,
             checks_open: HashMap::new(),

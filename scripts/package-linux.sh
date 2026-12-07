@@ -42,37 +42,43 @@ curl -fsSL --proto '=https' --tlsv1.2 -o "$tool" \
 chmod +x "$tool"
 
 app="$work/Duskcode.AppDir"
-mkdir -p "$app/usr/bin" "$app/usr/share/duskcode" "$app/usr/share/applications" \
-  "$app/usr/share/icons/hicolor/512x512/apps"
+mkdir -p "$app/usr/bin" "$app/usr/share/duskcode" "$app/usr/share/applications"
 install -m 755 "$binary" "$app/usr/bin/duskcode-gui"
 cp -R "$here/resources" "$app/usr/share/duskcode/resources"
 printf '%s\n' "$version" > "$app/usr/share/duskcode/resources/VERSION"
 
+# The same entry the app writes into the applications list at its first start
+# (core release/files/desktop_entry.rs); its names match the window's app ID.
 cat > "$app/duskcode.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Duskcode
 Comment=An agent system for code
-Exec=duskcode-gui
+Exec=duskcode-gui %U
 Icon=duskcode
-Categories=Development;
 StartupWMClass=duskcode
+Categories=Development;IDE;
 Terminal=false
+X-AppImage-Version=$version
 DESKTOP
 cp "$app/duskcode.desktop" "$app/usr/share/applications/duskcode.desktop"
 
-# The picture is 1024 px; AppImage desktops take 512, and the theme dirs take the small sizes.
+# The icon is the app's artwork (the macOS app's, without the margin macOS adds), 1024 px,
+# drawn at each size of the theme; the app copies these into the user's theme. The image's
+# own icon and .DirIcon are the 512 px one; the SVG is the same artwork.
 icon="$here/projects/clients/desktop/assets/icon.png"
-if command -v convert >/dev/null 2>&1; then
-  convert "$icon" -resize 512x512 "$app/duskcode.png"
-  for size in 16 32 48 64 128 256; do
-    mkdir -p "$app/usr/share/icons/hicolor/${size}x${size}/apps"
-    convert "$icon" -resize "${size}x${size}" "$app/usr/share/icons/hicolor/${size}x${size}/apps/duskcode.png"
-  done
-else
-  cp "$icon" "$app/duskcode.png"
-fi
-cp "$app/duskcode.png" "$app/usr/share/icons/hicolor/512x512/apps/duskcode.png"
+if command -v magick >/dev/null 2>&1; then resize="magick"
+elif command -v convert >/dev/null 2>&1; then resize="convert"
+else fail "ImageMagick is needed to draw the icon sizes"; fi
+theme="$app/usr/share/icons/hicolor"
+for size in 16 24 32 48 64 128 256 512; do
+  mkdir -p "$theme/${size}x${size}/apps"
+  "$resize" "$icon" -resize "${size}x${size}" "$theme/${size}x${size}/apps/duskcode.png"
+done
+mkdir -p "$theme/scalable/apps"
+cp "$here/projects/clients/desktop/assets/crystal.svg" "$theme/scalable/apps/duskcode.svg"
+cp "$theme/512x512/apps/duskcode.png" "$app/duskcode.png"
+ln -s duskcode.png "$app/.DirIcon"
 
 cat > "$app/AppRun" <<'RUN'
 #!/bin/sh

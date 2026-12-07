@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 49,
+  "x-protocol": 50,
   "x-oldest": 39,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -12261,6 +12261,11 @@
           "description": "The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.",
           "type": "string"
         },
+        "time_format": {
+          "$ref": "#/$defs/TimeFormat",
+          "default": "relative",
+          "description": "How the graphical clients write when a message was sent or an answer received\n(`appearance.time_format`)."
+        },
         "updated_builtin": {
           "description": "Shipped files this start brought to the build's version.",
           "items": {
@@ -15936,6 +15941,40 @@
         "weak"
       ],
       "type": "object"
+    },
+    "TimeFormat": {
+      "oneOf": [
+        {
+          "const": "relative",
+          "description": "\"5 minutes ago\", \"3 days ago\"; the date once it is more than eight weeks old.",
+          "type": "string"
+        },
+        {
+          "const": "24h",
+          "description": "`14:32` today, `Dec 5, 14:32` another day.",
+          "type": "string"
+        },
+        {
+          "const": "dd.mm.yyyy",
+          "description": "`05.12.2026 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "dd.mm.yy",
+          "description": "`05.12.26 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "yyyy-mm-dd",
+          "description": "`2026-12-05 14:32`.",
+          "type": "string"
+        },
+        {
+          "const": "mm/dd/yyyy",
+          "description": "`12/05/2026 2:32 pm`.",
+          "type": "string"
+        }
+      ]
     },
     "TokenCounts": {
       "description": "Estimated tokens by who wrote them.",

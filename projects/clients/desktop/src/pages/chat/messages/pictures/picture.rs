@@ -63,6 +63,7 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
         return div().into_any_element();
     };
     let (width, height) = natural_size(&path).map_or(FALLBACK, |(w, h)| fitted(w, h));
+    let saved = path.clone();
     let theme = cx.theme();
     let (border, muted, surface) = (theme.border, theme.muted_foreground, theme.muted);
     let mut text = div().flex().flex_col().gap_2().flex_1().min_w_0();
@@ -104,29 +105,35 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
         .border_color(border)
         // A fixed column keeps the text aligned whatever size the picture is.
         .child(
-            div().w(px(MAX_WIDTH)).flex_none().child(
-                div()
-                    .id(SharedString::from(format!("picture-card-{id}")))
-                    .w(px(width))
-                    .h(px(height))
-                    .flex_none()
-                    .rounded_lg()
-                    .overflow_hidden()
-                    .bg(surface)
-                    .cursor_pointer()
-                    .hover(|card| card.opacity(0.9))
-                    .active(|card| card.opacity(0.8))
-                    // The clip of a box is square: the picture rounds its own corners.
-                    .child(
-                        img(path.clone())
-                            .size_full()
-                            .rounded_lg()
-                            .object_fit(ObjectFit::Contain),
-                    )
-                    .on_click(cx.listener(move |ws, _, window, cx| {
-                        ws.open_picture(path.clone().into(), window, cx);
-                    })),
-            ),
+            div()
+                .w(px(MAX_WIDTH))
+                .flex_none()
+                .child(super::menu::with_menu(
+                    div()
+                        .id(SharedString::from(format!("picture-card-{id}")))
+                        .w(px(width))
+                        .h(px(height))
+                        .flex_none()
+                        .rounded_lg()
+                        .overflow_hidden()
+                        .bg(surface)
+                        .cursor_pointer()
+                        .hover(|card| card.opacity(0.9))
+                        .active(|card| card.opacity(0.8))
+                        // The clip of a box is square: the picture rounds its own corners.
+                        .child(
+                            img(path.clone())
+                                .size_full()
+                                .rounded_lg()
+                                .object_fit(ObjectFit::Contain),
+                        )
+                        .on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.open_picture(path.clone().into(), window, cx);
+                        })),
+                    image.title.clone().unwrap_or_else(|| "picture".to_owned()),
+                    super::menu::Bytes::File(saved),
+                    cx,
+                )),
         )
         .child(text)
         .into_any_element()
