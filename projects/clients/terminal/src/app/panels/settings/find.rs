@@ -76,6 +76,7 @@ pub fn place(row: SettingRow) -> Option<(SettingCategory, usize)> {
         | R::AnswerTime
         | R::MessageTime
         | R::ComposerGlow
+        | R::TimeFormat
         | R::InterfaceSize
         | R::CodeSize
         | R::InterfaceFont => {

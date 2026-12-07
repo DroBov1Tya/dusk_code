@@ -1,40 +1,76 @@
 //! How long the agent worked on a turn: from the boundary that opened it to the one that
-//! closed it, both stamped on the clock, so a chat read from history shows it too.
+//! closed it, both stamped on the clock, so a chat read from history shows it too; and
+//! when a message was sent or an answer received, as the user asked times written.
 
 /// When a turn began and, once it is over, when it ended, in Unix milliseconds.
 pub type Span = (i64, Option<i64>);
 
 pub use dusk_protocol::thread::duration_words as duration;
 
-/// When an answer was received or a message sent, on this machine's clock: the time of day, with the date
-/// when that was another day. Nothing for a time the clock cannot name.
-pub fn received(at: i64) -> Option<String> {
+use crate::ui::Type;
+use dusk_protocol::config::{LocalTime, TimeFormat, full_date};
+use gpui_kit::{
+    component::{ActiveTheme, tooltip::Tooltip},
+    prelude::FluentBuilder,
+    *,
+};
+
+/// When an answer was received or a message sent, as `format` writes it on this machine's
+/// clock, and the whole date for its tooltip when it says how long ago. Read as the row is
+/// drawn, so a time shown as how long ago is fresh whenever the row is. Nothing for a
+/// time the clock cannot name.
+pub fn received(at: i64, format: TimeFormat) -> Option<(String, Option<String>)> {
     use chrono::{Local, TimeZone};
     let time = Local.timestamp_millis_opt(at).single()?;
-    Some(clock(time.naive_local(), Local::now().naive_local()))
+    let now = Local::now();
+    let (shown, today) = (local(time.naive_local()), local(now.naive_local()));
+    let words = format.write(shown, today, now.timestamp_millis() - at);
+    Some((
+        words,
+        (format == TimeFormat::Relative).then(|| full_date(shown)),
+    ))
 }
 
-fn clock(time: chrono::NaiveDateTime, now: chrono::NaiveDateTime) -> String {
-    let format = if time.date() == now.date() {
-        "%H:%M"
-    } else {
-        "%b %-d, %H:%M"
-    };
-    time.format(format).to_string()
+/// A time beside a message's tools, quiet, with the whole date under the pointer when it
+/// says how long ago.
+pub fn stamp(
+    id: impl Into<ElementId>,
+    (words, full): (String, Option<String>),
+    cx: &App,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(words)
+        .when_some(full, |time, full| {
+            let full = SharedString::from(full);
+            time.tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx))
+        })
+}
+
+fn local(time: chrono::NaiveDateTime) -> LocalTime {
+    use chrono::{Datelike, Timelike};
+    LocalTime {
+        year: time.year(),
+        month: time.month(),
+        day: time.day(),
+        hour: time.hour(),
+        minute: time.minute(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::clock;
+    use dusk_protocol::config::TimeFormat;
 
     #[test]
-    fn the_date_shows_only_on_another_day() {
-        let at = |day, hour, minute| {
-            chrono::NaiveDate::from_ymd_opt(2026, 12, day)
-                .and_then(|date| date.and_hms_opt(hour, minute, 0))
-                .unwrap()
-        };
-        assert_eq!(clock(at(6, 14, 32), at(6, 23, 59)), "14:32");
-        assert_eq!(clock(at(5, 14, 32), at(6, 0, 1)), "Dec 5, 14:32");
+    fn a_time_as_how_long_ago_has_the_whole_date_for_its_tooltip() {
+        let at = chrono::Local::now().timestamp_millis() - 5 * 60_000 - 1_000;
+        let (words, full) = super::received(at, TimeFormat::Relative).unwrap();
+        assert_eq!(words, "5 minutes ago");
+        assert!(full.is_some());
+        let (_, full) = super::received(at, TimeFormat::Clock).unwrap();
+        assert!(full.is_none());
     }
 }

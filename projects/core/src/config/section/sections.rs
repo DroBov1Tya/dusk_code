@@ -642,6 +642,9 @@ pub struct Appearance {
     /// Whether the graphical clients light the message box up while it is written in.
     #[serde(default = "yes")]
     pub composer_glow: bool,
+    /// How the graphical clients write when a message was sent or an answer received.
+    #[serde(default)]
+    pub time_format: dusk_protocol::config::TimeFormat,
 }
 
 impl Default for Appearance {
@@ -653,6 +656,7 @@ impl Default for Appearance {
             answer_time: true,
             message_time: true,
             composer_glow: true,
+            time_format: Default::default(),
         }
     }
 }

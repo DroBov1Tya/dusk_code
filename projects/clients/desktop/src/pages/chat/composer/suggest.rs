@@ -3,21 +3,11 @@
 //! shows it again. Tab takes it in with the caret at its end; Esc puts it away until the
 //! next one. Each chat keeps its own, as `Suggestion` follows the chat's events.
 
-use std::time::{Duration, Instant};
-
 use dusk_protocol::thread::Suggestion;
 use gpui_kit::{component::ActiveTheme, *};
 
-use crate::{
-    ui::{Type, motion},
-    workspace::Workspace,
-};
+use crate::{ui::Type, workspace::Workspace};
 
-/// How long the box's edge flares as Tab takes a suggestion in.
-const TAKEN: Duration = Duration::from_millis(600);
-/// The edge's accent while a suggestion is offered, and at the height of the flare.
-const OFFERED: f32 = 0.8;
-const FLARE: f32 = 1.;
 /// What the hint at the end of the suggestion's line says.
 pub const HINT: &str = "Tab fills in \u{00B7} Shift+Tab mode";
 
@@ -55,7 +45,6 @@ impl Workspace {
         self.composer.update(cx, |composer, cx| {
             composer.replace(text, window, cx);
         });
-        self.suggestion_taken = Some(Instant::now());
         cx.notify();
         true
     }
@@ -93,8 +82,7 @@ pub fn show_suggestion(ws: &mut Workspace, window: &mut Window, cx: &mut Context
     });
 }
 
-/// The keys at the right end of the suggestion's line, plain muted text: the box's own
-/// edge is what marks the suggestion.
+/// The keys at the right end of the suggestion's line, plain muted text.
 pub fn tab_hint(ws: &Workspace, cx: &App) -> Option<Div> {
     ws.suggestion_ghost(cx)?;
     Some(
@@ -106,18 +94,6 @@ pub fn tab_hint(ws: &Workspace, cx: &App) -> Option<Div> {
             .text_color(cx.theme().muted_foreground)
             .child(HINT),
     )
-}
-
-/// How strongly the box's edge takes the accent: steady while a suggestion is offered,
-/// from the flare's height back to the writing edge just after Tab took one in, `None`
-/// otherwise. With less motion asked for there is no flare, only the steady edge.
-pub fn edge_light(ws: &Workspace, window: &Window, cx: &App) -> Option<f32> {
-    if ws.suggestion_ghost(cx).is_some() {
-        return Some(OFFERED);
-    }
-    let since = ws.suggestion_taken?;
-    let t = motion::progress(since, TAKEN, window, cx)?;
-    Some(FLARE - (FLARE - 0.5) * t)
 }
 
 #[cfg(test)]
