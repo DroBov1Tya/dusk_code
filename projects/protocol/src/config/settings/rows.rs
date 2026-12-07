@@ -53,6 +53,7 @@ pub enum SettingRow {
     AnswerTime,
     MessageTime,
     ComposerGlow,
+    TimeFormat,
     InterfaceSize,
     CodeSize,
     InterfaceFont,
@@ -60,7 +61,6 @@ pub enum SettingRow {
     Sound,
     DevBuilds,
     LogFiles,
-    Traces,
     KeepReasoning,
     RecordChanges,
 }
@@ -114,6 +114,7 @@ impl SettingRow {
         Self::AnswerTime,
         Self::MessageTime,
         Self::ComposerGlow,
+        Self::TimeFormat,
         Self::InterfaceSize,
         Self::CodeSize,
         Self::InterfaceFont,
@@ -121,7 +122,6 @@ impl SettingRow {
         Self::Sound,
         Self::DevBuilds,
         Self::LogFiles,
-        Self::Traces,
         Self::KeepReasoning,
         Self::RecordChanges,
     ];
@@ -172,14 +172,13 @@ impl SettingRow {
             | Self::AnswerTime
             | Self::MessageTime
             | Self::ComposerGlow
+            | Self::TimeFormat
             | Self::InterfaceSize
             | Self::CodeSize
             | Self::InterfaceFont => P::Appearance,
             Self::Notifications | Self::Sound => P::Notifications,
             Self::DevBuilds => P::Updates,
-            Self::LogFiles | Self::Traces | Self::KeepReasoning | Self::RecordChanges => {
-                P::Advanced
-            }
+            Self::LogFiles | Self::KeepReasoning | Self::RecordChanges => P::Advanced,
         }
     }
 
@@ -232,6 +231,7 @@ impl SettingRow {
             Self::AnswerTime => "Show answer time on hover",
             Self::MessageTime => "Show my message time on hover",
             Self::ComposerGlow => "Composer glow on focus",
+            Self::TimeFormat => "Time format",
             Self::InterfaceSize => "Interface size",
             Self::CodeSize => "Code size",
             Self::InterfaceFont => "Interface font",
@@ -239,7 +239,6 @@ impl SettingRow {
             Self::Sound => "Sound",
             Self::DevBuilds => "Dev builds",
             Self::LogFiles => "Log files",
-            Self::Traces => "Traces",
             Self::KeepReasoning => "Keep reasoning",
             Self::RecordChanges => "Record file changes",
         }
@@ -338,6 +337,7 @@ impl SettingRow {
                 "The local time each of your messages was sent, beside its buttons"
             }
             Self::ComposerGlow => "A soft light around the message box while it is written in",
+            Self::TimeFormat => "How long ago, or the date and time, for messages and answers",
             Self::InterfaceSize => "Text in every column",
             Self::CodeSize => "Commands, paths and code",
             Self::InterfaceFont => "The font of the interface",
@@ -346,8 +346,7 @@ impl SettingRow {
             }
             Self::Sound => "A short sound with each notification",
             Self::DevBuilds => "Every build of the main branch, before it is released",
-            Self::LogFiles => "Written on this machine only. Off, no traces are sent either",
-            Self::Traces => "The OpenTelemetry collector traces go to, from the next start",
+            Self::LogFiles => "Written on this machine only",
             Self::KeepReasoning => {
                 "Chats keep the model's reasoning and tool calls. Off, only its answers"
             }
@@ -396,6 +395,7 @@ impl SettingRow {
             Self::AnswerTime => "time clock timestamp answer received",
             Self::MessageTime => "time clock timestamp message sent",
             Self::ComposerGlow => "glow light halo shadow focus composer message box",
+            Self::TimeFormat => "time date clock format relative ago 24h timestamp",
             Self::HideKeys => "mask api key token secret eye",
             Self::InterfaceSize | Self::CodeSize => "font size zoom text",
             Self::InterfaceFont => "font typeface",
@@ -403,7 +403,6 @@ impl SettingRow {
             Self::Sound => "bell ring beep audio sound",
             Self::DevBuilds => "dev channel nightly pre-release updates",
             Self::LogFiles => "logs logging",
-            Self::Traces => "traces telemetry opentelemetry otel",
             Self::KeepReasoning => "reasoning thinking history record",
             Self::RecordChanges => "file changes diffs",
         }
@@ -450,11 +449,11 @@ impl SettingRow {
             Self::AnswerTime => "appearance.answer_time",
             Self::MessageTime => "appearance.message_time",
             Self::ComposerGlow => "appearance.composer_glow",
+            Self::TimeFormat => "appearance.time_format",
             Self::Notifications => "notifications",
             Self::Sound => "sound_notifications",
             Self::DevBuilds => "update_channel",
             Self::LogFiles => "logging.enabled",
-            Self::Traces => "logging.traces",
             Self::KeepReasoning => "thread.record",
             Self::RecordChanges => "limits.record_changes",
             // The launcher keeps the chosen model too; it is changed by choosing one.

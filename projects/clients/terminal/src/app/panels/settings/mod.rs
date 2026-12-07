@@ -53,7 +53,6 @@ pub(crate) mod tests {
             sound_notifications: false,
             sandbox: true,
             logging: true,
-            traces_endpoint: None,
             record_reasoning: true,
             record_changes: true,
             skill_nudges: true,

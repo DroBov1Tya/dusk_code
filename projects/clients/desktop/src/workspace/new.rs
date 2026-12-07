@@ -91,14 +91,6 @@ impl Workspace {
             }
         })
         .detach();
-        let traces_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("https://collector.example.com"));
-        cx.subscribe_in(&traces_input, window, |ws, _, event: &InputEvent, _, cx| {
-            if let InputEvent::PressEnter { .. } = event {
-                ws.save_traces(cx);
-            }
-        })
-        .detach();
         let composer = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx)
                 .auto_grow(2, 10)
@@ -179,7 +171,6 @@ impl Workspace {
             fonts: crate::ui::theme::font_families(cx),
             model_input,
             branch_input,
-            traces_input,
             web_port,
             outputs: Vec::new(),
             artifact_kind: None,
@@ -199,7 +190,6 @@ impl Workspace {
             rates: HashMap::new(),
             suggestions: HashMap::new(),
             placeholder_shown: crate::pages::chat::composer::PLACEHOLDER.to_owned(),
-            suggestion_taken: None,
             git: None,
             repository: None,
             checks_open: HashMap::new(),

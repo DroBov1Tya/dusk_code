@@ -41,11 +41,6 @@ pub async fn run(runtime: &Runtime) -> Result<Settings> {
         sound_notifications: config.sound_notifications(),
         sandbox: runtime.platform().sandbox,
         logging: config.logging().enabled,
-        traces_endpoint: config
-            .logging()
-            .traces
-            .as_ref()
-            .map(|traces| traces.endpoint.clone()),
         record_reasoning: config.thread().record.records_reasoning(),
         record_changes: config.limits().record_changes,
         skill_nudges: config.limits().skill_nudges,

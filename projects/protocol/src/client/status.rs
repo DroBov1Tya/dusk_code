@@ -64,6 +64,10 @@ pub struct Status {
     /// (`appearance.composer_glow`).
     #[serde(default = "crate::config::yes")]
     pub composer_glow: bool,
+    /// How the graphical clients write when a message was sent or an answer received
+    /// (`appearance.time_format`).
+    #[serde(default)]
+    pub time_format: crate::config::TimeFormat,
     /// The share of the input limit, in percent, at which the core compacts a chat's
     /// context on its own; none while auto-compaction is off.
     #[serde(default = "auto_compact_at")]

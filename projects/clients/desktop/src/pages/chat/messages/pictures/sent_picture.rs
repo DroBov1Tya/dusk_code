@@ -109,7 +109,8 @@ pub fn sent_pictures(
         match ws.sent_pictures.get(&(thread_id.to_owned(), name.clone())) {
             Some(SentPicture::Ready(image)) => {
                 let large = image.clone();
-                tile.cursor_pointer()
+                let tile = tile
+                    .cursor_pointer()
                     .hover(|tile| tile.opacity(0.9))
                     .active(|tile| tile.opacity(0.8))
                     .child(
@@ -120,7 +121,9 @@ pub fn sent_pictures(
                     )
                     .on_click(cx.listener(move |ws, _, window, cx| {
                         ws.open_picture(large.clone().into(), window, cx);
-                    }))
+                    }));
+                super::menu::with_menu(tile, name, super::menu::Bytes::Held(image.clone()), cx)
+                    .into_any_element()
             }
             Some(SentPicture::Gone) => tile
                 .p_2()
@@ -129,8 +132,9 @@ pub fn sent_pictures(
                 .justify_center()
                 .meta()
                 .text_color(muted)
-                .child(div().truncate().child(name)),
-            Some(SentPicture::Loading) | None => tile,
+                .child(div().truncate().child(name))
+                .into_any_element(),
+            Some(SentPicture::Loading) | None => tile.into_any_element(),
         }
     });
     Some(
