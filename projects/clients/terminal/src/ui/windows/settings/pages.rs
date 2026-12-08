@@ -19,7 +19,6 @@ use crate::ui::windows::{
 use dusk_protocol::{
     config::{ModelTier, SettingRow},
     model::Effort,
-    plugin::Tier,
 };
 use ratatui::{
     Frame,
@@ -60,16 +59,6 @@ fn heading(title: &str, about: &str, width: usize) -> Vec<Line<'static>> {
         lines.extend(indented(about, dim(), "  ", width));
     }
     lines
-}
-
-fn tier_word(tier: Tier) -> &'static str {
-    match tier {
-        Tier::Official => "official",
-        Tier::Verified => "verified",
-        Tier::Community => "community",
-        Tier::Unverified => "unverified",
-        Tier::Local => "local",
-    }
 }
 
 impl SettingsWindow<'_> {
@@ -592,7 +581,10 @@ impl SettingsWindow<'_> {
                         lines: vec![right(
                             vec![
                                 Span::raw(format!("  {}", source.name)),
-                                Span::styled(format!("  {}", tier_word(source.tier)), dim()),
+                                Span::styled(
+                                    format!("  {}", source.tier.word().to_lowercase()),
+                                    dim(),
+                                ),
                             ],
                             Span::styled(format!("{}  ", wrap::clip(&end, width / 2)), fg(color)),
                             width,

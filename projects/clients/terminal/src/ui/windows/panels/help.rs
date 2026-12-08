@@ -157,6 +157,10 @@ pub const KEYS: &[(&str, &str)] = &[
         "/schedules keys",
         "n new, e edit, w while you were away; ctrl+s saves the form",
     ),
+    (
+        "Workshop keys",
+        "Tab/Shift+Tab the kind, Left/Right the category, Ctrl+O the sort; Ctrl+V verified only, Ctrl+N installed, Ctrl+P compatible only; Enter on Show all opens a section, Esc goes back",
+    ),
     ("Workshop Ctrl+F", "the chosen listing's files, to read"),
     (
         "Approval, question",

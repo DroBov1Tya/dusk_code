@@ -24,7 +24,11 @@ pub(super) fn render(card: &Suggestion, width: usize) -> Vec<Line<'static>> {
     };
     for listing in &card.listings {
         let name = one_line(&listing.name);
-        let mut about = format!("{} {DOT} {}", kind(listing.kind), tier(listing.tier));
+        let mut about = format!(
+            "{} {DOT} {}",
+            kind(listing.kind),
+            listing.tier.word().to_lowercase()
+        );
         // Nobody vouches for it, so where it comes from goes with it.
         if listing.tier == Tier::Unverified {
             about.push_str(&format!(" from {}", one_line(&listing.source)));
@@ -51,15 +55,5 @@ fn kind(kind: Kind) -> &'static str {
         Kind::Pack => "pack",
         Kind::Agent => "agent",
         Kind::Connector => "connector",
-    }
-}
-
-fn tier(tier: Tier) -> &'static str {
-    match tier {
-        Tier::Official => "official",
-        Tier::Verified => "verified",
-        Tier::Community => "community",
-        Tier::Unverified => "unverified",
-        Tier::Local => "local",
     }
 }
