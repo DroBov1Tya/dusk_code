@@ -120,7 +120,7 @@ impl Render for Workspace {
                 } else {
                     sidebar::render(self, left_width, window, cx)
                 })
-                .child(edge::handle(Side::Left, left_width, cx))
+                .child(edge::handle(self, Side::Left, left_width, window, cx))
         });
         let inspector = (right > px(0.5)).then(|| {
             div()
@@ -132,7 +132,7 @@ impl Render for Workspace {
                 .justify_end()
                 .relative()
                 .child(inspector::render(self, window, cx))
-                .child(edge::handle(Side::Right, right_width, cx))
+                .child(edge::handle(self, Side::Right, right_width, window, cx))
         });
         // The header runs the window's width; under it the rail on the frame, the
         // sidebar as a card with one rounded corner, and the work beside it.

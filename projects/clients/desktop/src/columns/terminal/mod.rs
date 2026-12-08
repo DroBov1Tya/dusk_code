@@ -12,7 +12,7 @@ mod keys;
 mod paint;
 mod screen;
 
-use crate::ui::Reported;
+use crate::ui::{Reported, motion::divider};
 use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use gpui_kit::{
@@ -228,22 +228,28 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .flex_col()
             .bg(surface)
             // The edge is the handle: drag it to give the terminal more room or less.
-            .child(
-                div()
+            .child({
+                let watch = divider::watch("terminal-edge", ws.terminal.drag.is_some(), window, cx);
+                let edge = div()
                     .id("terminal-edge")
+                    .relative()
                     .h(px(5.))
                     .flex_none()
                     .border_t_1()
                     .border_color(if focused { accent.opacity(0.5) } else { border })
-                    .cursor_row_resize()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|ws, event: &MouseDownEvent, _, cx| {
-                            ws.terminal.drag = Some((event.position.y, ws.terminal.height));
-                            cx.notify();
-                        }),
-                    ),
-            )
+                    .child(watch.row_line(accent));
+                let pressable = watch.clone();
+                watch.bind(edge, false).on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
+                        if !pressable.pressable(cx) {
+                            return;
+                        }
+                        ws.terminal.drag = Some((event.position.y, ws.terminal.height));
+                        cx.notify();
+                    }),
+                )
+            })
             .child(bar)
             .child(
                 div()

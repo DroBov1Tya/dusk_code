@@ -2,8 +2,8 @@
 //! open part of its side as a tab, so many plugins never add columns; the strip of tabs
 //! scrolls sideways, and one control folds the dock away and back.
 
-use crate::ui::Reported;
 use crate::ui::press::Press;
+use crate::ui::{Reported, motion::divider};
 use gpui_kit::{
     component::{
         ActiveTheme, IconName, Sizable,
@@ -142,7 +142,7 @@ pub fn right(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> Op
 }
 
 /// The dock under the work, while a part is open in it.
-pub fn bottom(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> Option<Div> {
+pub fn bottom(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Option<Div> {
     let dock = &ws.plugins.bottom;
     let key = dock.tabs.get(dock.active)?.clone();
     let theme = cx.theme();
@@ -166,20 +166,31 @@ pub fn bottom(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> O
         height: height - TABS - PADDING,
     };
     // The edge is the handle, as the terminal's: drag it for more room or less.
+    let watch = divider::watch(
+        "plugin-dock-edge",
+        ws.plugins.bottom_drag.is_some(),
+        window,
+        cx,
+    );
     let edge = div()
         .id("plugin-dock-edge")
+        .relative()
         .h(px(5.))
         .flex_none()
         .border_t_1()
         .border_color(border)
-        .cursor_row_resize()
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
-                ws.plugins.bottom_drag = Some((event.position.y, height));
-                cx.notify();
-            }),
-        );
+        .child(watch.row_line(cx.theme().primary));
+    let pressable = watch.clone();
+    let edge = watch.bind(edge, false).on_mouse_down(
+        MouseButton::Left,
+        cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
+            if !pressable.pressable(cx) {
+                return;
+            }
+            ws.plugins.bottom_drag = Some((event.position.y, height));
+            cx.notify();
+        }),
+    );
     Some(
         frame.h(px(height)).child(edge).child(bar).child(
             div()

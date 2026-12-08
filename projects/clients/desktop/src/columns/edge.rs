@@ -3,7 +3,7 @@
 
 use gpui_kit::{component::ActiveTheme, *};
 
-use crate::{columns::rail, workspace::Workspace};
+use crate::{columns::rail, ui::motion::divider, workspace::Workspace};
 
 /// The narrowest each column gets: its rows still read.
 const SIDEBAR_MIN: f32 = 220.;
@@ -48,17 +48,25 @@ fn clamp(side: Side, width: f32, window: &Window) -> f32 {
 
 /// The handle over a column's inner edge: the pointer turns to the resize arrows on it,
 /// and a press starts the drag the whole window then follows.
-pub fn handle(side: Side, width: f32, cx: &mut Context<Workspace>) -> Stateful<Div> {
+pub fn handle(
+    ws: &Workspace,
+    side: Side,
+    width: f32,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Stateful<Div> {
     let accent = cx.theme().primary;
     let id = match side {
         Side::Left => "sidebar-edge",
         Side::Right => "side-panel-edge",
     };
-    // The line sits on the column's border, lit while the edge is under the pointer.
+    let dragging = ws.edge_drag.as_ref().is_some_and(|drag| drag.side == side);
+    let watch = divider::watch(id, dragging, window, cx);
+    // The line sits on the column's border, lit once the pointer has rested on the edge.
     let line = div()
         .w(px(2.))
         .h_full()
-        .group_hover(id, move |line| line.bg(accent.opacity(0.6)));
+        .bg(accent.opacity(0.6 * watch.glow));
     let handle = div()
         .id(id)
         .absolute()
@@ -66,21 +74,22 @@ pub fn handle(side: Side, width: f32, cx: &mut Context<Workspace>) -> Stateful<D
         .bottom_0()
         .w(px(HANDLE))
         .flex()
-        .cursor_col_resize()
-        .occlude()
-        .group(id)
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
-                ws.edge_drag = Some(Drag {
-                    side,
-                    from: event.position.x,
-                    start: width,
-                    width,
-                });
-                cx.notify();
-            }),
-        );
+        .occlude();
+    let handle = watch.bind(handle, true).on_mouse_down(MouseButton::Left, {
+        let watch = watch.clone();
+        cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
+            if !watch.pressable(cx) {
+                return;
+            }
+            ws.edge_drag = Some(Drag {
+                side,
+                from: event.position.x,
+                start: width,
+                width,
+            });
+            cx.notify();
+        })
+    });
     match side {
         Side::Left => handle.right_0().justify_end().child(line),
         Side::Right => handle.left_0().justify_start().child(line),
