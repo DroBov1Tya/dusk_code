@@ -1,20 +1,23 @@
-//! The Workshop in the browser: the same storefront as the desktop app, on each shelf of
-//! Customize with the listings of its `Scope`. A featured hero
-//! of official picks, shelves of cards (a tier each, the core's picks of the newest and
-//! the latest updated, the local packs), one Filters menu, a
-//! listing's window with its gallery, and a pack's page with its switches. A browser may
-//! look and switch, never install: the server refuses it, so no install button is drawn.
-//! The core sorts, filters by category and picks the shelves; tiers and kinds only
-//! narrow what is shown here. The hero, the shelves and the results share one grid of 1 to
-//! 4 columns from the page's measured width; a shelf shows one row and pages by a row.
+//! The Workshop in the browser, laid out as every client lays it out (`KindTab`,
+//! `Section`, `Sort` and `Filed` of dusk_protocol): a toolbar of the search, the kind tabs,
+//! the filter menu and Add; a rail of the categories; then the landing page (what is yours
+//! as rows with their menus, the featured picks, then each section in two columns of
+//! rows), or one section or a search shown whole. The store is read once, every kind in
+//! the core's order, and narrowed and sorted here, so a change shows at once. A listing's
+//! window has its gallery, a pack's page its switches. A browser may look and switch,
+//! never install: the server refuses it, so no install button is drawn.
 
 pub mod card;
 mod detail;
 mod filters;
 mod hero;
+mod landing;
 mod pack;
 mod placeholder;
+mod row;
+mod section;
 mod suggested;
+mod toolbar;
 
 pub use suggested::SuggestedCard;
 
@@ -22,58 +25,43 @@ use std::collections::HashMap;
 
 use dusk_protocol::{
     catalog::SkillPack,
-    plugin::{Kind, Listing, Order, Scope, StoreFilter, StoreList, Tier, categories},
+    plugin::{KindTab, Listing, Order, Scope, Section, Sort, StoreFilter, StoreList},
 };
 use leptos::{html, prelude::*};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::ResizeObserver;
 
-use crate::{
-    api,
-    ui::{Icon, IconName, run},
-};
+use crate::{api, ui::run};
 use placeholder::Picture;
 
-pub const TIERS: [Tier; 5] = [
-    Tier::Official,
-    Tier::Verified,
-    Tier::Community,
-    Tier::Unverified,
-    Tier::Local,
-];
-
-/// The grid, as the desktop's: cards at least this wide, gaps of 16, at most 4 columns
-/// (the page stops at 1184 px, where a fifth never fits).
-const CARD_MIN: usize = 232;
-const GAP: usize = 16;
-const COLUMNS_MAX: usize = 4;
 /// Under this width the hero's cover goes on top of its text.
 const NARROW: i32 = 744;
+/// Under this width a section's rows are one column, not two.
+const ONE_COLUMN: i32 = 640;
+/// The rows a section or a search shows at first, and how many more "Show more" adds.
+const PAGE: usize = 30;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Shelf {
-    Tier(Tier),
-    Newest,
-    Updated,
-    Local,
+/// The menu open over the page; one at a time.
+#[derive(Clone, PartialEq, Eq)]
+enum Popup {
+    Filters,
+    Add,
+    /// A row's "..." menu, by `row::key`.
+    Row(String),
 }
 
-const SHELVES: [Shelf; 6] = [
-    Shelf::Tier(Tier::Official),
-    Shelf::Tier(Tier::Verified),
-    Shelf::Tier(Tier::Community),
-    Shelf::Newest,
-    Shelf::Updated,
-    Shelf::Local,
-];
+/// What a section lists: a listing of the store, or a pack here that no listing names.
+#[derive(Clone)]
+enum Item {
+    Listing(Box<Listing>),
+    Pack(SkillPack),
+}
 
-impl Shelf {
-    fn title(self) -> &'static str {
+impl Item {
+    fn name(&self) -> String {
         match self {
-            Self::Tier(tier) => card::word(tier),
-            Self::Newest => "New",
-            Self::Updated => "Recently updated",
-            Self::Local => "Built-in and local",
+            Self::Listing(listing) => listing.name.clone(),
+            Self::Pack(pack) => row::pack_title(pack),
         }
     }
 }
@@ -81,20 +69,25 @@ impl Shelf {
 /// The page's state; every field is a signal, so the struct is copied into handlers.
 #[derive(Clone, Copy)]
 pub struct Shop {
-    /// The shelf of Customize this Workshop is on, which says what it lists.
-    scope: Scope,
+    tab: RwSignal<KindTab>,
     list: RwSignal<Option<StoreList>>,
     packs: RwSignal<Vec<SkillPack>>,
-    order: RwSignal<Order>,
-    category: RwSignal<Option<String>>,
-    categories: RwSignal<Vec<String>>,
-    tiers: RwSignal<Vec<Tier>>,
-    kinds: RwSignal<Vec<Kind>>,
     query: RwSignal<String>,
-    menu: RwSignal<bool>,
+    /// The order of a section or a search; none is its own.
+    sort: RwSignal<Option<Sort>>,
+    verified_only: RwSignal<bool>,
+    installed_only: RwSignal<bool>,
+    compatible_only: RwSignal<bool>,
+    /// The section shown whole, after "Show all" or a chip of the rail.
+    section: RwSignal<Option<Section>>,
+    /// How many rows the section or search shows.
+    limit: RwSignal<usize>,
+    popup: RwSignal<Option<Popup>>,
+    /// A new connector's text while Add's form is open.
+    adding: RwSignal<Option<String>>,
+    /// Where the landing page was scrolled to when a section or search took its place.
+    scrolled: RwSignal<i32>,
     hero: RwSignal<usize>,
-    /// The shelf shown whole after "See all".
-    shelf: RwSignal<Option<Shelf>>,
     /// The pack whose page is open.
     open: RwSignal<Option<String>>,
     /// The listing whose window is open, by source and name, and its picture in view.
@@ -106,24 +99,17 @@ pub struct Shop {
     shots: RwSignal<HashMap<String, Vec<String>>>,
     /// The page's measured width in CSS pixels, and what follows from it.
     width: RwSignal<i32>,
-    columns: Memo<usize>,
     narrow: Memo<bool>,
+    one_column: Memo<bool>,
 }
 
 impl Shop {
+    /// Reads the whole store in the core's order; the page narrows and sorts it.
     fn load(self) {
-        let (order, category) = (self.order.get_untracked(), self.category.get_untracked());
-        let all = category.is_none();
-        run(
-            api::store(order, category, self.scope.kinds()),
-            move |list| {
-                if all {
-                    self.categories.set(categories(&list.listings));
-                }
-                self.load_covers(&list.listings);
-                self.list.set(Some(list));
-            },
-        );
+        run(api::store(Order::Trust, None, Vec::new()), move |list| {
+            self.load_covers(&list.listings);
+            self.list.set(Some(list));
+        });
         self.load_packs();
     }
 
@@ -133,7 +119,7 @@ impl Shop {
 
     /// Asks once per cover, and again on a later read for one that failed. A failure
     /// draws the placeholder (offline when this browser has no network); its reason goes
-    /// to the console, not to the card.
+    /// to the console, not to the row.
     fn load_covers(self, listings: &[Listing]) {
         for listing in listings {
             let Some(cover) = &listing.cover else {
@@ -206,7 +192,7 @@ impl Shop {
     }
 
     fn open_listing(self, listing: &Listing) {
-        self.menu.set(false);
+        self.popup.set(None);
         self.gallery.set(0);
         self.load_shots(listing);
         self.window
@@ -223,23 +209,101 @@ impl Shop {
         })
     }
 
-    /// Nothing narrows the list and it is in trust order: the storefront, not results.
-    fn browsing(self) -> bool {
-        self.filtered(|filter| filter.browsing(self.order.get()))
+    /// The landing page is in view: no section shown whole and no search.
+    fn landing(self) -> bool {
+        self.section.with(Option::is_none) && self.query.with(|query| query.trim().is_empty())
     }
 
-    /// Looks at the list through the shelf, search and filters as the page has them now.
-    fn filtered<R>(self, look: impl FnOnce(&StoreFilter) -> R) -> R {
-        let (query, tiers, kinds) = (self.query.get(), self.tiers.get(), self.kinds.get());
-        let category = self.category.get();
-        let filter = StoreFilter::new(
-            Some(self.scope),
-            &query,
-            &tiers,
-            &kinds,
-            category.as_deref(),
-        );
+    /// The category the page is narrowed to: the one shown whole.
+    fn category(self) -> Option<&'static str> {
+        match self.section.get() {
+            Some(Section::Filed(filed)) => Some(filed.key()),
+            _ => None,
+        }
+    }
+
+    /// Looks at the store through the tab, the switches, the search and `category`.
+    fn filtered<R>(self, category: Option<&str>, look: impl FnOnce(&StoreFilter) -> R) -> R {
+        let query = self.query.get();
+        let filter = StoreFilter::new(None, &query, &[], &[], category)
+            .tab(self.tab.get())
+            .switches(
+                self.verified_only.get(),
+                self.installed_only.get(),
+                self.compatible_only.get(),
+            );
         look(&filter)
+    }
+
+    /// The listings left under the tab, the switches, the search and `category`, in the
+    /// core's order.
+    fn visible<'l>(self, listings: &'l [Listing], category: Option<&str>) -> Vec<&'l Listing> {
+        self.filtered(category, |filter| filter.visible(listings))
+    }
+
+    /// The packs here that no listing names, unless the tab or a filter leaves them out.
+    fn local_packs(self, listings: &[Listing], category: Option<&str>) -> Vec<SkillPack> {
+        self.packs.with(|packs| {
+            self.filtered(category, |filter| {
+                filter
+                    .local_packs(packs, listings)
+                    .into_iter()
+                    .cloned()
+                    .collect()
+            })
+        })
+    }
+
+    /// What is yours under the tab: the listings installed here, then the local packs.
+    fn yours(self, listings: &[Listing], visible: &[&Listing]) -> Vec<Item> {
+        Section::Yours
+            .holds(visible)
+            .into_iter()
+            .map(|listing| Item::Listing(Box::new(listing.clone())))
+            .chain(self.local_packs(listings, None).into_iter().map(Item::Pack))
+            .collect()
+    }
+
+    /// Shows `section` whole, or the landing page for none. Leaving the landing page
+    /// keeps where it was scrolled; coming back puts it there again.
+    fn show(self, section: Option<Section>) {
+        let from_landing = self.landing();
+        self.popup.set(None);
+        self.section.set(section);
+        self.limit.set(PAGE);
+        self.moved(from_landing);
+    }
+
+    /// The search as typed, with the same scroll keeping as `show`.
+    fn search(self, query: String) {
+        let from_landing = self.landing();
+        self.query.set(query);
+        self.limit.set(PAGE);
+        self.moved(from_landing);
+    }
+
+    /// Back to the landing page: no search, no section.
+    fn back(self) {
+        let from_landing = self.landing();
+        self.popup.set(None);
+        self.query.set(String::new());
+        self.section.set(None);
+        self.limit.set(PAGE);
+        self.moved(from_landing);
+    }
+
+    fn moved(self, from_landing: bool) {
+        let to_landing = self.landing().then(|| self.scrolled.get_untracked());
+        match (from_landing, to_landing) {
+            (true, None) => {
+                self.scrolled
+                    .set(scroller().map_or(0, |main| main.scroll_top()));
+                scroll_to(0);
+            }
+            (false, Some(top)) => request_animation_frame(move || scroll_to(top)),
+            (false, None) => scroll_to(0),
+            (true, Some(_)) => {}
+        }
     }
 }
 
@@ -247,14 +311,23 @@ fn offline() -> bool {
     web_sys::window().is_some_and(|window| !window.navigator().on_line())
 }
 
-/// The grid's columns for a page this wide.
-fn columns(width: i32) -> usize {
-    let width = usize::try_from(width).unwrap_or(0);
-    ((width + GAP) / (CARD_MIN + GAP)).clamp(1, COLUMNS_MAX)
+/// The workspace's scrolling column the page is drawn in.
+fn scroller() -> Option<web_sys::Element> {
+    web_sys::window()?
+        .document()?
+        .query_selector("main.main")
+        .ok()
+        .flatten()
 }
 
-/// Keeps `width` at the element's width while it is shown, so the grid follows the room
-/// it has (a panel opening beside it, too), not the window's.
+fn scroll_to(top: i32) {
+    if let Some(main) = scroller() {
+        main.set_scroll_top(top);
+    }
+}
+
+/// Keeps `width` at the element's width while it is shown, so the rows follow the room
+/// they have (a panel opening beside them, too), not the window's.
 fn watch_width(node: NodeRef<html::Div>, width: RwSignal<i32>) {
     let watcher = StoredValue::new_local(None::<(ResizeObserver, Closure<dyn FnMut()>)>);
     Effect::new(move || {
@@ -286,6 +359,13 @@ fn shots_key(listing: &Listing) -> String {
     format!("{}/{}@{}", listing.source, listing.name, listing.version)
 }
 
+/// Whether a click landed outside every menu and its button.
+fn outside_menus(ev: &web_sys::MouseEvent) -> bool {
+    ev.target()
+        .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+        .is_none_or(|element| element.closest(".pop-anchor").ok().flatten().is_none())
+}
+
 /// "Workshop  Discover | Installed" of a tab of Customize.
 #[component]
 pub fn ViewSwitch(discover: RwSignal<Option<bool>>, discovering: Signal<bool>) -> impl IntoView {
@@ -310,18 +390,14 @@ pub fn nothing_installed(scope: Scope, discover: RwSignal<Option<bool>>) -> impl
     }
 }
 
+/// The Workshop, opened on the kind tab of the shelf of Customize it is on.
 #[component]
 pub fn Workshop(scope: Scope) -> impl IntoView {
     let width = RwSignal::new(0);
     let shop = Shop {
-        scope,
+        tab: RwSignal::new(KindTab::of(scope)),
         list: RwSignal::new(None),
         packs: RwSignal::new(Vec::new()),
-        order: RwSignal::new(Order::Trust),
-        category: RwSignal::new(None),
-        categories: RwSignal::new(Vec::new()),
-        tiers: RwSignal::new(Vec::new()),
-        kinds: RwSignal::new(Vec::new()),
         query: RwSignal::new(
             crate::state::state()
                 .workshop_query
@@ -329,235 +405,93 @@ pub fn Workshop(scope: Scope) -> impl IntoView {
                 .flatten()
                 .unwrap_or_default(),
         ),
-        menu: RwSignal::new(false),
+        sort: RwSignal::new(None),
+        verified_only: RwSignal::new(false),
+        installed_only: RwSignal::new(false),
+        compatible_only: RwSignal::new(false),
+        section: RwSignal::new(None),
+        limit: RwSignal::new(PAGE),
+        popup: RwSignal::new(None),
+        adding: RwSignal::new(None),
+        scrolled: RwSignal::new(0),
         hero: RwSignal::new(0),
-        shelf: RwSignal::new(None),
         open: RwSignal::new(None),
         window: RwSignal::new(None),
         gallery: RwSignal::new(0),
         covers: RwSignal::new(HashMap::new()),
         shots: RwSignal::new(HashMap::new()),
         width,
-        columns: Memo::new(move |_| columns(width.get())),
         narrow: Memo::new(move |_| width.get() < NARROW),
+        one_column: Memo::new(move |_| width.get() < ONE_COLUMN),
     };
     shop.load();
     let node = NodeRef::<html::Div>::new();
     watch_width(node, shop.width);
+    // Escape closes a menu or a window first (they keep it), then a section or search,
+    // wherever the focus is on the page.
+    let keys = window_event_listener(leptos::ev::keydown, move |ev| {
+        if ev.key() == "Escape" && shop.open.get_untracked().is_none() && !shop.landing() {
+            shop.back();
+        }
+    });
+    on_cleanup(move || keys.remove());
+    let clicked = move |ev: web_sys::MouseEvent| {
+        if shop.popup.with_untracked(Option::is_some) && outside_menus(&ev) {
+            shop.popup.set(None);
+        }
+    };
     view! {
-        <div node_ref=node class=move || {
+        <div node_ref=node on:click=clicked class=move || {
             let narrow = if shop.narrow.get() { " narrow" } else { "" };
-            format!("workshop cols-{}{narrow}", shop.columns.get())
+            let one = if shop.one_column.get() { " one-column" } else { "" };
+            format!("workshop{narrow}{one}")
         }>
             <p class="note">"Look and switch packs here. Installing and updating happen in the \
                 desktop app or the terminal: a plugin runs programs on this machine."</p>
-            <div class="store-bar">
-                <input type="search" placeholder="Search the Workshop" aria-label="Search the Workshop"
-                    prop:value=move || shop.query.get()
-                    on:input=move |ev| shop.query.set(event_target_value(&ev)) />
-                {filters::button(shop)}
-                <button class="icon" title="Read the store again" aria-label="Read the store again"
-                    data-ui="workshop.reload" on:click=move |_| shop.load()><Icon name=IconName::RefreshCw /></button>
-            </div>
-            {move || filters::chips(shop)}
+            {toolbar::bar(shop)}
+            {move || toolbar::adding(shop)}
             {move || match shop.open.get() {
                 Some(name) => pack::page(shop, name).into_any(),
-                None => storefront(shop).into_any(),
+                None => body(shop),
             }}
             {move || shop.window.get().map(|(source, name)| detail::window(shop, source, name))}
         </div>
     }
 }
 
-fn storefront(shop: Shop) -> impl IntoView {
-    let Some(list) = shop.list.get() else {
-        return view! { <p class="muted">"Reading the store..."</p> }.into_any();
-    };
-    let shown: Vec<Listing> = shop.filtered(|filter| {
-        filter
-            .visible(&list.listings)
-            .into_iter()
-            .cloned()
-            .collect()
-    });
-    let failed = list
-        .failed
-        .iter()
-        .map(|failure| {
-            view! { <p class="note">{format!("{} could not be read: {}", failure.source, failure.error)}</p> }
-        })
-        .collect_view();
-    let body = if !shop.browsing() {
-        let mut items: Vec<Item> = shown
-            .into_iter()
-            .map(|listing| Item::Listing(Box::new(listing)))
-            .collect();
-        items.extend(
-            local_packs(shop, &list.listings)
-                .into_iter()
-                .map(Item::Pack),
-        );
-        results(shop, items)
-    } else if let Some(shelf) = shop.shelf.get() {
-        let items = items(shop, shelf, &list, &shown);
-        view! {
-            <section class="shelf">
-                <div><button class="ghost" data-ui="workshop.close_shelf" on:click=move |_| shop.shelf.set(None)>
-                    <Icon name=IconName::ChevronLeft />"All shelves"</button></div>
-                {heading(Some(shelf), shelf.title(), items.len(), None)}
-                <div class="capsules">{capsules(shop, items)}</div>
-            </section>
-        }
-        .into_any()
-    } else {
-        let picks: Vec<Listing> = shown
+/// The rail and the landing page, or a section or search whole; the store's failures
+/// above them.
+fn body(shop: Shop) -> AnyView {
+    shop.list.with(|list| {
+        let Some(list) = list else {
+            return view! { <p class="muted">"Reading the store..."</p> }.into_any();
+        };
+        let failed = list
+            .failed
             .iter()
-            .filter(|listing| listing.tier == Tier::Official && listing.incompatible.is_none())
-            .take(5)
-            .cloned()
-            .collect();
-        let shelves = SHELVES
-            .into_iter()
-            .filter_map(|shelf| {
-                let items = items(shop, shelf, &list, &shown);
-                (!items.is_empty()).then(|| shelf_row(shop, shelf, items))
+            .map(|failure| {
+                view! { <p class="note">{format!("{} could not be read: {}", failure.source, failure.error)}</p> }
             })
             .collect_view();
-        view! {
-            {(!picks.is_empty()).then(|| hero::hero(shop, picks))}
-            {shelves}
-        }
-        .into_any()
-    };
-    view! { {failed} {body} }.into_any()
-}
-
-/// What a shelf holds.
-#[derive(Clone)]
-enum Item {
-    Listing(Box<Listing>),
-    Pack(SkillPack),
-}
-
-fn items(shop: Shop, shelf: Shelf, list: &StoreList, shown: &[Listing]) -> Vec<Item> {
-    let picked = |indices: &[usize]| -> Vec<Item> {
-        indices
-            .iter()
-            .filter_map(|&index| list.listings.get(index))
-            .filter(|listing| shop.scope.holds(listing))
-            .cloned()
-            .map(|listing| Item::Listing(Box::new(listing)))
-            .collect()
-    };
-    match shelf {
-        Shelf::Tier(tier) => shown
-            .iter()
-            .filter(|listing| listing.tier == tier)
-            .cloned()
-            .map(|listing| Item::Listing(Box::new(listing)))
-            .collect(),
-        Shelf::Newest => picked(&list.picks.newest),
-        Shelf::Updated => picked(&list.picks.updated),
-        Shelf::Local => shown
-            .iter()
-            .filter(|listing| listing.tier == Tier::Local)
-            .cloned()
-            .map(|listing| Item::Listing(Box::new(listing)))
-            .chain(
-                local_packs(shop, &list.listings)
-                    .into_iter()
-                    .map(Item::Pack),
-            )
-            .collect(),
-    }
-}
-
-/// Packs here that no listing names, unless a filter leaves them out.
-fn local_packs(shop: Shop, listings: &[Listing]) -> Vec<SkillPack> {
-    shop.packs.with(|packs| {
-        shop.filtered(|filter| {
-            filter
-                .local_packs(packs, listings)
-                .into_iter()
-                .cloned()
-                .collect()
-        })
+        let rail = toolbar::rail(shop, &shop.visible(&list.listings, None));
+        let page = match shop.landing() {
+            true => landing::landing(shop, list),
+            false => section::whole(shop, list),
+        };
+        view! { {failed} {rail} {page} }.into_any()
     })
 }
 
-fn capsules(shop: Shop, items: Vec<Item>) -> impl IntoView {
-    items
-        .into_iter()
-        .map(|item| match item {
-            Item::Listing(listing) => card::capsule(shop, *listing),
-            Item::Pack(pack) => card::pack(shop, pack).into_any(),
-        })
-        .collect_view()
-}
-
-/// One shelf: one row of the grid, paged by a row with its arrows, and "See all" when it
-/// holds more than a row.
-fn shelf_row(shop: Shop, shelf: Shelf, items: Vec<Item>) -> AnyView {
-    let count = items.len();
-    let items = StoredValue::new(items);
-    let page = RwSignal::new(0usize);
-    let pages = move || count.div_ceil(shop.columns.get()).max(1);
-    let shown = move || page.get().min(pages() - 1);
-    let title = shelf.title();
-    // `aria-disabled`, not `disabled`: a button that disables itself under the keyboard
-    // would drop the focus to the page.
-    let first = move || (shown() == 0).to_string();
-    let last = move || (shown() + 1 >= pages()).to_string();
-    let end = move || {
-        (count > shop.columns.get()).then(|| view! {
-            <button class="icon" aria-label=format!("Previous row of {title}") aria-disabled=first
-                data-ui="workshop.previous_row" on:click=move |_| page.set(shown().saturating_sub(1))><Icon name=IconName::ChevronLeft /></button>
-            <button class="icon" aria-label=format!("Next row of {title}") aria-disabled=last
-                data-ui="workshop.next_row" on:click=move |_| page.set((shown() + 1).min(pages() - 1))><Icon name=IconName::ChevronRight /></button>
-            <button class="ghost quiet" data-ui="workshop.see_all" on:click=move |_| shop.shelf.set(Some(shelf))>"See all"</button>
-        })
-    };
-    let row = move || {
-        let columns = shop.columns.get();
-        let start = shown() * columns;
-        let items =
-            items.with_value(|items| items.iter().skip(start).take(columns).cloned().collect());
-        capsules(shop, items)
-    };
+/// A search or the filters left nothing: say so, with the way back.
+fn nothing_matches(shop: Shop) -> AnyView {
     view! {
-        <section class="shelf">
-            {heading(Some(shelf), title, count, Some(view! { {end} }.into_any()))}
-            <div class="capsules">{row}</div>
-        </section>
-    }
-    .into_any()
-}
-
-fn results(shop: Shop, items: Vec<Item>) -> AnyView {
-    if items.is_empty() {
-        return view! { <p class="muted">"Nothing matches. Try another word or filter."</p> }
-            .into_any();
-    }
-    view! {
-        <section class="shelf">
-            {heading(None, "Results", items.len(), None)}
-            <div class="capsules">{capsules(shop, items)}</div>
-        </section>
-    }
-    .into_any()
-}
-
-fn heading(shelf: Option<Shelf>, title: &str, count: usize, end: Option<AnyView>) -> impl IntoView {
-    let icon = shelf.map(|shelf| match shelf {
-        Shelf::Tier(tier) => view! { <span class=format!("tier {}", card::class(tier))><Icon name=card::icon(tier) /></span> }.into_any(),
-        Shelf::Local => view! { <span class="tier tier-local"><Icon name=IconName::TierLocal /></span> }.into_any(),
-        Shelf::Newest => view! { <Icon name=IconName::Calendar /> }.into_any(),
-        Shelf::Updated => view! { <Icon name=IconName::RefreshCw /> }.into_any(),
-    });
-    view! {
-        <div class="shelf-head">
-            {icon}<h3>{title.to_owned()}</h3><span class="muted">{count}</span>
-            <span class="grow"></span>{end}
+        <div class="nothing">
+            <p class="muted">"Nothing matches"</p>
+            <button class="ghost" data-ui="workshop.clear_search" on:click=move |_| {
+                filters::clear(shop);
+                shop.back();
+            }>"Clear the search and filters"</button>
         </div>
     }
+    .into_any()
 }

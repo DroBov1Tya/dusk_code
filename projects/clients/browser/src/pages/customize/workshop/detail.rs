@@ -1,12 +1,13 @@
 //! A listing's window, as a store page: the gallery (the cover, then the screenshots with
-//! their captions, a strip to jump, arrows and the Left and Right keys) and the whole
-//! description on the left; its name, source, facts, tags, state, warnings, what it may
-//! do, its page and its dates on the right. Nothing is installed from here.
+//! their captions, a strip to jump, arrows and the Left and Right keys), the whole
+//! description and "More in" its category on the left; its name, source, facts,
+//! categories and tags, state, warnings, what it may do, its page and its dates on the
+//! right. Nothing is installed from here.
 
-use dusk_protocol::plugin::{Kind, Listing};
+use dusk_protocol::plugin::{Filed, Kind, Listing, category_label, category_words, source_label};
 use leptos::prelude::*;
 
-use super::{Shop, card, hero, placeholder::Picture, shots_key};
+use super::{Shop, card, placeholder::Picture, row, shots_key};
 use crate::ui::{Icon, IconName};
 
 pub fn window(shop: Shop, source: String, name: String) -> impl IntoView {
@@ -33,7 +34,11 @@ pub fn window(shop: Shop, source: String, name: String) -> impl IntoView {
                 on:keydown=move |ev| match ev.key().as_str() {
                     "ArrowLeft" => step(-1),
                     "ArrowRight" => step(1),
-                    "Escape" => close(),
+                    // The page under it would take Escape as "back" too.
+                    "Escape" => {
+                        ev.stop_propagation();
+                        close();
+                    }
                     _ => {}
                 }>
                 <div class="window-head"><b>{listing.name.clone()}</b><span class="grow"></span>
@@ -43,6 +48,7 @@ pub fn window(shop: Shop, source: String, name: String) -> impl IntoView {
                         {gallery(shop, &listing, step)}
                         <h3>"About"</h3>
                         <p>{listing.description.clone()}</p>
+                        {more_in(shop, &listing)}
                     </div>
                     {side(shop, &listing)}
                 </div>
@@ -98,9 +104,9 @@ fn gallery(shop: Shop, listing: &Listing, step: impl Fn(isize) + Copy + 'static)
 }
 
 fn side(shop: Shop, listing: &Listing) -> impl IntoView {
-    let source = match listing.source.as_str() {
-        "" => "duskcode".to_owned(),
-        source => source.to_owned(),
+    let source = match source_label(&listing.source) {
+        "" => "duskcode",
+        source => source,
     };
     let state = match (&listing.installed, &listing.update) {
         (Some(_), None) if listing.kind == Kind::Connector => "Added to your connectors".to_owned(),
@@ -167,7 +173,7 @@ fn side(shop: Shop, listing: &Listing) -> impl IntoView {
         <aside class="store-side">
             <span class="vendor">{format!("From {source}")}</span>
             {card::facts(listing)}
-            {hero::tags(listing)}
+            {chips(listing)}
             <p class="state">{state}</p>
             {warnings.into_iter().map(|text| view! { <p class="warn"><Icon name=IconName::TriangleAlert />{text}</p> }).collect_view()}
             {permissions}
@@ -176,4 +182,38 @@ fn side(shop: Shop, listing: &Listing) -> impl IntoView {
             {homepage}
         </aside>
     }
+}
+
+/// Its categories, its primary first, then its tags, as quiet chips.
+fn chips(listing: &Listing) -> Option<AnyView> {
+    let words: Vec<String> = category_words(listing)
+        .into_iter()
+        .map(category_label)
+        .chain(listing.tags.iter().cloned())
+        .collect();
+    (!words.is_empty()).then(|| {
+        view! { <div class="tags">{words.into_iter().map(|word| view! { <span class="tag">{word}</span> }).collect_view()}</div> }
+            .into_any()
+    })
+}
+
+/// Up to four other listings filed where this one is, each opening its own window.
+fn more_in(shop: Shop, listing: &Listing) -> Option<AnyView> {
+    let filed = Filed::of(listing);
+    let others: Vec<Listing> = shop.list.with_untracked(|list| {
+        list.iter()
+            .flat_map(|list| &list.listings)
+            .filter(|other| Filed::of(other) == filed)
+            .filter(|other| !(other.source == listing.source && other.name == listing.name))
+            .take(4)
+            .cloned()
+            .collect()
+    });
+    (!others.is_empty()).then(|| {
+        view! {
+            <h3>{format!("More in {}", filed.label())}</h3>
+            <div class="tile-rows">{others.into_iter().map(|other| row::tile(shop, other)).collect_view()}</div>
+        }
+        .into_any()
+    })
 }

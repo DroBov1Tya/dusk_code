@@ -34,6 +34,6 @@ pub use settings::{
 };
 pub use work::{EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel};
 pub use workshop::{
-    Choice, Confirm, ContentsView, PackPage, Reviewed, Row, Step, Workshop, choices, order_word,
-    reviewed_first,
+    Choice, Confirm, ContentsView, FilterSwitch, Group, PackPage, Reviewed, Row, Step, Workshop,
+    choices, reviewed_first,
 };

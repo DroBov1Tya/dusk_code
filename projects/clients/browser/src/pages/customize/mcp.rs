@@ -13,6 +13,9 @@ use dusk_protocol::{
 };
 use leptos::prelude::*;
 
+/// The text a new server starts from, here and in the Workshop's Add.
+pub(super) const NEW_SERVER: &str = "{\n  \"name\": \"\",\n  \"command\": \"\",\n  \"args\": []\n}";
+
 #[component]
 pub fn Mcp(discover: RwSignal<Option<bool>>) -> impl IntoView {
     let servers = RwSignal::new(Vec::<McpInfo>::new());
@@ -27,7 +30,7 @@ pub fn Mcp(discover: RwSignal<Option<bool>>) -> impl IntoView {
     let editing = RwSignal::new(None::<Option<String>>);
     let text = RwSignal::new(String::new());
     let add = move |_| {
-        text.set("{\n  \"name\": \"\",\n  \"command\": \"\",\n  \"args\": []\n}".to_owned());
+        text.set(NEW_SERVER.to_owned());
         editing.set(Some(None));
     };
     view! {

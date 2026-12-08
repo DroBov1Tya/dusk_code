@@ -1,7 +1,7 @@
 //! The Workshop: the store's listings and the skill packs here, narrowed by what is
 //! typed, a pack's page with its switches, and the box that asks before a listing is
-//! installed, updated or removed. The core sorts and filters by category; this keeps
-//! what it read and what the user chose.
+//! installed, updated or removed. The store is read once for every kind in the core's
+//! order; the tab, category, search, switches and sort narrow and order it here.
 //! A listing's files, opened from it, are in `contents`.
 
 mod contents;
@@ -10,7 +10,10 @@ pub use contents::ContentsView;
 
 use dusk_protocol::{
     catalog::SkillPack,
-    plugin::{Kind, Listing, Order, Review, SourceFailure, StoreFilter, Tier},
+    plugin::{
+        Filed, Kind, KindTab, Listing, Review, Section, Sort, SourceFailure, StoreFilter, Tier,
+        rail,
+    },
 };
 
 #[derive(Default)]
@@ -21,15 +24,21 @@ pub struct Workshop {
     pub failed: Vec<SourceFailure>,
     /// The skill packs here, with their switches.
     pub packs: Option<Vec<SkillPack>>,
-    pub order: Order,
-    /// The one category the core lists, when one is chosen.
-    pub category: Option<String>,
-    /// The categories of the last list read without one; Tab steps through them.
-    pub categories: Vec<String>,
-    /// Typed text; rows whose name or description hold it stay.
+    /// The kind tab in view.
+    pub tab: KindTab,
+    /// The section shown whole, a category's among them; `None` on the landing.
+    pub open: Option<Section>,
+    /// The order of an open section or a search.
+    pub sort: Sort,
+    pub verified_only: bool,
+    pub installed_only: bool,
+    pub compatible_only: bool,
+    /// Typed text; a search by name, description, author, tags and category.
     pub filter: String,
     /// Among the rows `shown` returns.
     pub selected: usize,
+    /// The landing's selection while a section or a search is open, for Esc.
+    pub landing_selected: usize,
     /// The pack whose page is open.
     pub pack: Option<PackPage>,
     pub confirm: Option<Confirm>,
@@ -87,11 +96,23 @@ pub fn reviewed_first(listing: &Listing) -> bool {
     listing.tier == Tier::Unverified && listing.kind != dusk_protocol::plugin::Kind::Connector
 }
 
-/// A row of the list: a listing of the store, or a pack here that no source lists.
+/// A row of the list: a listing of the store, a pack here that no source lists, or the
+/// "Show all" of a landing's section.
 #[derive(Clone, Copy)]
 pub enum Row<'a> {
     Listing(&'a Listing),
     Pack(&'a SkillPack),
+    More(Section),
+}
+
+impl<'a> Row<'a> {
+    fn name(&self) -> &'a str {
+        match self {
+            Self::Listing(listing) => &listing.name,
+            Self::Pack(pack) => &pack.name,
+            Self::More(_) => "",
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -131,33 +152,159 @@ pub fn choices(listing: &Listing) -> Vec<Choice> {
     choices
 }
 
-/// The order's name, as the list's header says it.
-pub fn order_word(order: Order) -> &'static str {
-    match order {
-        Order::Trust => "official first",
-        Order::Newest => "newest",
-        Order::Updated => "recently updated",
-        Order::Installs => "most installed",
+/// The order a section opens in: its own.
+pub fn own_sort(section: Section) -> Sort {
+    match section {
+        Section::MostUsed => Sort::Installs,
+        Section::New => Sort::Newest,
+        Section::Updated => Sort::Updated,
+        Section::Yours | Section::Filed(_) => Sort::Trust,
     }
 }
 
+/// How many rows of a section the landing shows before its "Show all".
+pub fn landing_rows(section: Section) -> usize {
+    match section {
+        Section::Yours => 4,
+        _ => 3,
+    }
+}
+
+/// A run of rows under one heading: a section of the landing, or the whole of a section
+/// or a search.
+pub struct Group<'a> {
+    /// `None` for a search over every category.
+    pub section: Option<Section>,
+    /// How many it holds, the ones not drawn included.
+    pub count: usize,
+    pub rows: Vec<Row<'a>>,
+    /// The names past the rows drawn, for the landing's "and N more" line of what is yours.
+    pub hidden: Vec<&'a str>,
+}
+
 impl Workshop {
-    /// The listings that match the filter in the store's order, then the packs here that
-    /// no listing names.
-    pub fn shown(&self) -> Vec<Row<'_>> {
+    /// Nothing narrows the list to a section or a search: the grouped landing.
+    pub fn landing(&self) -> bool {
+        self.open.is_none() && self.filter.trim().is_empty()
+    }
+
+    /// The tab, the switches, the search and the category of the open section.
+    pub fn store_filter(&self) -> StoreFilter<'static> {
+        let category = match self.open {
+            Some(Section::Filed(filed)) => Some(filed.key()),
+            _ => None,
+        };
+        StoreFilter::new(None, &self.filter, &[], &[], category)
+            .tab(self.tab)
+            .switches(
+                self.verified_only,
+                self.installed_only,
+                self.compatible_only,
+            )
+    }
+
+    /// The kind tabs that hold something, All first.
+    pub fn tabs(&self) -> Vec<KindTab> {
+        let listings = self.listings.as_deref().unwrap_or_default();
+        let packs = self.packs.as_deref().is_some_and(|packs| !packs.is_empty());
+        KindTab::ALL
+            .into_iter()
+            .filter(|tab| {
+                *tab == KindTab::All
+                    || listings.iter().any(|listing| tab.holds(listing))
+                    || (*tab == KindTab::Skills && packs)
+            })
+            .collect()
+    }
+
+    /// The categories of the rail under the tab, the switches and the search, with how
+    /// many each holds.
+    pub fn rail(&self) -> Vec<(Filed, usize)> {
+        let listings = self.listings.as_deref().unwrap_or_default();
+        let mut filter = self.store_filter();
+        filter.category = None;
+        rail(&filter.visible(listings))
+    }
+
+    /// The groups of rows: the landing's sections, a few rows each, or the open section
+    /// or search whole, in the chosen order.
+    pub fn groups(&self) -> Vec<Group<'_>> {
         let listings = self.listings.as_deref().unwrap_or_default();
         let packs = self.packs.as_deref().unwrap_or_default();
-        let filter = StoreFilter::new(None, &self.filter, &[], &[], self.category.as_deref());
-        filter
-            .visible(listings)
+        let filter = self.store_filter();
+        let visible = filter.visible(listings);
+        let local: Vec<Row> = filter
+            .local_packs(packs, listings)
             .into_iter()
-            .map(Row::Listing)
-            .chain(
-                filter
-                    .local_packs(packs, listings)
-                    .into_iter()
-                    .map(Row::Pack),
-            )
+            .map(Row::Pack)
+            .collect();
+        if !self.landing() {
+            let mut held = match self.open {
+                // In the core's order, so every sort starts from the same one.
+                Some(
+                    section
+                    @ (Section::Yours | Section::MostUsed | Section::New | Section::Updated),
+                ) => {
+                    let inside = section.holds(&visible);
+                    visible
+                        .into_iter()
+                        .filter(|listing| inside.iter().any(|held| std::ptr::eq(*held, *listing)))
+                        .collect()
+                }
+                _ => visible,
+            };
+            self.sort.apply(&mut held);
+            let mut rows: Vec<Row> = held.into_iter().map(Row::Listing).collect();
+            if matches!(self.open, None | Some(Section::Yours)) {
+                rows.extend(local);
+            }
+            return vec![Group {
+                section: self.open,
+                count: rows.len(),
+                rows,
+                hidden: Vec::new(),
+            }];
+        }
+        let mut sections = Section::landing(&visible);
+        if !local.is_empty()
+            && sections
+                .first()
+                .is_none_or(|(section, _)| *section != Section::Yours)
+        {
+            sections.insert(0, (Section::Yours, Vec::new()));
+        }
+        sections
+            .into_iter()
+            .map(|(section, held)| {
+                let mut all: Vec<Row> = held.into_iter().map(Row::Listing).collect();
+                if section == Section::Yours {
+                    all.extend(local.iter().copied());
+                }
+                let count = all.len();
+                let few = landing_rows(section);
+                let hidden = match section {
+                    Section::Yours => all.iter().skip(few).map(Row::name).collect(),
+                    _ => Vec::new(),
+                };
+                let mut rows: Vec<Row> = all.into_iter().take(few).collect();
+                if count > few {
+                    rows.push(Row::More(section));
+                }
+                Group {
+                    section: Some(section),
+                    count,
+                    rows,
+                    hidden,
+                }
+            })
+            .collect()
+    }
+
+    /// Every row that can be chosen, in the order drawn.
+    pub fn shown(&self) -> Vec<Row<'_>> {
+        self.groups()
+            .into_iter()
+            .flat_map(|group| group.rows)
             .collect()
     }
 
@@ -174,27 +321,139 @@ impl Workshop {
         self.packs.iter().flatten().find(|pack| pack.name == name)
     }
 
-    /// The next order, round.
-    pub fn next_order(&mut self) {
-        self.order = match self.order {
-            Order::Trust => Order::Newest,
-            Order::Newest => Order::Updated,
-            Order::Updated => Order::Installs,
-            Order::Installs => Order::Trust,
-        };
+    /// Keeps the landing's place before a section or a search takes the list.
+    fn leave_landing(&mut self) {
+        if self.landing() {
+            self.landing_selected = self.selected;
+        }
+    }
+
+    /// Back on the landing where it was left.
+    fn back_to_landing(&mut self) {
+        self.open = None;
+        self.selected = self.landing_selected;
+    }
+
+    /// Opens a section whole, in its own order.
+    pub fn open(&mut self, section: Section) {
+        self.leave_landing();
+        self.open = Some(section);
+        self.sort = own_sort(section);
         self.selected = 0;
     }
 
-    /// The next category, then all of them again.
-    pub fn next_category(&mut self) {
-        let at = self
-            .category
-            .as_ref()
-            .and_then(|current| self.categories.iter().position(|each| each == current));
-        self.category = match at {
-            None => self.categories.first().cloned(),
-            Some(index) => self.categories.get(index + 1).cloned(),
-        };
+    /// Back from a section to the landing.
+    pub fn close_section(&mut self) {
+        if self.open.is_some() {
+            self.back_to_landing();
+        }
+    }
+
+    /// A character typed into the search.
+    pub fn type_char(&mut self, c: char) {
+        self.leave_landing();
+        self.filter.push(c);
         self.selected = 0;
     }
+
+    /// The last character of the search taken back.
+    pub fn backspace(&mut self) {
+        self.filter.pop();
+        self.selected = 0;
+        if self.landing() {
+            self.selected = self.landing_selected;
+        }
+    }
+
+    /// The search emptied; the section stays open.
+    pub fn clear_search(&mut self) {
+        self.filter.clear();
+        self.selected = 0;
+        if self.landing() {
+            self.selected = self.landing_selected;
+        }
+    }
+
+    /// The search, the section and the switches all cleared.
+    pub fn clear_all(&mut self) {
+        self.filter.clear();
+        (
+            self.verified_only,
+            self.installed_only,
+            self.compatible_only,
+        ) = (false, false, false);
+        self.back_to_landing();
+    }
+
+    /// Whether a switch of the filter is on.
+    pub fn switched(&self) -> bool {
+        self.verified_only || self.installed_only || self.compatible_only
+    }
+
+    /// The next kind tab that holds something, or the one before, round; the landing of it.
+    pub fn step_tab(&mut self, forward: bool) {
+        let tabs = self.tabs();
+        let at = tabs.iter().position(|tab| *tab == self.tab).unwrap_or(0);
+        let count = tabs.len();
+        let next = match forward {
+            true => (at + 1) % count,
+            false => (at + count - 1) % count,
+        };
+        self.tab = tabs[next];
+        self.open = None;
+        self.selected = 0;
+        self.landing_selected = 0;
+    }
+
+    /// The next category of the rail, or the one before; All is the landing again.
+    pub fn step_category(&mut self, forward: bool) {
+        let rail: Vec<Filed> = self.rail().into_iter().map(|(filed, _)| filed).collect();
+        // Place 0 is All, then the rail.
+        let at = match self.open {
+            Some(Section::Filed(filed)) => rail
+                .iter()
+                .position(|each| *each == filed)
+                .map_or(0, |at| at + 1),
+            _ => 0,
+        };
+        let count = rail.len() + 1;
+        let next = match forward {
+            true => (at + 1) % count,
+            false => (at + count - 1) % count,
+        };
+        match next {
+            0 => self.back_to_landing(),
+            at => self.open(Section::Filed(rail[at - 1])),
+        }
+    }
+
+    /// The next order of a section or a search, round.
+    pub fn next_sort(&mut self) {
+        let at = Sort::ALL
+            .iter()
+            .position(|sort| *sort == self.sort)
+            .unwrap_or(0);
+        self.sort = Sort::ALL[(at + 1) % Sort::ALL.len()];
+        self.selected = 0;
+    }
+
+    /// Turns one switch of the filter over.
+    pub fn flip(&mut self, switch: FilterSwitch) {
+        let on = match switch {
+            FilterSwitch::Verified => &mut self.verified_only,
+            FilterSwitch::Installed => &mut self.installed_only,
+            FilterSwitch::Compatible => &mut self.compatible_only,
+        };
+        *on = !*on;
+        self.selected = 0;
+        self.landing_selected = 0;
+    }
+}
+
+/// The switches of the filter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FilterSwitch {
+    Verified,
+    Installed,
+    Compatible,
 }

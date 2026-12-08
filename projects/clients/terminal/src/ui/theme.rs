@@ -45,7 +45,7 @@ pub const DUSK: Color = Color::Rgb(160, 144, 227);
 /// Done and failed, toned to sit with the ink.
 pub const POSITIVE: Color = Color::Rgb(130, 204, 176);
 pub const NEGATIVE: Color = Color::Rgb(219, 123, 131);
-/// The Workshop's Verified tier, a sky blue beside the amber of Official.
+/// The Workshop's Verified mark, a sky blue beside the accent's amber.
 pub const INFO: Color = Color::Rgb(156, 183, 230);
 /// A label that warns: straw, lighter and greener than the accent's amber.
 pub const WARNING: Color = Color::Rgb(223, 215, 141);

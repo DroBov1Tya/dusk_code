@@ -5,7 +5,7 @@ use dusk_protocol::plugin::Tier;
 use ratatui::text::{Line, Span};
 
 use super::super::frame::selectable;
-use super::{indented, mark, paragraph, word};
+use super::{indented, mark, paragraph};
 use crate::app::{PackPage, Workshop};
 use crate::ui::text::format::one_line;
 use crate::ui::windows::theme::{ACCENT, OFF, ON, POSITIVE, bold, dim, fg};
@@ -22,7 +22,7 @@ pub fn page(view: &Workshop, page: &PackPage, width: usize) -> (Vec<Line<'static
     let (glyph, style) = mark(tier);
     let origin = match (listing, here) {
         (None, Some(pack)) if pack.builtin => "Built-in".to_owned(),
-        _ => word(tier).to_owned(),
+        _ => tier.word().to_owned(),
     };
     let mut head = vec![
         Span::styled(format!("{} ", one_line(title)), bold(ACCENT)),
