@@ -72,7 +72,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .flex()
                 .flex_col()
                 .gap_2()
-                .rounded_lg()
+                .rounded(px(crate::ui::radius::M))
                 .child(
                     div()
                         .flex()

@@ -89,7 +89,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Deferred> {
         .max_h(px(HEIGHT))
         .flex()
         .flex_col()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .elevation(Level::Floating, cx)
         .on_mouse_down_out(cx.listener(|ws, _, _, cx| ws.close_plugins_menu(cx)))
         .child(
@@ -187,7 +187,7 @@ fn pin_mark(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .cursor_pointer()
         .hover(move |pin| pin.bg(hover))
         .press(hover, cx)

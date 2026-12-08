@@ -312,7 +312,7 @@ fn picker(
             .p_1()
             .flex()
             .flex_col()
-            .rounded_xl()
+            .rounded(px(crate::ui::radius::L))
             .elevation(Level::Floating, cx)
             // Painted over the window, the list must keep its clicks: the dimmed backdrop
             // under it closes the window on any press that reaches it.
@@ -382,7 +382,7 @@ fn time_field(editor: &Editor, cx: &mut Context<Workspace>) -> Div {
             .p_1()
             .flex()
             .flex_col()
-            .rounded_xl()
+            .rounded(px(crate::ui::radius::L))
             .elevation(Level::Floating, cx)
             .occlude()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());

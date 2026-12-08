@@ -41,7 +41,7 @@ pub fn render(card: Card, action: impl IntoElement, cx: &App) -> Stateful<Div> {
         .gap_3()
         .px_3()
         .h(px(HEIGHT))
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .cursor_pointer()
         .hover(move |row| row.bg(hover))
         .press(hover, cx)

@@ -494,7 +494,7 @@ fn text_row(
                     .child(body(cx))
                     .child(sticky::top_right(
                         widgets::copy_shown(copy, text, cx)
-                            .rounded_md()
+                            .rounded(px(crate::ui::radius::S))
                             .bg(cx.theme().background),
                     )),
             ))
@@ -559,7 +559,7 @@ pub fn disclosure(id: impl Into<ElementId>, open: bool, cx: &App) -> Stateful<Di
         .min_h(px(28.))
         .min_w_0()
         .px_2()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .small()
         .text_color(step_muted(cx))
         .cursor_pointer()

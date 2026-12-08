@@ -78,7 +78,7 @@ pub fn render(
             .flex()
             .items_start()
             .gap_2()
-            .rounded_md()
+            .rounded(px(crate::ui::radius::S))
             .meta()
             .text_color(danger)
             .bg(danger.opacity(0.1))

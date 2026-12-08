@@ -116,7 +116,7 @@ pub(in crate::pages::chat) fn picker_panel(cx: &App) -> Div {
         .flex()
         .flex_col()
         .gap_0p5()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Floating, cx)
         .body()
 }

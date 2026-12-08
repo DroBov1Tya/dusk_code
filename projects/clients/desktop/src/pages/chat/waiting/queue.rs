@@ -74,7 +74,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 .gap_2()
                 .px_2()
                 .py_1()
-                .rounded_lg()
+                .rounded(px(crate::ui::radius::M))
                 .bg(background)
                 .child(
                     div().flex_1().min_w_0().child(
@@ -134,7 +134,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 .flex_col()
                 .gap_2()
                 .p_2()
-                .rounded_lg()
+                .rounded(px(crate::ui::radius::M))
                 .bg(muted)
                 .child(
                     div()
@@ -195,7 +195,7 @@ fn sent_row(ws: &Workspace, index: usize, newest: bool, cx: &mut Context<Workspa
         .gap_2()
         .px_2()
         .py_1()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .bg(theme.background)
         .child(div().flex_1().min_w_0().truncate().text_sm().child(text))
         .child(

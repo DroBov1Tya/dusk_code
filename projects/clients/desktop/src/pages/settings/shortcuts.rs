@@ -31,7 +31,7 @@ pub fn page(cx: &mut Context<Workspace>) -> Div {
             div()
                 .px_2()
                 .py_0p5()
-                .rounded_md()
+                .rounded(px(crate::ui::radius::S))
                 .border_1()
                 .border_color(cx.theme().border)
                 .bg(raised)

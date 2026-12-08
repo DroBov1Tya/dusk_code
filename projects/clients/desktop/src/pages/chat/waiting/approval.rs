@@ -203,7 +203,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
                     .gap_3()
                     .px_3()
                     .py_2()
-                    .rounded_lg()
+                    .rounded(px(crate::ui::radius::M))
                     .border_1()
                     .border_color(if picked { primary } else { border })
                     .when(picked, |card| card.bg(primary.opacity(0.08)))
@@ -330,7 +330,7 @@ fn code(
                 .overflow_y_scroll()
                 .px_3()
                 .py_2()
-                .rounded_lg()
+                .rounded(px(crate::ui::radius::M))
                 .bg(cx.theme().background)
                 .small()
                 .line_height(px(LINE))
@@ -440,7 +440,7 @@ fn card(cx: &App) -> Div {
         .flex_col()
         .gap_3()
         .p_3()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Raised, cx)
 }
 

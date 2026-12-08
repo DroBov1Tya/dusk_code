@@ -171,7 +171,7 @@ impl Workspace {
                                             .when(wide, |bubble| bubble.w_full())
                                             .px_4()
                                             .py_2()
-                                            .rounded_xl()
+                                            .rounded(px(crate::ui::radius::L))
                                             .bg(accent.opacity(0.09))
                                             .border_1()
                                             .border_color(accent.opacity(0.16))

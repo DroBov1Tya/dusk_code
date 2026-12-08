@@ -138,7 +138,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .mx_2()
                 .px_2()
                 .py_2()
-                .rounded_md()
+                .rounded(px(crate::ui::radius::S))
                 .cursor_pointer()
                 .hover(|row| row.bg(cx.theme().list_hover))
                 .press(cx.theme().list_hover, cx)

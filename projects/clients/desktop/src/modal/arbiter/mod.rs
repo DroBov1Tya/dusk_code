@@ -189,7 +189,7 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
                 .w(px(232.))
                 .flex()
                 .flex_row()
-                .rounded_lg()
+                .rounded(px(crate::ui::radius::M))
                 .bg(theme.muted)
                 .child(stat(asked, "asked", foreground))
                 .child(div().w(px(1.)).my_2().bg(border))

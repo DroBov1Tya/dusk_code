@@ -97,7 +97,7 @@ pub fn render(
         .flex_wrap()
         .gap_0p5()
         .p_0p5()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .bg(surface);
     for (shelf, label, count) in counts {
         let active = ws.shelf == shelf;
@@ -110,7 +110,7 @@ pub fn render(
                 .gap_1p5()
                 .px_3()
                 .py_1()
-                .rounded_md()
+                .rounded(px(crate::ui::radius::S))
                 .cursor_pointer()
                 .small()
                 .font_weight(FontWeight::MEDIUM)
@@ -218,7 +218,7 @@ fn grid(cx: &App) -> Div {
         .flex_col()
         .max_w(px(1184.))
         .p_1()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Raised, cx)
 }
 

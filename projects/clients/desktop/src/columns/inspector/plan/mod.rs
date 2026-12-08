@@ -93,7 +93,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .child(
                 div()
                     .p_2()
-                    .rounded_md()
+                    .rounded(px(crate::ui::radius::S))
                     .border_1()
                     .border_color(cx.theme().border)
                     .child(Textarea::new(&ws.plan.input).appearance(false)),

@@ -104,7 +104,7 @@ pub fn sent_pictures(
             .w(px(WIDTH))
             .h(px(HEIGHT))
             .flex_none()
-            .rounded_lg()
+            .rounded(px(crate::ui::radius::M))
             .overflow_hidden()
             .elevation(Level::Raised, cx);
         match ws.sent_pictures.get(&(thread_id.to_owned(), name.clone())) {
@@ -117,7 +117,7 @@ pub fn sent_pictures(
                     .child(
                         img(image.clone())
                             .size_full()
-                            .rounded_lg()
+                            .rounded(px(crate::ui::radius::M))
                             .object_fit(ObjectFit::Cover),
                     )
                     .on_press(

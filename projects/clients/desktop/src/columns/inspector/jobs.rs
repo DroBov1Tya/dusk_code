@@ -53,7 +53,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .gap_2()
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded(px(crate::ui::radius::S))
             .when(open.is_some(), |row| row.bg(surface))
             .cursor_pointer()
             .hover(move |row| row.bg(hover))
@@ -150,7 +150,7 @@ fn detail(job: &JobInfo, output: Option<&str>, cx: &mut Context<Workspace>) -> D
             .child(
                 div()
                     .p_2()
-                    .rounded_md()
+                    .rounded(px(crate::ui::radius::S))
                     .bg(surface)
                     .meta()
                     .font_family(mono.clone())

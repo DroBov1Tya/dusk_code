@@ -157,13 +157,13 @@ fn tool_drawn(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .cursor_pointer()
         .child(
             crate::ui::hover::wash(hover)
                 .chosen(active.then_some(selected))
                 .over_edge()
-                .rounded_md(),
+                .rounded(px(crate::ui::radius::S)),
         )
         .press(selected, cx)
         .focusable_row(cx)
