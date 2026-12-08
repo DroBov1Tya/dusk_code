@@ -13,7 +13,9 @@ mod result;
 pub use approval::{ApprovalRequest, ApprovalStep, Decision, Request};
 pub use call::{EDIT_FILE, WRITE_FILE, is_agent_tool, is_edit_tool, phrase};
 pub use card::{Card, CardKind};
-pub use description::{DESCRIPTION, DESCRIPTION_CHARS, call_description, tidy_description};
+pub use description::{
+    DESCRIPTION, DESCRIPTION_CHARS, call_description, streamed_string, tidy_description,
+};
 pub use question::{
     Answered, Asked, DECLINED, MAX_OPTION_CHARS, MAX_OPTIONS, MAX_QUESTION_CHARS, MIN_OPTIONS,
     Question, QuestionQueue, SKIPPED,

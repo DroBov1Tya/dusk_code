@@ -99,8 +99,8 @@ pub fn render(chat: &Transcript, cx: &App) -> AnyElement {
 /// of the group the turn works in: one place, so the swap runs on as the line moves.
 pub const PLACE: &str = "working";
 
-/// The live words (the kind's own, or a counted line; cut with an ellipsis first on a
-/// narrow row), then how long the turn has run, its tokens and its step, which stay in
+/// The live words (the step's description, the kind's own, or a counted line; cut with
+/// an ellipsis first on a narrow row), then how long the turn has run, its tokens and its step, which stay in
 /// sight; the clock ticks while the mark stands still.
 pub fn line(status: &Status, chat: &Transcript, cx: &App) -> Div {
     // Every count is as wide as its own text and the dots stand at one distance from
@@ -201,15 +201,15 @@ mod tests {
     }
 
     #[test]
-    fn the_line_says_the_kind_of_the_step_and_none_of_the_models_words() {
+    fn the_line_says_the_steps_description_and_thinking_says_thinking() {
         use dusk_protocol::model::{ModelEvent, ToolCall};
         let mut chat = Transcript::default();
         chat.apply(ThreadEvent::TurnStarted(turn(None)));
-        let label = |chat: &Transcript| status(chat, 2_000).unwrap().work.label;
+        let said = |chat: &Transcript| status(chat, 2_000).unwrap().work.said().to_owned();
         chat.apply(ThreadEvent::Model(ModelEvent::Reasoning(
             "**Tracing the cache**\n\nLet me look.".into(),
         )));
-        assert_eq!(label(&chat), "Thinking");
+        assert_eq!(said(&chat), "Thinking");
         chat.apply(ThreadEvent::ToolStarted(ToolCall {
             id: "a".into(),
             name: "run_command".into(),
@@ -221,29 +221,31 @@ mod tests {
         let running = status(&chat, 2_000).unwrap();
         assert_eq!(running.work.kind, WorkKind::Steps);
         assert_eq!(running.work.label, "Running a command");
+        assert_eq!(running.work.said(), "Run the cache tests");
         chat.apply(ThreadEvent::ToolFinished {
             call_id: "a".into(),
             result: dusk_protocol::tools::ToolResult::text("ok".into()),
         });
         // A file the model writes for minutes: its kind from the call's first piece,
-        // and nothing of the description that streams in with its arguments.
+        // its description as soon as that has streamed in.
         chat.apply(ThreadEvent::Model(ModelEvent::ToolCall {
             index: 0,
             id: "w".into(),
             name: "write_file".into(),
         }));
+        assert_eq!(said(&chat), "Editing");
         chat.apply(ThreadEvent::Model(ModelEvent::ToolArguments {
             index: 0,
             fragment: r#"{"description":"Write 3D city driving game HTML","path":"game.html"#
                 .into(),
         }));
-        assert_eq!(label(&chat), "Editing");
+        assert_eq!(said(&chat), "Write 3D city driving game HTML");
         chat.apply(ThreadEvent::ToolStarted(ToolCall {
             id: "b".into(),
             name: "tool_of_next_year".into(),
-            arguments: serde_json::json!({ "description": "Do something new" }),
+            arguments: serde_json::json!({}),
         }));
-        assert_eq!(label(&chat), "Working");
+        assert_eq!(said(&chat), "Working");
     }
 
     #[test]

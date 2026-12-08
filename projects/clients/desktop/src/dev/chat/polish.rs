@@ -685,7 +685,7 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
              that row is sent back to its top. Keeping the scroll anchor through the measure"
                 .into(),
         ))],
-        // The call of an edit is still streaming: the row says Editing already.
+        // The call of an edit is still streaming: the row says its description already.
         "editing" => vec![
             ThreadEvent::Model(ModelEvent::ToolCall {
                 index: 0,

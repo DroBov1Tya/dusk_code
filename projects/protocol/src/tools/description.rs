@@ -1,7 +1,7 @@
 //! What a call is doing, in the model's own words: the `description` a tool call carries
 //! ("Find where sessions are created"). Every client shows the same tidied line on the
-//! step's own row, so none of them reads tool arguments itself. It is never the words of
-//! the live line: those are the program's (`thread::LIVE_KINDS`).
+//! step's own row and on the live line while the call is written and runs
+//! (`thread::Work::description`), so none of them reads tool arguments itself.
 
 use crate::text::{clip_chars, is_plain, mask_keys};
 
@@ -29,6 +29,26 @@ pub fn tidy_description(text: &str) -> Option<String> {
         return None;
     }
     Some(clip_chars(&mask_keys(&line), DESCRIPTION_CHARS, "\u{2026}"))
+}
+
+/// The string argument `key` of a call whose JSON arguments are still streaming in
+/// `arguments`, once its string is complete; `None` before that or when it is no string.
+pub fn streamed_string(arguments: &str, key: &str) -> Option<String> {
+    let after_key = arguments.split_once(&format!("\"{key}\""))?.1.trim_start();
+    let value = after_key.strip_prefix(':')?.trim_start();
+    if !value.starts_with('"') {
+        return None;
+    }
+    let mut escaped = false;
+    for (at, c) in value.char_indices().skip(1) {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '"' => return serde_json::from_str(&value[..=at]).ok(),
+            _ => {}
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -59,5 +79,22 @@ mod tests {
         assert_eq!(call_description(&json!({ "description": " \n " })), None);
         assert_eq!(call_description(&json!({ "description": 3 })), None);
         assert_eq!(call_description(&json!("text")), None);
+    }
+
+    #[test]
+    fn a_streamed_string_shows_once_it_is_whole() {
+        assert_eq!(streamed_string("{\"descr", DESCRIPTION), None);
+        assert_eq!(
+            streamed_string("{\"description\": \"Run the ca", DESCRIPTION),
+            None
+        );
+        assert_eq!(
+            streamed_string(
+                "{\"description\": \"Say \\\"hi\\\"\", \"path\": \"x",
+                DESCRIPTION
+            ),
+            Some("Say \"hi\"".to_owned())
+        );
+        assert_eq!(streamed_string("{\"description\": 3", DESCRIPTION), None);
     }
 }

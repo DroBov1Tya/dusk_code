@@ -92,8 +92,12 @@ fn doing(app: &App, activity: &Activity) -> (&'static str, ratatui::style::Color
             app.thinking_label().to_owned(),
         );
     };
-    // The kind's own words (`dusk_protocol::thread::LIVE_KINDS`), never the model's.
-    let words = work.label.to_lowercase();
+    // What the step does in the model's words, over the kind's own words
+    // (`dusk_protocol::thread::LIVE_KINDS`). Thinking says thinking.
+    let words = work
+        .description
+        .clone()
+        .unwrap_or_else(|| work.label.to_lowercase());
     match work.kind {
         WorkKind::Thinking => (
             STAR[(app.frame / 3) % STAR.len()],

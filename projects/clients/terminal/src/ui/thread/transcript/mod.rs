@@ -507,6 +507,17 @@ impl TranscriptView<'_> {
         if !self.app.is_busy() {
             return None;
         }
+        // What the model said the step that runs does: a call's description. It changes
+        // with each call, not every moment.
+        if matches!(self.app.activity, Activity::Tool(_))
+            && let Some(said) = self
+                .app
+                .transcript
+                .work(dusk_protocol::system::now_ms())
+                .and_then(|work| work.description)
+        {
+            return Some(said);
+        }
         match &self.app.activity {
             Activity::Idle => None,
             // The pace changes every moment, so it stays in the status line: a new live

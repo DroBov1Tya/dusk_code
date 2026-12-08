@@ -45,7 +45,7 @@ pub fn turn_activity(
     let ended = matches!(span, Some((_, Some(_))));
     let working = ws.chats.get(shown).filter(|chat| chat.working && !ended);
     // The group the turn works in now, when it is the last row, is the working row: one
-    // line of the kind's mark and its fixed words, the clock and the step, on the row
+    // line of the kind's mark and its words, the clock and the step, on the row
     // that unfolds the group's steps. Folded, that line is all it shows, so nothing
     // under it is laid out anew with every step.
     let live = working.filter(|_| live).and_then(|chat| {
@@ -59,10 +59,10 @@ pub fn turn_activity(
         _ => None,
     });
     // A group says its latest step, finished or not, and the row unfolds the rest; a turn
-    // under way says what it does now on the live line. Never the model's own words for
-    // a step: those are on the step's row, inside.
+    // under way says what it does now on the live line: its step's description, else
+    // the kind's words.
     let title = match &live {
-        Some((_, status)) => status.work.label.clone(),
+        Some((_, status)) => status.work.said().to_owned(),
         None => heading_phrase(latest).to_owned(),
     };
     let id = shown.to_owned();
