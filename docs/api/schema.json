@@ -5077,7 +5077,7 @@
         },
         "categories": {
           "default": [],
-          "description": "One to three of `CATEGORIES`; empty when the list gives none.",
+          "description": "Its topics: one to three of `CATEGORIES`, or words this build does not know, shown\nas they are; empty when the list gives none.",
           "items": {
             "type": "string"
           },
@@ -5085,7 +5085,7 @@
         },
         "category": {
           "default": "",
-          "description": "Lower case, `a-z0-9-`; empty when the list gives none.",
+          "description": "Its primary Workshop category, one of `TAXONOMY` or a word this build does not\nknow, which a client files under Other; lower case, `a-z0-9-`; empty when the list\ngives none.",
           "type": "string"
         },
         "clash": {
