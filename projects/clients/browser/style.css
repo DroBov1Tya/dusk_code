@@ -1,5 +1,5 @@
 /* The desktop app's design system (desktop/src/ui/mod.rs), in CSS: a 4 px grid; controls
-   of 36 px in forms, 32 in a list's rows, 28 in dense toolbars; the bars 52; five type sizes in rems; three radii; three levels. */
+   of 36 px in forms, 32 in a list's rows, 28 in dense toolbars; the bars 52; five type sizes in rems; four radii (a shape inside another takes the outer radius less the room between them); three levels. */
 :root {
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
   --control-form: 36px; --control: 32px; --control-compact: 28px; --row: 32px; --bar: 52px; --icon: 16px; --icon-lg: 20px;
@@ -8,7 +8,7 @@
   /* Type: meta for counts and hints, small for secondary lines and group names, body for
      what is read and pressed, title for a page, display for the one large name. */
   --fs-meta: .78rem; --fs-small: .86rem; --fs-body: .95rem; --fs-title: 1.3rem; --fs-display: 1.8rem;
-  --r-sm: 6px; --r: 8px; --r-lg: 12px;
+  --r-sm: 6px; --r: 8px; --r-lg: 12px; --r-xl: 16px;
   /* Motion answers a click: menus in 160 ms, folds in 180 ms, always easing out. */
   --t-open: 160ms; --t-fold: 180ms; --ease: cubic-bezier(.22, 1, .36, 1);
   /* A press goes in on the frame (60 ms) and lets go over 140 ms. */
@@ -228,7 +228,7 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .option > input { width: var(--s4); height: var(--s4); margin: 3px 0 0; cursor: inherit; }
 .option:hover { background: var(--surface); }
 .option:has(> input:checked) { background: var(--raised); }
-.composer { width: 100%; margin: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--lift); padding: 10px 12px; position: relative; }
+.composer { width: 100%; margin: 0; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--lift); padding: 10px 12px; position: relative; }
 .composer textarea { border: 0; background: transparent; resize: none; max-height: 220px; }
 .composer textarea:focus { outline: none; }
 .composer-actions { display: flex; gap: var(--s1); align-items: center; }
@@ -472,6 +472,17 @@ select.chip.quiet:hover { background: var(--raised); }
   background: radial-gradient(closest-side, var(--bg) 76%, transparent 78%), conic-gradient(var(--accent) calc(var(--share) * 1%), color-mix(in srgb, var(--fg) 12%, transparent) 0); }
 .ring.warn { background: radial-gradient(closest-side, var(--bg) 76%, transparent 78%), conic-gradient(var(--warn) calc(var(--share) * 1%), color-mix(in srgb, var(--fg) 12%, transparent) 0); }
 .ring.bad { background: radial-gradient(closest-side, var(--bg) 76%, transparent 78%), conic-gradient(var(--bad) calc(var(--share) * 1%), color-mix(in srgb, var(--fg) 12%, transparent) 0); }
+
+/* Continuous corners where the browser draws them: the large surfaces and the buttons
+   bend into their edges instead of meeting them at a circle's end. Elsewhere they stay
+   plain circular arcs. */
+@supports (corner-shape: superellipse(1.5)) {
+  .composer, .composer-band, .dialog, .window, .toast, .suggest, .chat-menu, .bubble,
+  .run-card, .approval, .question, .card-tile, .tile, .form-card,
+  .proposal, .plan-strip, .goal-strip, button.primary, button.ghost, button.icon, button.chip {
+    corner-shape: superellipse(1.5);
+  }
+}
 
 /* Motion: menus rise into place, folds slide open, rows answer the pointer. */
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -1265,7 +1276,7 @@ button.link.quiet:hover { color: var(--fg); }
 .composer-tab-slot:hover .composer-tab, .composer-wrap:has(.composer:hover) .composer-tab, .composer-tab:focus-visible, .composer-tab.open { transform: none; }
 .composer-tab .glyph { width: 12px; height: 12px; transform: rotate(180deg); }
 .composer-tab.open .glyph { transform: none; }
-.composer-band { align-self: stretch; display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s3); background: var(--panel); border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; margin-bottom: -12px; padding-bottom: calc(var(--s1) + 12px); animation: rise var(--t-open) var(--ease); }
+.composer-band { align-self: stretch; display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s3); background: var(--panel); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--r-xl) var(--r-xl) 0 0; margin-bottom: -12px; padding-bottom: calc(var(--s1) + 12px); animation: rise var(--t-open) var(--ease); }
 .composer-band .grow { flex: 1; }
 .composer-folder { font-size: var(--fs-meta); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ring.small { width: 16px; height: 16px; font-size: 0; }

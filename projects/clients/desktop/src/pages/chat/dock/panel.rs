@@ -139,7 +139,7 @@ pub fn panel(
         .gap_2()
         .px_3()
         .py_1()
-        .rounded_t_2xl()
+        .rounded_t(px(crate::ui::radius::XL))
         .elevation(Level::Raised, cx)
         .border_b_0()
         .border_color(border)
