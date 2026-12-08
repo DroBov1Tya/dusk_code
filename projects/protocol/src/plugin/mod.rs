@@ -31,6 +31,6 @@ pub use workshop::{
     MAX_SUGGESTED, OFFICIAL_SOURCE, Order, PICKS, PREVIEW_BYTES, Picks, Probe, RepoStars, Review,
     RunBy, Runs, SEARCH_WORKSHOP_TOOL, SUGGEST_TOOL, Scope, ScreenshotRef, Section, ServerSpec,
     Sort, SourceFailure, SourceRow, StoreFilter, StoreList, StoreRequest, Suggested, Suggestion,
-    TAXONOMY, Tier, UpdateReport, category_label, category_words, cover_art,
-    listing_id, primary, rail, source_label,
+    TAXONOMY, Tier, UpdateReport, category_label, category_words, cover_art, listing_id, primary,
+    rail, source_label,
 };
