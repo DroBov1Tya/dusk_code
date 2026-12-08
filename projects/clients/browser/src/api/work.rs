@@ -64,6 +64,18 @@ pub async fn chat_diff(thread_id: &str, path: Option<String>) -> Res<Vec<FileDif
     ask!(work(WorkRequest::Diff { thread_id, path }), Response::Diff(d) => d)
 }
 
+/// The files the chat and its agents made that are still there, newest first.
+pub async fn chat_outputs(thread_id: &str) -> Res<Vec<dusk_protocol::project::OutputFile>> {
+    let thread_id = thread_id.to_owned();
+    ask!(work(WorkRequest::ChatOutputs { thread_id }), Response::Outputs(o) => o)
+}
+
+/// The branches the chat and its agents worked on, and their pull requests.
+pub async fn chat_changes(thread_id: &str) -> Res<dusk_protocol::project::ChatChanges> {
+    let thread_id = thread_id.to_owned();
+    ask!(work(WorkRequest::ChatChanges { thread_id }), Response::ChatChanges(c) => c)
+}
+
 pub async fn changed_files(thread_id: &str) -> Res<Vec<Change>> {
     let thread_id = thread_id.to_owned();
     ask!(work(WorkRequest::ChangedFiles { thread_id }), Response::Changes(c) => c)

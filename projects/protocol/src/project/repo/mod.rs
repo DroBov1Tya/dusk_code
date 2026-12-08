@@ -9,6 +9,6 @@ pub use forge::{
     PullStatus, PullSummary, RepositoryStatus, ThreadPull, pull_number, pull_numbers,
 };
 pub use git::{
-    Change, ChangeKind, CommitPatch, GitCommit, GitHistory, GitInfo, GitOutcome, GitSummary,
-    ThreadBranch, Worktree,
+    Change, ChangeKind, ChatBranch, ChatChanges, CommitPatch, GitCommit, GitHistory, GitInfo,
+    GitOutcome, GitSummary, ThreadBranch, Worktree,
 };

@@ -89,6 +89,14 @@ impl Workspace {
                 if let dusk_protocol::thread::ThreadEvent::Pulls(pulls) = &*event {
                     self.pulls_heard(&thread_id, pulls);
                 }
+                if matches!(
+                    *event,
+                    dusk_protocol::thread::ThreadEvent::Pulls(_)
+                        | dusk_protocol::thread::ThreadEvent::Branch(_)
+                ) && self.shown.as_deref() == Some(thread_id.as_str())
+                {
+                    self.load_chat_changes(cx);
+                }
                 if let dusk_protocol::thread::ThreadEvent::Branch(branch) = &*event {
                     if let Some(thread) = self.threads.iter_mut().find(|t| t.id == thread_id) {
                         thread.branch = branch.clone();
@@ -120,6 +128,9 @@ impl Workspace {
                 ) && self.shown.as_deref() == Some(thread_id.as_str())
                 {
                     self.load_touched(cx);
+                    // A step may have made a file or changed a branch.
+                    self.load_chat_outputs(cx);
+                    self.load_chat_changes(cx);
                 }
                 // A job starts inside a tool and ends as a message of its own; the Jobs
                 // module is hidden while it has none, so nothing else would ask for them.
