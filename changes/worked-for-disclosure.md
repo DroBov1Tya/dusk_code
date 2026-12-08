@@ -1,2 +1,0 @@
-Changed
-A finished turn folds the way to its final answer (steps, thinking and the words said on the way) into one "Worked for …" line at the left above the answer, with its tokens and cost; a click unfolds the whole history in order. A turn under way shows everything as before, and one that ends without an answer keeps its steps with a plain "Worked for" line under them. In the desktop and web apps.

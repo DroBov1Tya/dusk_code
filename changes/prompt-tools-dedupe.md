@@ -1,2 +1,0 @@
-Changed
-Every request carries fewer tokens: the system prompts no longer repeat what the tools' own descriptions say about them (about 500 fewer per request in a chat and 550 in an agent), and rules that belonged to one tool, such as how to keep the project graph current or what a brief to an agent holds, now travel with that tool, so a mode or a setting without the tool no longer mentions it. No change in behaviour is intended.
