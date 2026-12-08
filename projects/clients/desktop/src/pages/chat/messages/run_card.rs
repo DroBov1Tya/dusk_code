@@ -3,7 +3,7 @@
 //! click opens the run's details: the right column's Team screen for a team, the agents
 //! window for subagents. The protocol says what the card shows (`ChatLog::run_card`).
 
-use crate::ui::Reported;
+use crate::ui::{OwnsPress, Reported};
 use dusk_protocol::{
     system::now_ms,
     thread::{RunCard, RunKind, RunMark},
@@ -54,6 +54,7 @@ pub fn render(
         .rounded(px(crate::ui::radius::L))
         .bg(surface)
         .cursor_pointer()
+        .owns_press()
         .focusable_row(cx)
         .hover(move |card| card.bg(hover))
         .child(
