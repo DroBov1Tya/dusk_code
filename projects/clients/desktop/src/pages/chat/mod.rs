@@ -126,10 +126,13 @@ pub fn render(
         .children(crate::pages::schedules::report::render(ws, cx))
         .children(pins::handle(ws, cx))
         .child(
+            // The transcript runs on under the top of what stands below it, so its text
+            // fades out behind the box instead of ending at an edge of its own.
             div()
                 .relative()
                 .flex_1()
                 .min_h_0()
+                .mb(px(-UNDER))
                 .overflow_hidden()
                 .child(motion::enter(
                     div().size_full().child(body),
@@ -137,33 +140,48 @@ pub fn render(
                     window,
                     cx,
                 ))
-                // The text fades into the page as it scrolls down to the box, instead of
-                // being cut at the transcript's foot.
+                // The text fades into the page as it scrolls down under the box, instead
+                // of being cut at the transcript's foot.
                 .child(foot_fade(cx))
                 .children(fireflies::render(ws, cx))
                 .children(to_bottom(ws, cx))
                 .children(pins::drawer(ws, cx)),
         )
-        // An archived chat is read: its plan, goal and requests take no answer, and the
-        // bar that restores it stands where the message box was.
-        .when(!ws.reads_archived(), |page| {
-            page.children(dock::plan_strip(ws, window, cx))
-                .children(dock::goal_strip(ws, cx))
-                // The ended team's one question, asked where the user reads its end.
-                .children(crate::pages::team::delivery_strip(ws, cx).map(composer::dock_lane))
-                .child(composer::dock_lane(approval::render(ws, window, cx)))
-        })
-        .child(match crate::pages::archive::restore_bar(ws, cx) {
-            Some(bar) => bar.into_any_element(),
-            None => composer::render(ws, window, cx).into_any_element(),
-        })
-        .child(div().h(px(12.)))
+        .child(
+            // Drawn over the transcript's foot. The text under it takes no pointer, but
+            // the wheel still scrolls it.
+            div()
+                .flex()
+                .flex_col()
+                .block_mouse_except_scroll()
+                // An archived chat is read: its plan, goal and requests take no answer,
+                // and the bar that restores it stands where the message box was.
+                .when(!ws.reads_archived(), |page| {
+                    page.children(dock::plan_strip(ws, window, cx))
+                        .children(dock::goal_strip(ws, cx))
+                        // The ended team's one question, asked where the user reads its end.
+                        .children(
+                            crate::pages::team::delivery_strip(ws, cx).map(composer::dock_lane),
+                        )
+                        .child(composer::dock_lane(approval::render(ws, window, cx)))
+                })
+                .child(match crate::pages::archive::restore_bar(ws, cx) {
+                    Some(bar) => bar.into_any_element(),
+                    None => composer::render(ws, window, cx).into_any_element(),
+                })
+                .child(div().h(px(12.))),
+        )
 }
 
-/// How tall the fade at the foot of the transcript is; the last row stands above it.
-pub(crate) const FADE: f32 = 6.;
+/// How far the transcript reaches under what stands below it: the room above the box and
+/// its rounded corners, with a little to spare. The last row stands above it.
+pub(crate) const UNDER: f32 = 24.;
+/// How tall the fade is, from nothing at the top of what stands below the transcript: so
+/// the text reads down to there and is gone by the middle of the box's corners. Under it
+/// the page's colour stands solid to the transcript's foot.
+const FADE: f32 = 14.;
 
-/// A soft fade from the page's color at the transcript's foot to nothing above it.
+/// The fade at the transcript's foot, under what stands below it.
 fn foot_fade(cx: &App) -> Div {
     let background = cx.theme().background;
     div()
@@ -171,12 +189,15 @@ fn foot_fade(cx: &App) -> Div {
         .left_0()
         .right_0()
         .bottom_0()
-        .h(px(FADE))
-        .bg(linear_gradient(
+        .h(px(UNDER))
+        .flex()
+        .flex_col()
+        .child(div().h(px(FADE)).bg(linear_gradient(
             0.,
             linear_color_stop(background, 0.),
             linear_color_stop(background.opacity(0.), 1.),
-        ))
+        )))
+        .child(div().flex_1().bg(background))
 }
 
 /// A round button over the composer while the chat is scrolled up: one click goes
@@ -191,6 +212,8 @@ fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
         &ws.list,
         cx.listener(|ws, _, _, cx| ws.glide_to_end(cx)),
     )
+    // Over the box, not under it: the transcript runs on under the box's top.
+    .map(|button| button.bottom(px(12. + UNDER)))
 }
 
 /// The round button at the foot of a list that is read well above its end, and nothing

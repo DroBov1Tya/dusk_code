@@ -355,9 +355,9 @@ impl Workspace {
             (_, true) => TURN_GAP - 8.,
             _ => gutter,
         };
-        // The last row clears the fade at the transcript's foot.
+        // The last row stands clear of the foot the transcript runs on under the box.
         let bottom = if ix + 1 == self.rows.len() {
-            crate::pages::chat::FADE + 8.
+            crate::pages::chat::UNDER + 14.
         } else {
             gutter
         };
