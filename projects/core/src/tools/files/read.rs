@@ -63,10 +63,8 @@ impl Tool for ReadFile {
         let scope = &*context.scope;
         format!(
             "Read a UTF-8 text file. Returns up to {MAX_LINES} lines or 50 KiB from `offset` \
-             (1-based, default 1); a note at the end says where to read on. For a large \
-             file, find the place with search_files first and read only that part. Read a \
-             file before you change it; do not read one again that you just wrote. \
-             Relative paths resolve against {}.{}",
+             (1-based, default 1); a note at the end says where to read on. Do not read \
+             again a file you just wrote. Relative paths resolve against {}.{}",
             scope.cwd().display(),
             if reads_many(context) {
                 " Several files at once: `paths` (2-8) instead of `path`, each from its start."
@@ -514,10 +512,8 @@ mod tests {
             assert_eq!(ReadFile.offered_parameters(&off), schema::of::<Before>());
             let before = format!(
                 "Read a UTF-8 text file. Returns up to {MAX_LINES} lines or 50 KiB from `offset` \
-                 (1-based, default 1); a note at the end says where to read on. For a large \
-                 file, find the place with search_files first and read only that part. Read a \
-                 file before you change it; do not read one again that you just wrote. \
-                 Relative paths resolve against {}.",
+                 (1-based, default 1); a note at the end says where to read on. Do not read \
+                 again a file you just wrote. Relative paths resolve against {}.",
                 scope.cwd().display()
             );
             assert_eq!(ReadFile.description(&off), before);

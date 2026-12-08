@@ -62,9 +62,9 @@ impl Tool for MessageParent {
     }
 
     fn description(&self, _context: &ToolContext) -> String {
-        "Write to the agent that gave you your task, while you work: a question, a finding \
-         it should know now, how far you are. It reads the message between its steps. Your \
-         final answer reaches it on its own, so do not send that too."
+        "Write to the agent that gave you your task, while you work. Use it only when a \
+         missing decision or resource blocks all progress. It reads the message between its \
+         steps. Your final answer reaches it on its own, so do not send that too."
             .into()
     }
 

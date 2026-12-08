@@ -98,7 +98,7 @@ impl Tool for DisplayAudio {
         "Show the user a sound as a persistent card with a play button: an MP3, WAV, OGG, \
          FLAC or M4A file at path, up to 32 MB. Call deliberately for sound you made or \
          fetched, such as speech or music, not for every file. An optional title labels \
-         the card. Only the root agent has this tool."
+         the card."
             .into()
     }
 
