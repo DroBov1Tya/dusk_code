@@ -3,6 +3,7 @@
 use super::QUIT_WINDOW;
 use crate::app::{Action, App, Focus, Panel, QueueButton, commands};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use dusk_protocol::text::ListKey;
 use std::time::Instant;
 
 impl App {
@@ -69,6 +70,8 @@ impl App {
         let alt = key.modifiers.contains(KeyModifiers::ALT);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         match key.code {
+            // At the end of a list line Shift+Enter starts the next item.
+            KeyCode::Enter if shift && self.input.list_key(ListKey::Newline) => {}
             KeyCode::Enter if shift => self.input.insert("\n"),
             // Where Shift+Enter reads as Enter, a backslash before it asks for a new line.
             KeyCode::Enter if self.input.text[..self.input.cursor].ends_with('\\') => {
@@ -105,6 +108,7 @@ impl App {
                 }
             }
             KeyCode::Char(c) if !ctrl && !alt => self.input.insert(c.encode_utf8(&mut [0; 4])),
+            KeyCode::Backspace if self.input.list_key(ListKey::Backspace) => {}
             KeyCode::Backspace => self.input.backspace(),
             KeyCode::Delete => self.input.delete(),
             // Right over the empty box with a suggestion is Tab's alias.
@@ -162,10 +166,13 @@ impl App {
                     return Action::OpenAgent(agent.thread_id.clone());
                 }
             }
+            // On a list line Tab moves the item a level in.
+            KeyCode::Tab if self.input.list_key(ListKey::Indent) => {}
             KeyCode::Tab => {
                 self.mode_armed = false;
                 return Action::NextMode;
             }
+            KeyCode::BackTab if self.input.list_key(ListKey::Outdent) => {}
             KeyCode::BackTab => {
                 // A key left waiting for `y` does not wait across browsing again.
                 self.transcript.disarm();

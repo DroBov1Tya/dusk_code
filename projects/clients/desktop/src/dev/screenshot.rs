@@ -887,6 +887,8 @@ fn act(
         // A next message suggested in the shown chat, greyed in its empty box.
         "fake" if value == "next" => {
             use dusk_protocol::thread::ThreadEvent;
+            // A home without a provider would show the welcome over the chat.
+            ws.welcome.page = None;
             let shown = ws.shown.clone().unwrap_or_default();
             ws.suggestions
                 .entry(shown)

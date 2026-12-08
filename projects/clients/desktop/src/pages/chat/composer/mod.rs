@@ -6,6 +6,7 @@ pub(super) mod commands;
 
 mod attach;
 mod drafts;
+mod lists;
 mod marks;
 mod mention;
 mod send;
@@ -18,6 +19,7 @@ pub use suggest::{PLACEHOLDER, show_suggestion};
 
 use crate::ui::Type;
 use crate::ui::elevation::{Elevation, Level, shadows};
+use dusk_protocol::text::ListKey;
 use gpui_kit::{
     component::{
         ActiveTheme,
@@ -343,6 +345,12 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 if ws.edit_last_pending(cx) {
                     cx.stop_propagation();
                 }
+            } else if let Some(key) = lists::list_key(keys)
+                && key != ListKey::Indent
+                && ws.list_edit(key, window, cx)
+            {
+                // A list line took the key: the next item, a level out, or its marker gone.
+                cx.stop_propagation();
             } else if suggest::takes_right(&keys.key, keys.modifiers.modified())
                 && ws.accept_suggestion(window, cx)
             {
@@ -359,6 +367,8 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                     ws.complete_mention(name, cx);
                 } else if let Some((name, _)) = ws.command_matches(cx).first().copied() {
                     ws.complete_command(name, window, cx);
+                } else if ws.list_edit(ListKey::Indent, window, cx) {
+                    // A list line took Tab in a level.
                 } else {
                     ws.next_mode(cx);
                 }

@@ -1,6 +1,6 @@
 //! The message box: send, send now, stop, dictate, and the slash commands it offers.
 
-use super::voice;
+use super::{lists, voice};
 use crate::chat::data::ChatData;
 use crate::{
     api,
@@ -153,6 +153,19 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
     });
     // The user's likely next message, greyed where the placeholder sits.
     let ghost = move || chat.with(|c| c.suggestion.ghost("").map(str::to_owned));
+    // A list line in the box takes the key: the browser's own handling is held off.
+    let list_key = move |ev: &leptos::ev::KeyboardEvent| {
+        let other = ev.ctrl_key() || ev.alt_key() || ev.meta_key();
+        let Some(key) = lists::list_key(&ev.key(), ev.shift_key(), other) else {
+            return;
+        };
+        if let Some(area) = area.get_untracked()
+            && lists::apply(&area, key)
+        {
+            ev.prevent_default();
+            text.set(area.value());
+        }
+    };
     let key_id = id.clone();
     let on_key = move |ev: leptos::ev::KeyboardEvent| {
         if ev.key() == "Enter" && !ev.shift_key() && !ev.is_composing() {
@@ -174,7 +187,14 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                         let _ = area.set_selection_range(end, end);
                     }
                     text.set(taken_text);
+                } else if ev.key() == "Tab" {
+                    // Over a list line Tab moves the item a level in.
+                    list_key(&ev);
                 }
+            }
+            // Shift+Tab out a level, Shift+Enter the next item, Backspace the marker.
+            "Tab" | "Enter" | "Backspace" if !ev.is_composing() => {
+                list_key(&ev);
             }
             // Over the empty box, Up takes the newest queued message back to edit.
             "ArrowUp"
