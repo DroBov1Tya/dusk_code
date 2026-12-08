@@ -56,7 +56,7 @@ pub fn row(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
         .mx_1()
         .px_2()
         .h(px(crate::ui::ROW))
-        .rounded_lg()
+        .rounded(px(super::radius::M))
         .cursor_pointer()
         .child(
             wash(hover)
@@ -81,7 +81,7 @@ pub fn menu_item(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
         .mx_1()
         .px_2()
         .h(px(crate::ui::ROW))
-        .rounded_lg()
+        .rounded(px(super::radius::inner(super::radius::L, 4.)))
         .cursor_pointer()
         .child(wash(hover).over_edge().rounded_lg())
         .press(hover.opacity(0.7), cx)
@@ -193,7 +193,7 @@ pub fn card(cx: &App) -> Div {
         .flex_col()
         .gap_3()
         .p_4()
-        .rounded_xl()
+        .rounded(px(super::radius::L))
         .elevation(Level::Raised, cx)
 }
 

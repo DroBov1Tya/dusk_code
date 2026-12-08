@@ -36,6 +36,41 @@ use self::{controls::Fit, looping::Loop};
 
 pub use motion::{OPEN, UNFOLD};
 
+/// Corner radii: one scale for every rounded surface. A shape set inside another keeps
+/// their corners concentric: its radius is the outer one less the room between them
+/// (`inner`), so a row 4 px inside a menu of `L` is `M`, and a control 8 px inside the
+/// message box of `XL` is `M`. gpui rounds corners as circular arcs only: a continuous
+/// (squircle) corner would take a path per surface each frame and lose the quad's border
+/// and shadow, so the scale and the nesting are what keep the corners calm.
+pub mod radius {
+    /// Small marks: a chip's inner fill, a tag.
+    pub const S: f32 = 6.;
+    /// Rows, buttons and fields.
+    pub const M: f32 = 8.;
+    /// Cards, menus and windows over the page.
+    pub const L: f32 = 12.;
+    /// The message box and what stands on it.
+    pub const XL: f32 = 16.;
+
+    /// The radius of a shape `inset` px inside one rounded by `outer`, so the two curves
+    /// stay concentric; never sharper than half of `S`.
+    pub fn inner(outer: f32, inset: f32) -> f32 {
+        (outer - inset).max(S / 2.)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn nested_corners_follow_the_scale() {
+            assert_eq!(inner(L, 4.), M);
+            assert_eq!(inner(XL, 8.), M);
+            assert_eq!(inner(M, 8.), S / 2.);
+        }
+    }
+}
+
 /// The scale every size is taken from: multiples of the 4 px grid, so edges line up
 /// across columns.
 pub mod size {

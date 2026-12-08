@@ -4,7 +4,8 @@
 //! - Under the pointer (`hover`): a row's fill and the chosen row's fill fade at an even
 //!   pace, in over `HOVER_IN`, out over `HOVER_OUT`. In is the shorter, so a row is lit
 //!   before the eye asks; out trails, so a pointer crossing a list leaves a soft wake
-//!   instead of a flicker. A press is never eased: it answers on the frame.
+//!   instead of a flicker. A press answers on the frame it comes, stands at least
+//!   `PRESS_HOLD` and lets go eased over `PRESS_RELEASE` (`press`).
 //! - Entering (a menu, a note, a window): fades in and rises its last pixels on
 //!   `ease_out_quint`, nearly there in the first third, then a long soft stop.
 //! - Leaving (`linger`): back the way it came, a third shorter, on `ease_away`, which
@@ -18,7 +19,7 @@
 //! - Places: a page fades in over the last (`enter`), a page of a row slides (`slide`),
 //!   a moved row settles (`SETTLE`), a scroll to the newest message glides (`GLIDE`).
 //!
-//! Never moving: text being streamed, the caret, a focus ring, a press, what the keyboard
+//! Never moving: text being streamed, the caret, a focus ring, what the keyboard
 //! selects, the layout around something that fades (offsets are relative), the theme.
 //! Nothing scales (gpui cannot) and nothing bounces.
 //!

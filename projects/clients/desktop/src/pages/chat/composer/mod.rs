@@ -181,13 +181,16 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     let card = div()
         .flex()
         .flex_col()
-        .rounded_2xl()
+        .rounded(px(crate::ui::radius::XL))
         .when(band.is_some(), |card| card.rounded_t_none())
         .elevation(Level::Raised, cx)
         .border_color(edge)
         .shadow(lift)
         .relative()
-        .children(mentions.map(crate::ui::widgets::on_top))
+        // Menus fade in and settle as they open.
+        .children(mentions.map(|menu| {
+            crate::ui::widgets::on_top(crate::ui::widgets::appear("composer-menu-in", menu))
+        }))
         .children(chips)
         .child(
             div()
@@ -220,7 +223,8 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         .max_w(px(WIDTH + 2. * MARGIN))
         .mx_auto()
         .w_full()
-        .children(queued)
+        // Queued messages slide in over the box as the first is queued.
+        .children(queued.map(|queued| crate::ui::widgets::unfold("queued-in", queued)))
         .child(
             div()
                 .flex()
@@ -275,7 +279,9 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 // is sent.
                 .child(side().children(side_right)),
         )
-        .children(attach.map(crate::ui::widgets::on_top))
+        .children(attach.map(|menu| {
+            crate::ui::widgets::on_top(crate::ui::widgets::appear("attach-menu-in", menu))
+        }))
         // Files copied in the file manager arrive as files, not as their names.
         .capture_action(cx.listener(|ws, _: &Paste, _, cx| {
             let Some(item) = cx.read_from_clipboard() else {

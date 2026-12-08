@@ -138,7 +138,9 @@ pub fn stepper(
             .icon(Icon::new(icon).small())
             .with_size(px(CONTROL))
             .disabled(!enabled)
-            .on_click(move |event, window, cx| click(event, window, cx))
+            .on_press("controls.step", move |event, window, cx| {
+                click(event, window, cx)
+            })
     };
     div()
         .flex()

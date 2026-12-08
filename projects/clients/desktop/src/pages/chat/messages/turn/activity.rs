@@ -1,6 +1,7 @@
 //! A group of activity folded into one row, and the foldable texts inside it: thoughts,
 //! agent reports, background results.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use dusk_protocol::thread::ToolState;
 use gpui_kit::{
@@ -86,7 +87,10 @@ pub fn turn_activity(
             title,
         ),
     };
-    let header = header.on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, key, cx)));
+    let header = header.on_press(
+        "chat.fold_turn",
+        cx.listener(move |ws, _, _, cx| ws.fold(&id, key, cx)),
+    );
     let mut block = div().flex().flex_col().gap_1().child(header);
     // A change to a file or a skill stays in sight when the turn is folded; open, its
     // step shows it. While the turn works in this group, they wait for it to end.
@@ -104,76 +108,15 @@ pub fn turn_activity(
         }
     }
     if open {
-        let mut detail = div()
-            .ml_4()
-            .pl_2()
-            .border_l_1()
-            .border_color(cx.theme().border)
-            .flex()
-            .flex_col()
-            .gap_1();
-        for (offset, item) in items.iter().enumerate() {
-            let index = start + offset;
-            detail = match item {
-                Item::Tool(tool) => detail.child(step(ws, shown, index, tool, cx)),
-                Item::Assistant { reasoning, text } => {
-                    let growing = growing(ws, shown, index);
-                    let thought = (!reasoning.trim().is_empty()).then(|| {
-                        activity_text(
-                            ws,
-                            shown,
-                            index,
-                            ("Thinking", IconName::Asterisk),
-                            reasoning,
-                            |cx| {
-                                selectable(
-                                    format!("thought-{shown}-{index}"),
-                                    reasoning,
-                                    growing,
-                                    cx,
-                                )
-                            },
-                            cx,
-                        )
-                    });
-                    // The words a finished turn said on the way are drawn here, as the
-                    // chat drew them; a group's are rows of their own, as is the answer.
-                    let said = answer
-                        .filter(|answer| *answer != index && !text.trim().is_empty())
-                        .map(|_| {
-                            let key = SharedString::from(format!("said-{shown}-{index}"));
-                            div()
-                                .px_2()
-                                .py_1()
-                                .text_color(cx.theme().foreground)
-                                .child(ws.texts.message(key, index, text, cx))
-                        });
-                    detail.children(thought).children(said)
-                }
-                Item::Agent { from, text, .. } => detail.child(agent_report(
-                    ws,
-                    shown,
-                    index,
-                    (from, text),
-                    Some(&ws.texts),
-                    cx,
-                )),
-                Item::User {
-                    text,
-                    sequence: None,
-                    ..
-                } => detail.child(activity_text(
-                    ws,
-                    shown,
-                    index,
-                    ("Background task result", IconName::SquareTerminal),
-                    text,
-                    |cx| selectable(format!("background-{shown}-{index}"), text, false, cx),
-                    cx,
-                )),
-                _ => detail,
-            };
-        }
+        let detail = match answer {
+            Some(answer) => worked_history(ws, shown, (start, items), answer, cx),
+            None => rail(cx).children(
+                items
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(offset, item)| quiet_item(ws, shown, start + offset, item, cx)),
+            ),
+        };
         block = block.child(widgets::unfold(
             SharedString::from(format!("unfold-{shown}-{start}")),
             detail,
@@ -185,7 +128,10 @@ pub fn turn_activity(
                     foot_title,
                     cx,
                 )
-                .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, key, cx))),
+                .on_press(
+                    "chat.fold_turn",
+                    cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, key, cx)),
+                ),
             );
         }
     }
@@ -195,6 +141,131 @@ pub fn turn_activity(
         block = block.child(div().px_2().child(worked(began, ended, spend, cx)));
     }
     block
+}
+
+/// The rail the folded steps stand on: a thin line at the left, the steps a little in
+/// from it.
+fn rail(cx: &App) -> Div {
+    div()
+        .ml_4()
+        .pl_2()
+        .border_l_1()
+        .border_color(cx.theme().border)
+        .flex()
+        .flex_col()
+        .gap_1()
+}
+
+/// What a finished turn did and said on its way to its answer. What it said reads as the
+/// chat's own text, in line with the answer; each run of steps and thoughts between two of
+/// its words stands apart on a rail of its own, smaller and quieter, under a line that
+/// counts its steps.
+fn worked_history(
+    ws: &Workspace,
+    shown: &str,
+    (start, items): (usize, &[Item]),
+    answer: usize,
+    cx: &mut Context<Workspace>,
+) -> Div {
+    let mut history = div().flex().flex_col().gap_3();
+    let mut run: Vec<Div> = Vec::new();
+    let mut steps = 0;
+    let flush = |history: Div, run: &mut Vec<Div>, steps: &mut usize, cx: &App| {
+        if run.is_empty() {
+            return history;
+        }
+        let count = std::mem::take(steps);
+        let label = (count > 0).then(|| {
+            div()
+                .px_2()
+                .meta()
+                .text_color(cx.theme().muted_foreground)
+                .child(match count {
+                    1 => "1 step".to_owned(),
+                    count => format!("{count} steps"),
+                })
+        });
+        history.child(
+            div()
+                .ml_1()
+                .pl_2()
+                .border_l_1()
+                .border_color(cx.theme().border)
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .children(label)
+                .children(std::mem::take(run)),
+        )
+    };
+    for (offset, item) in items.iter().enumerate() {
+        let index = start + offset;
+        if let Item::Tool(_) = item {
+            steps += 1;
+        }
+        run.extend(quiet_item(ws, shown, index, item, cx));
+        if let Item::Assistant { text, .. } = item
+            && index != answer
+            && !text.trim().is_empty()
+        {
+            history = flush(history, &mut run, &mut steps, cx);
+            let key = SharedString::from(format!("said-{shown}-{index}"));
+            history = history.child(
+                div()
+                    .text_color(cx.theme().foreground)
+                    .child(ws.texts.message(key, index, text, cx)),
+            );
+        }
+    }
+    flush(history, &mut run, &mut steps, cx)
+}
+
+/// An item of a fold drawn as one of its quiet rows: a step, a thought, a subagent's
+/// report, a background task's result. The words the agent said are not among them.
+fn quiet_item(
+    ws: &Workspace,
+    shown: &str,
+    index: usize,
+    item: &Item,
+    cx: &mut Context<Workspace>,
+) -> Option<Div> {
+    match item {
+        Item::Tool(tool) => Some(step(ws, shown, index, tool, cx)),
+        Item::Assistant { reasoning, .. } => (!reasoning.trim().is_empty()).then(|| {
+            let growing = growing(ws, shown, index);
+            activity_text(
+                ws,
+                shown,
+                index,
+                ("Thinking", IconName::Asterisk),
+                reasoning,
+                |cx| selectable(format!("thought-{shown}-{index}"), reasoning, growing, cx),
+                cx,
+            )
+        }),
+        Item::Agent { from, text, .. } => Some(agent_report(
+            ws,
+            shown,
+            index,
+            (from, text),
+            Some(&ws.texts),
+            cx,
+        )),
+        Item::User {
+            text,
+            sequence: None,
+            ..
+        } => Some(activity_text(
+            ws,
+            shown,
+            index,
+            ("Background task result", IconName::SquareTerminal),
+            text,
+            |cx| selectable(format!("background-{shown}-{index}"), text, false, cx),
+            cx,
+        )),
+        _ => None,
+    }
 }
 
 /// A group's heading: the live line of the step the turn works on now, else the phrase of
@@ -399,14 +470,18 @@ fn text_row(
                         })
                     })
                     .child(disclosure_icon(open, muted))
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, index, cx))),
+                    .on_press(
+                        "chat.fold_text",
+                        cx.listener(move |ws, _, _, cx| ws.fold(&id, index, cx)),
+                    ),
                 ),
         )
         .when(open, |block| {
             // The copy button rides at the top-right of what is in sight of the text, so
             // it is at hand wherever the reading is, not only at the heading.
             let copy = SharedString::from(format!("activity-text-copy-{shown}-{index}"));
-            block.child(
+            block.child(widgets::unfold(
+                SharedString::from(format!("unfold-text-{shown}-{index}")),
                 div()
                     .relative()
                     .ml_4()
@@ -422,7 +497,7 @@ fn text_row(
                             .rounded_md()
                             .bg(cx.theme().background),
                     )),
-            )
+            ))
         })
         .when(open && long, |block| {
             block.child(
@@ -431,7 +506,10 @@ fn text_row(
                     title.to_owned(),
                     cx,
                 )
-                .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, index, cx))),
+                .on_press(
+                    "chat.fold_text",
+                    cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, index, cx)),
+                ),
             )
         })
 }

@@ -456,7 +456,7 @@ fn layer(
         .when(agent_chat, |panel| panel.h(relative(0.86)))
         .flex()
         .flex_col()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Floating, cx)
         // Clicks inside stay inside.
         .on_mouse_down(MouseButton::Left, move |_, _, _| pressed.set(true))

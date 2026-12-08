@@ -937,6 +937,7 @@ fn TurnView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
 fn WorkedView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
     let steps = steps_of(block);
     let took = took_of(block);
+    let runs = Memo::new(move |_| steps.with(|steps| source.with(|c| runs(c, steps))));
     view! {
         <details class="worked-fold">
             <summary data-ui="chat.fold_turn">
@@ -944,13 +945,67 @@ fn WorkedView(block: Memo<Option<Block>>, source: Source) -> impl IntoView {
                 <Icon name=IconName::ChevronRight />
             </summary>
             <div class="worked-history">
-                <For each=move || steps.get() key=|step| *step let:step>
-                    <StepView id=step.0 part=step.1 source />
+                <For each=move || runs.get() key=|run| run.clone() let:run>
+                    {match run {
+                        Run::Said(id) => view! {
+                            <div class="worked-said"><StepView id part=Part::Said source /></div>
+                        }.into_any(),
+                        Run::Steps(steps, count) => view! {
+                            <div class="worked-steps">
+                                {(count > 0).then(|| view! {
+                                    <div class="worked-steps-count">
+                                        {if count == 1 { "1 step".to_owned() } else { format!("{count} steps") }}
+                                    </div>
+                                })}
+                                {steps.into_iter().map(|(id, part)| view! { <StepView id part source /> }).collect_view()}
+                            </div>
+                        }.into_any(),
+                    }}
                 </For>
             </div>
         </details>
         <TurnChanges steps source />
     }
+}
+
+/// A part of a finished turn's way: words the agent said on it, or a run of steps and
+/// thoughts between two of them, with how many of those are steps.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Run {
+    Said(u64),
+    Steps(Vec<(u64, Part)>, usize),
+}
+
+/// The turn's way cut where the agent said something: its words stand apart from the
+/// steps around them. A message's thinking stays with the steps before its words.
+fn runs(chat: &ChatLog, steps: &[(u64, Part)]) -> Vec<Run> {
+    let mut runs = Vec::new();
+    let mut run: Vec<(u64, Part)> = Vec::new();
+    let mut count = 0;
+    let flush = |runs: &mut Vec<Run>, run: &mut Vec<(u64, Part)>, count: &mut usize| {
+        if !run.is_empty() {
+            runs.push(Run::Steps(std::mem::take(run), std::mem::take(count)));
+        }
+    };
+    for &(id, part) in steps {
+        match chat.index_of(id).map(|at| &chat.items[at]) {
+            Some(Item::Assistant { text, reasoning })
+                if part == Part::Whole && !text.trim().is_empty() =>
+            {
+                if !reasoning.trim().is_empty() {
+                    run.push((id, Part::Thought));
+                }
+                flush(&mut runs, &mut run, &mut count);
+                runs.push(Run::Said(id));
+            }
+            item => {
+                count += usize::from(matches!(item, Some(Item::Tool(_))));
+                run.push((id, part));
+            }
+        }
+    }
+    flush(&mut runs, &mut run, &mut count);
+    runs
 }
 
 #[component]
@@ -975,7 +1030,7 @@ fn StepView(id: u64, part: Part, source: Source) -> impl IntoView {
             let growing = writing(source, id);
             view! {
                 <div class="step-said">
-                    <Show when=move || !reasoning.with(|r| r.trim().is_empty())>
+                    <Show when=move || part != Part::Said && !reasoning.with(|r| r.trim().is_empty())>
                         <details class="reasoning"><summary>"Thinking"</summary><Markdown text=reasoning growing /></details>
                     </Show>
                     <Show when=move || said && !text.with(|t| t.trim().is_empty())>
@@ -1426,6 +1481,42 @@ mod tests {
         let (running, answered) = turn(true);
         assert_eq!(answered.map(|(kind, _)| kind), Some(Kind::Worked));
         assert_eq!(answered.map(|(_, id)| id), running.map(|(_, id)| id));
+    }
+
+    #[test]
+    fn what_a_turn_said_on_its_way_stands_apart_from_its_steps() {
+        let call = |id: &str| ToolCall {
+            id: id.into(),
+            name: "bash".into(),
+            arguments: serde_json::json!({ "command": "ls" }),
+        };
+        let mut chat = ChatLog::default();
+        chat.add_user("go".into(), Some(1), 0);
+        chat.apply(ThreadEvent::TurnStarted(running_turn()), 0);
+        chat.apply(ThreadEvent::ToolStarted(call("a")), 0);
+        chat.apply(ThreadEvent::Model(ModelEvent::Reasoning("hm".into())), 0);
+        chat.apply(
+            ThreadEvent::Model(ModelEvent::Text("Now the tests.".into())),
+            0,
+        );
+        chat.apply(ThreadEvent::ToolStarted(call("b")), 0);
+        chat.apply(ThreadEvent::Model(ModelEvent::Text("Done.".into())), 0);
+        chat.apply(ThreadEvent::TurnFinished(running_turn()), 0);
+        let Some(Block::Turn { steps, .. }) = blocks(&chat)
+            .into_iter()
+            .find(|block| matches!(block, Block::Turn { .. }))
+        else {
+            panic!("the turn folds");
+        };
+        let said = chat.id(2);
+        assert_eq!(
+            runs(&chat, &steps),
+            vec![
+                Run::Steps(vec![(chat.id(1), Part::Whole), (said, Part::Thought)], 1),
+                Run::Said(said),
+                Run::Steps(vec![(chat.id(3), Part::Whole)], 1),
+            ]
+        );
     }
 
     fn picture(id: &str, call_id: Option<&str>) -> Item {

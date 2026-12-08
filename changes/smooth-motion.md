@@ -1,0 +1,2 @@
+Changed
+More of the interface moves in instead of appearing: in the desktop app the error banner and the To the newest message button fade in and out, the plan and goal strips, queued messages and a thought's or goal's unfolded text slide in, and the message box's menus fade in; in the browser the shade under a window, sheets, strips, an approval, a tab's page and the side columns come in with a short fade or slide.
