@@ -16,6 +16,8 @@
 //!   it stands, then the list closes over it.
 //! - Following a value (`toward`): a gauge runs to its new share; a column follows its
 //!   requested width and can turn around before settling.
+//! - A finished turn's way (`TURN_FOLD`): its height runs to its one line as what it held
+//!   fades, the line coming in at the end; opened, the other way round.
 //! - Places: a page fades in over the last (`enter`), a page of a row slides (`slide`),
 //!   a moved row settles (`SETTLE`), a scroll to the newest message glides (`GLIDE`).
 //!
@@ -61,6 +63,9 @@ pub const OPEN_WINDOW: Duration = Duration::from_millis(200);
 pub const CLOSE_WINDOW: Duration = Duration::from_millis(140);
 /// A fold opening.
 pub const UNFOLD: Duration = Duration::from_millis(180);
+/// A finished turn's way folding into its one line, or opening from it: a taller fold, so
+/// longer, and still settled within 300 ms.
+pub const TURN_FOLD: Duration = Duration::from_millis(300);
 /// Something taken out of a list fading before the list closes over it.
 pub const REMOVE: Duration = Duration::from_millis(160);
 /// The longest a scroll to the newest message glides before it is simply there.

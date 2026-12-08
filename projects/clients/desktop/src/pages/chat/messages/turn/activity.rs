@@ -40,6 +40,8 @@ pub fn turn_activity(
 ) -> Div {
     let key = start | if answer.is_some() { TURN } else { ACTIVITY };
     let open = ws.unfolded.contains(&(shown.to_owned(), key));
+    // A turn's way folding or opening in motion is drawn open, its way at this opacity.
+    let fading = answer.and_then(|_| ws.fold_detail(shown, key));
     let ended = matches!(span, Some((_, Some(_))));
     let working = ws.chats.get(shown).filter(|chat| chat.working && !ended);
     // The group the turn works in now, when it is the last row, is the working row: one
@@ -94,7 +96,7 @@ pub fn turn_activity(
     let mut block = div().flex().flex_col().gap_1().child(header);
     // A change to a file or a skill stays in sight when the turn is folded; open, its
     // step shows it. While the turn works in this group, they wait for it to end.
-    if !open && live.is_none() {
+    if !open && live.is_none() && fading.is_none() {
         for item in items {
             if let Item::Tool(tool) = item {
                 block = block.children(super::super::file_diff::rows(ws, shown, &tool.call_id, cx));
@@ -107,20 +109,20 @@ pub fn turn_activity(
             }
         }
     }
-    if open {
-        let detail = match answer {
-            Some(answer) => worked_history(ws, shown, (start, items), answer, cx),
-            None => rail(cx).children(
-                items
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(offset, item)| quiet_item(ws, shown, start + offset, item, cx)),
-            ),
-        };
-        block = block.child(widgets::unfold(
-            SharedString::from(format!("unfold-{shown}-{start}")),
-            detail,
-        ));
+    if open || fading.is_some() {
+        let opacity = fading.unwrap_or(1.);
+        block =
+            match answer {
+                // A turn's way comes and goes with its fold's motion (`fold`).
+                Some(answer) => block
+                    .child(worked_history(ws, shown, (start, items), answer, cx).opacity(opacity)),
+                None => block.child(widgets::unfold(
+                    SharedString::from(format!("unfold-{shown}-{start}")),
+                    rail(cx).children(items.iter().enumerate().filter_map(|(offset, item)| {
+                        quiet_item(ws, shown, start + offset, item, cx)
+                    })),
+                )),
+            };
         if items.len() > 3 {
             block = block.child(
                 fold_foot(
@@ -128,6 +130,7 @@ pub fn turn_activity(
                     foot_title,
                     cx,
                 )
+                .opacity(opacity)
                 .on_press(
                     "chat.fold_turn",
                     cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, key, cx)),
@@ -600,9 +603,13 @@ pub fn disclosure_icon(open: bool, color: Hsla) -> impl IntoElement {
 
 impl Workspace {
     pub fn fold(&mut self, chat: &str, key: usize, cx: &mut Context<Self>) {
-        let key = (chat.to_owned(), key);
-        if !self.unfolded.remove(&key) {
-            self.unfolded.insert(key);
+        let unfolded = (chat.to_owned(), key);
+        let opening = !self.unfolded.remove(&unfolded);
+        if opening {
+            self.unfolded.insert(unfolded);
+        }
+        if key & TURN != 0 {
+            self.fold_pressed(chat, key, opening, cx);
         }
         self.measure_again = true;
         self.agent_list.measure_again = true;

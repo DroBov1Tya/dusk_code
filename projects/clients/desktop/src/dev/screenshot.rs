@@ -55,6 +55,8 @@
 //!   the composer's panel, the Todo's finished tasks (`open=finished`: the finished
 //!   background tasks); `fake=todo-short`: its board cut to
 //!   three open tasks; `fake=mcp`: five connectors, one of each state; `scroll=N`: the transcript from its Nth row;
+//!   `fake=fold-N` (after `fake=chat`): the first turn's way held N % into its fold, as it
+//!   folds when the turn ends at the end of the chat;
 //! - `fake=team|team-ended`: after `fake=chat`, the chat leads a team of seven members on
 //!   eight tasks, one in each status, running or ended on its steps (see `dev::team`);
 //! - `fake=pulls`: four pull requests in Git, one of each state and checks, a chat of
@@ -851,6 +853,12 @@ fn act(
         "fake" if value == "keys" => super::keys::fake(ws, cx),
         "fake" if value == "keys-show" => super::keys::show(ws, cx),
         "fake" if value.starts_with("chat") => super::polish::fake(ws, value, cx),
+        "fake" if value.starts_with("fold-") => {
+            if let Ok(percent) = value["fold-".len()..].parse::<f32>() {
+                ws.pin_fold(percent / 100.);
+            }
+            cx.notify();
+        }
         "fake" if value.starts_with("goal-") => super::goal::fake(ws, value, cx),
         "fake" if value == "team" || value == "team-ended" => super::team::fake(ws, value, cx),
         "fake" if value == "subagents" || value == "subagents-ended" => {
