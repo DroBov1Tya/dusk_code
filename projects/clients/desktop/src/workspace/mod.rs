@@ -74,6 +74,7 @@ pub enum Right {
     Touched,
     Plan,
     Todo,
+    /// Everything the shown chat runs in the background.
     Jobs,
     /// The files and pastes attached to the shown chat.
     Sources,
@@ -120,7 +121,6 @@ impl Right {
             Right::Git,
             Right::Files,
             Right::Touched,
-            Right::Jobs,
             Right::Sources,
         ]
         .into_iter()
@@ -324,7 +324,7 @@ pub struct Workspace {
     /// The parts plugins add, and the docks they are open in.
     pub plugins: crate::plugins::Plugins,
     pub jobs: Vec<JobInfo>,
-    /// The job unfolded in the Jobs list, and what it printed as last read.
+    /// The job unfolded in the Background tasks list, and what it printed as last read.
     pub job_open: Option<(String, Option<String>)>,
     /// The shown chat's sources, as the core lists them.
     pub sources: Vec<dusk_protocol::thread::Source>,

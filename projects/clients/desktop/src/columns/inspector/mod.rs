@@ -353,7 +353,7 @@ fn title(module: Right) -> &'static str {
         Right::Touched => "Touched",
         Right::Plan => "Plan",
         Right::Todo => "Todo",
-        Right::Jobs => "Jobs",
+        Right::Jobs => "Background tasks",
         Right::Sources => "Sources",
     }
 }
@@ -430,8 +430,11 @@ fn summary(ws: &Workspace, module: Right) -> Option<String> {
             format!("{done} of {all} done")
         }),
         Right::Jobs => {
-            let running = ws.jobs.iter().filter(|job| job.running).count();
-            (running > 0).then(|| format!("{running} running"))
+            let tasks = jobs::background(ws);
+            let running =
+                (!tasks.running.is_empty()).then(|| format!("{} running", tasks.running.len()));
+            let parts: Vec<String> = running.into_iter().chain(tasks.finished_line()).collect();
+            (!parts.is_empty()).then(|| parts.join(" \u{00B7} "))
         }
         Right::Sources => {
             let pinned = ws.sources.iter().filter(|source| source.pinned).count();
@@ -509,7 +512,8 @@ impl Workspace {
             Right::Touched => !self.touched.is_empty(),
             Right::Plan => plan::has_content(self) && !plan::hidden_by_mode(self),
             Right::Todo => chat.is_some_and(|chat| !chat.tasks.is_empty()),
-            Right::Jobs => !self.jobs.is_empty(),
+            // Its empty line says nothing runs, which is worth seeing in any chat.
+            Right::Jobs => chat.is_some(),
             Right::Sources => !self.sources.is_empty(),
         }
     }
@@ -559,7 +563,7 @@ impl Workspace {
         if !self.module_shown(Right::Git) {
             self.load_git(cx);
         }
-        // Likewise the jobs: the module shows only when the chat has some.
+        // Likewise the jobs: the module's line counts them while it is folded.
         if !self.module_shown(Right::Jobs) {
             self.load_jobs(cx);
         }
