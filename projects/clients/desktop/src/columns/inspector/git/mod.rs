@@ -1,6 +1,7 @@
-//! The project's repository: its branch, the branch the chat works on in a worktree, the
-//! changes, the branches to switch to and the worktrees. The core refuses a switch while
-//! changes would be lost.
+//! The project's repository, beside the changed files on the full view of the changes:
+//! its branch, the branch the chat works on in a worktree, its pull requests, the
+//! branches to switch to and the worktrees. The core refuses a switch while changes would
+//! be lost.
 
 pub mod checks;
 pub mod pulls;
@@ -8,7 +9,6 @@ pub mod touched;
 
 use crate::ui::Reported;
 use crate::ui::Type;
-use crate::ui::press::Press;
 use dusk_protocol::project::ChangeKind;
 use gpui_kit::{
     component::{
@@ -60,17 +60,6 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .child(div().meta().text_color(muted).child(sync))
             .child(div().flex_1())
             .child(
-                Button::new("git-open-review")
-                    .ghost()
-                    .small()
-                    .icon(Icon::default().path(icons::GIT_COMPARE))
-                    .tooltip("Commit, branch, pull and push")
-                    .on_press(
-                        "inspector.open_review",
-                        cx.listener(|ws, _, _, cx| ws.open_review(cx)),
-                    ),
-            )
-            .child(
                 Button::new("git-refresh")
                     .ghost()
                     .small()
@@ -115,58 +104,6 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 ),
         );
     }
-    let stat = git.stat;
-    let repository = ws
-        .repository
-        .as_ref()
-        .map(|status| status.repository.clone())
-        .filter(|name| !name.is_empty());
-    column = if git.changes.is_empty() {
-        column.child(widgets::muted(
-            "Clean: nothing differs from the last commit.",
-            cx,
-        ))
-    } else {
-        let (ok, bad) = (cx.theme().success, cx.theme().danger);
-        column.child(
-            div()
-                .id("review-open")
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap_2()
-                .mx_2()
-                .px_2()
-                .py_2()
-                .rounded(px(crate::ui::radius::S))
-                .cursor_pointer()
-                .hover(|row| row.bg(cx.theme().list_hover))
-                .press(cx.theme().list_hover, cx)
-                .children(repository.map(|name| div().small().truncate().child(name)))
-                .child(
-                    div()
-                        .small()
-                        .text_color(ok)
-                        .child(format!("+{}", pulls::grouped(stat.added))),
-                )
-                .child(
-                    div()
-                        .small()
-                        .text_color(bad)
-                        .child(format!("\u{2212}{}", pulls::grouped(stat.removed))),
-                )
-                .child(div().flex_1())
-                .child(div().meta().text_color(muted).child(widgets::count(
-                    stat.files.max(git.changes.len() as u64) as usize,
-                    "file",
-                )))
-                .child(widgets::icon(IconName::ChevronRight, muted))
-                .on_press(
-                    "inspector.open_review",
-                    cx.listener(|ws, _, _, cx| ws.open_review(cx)),
-                ),
-        )
-    };
     column = column.child(pulls::rows(ws, cx));
     column = column.child(widgets::heading("Branches", cx));
     for (index, name) in git.branches.iter().enumerate() {

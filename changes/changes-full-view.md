@@ -1,0 +1,2 @@
+Changed
+One Changes module in the desktop app's right column: it lists the files the chat changed in its folder, each with its added and removed lines, then the branches its agents work on and its pull requests, and its header sums the files and lines. A click on a file opens the full view of the changes on that file, and "View all changes" opens it as a whole, also when nothing changed. The separate Git module is gone: its branch, pull requests, branches to switch to and worktrees moved to the full view, beside the changed files, the diff and the commit box.

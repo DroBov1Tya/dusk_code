@@ -685,7 +685,7 @@ fn act(
             // `right=lower`: the tall upper modules folded, so the lower ones are in sight.
             if value == "lower" {
                 ws.folded
-                    .extend([Right::Overview, Right::Git, Right::Files, Right::Arbiter]);
+                    .extend([Right::Overview, Right::Files, Right::Arbiter]);
             }
             ws.right_hidden = false;
             ws.refresh_inspector(cx);
@@ -2150,8 +2150,8 @@ fn fake_jobs(ws: &mut Workspace, open: bool, cx: &mut Context<Workspace>) {
 fn fake_session(ws: &mut Workspace, full: bool, cx: &mut Context<Workspace>) {
     use dusk_protocol::{
         project::{
-            ChatBranch, ChatChanges, Checks, DiffStat, OutputFile, OutputKind, PullState,
-            PullStatus, ThreadPull,
+            ChangeKind, ChatBranch, ChatChanges, Checks, DiffStat, FileDiff, OutputFile,
+            OutputKind, PullState, PullStatus, ThreadPull,
         },
         thread::{AgentState, Subagent, transcript::Item},
         tools::{Card, CardKind},
@@ -2162,6 +2162,7 @@ fn fake_session(ws: &mut Workspace, full: bool, cx: &mut Context<Workspace>) {
         ws.job_open = None;
         ws.chat_outputs.clear();
         ws.chat_changes = Some(ChatChanges::default());
+        ws.chat_files.clear();
         if let Some(chat) = ws.shown.clone().and_then(|id| ws.chats.get_mut(&id)) {
             chat.agents.clear();
         }
@@ -2268,6 +2269,19 @@ fn fake_session(ws: &mut Workspace, full: bool, cx: &mut Context<Workspace>) {
             checks: Checks::default(),
         }),
     };
+    let changed = |path: &str, kind, added, removed| FileDiff {
+        path: path.to_owned(),
+        kind,
+        added,
+        removed,
+        binary: false,
+        hunks: Vec::new(),
+    };
+    ws.chat_files = vec![
+        changed("src/cache/expiry.rs", ChangeKind::Modified, 31, 12),
+        changed("src/cache/mod.rs", ChangeKind::Modified, 4, 11),
+        changed("docs/release-notes.md", ChangeKind::Added, 9, 0),
+    ];
     ws.chat_changes = Some(ChatChanges {
         branches: vec![
             ChatBranch {

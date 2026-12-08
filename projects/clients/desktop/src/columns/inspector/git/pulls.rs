@@ -1,6 +1,6 @@
-//! The pull requests under the Git module: a state icon, the title, the repository
-//! with the number and the lines, and the checks as a pill of a dot and a count. The core
-//! reads them, keeps them fresh while the project is shown, and says when they change; a
+//! The pull requests on the full view of the changes, under the branch: a state icon,
+//! the title, the repository with the number and the lines, and the checks as a pill of a
+//! dot and a count. The core reads them, keeps them fresh while the project is shown, and says when they change; a
 //! row opens its page, its pill opens the checks.
 
 use crate::ui::Reported;

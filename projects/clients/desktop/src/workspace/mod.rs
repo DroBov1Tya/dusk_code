@@ -68,7 +68,6 @@ pub enum Right {
     /// The team that runs the shown chat's plan, in rows.
     Team,
     Screenshots,
-    Git,
     Files,
     /// The files the shown chat's commands changed.
     Touched,
@@ -76,7 +75,8 @@ pub enum Right {
     Todo,
     /// The files the shown chat created and the pictures it showed.
     Outputs,
-    /// The branches the shown chat works on and its pull requests.
+    /// What the shown chat changed, file by file; it opens the full review of the
+    /// changes with the repository's branch, commit and push.
     Changes,
     /// Everything the shown chat runs in the background.
     Jobs,
@@ -85,12 +85,11 @@ pub enum Right {
 }
 
 impl Right {
-    pub const ALL: [Right; 13] = [
+    pub const ALL: [Right; 12] = [
         Right::Arbiter,
         Right::Overview,
         Right::Team,
         Right::Screenshots,
-        Right::Git,
         Right::Files,
         Right::Touched,
         Right::Plan,
@@ -108,7 +107,6 @@ impl Right {
             Self::Overview => "overview",
             Self::Team => "team",
             Self::Screenshots => "screenshots",
-            Self::Git => "git",
             Self::Files => "files",
             Self::Touched => "touched",
             Self::Plan => "plan",
@@ -126,7 +124,6 @@ impl Right {
             Right::Arbiter,
             Right::Overview,
             Right::Screenshots,
-            Right::Git,
             Right::Files,
             Right::Touched,
             Right::Sources,
@@ -336,6 +333,8 @@ pub struct Workspace {
     pub chat_outputs: Vec<OutputFile>,
     /// What the shown chat changed; `None` until the core answers.
     pub chat_changes: Option<dusk_protocol::project::ChatChanges>,
+    /// The files changed in the shown chat's own folder, with their lines.
+    pub chat_files: Vec<dusk_protocol::project::FileDiff>,
     /// The job unfolded in the Background tasks list, and what it printed as last read.
     pub job_open: Option<(String, Option<String>)>,
     /// The shown chat's sources, as the core lists them.
