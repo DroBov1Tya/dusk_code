@@ -52,14 +52,11 @@ pub struct AddedFrom {
 impl AddedFrom {
     /// How every client words it.
     pub fn label(&self) -> String {
-        let tier = match self.tier {
-            crate::plugin::Tier::Official => "Official",
-            crate::plugin::Tier::Verified => "Verified",
-            crate::plugin::Tier::Community => "Community",
-            crate::plugin::Tier::Unverified => "Unverified",
-            crate::plugin::Tier::Local => "Local",
-        };
-        format!("From {} \u{b7} {tier}", self.source)
+        format!(
+            "From {} \u{b7} {}",
+            crate::plugin::source_label(&self.source),
+            self.tier.word()
+        )
     }
 }
 

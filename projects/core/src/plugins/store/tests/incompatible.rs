@@ -67,12 +67,27 @@ fn what_this_duskcode_does_not_know_needs_an_update() {
         r#", "permissions": {"camera": true}"#,
         r#", "platforms": ["plan9"]"#,
         r#", "downloads": [{"os": "macos", "url": "https://e.com/x", "sha256": "SHA", "size": 1, "mirror": "x"}]"#,
-        r#", "categories": ["games"]"#,
         r#", "min_dusk": "999.0.0""#,
     ] {
         let extra = extra.replace("SHA", SHA);
         assert_eq!(why(3, &extra), Incompatibility::NeedsUpdate, "{extra}");
     }
+}
+
+#[test]
+fn a_category_this_duskcode_does_not_know_is_offered_all_the_same() {
+    let index = read(&list(
+        3,
+        &[entry(
+            "new",
+            r#", "categories": ["games"], "category": "robotics""#,
+        )],
+    ));
+    let (offered, kept) = split(&index);
+    assert_eq!(offered, ["new"]);
+    assert!(kept.is_empty());
+    assert_eq!(index.plugins[0].categories, ["games"]);
+    assert_eq!(index.plugins[0].category, "robotics");
 }
 
 #[test]

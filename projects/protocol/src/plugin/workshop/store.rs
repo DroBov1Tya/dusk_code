@@ -10,7 +10,8 @@ use crate::plugin::{Client, Os};
 pub const OFFICIAL_SOURCE: &str = "official";
 /// The source of plugins found here that no source installed.
 pub const LOCAL_SOURCE: &str = "local";
-/// The categories a listing may be filed under, in the order a client offers them.
+/// The topics a listing names in its `categories`, in the order a client offers them; a
+/// list may name others, which a client shows as they are.
 pub const CATEGORIES: [&str; 12] = [
     "coding",
     "review",
@@ -54,7 +55,9 @@ pub struct Listing {
     pub source: String,
     #[serde(default)]
     pub kind: Kind,
-    /// Lower case, `a-z0-9-`; empty when the list gives none.
+    /// Its primary Workshop category, one of `TAXONOMY` or a word this build does not
+    /// know, which a client files under Other; lower case, `a-z0-9-`; empty when the list
+    /// gives none.
     #[serde(default)]
     pub category: String,
     #[serde(default)]
@@ -98,7 +101,8 @@ pub struct Listing {
     /// already has.
     #[serde(default)]
     pub origin: Option<String>,
-    /// One to three of `CATEGORIES`; empty when the list gives none.
+    /// Its topics: one to three of `CATEGORIES`, or words this build does not know, shown
+    /// as they are; empty when the list gives none.
     #[serde(default)]
     pub categories: Vec<String>,
     /// Another source offers the same name; a client warns, since a mirror may copy a

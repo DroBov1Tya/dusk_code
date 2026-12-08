@@ -29,7 +29,7 @@ use anyhow::{Context, Result, bail, ensure};
 use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
 use base64::Engine;
 use chrono::{DateTime, Utc};
-use dusk_protocol::plugin::{CATEGORIES, Client, Incompatibility, Kind, Os, Permissions};
+use dusk_protocol::plugin::{Client, Incompatibility, Kind, Os, Permissions};
 use serde::Deserialize;
 
 use crate::config::{Mirror, is_word};
@@ -169,7 +169,7 @@ pub struct Entry {
     pub license: Option<String>,
     /// Format 3: an `https` address of where it comes from.
     pub source: Option<String>,
-    /// Format 3: one to three of `CATEGORIES`.
+    /// Format 3: one to three words, `CATEGORIES` or ones this duskcode does not know.
     #[serde(default)]
     pub categories: Vec<String>,
     /// Format 3: whose work it is, as the publisher says. Read only from the official
@@ -382,11 +382,11 @@ fn read(value: serde_json::Value, format: u32) -> Option<Result<Entry, Incompati
                 entry.format = read_as;
                 match check(&entry, read_as) {
                     Ok(()) => return Some(Ok(entry)),
-                    Err(error) => classify(&value, format, &error),
+                    Err(error) => classify(format, &error),
                 }
             }
             Ok(None) => Incompatibility::NeedsUpdate,
-            Err(error) => classify(&value, format, &error),
+            Err(error) => classify(format, &error),
         },
     };
     let Some(entry) = shown(&value) else {
@@ -431,20 +431,11 @@ fn declared(value: &serde_json::Value, format: u32) -> Option<Incompatibility> {
 
 /// Why an entry failed to read: anything a newer list may hold, or a kind, field or value
 /// this duskcode does not know, needs a newer one; anything else cannot be told.
-fn classify(value: &serde_json::Value, format: u32, error: &anyhow::Error) -> Incompatibility {
+fn classify(format: u32, error: &anyhow::Error) -> Incompatibility {
     let error = format!("{error:#}");
-    let unknown_category = value
-        .get("categories")
-        .and_then(serde_json::Value::as_array)
-        .is_some_and(|items| {
-            items
-                .iter()
-                .any(|item| item.as_str().is_none_or(|item| !CATEGORIES.contains(&item)))
-        });
     if format > NEWEST_FORMAT
         || error.contains("unknown field")
         || error.contains("unknown variant")
-        || unknown_category
     {
         Incompatibility::NeedsUpdate
     } else {
@@ -470,7 +461,7 @@ fn shown(value: &serde_json::Value) -> Option<Entry> {
     let credit = |key: &str| text(key).filter(|line| is_line(line, MAX_CREDIT));
     let mut categories: Vec<String> = field(value, "categories").unwrap_or_default();
     let mut seen = std::collections::BTreeSet::new();
-    categories.retain(|item| CATEGORIES.contains(&item.as_str()) && seen.insert(item.clone()));
+    categories.retain(|item| is_word(item, MAX_WORD) && seen.insert(item.clone()));
     categories.truncate(MAX_CATEGORIES);
     Some(Entry {
         name,
@@ -785,7 +776,7 @@ fn check_interface(interface: &Interface) -> Result<()> {
     Ok(())
 }
 
-/// Format 3's fields: all given, each one plain line, the categories from the fixed list.
+/// Format 3's fields: all given, each one plain line, the categories words.
 fn check_credit(entry: &Entry) -> Result<()> {
     let author = entry.author.as_deref().context("no author")?;
     ensure!(
@@ -809,18 +800,18 @@ fn check_credit(entry: &Entry) -> Result<()> {
             && !source.contains(' '),
         "the source is not an https address"
     );
+    // A category this duskcode does not know is shown as it is, under Other, so the
+    // Workshop can add one without failing an entry.
     let categories = &entry.categories;
     ensure!(
         (1..=MAX_CATEGORIES).contains(&categories.len())
-            && categories
-                .iter()
-                .all(|item| CATEGORIES.contains(&item.as_str()))
+            && categories.iter().all(|item| is_word(item, MAX_WORD))
             && categories
                 .iter()
                 .collect::<std::collections::BTreeSet<_>>()
                 .len()
                 == categories.len(),
-        "the categories are not 1 to {MAX_CATEGORIES} different ones of the fixed list"
+        "the categories are not 1 to {MAX_CATEGORIES} different words of a-z, 0-9 and -"
     );
     ensure!(entry.badge.is_some(), "no badge");
     Ok(())
