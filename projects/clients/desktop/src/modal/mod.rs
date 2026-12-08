@@ -370,7 +370,7 @@ fn layer(
         Modal::AgentChat { agent, name } => {
             let (agent, name) = (agent.clone(), name.clone());
             let width = (window.viewport_size().width.as_f32() - 32.).clamp(220., 760.);
-            (name, width, agent_chat::render(ws, &agent, cx))
+            (name, width, agent_chat::render(ws, &agent, window, cx))
         }
         Modal::DeleteFiles { paths } => (
             "Delete files".to_owned(),
