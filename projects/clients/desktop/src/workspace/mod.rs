@@ -74,6 +74,10 @@ pub enum Right {
     Touched,
     Plan,
     Todo,
+    /// The files the shown chat created and the pictures it showed.
+    Outputs,
+    /// The branches the shown chat works on and its pull requests.
+    Changes,
     /// Everything the shown chat runs in the background.
     Jobs,
     /// The files and pastes attached to the shown chat.
@@ -81,7 +85,7 @@ pub enum Right {
 }
 
 impl Right {
-    pub const ALL: [Right; 11] = [
+    pub const ALL: [Right; 13] = [
         Right::Arbiter,
         Right::Overview,
         Right::Team,
@@ -91,6 +95,8 @@ impl Right {
         Right::Touched,
         Right::Plan,
         Right::Todo,
+        Right::Outputs,
+        Right::Changes,
         Right::Jobs,
         Right::Sources,
     ];
@@ -107,6 +113,8 @@ impl Right {
             Self::Touched => "touched",
             Self::Plan => "plan",
             Self::Todo => "todo",
+            Self::Outputs => "outputs",
+            Self::Changes => "changes",
             Self::Jobs => "jobs",
             Self::Sources => "sources",
         }
@@ -324,6 +332,10 @@ pub struct Workspace {
     /// The parts plugins add, and the docks they are open in.
     pub plugins: crate::plugins::Plugins,
     pub jobs: Vec<JobInfo>,
+    /// The files the shown chat created, as the core lists them.
+    pub chat_outputs: Vec<OutputFile>,
+    /// What the shown chat changed; `None` until the core answers.
+    pub chat_changes: Option<dusk_protocol::project::ChatChanges>,
     /// The job unfolded in the Background tasks list, and what it printed as last read.
     pub job_open: Option<(String, Option<String>)>,
     /// The shown chat's sources, as the core lists them.

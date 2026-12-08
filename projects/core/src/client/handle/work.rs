@@ -4,7 +4,7 @@ use super::super::{Client, unexpected};
 use anyhow::Result;
 use dusk_protocol::{
     client::{Request, Response, WorkRequest},
-    project::{Change, FileChange, FileDiff},
+    project::{Change, ChatChanges, FileChange, FileDiff, OutputFile},
     thread::{JobInfo, LogEntry, Overview, PlanFile, PlanPage, SourceChunk, Team},
 };
 
@@ -71,6 +71,32 @@ impl Work<'_> {
             .await?
         {
             Response::FileChanges(changes) => Ok(changes),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// The files the chat and its agents made that are still there, newest first.
+    pub async fn chat_outputs(&self, thread_id: &str) -> Result<Vec<OutputFile>> {
+        let thread_id = thread_id.to_owned();
+        match self
+            .0
+            .call(Request::Work(WorkRequest::ChatOutputs { thread_id }))
+            .await?
+        {
+            Response::Outputs(files) => Ok(files),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// The branches the chat and its agents worked on, and their pull requests.
+    pub async fn chat_changes(&self, thread_id: &str) -> Result<ChatChanges> {
+        let thread_id = thread_id.to_owned();
+        match self
+            .0
+            .call(Request::Work(WorkRequest::ChatChanges { thread_id }))
+            .await?
+        {
+            Response::ChatChanges(changes) => Ok(changes),
             other => Err(unexpected(other)),
         }
     }
