@@ -343,6 +343,12 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 if ws.edit_last_pending(cx) {
                     cx.stop_propagation();
                 }
+            } else if suggest::takes_right(&keys.key, keys.modifiers.modified())
+                && ws.accept_suggestion(window, cx)
+            {
+                // Right over the empty box with a suggestion is Tab's alias; anywhere
+                // else it is the caret's.
+                cx.stop_propagation();
             } else if keys.key == "tab" && !keys.modifiers.shift && !keys.modifiers.control {
                 cx.stop_propagation();
                 // Over a mention or a command, Tab completes it, as in the TUI; over the

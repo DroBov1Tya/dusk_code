@@ -22,6 +22,7 @@
 //! - `chat`: show an empty chat that exists only in the window; with `DUSK_METEOR=MS` in
 //!   the environment the sky holds a falling star that many milliseconds into its flight
 //!   (`DUSK_METEOR_SMALL`: a small one, `DUSK_METEOR_LEFT`: a great one from the left);
+//! - `fake=next`: a suggested next message in the shown chat's empty box, with its key hint;
 //! - `fake=jobs`, `fake=jobs-open`: four background jobs in the Jobs module, the failed one
 //!   unfolded with `-open`;
 //! - `fake=sources`: five made-up sources in the side panel (after `right=all`);
@@ -883,6 +884,18 @@ fn act(
             cx.notify();
         }
         "fake" if value == "store" => super::store::fake(ws, cx),
+        // A next message suggested in the shown chat, greyed in its empty box.
+        "fake" if value == "next" => {
+            use dusk_protocol::thread::ThreadEvent;
+            let shown = ws.shown.clone().unwrap_or_default();
+            ws.suggestions
+                .entry(shown)
+                .or_default()
+                .hear(&ThreadEvent::NextSuggested {
+                    text: "Run the tests and fix whatever fails".into(),
+                });
+            cx.notify();
+        }
         "fake" if value == "suggest" => super::store::suggest(ws, cx),
         "fake" if value == "proposal" => super::blocks::proposals(ws, cx),
         "workshop" => super::store::step(ws, value, window, cx),

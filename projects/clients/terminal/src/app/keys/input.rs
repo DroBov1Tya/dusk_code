@@ -107,6 +107,9 @@ impl App {
             KeyCode::Char(c) if !ctrl && !alt => self.input.insert(c.encode_utf8(&mut [0; 4])),
             KeyCode::Backspace => self.input.backspace(),
             KeyCode::Delete => self.input.delete(),
+            // Right over the empty box with a suggestion is Tab's alias.
+            KeyCode::Right
+                if !shift && !ctrl && !alt && self.poll.is_none() && self.accept_suggestion() => {}
             KeyCode::Left | KeyCode::Right | KeyCode::Home | KeyCode::End => {
                 self.input.mark(shift);
                 match key.code {

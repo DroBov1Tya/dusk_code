@@ -161,8 +161,9 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
         }
         let modified = ev.shift_key() || ev.ctrl_key() || ev.alt_key() || ev.meta_key();
         match ev.key().as_str() {
-            // Over the empty box Tab takes the suggestion in; otherwise it moves focus.
-            "Tab" if !modified => {
+            // Over the empty box Tab, or Right, takes the suggestion in; otherwise Tab
+            // moves focus and Right the caret.
+            "Tab" | "ArrowRight" if !modified && !ev.is_composing() => {
                 let typed = text.get_untracked();
                 if let Some(taken_text) = chat.with_untracked(|c| c.suggestion.accept(&typed)) {
                     ev.prevent_default();
@@ -317,7 +318,7 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                     }
                 ></textarea>
                 <Show when=move || ghost().is_some() && text.with(String::is_empty)>
-                    <span class="tab-hint">"Tab fills in"</span>
+                    <span class="tab-hint">"Tab / \u{2192} fills in"</span>
                 </Show>
                 <div class="composer-actions">
                     <input type="file" accept="image/png,image/jpeg" multiple hidden node_ref=picker
