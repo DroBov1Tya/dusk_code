@@ -607,6 +607,21 @@ a { text-underline-offset: 3px; }
   padding-bottom: calc(var(--s2) + var(--foot-fade));
   mask-image: linear-gradient(to top, transparent, var(--fg) var(--foot-fade));
 }
+/* The mirror at the top: text scrolled up past the top dissolves into the page. The
+   fade's height follows the scroll offset from 0 to 14px, so it is absent at the very top
+   (the first message is not dimmed) and in a transcript that does not scroll. Browsers
+   without scroll-driven animations keep the hard edge. */
+@property --top-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes top-fade { to { --top-fade: 14px; } }
+@supports (animation-timeline: scroll()) {
+  .chat > .transcript, .window .transcript {
+    mask-image: linear-gradient(to bottom, transparent, var(--fg) var(--top-fade)), linear-gradient(to top, transparent, var(--fg) var(--foot-fade, 0px));
+    mask-composite: intersect;
+    animation: top-fade linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0 14px;
+  }
+}
 .chat > .transcript > * { max-width: var(--chat-width); }
 .chat > :is(.composer-wrap, .approvals, .question) {
   width: min(var(--chat-width), calc(100% - 2 * var(--chat-gutter)));

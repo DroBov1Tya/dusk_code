@@ -153,6 +153,12 @@ pub fn render(
                 // The text fades into the page as it scrolls down under the box, instead
                 // of being cut at the transcript's foot.
                 .child(foot_fade(cx))
+                .children(top_fade(
+                    "chat-top-fade",
+                    ws.list_is_shown_chat().then_some(&ws.list),
+                    window,
+                    cx,
+                ))
                 .children(fireflies::render(ws, cx))
                 .children(to_bottom(ws, window, cx))
                 .children(pins::drawer(ws, cx)),
@@ -213,6 +219,41 @@ fn foot_fade(cx: &App) -> Div {
             linear_color_stop(background.opacity(0.), 1.),
         )))
         .child(div().flex_1().bg(background))
+}
+
+/// How tall the fade at the top of the transcript is.
+const TOP_FADE: f32 = 14.;
+
+/// The mirror of the foot's fade: text scrolled up past the transcript's top dissolves
+/// into the page's colour instead of being cut at a hard line. It is there only while
+/// something is scrolled above, fades in and out as the top is left and reached, and
+/// takes no pointer, so the wheel and clicks pass through. The chat's transcript and a
+/// subagent's chat share it; it starts under whatever stands pinned above the list.
+pub fn top_fade(
+    id: &'static str,
+    list: Option<&ListState>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Div> {
+    let scrolled = list.is_some_and(|list| list.scroll_px_offset_for_scrollbar().y < px(-1.));
+    let shown = motion::toward(id, f32::from(scrolled), motion::OPEN, window, cx);
+    if shown <= 0. {
+        return None;
+    }
+    let background = cx.theme().background;
+    Some(
+        div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top_0()
+            .h(px(TOP_FADE))
+            .bg(linear_gradient(
+                180.,
+                linear_color_stop(background.opacity(shown), 0.),
+                linear_color_stop(background.opacity(0.), 1.),
+            )),
+    )
 }
 
 /// A round button over the composer while the chat is scrolled up: one click goes
