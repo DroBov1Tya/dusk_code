@@ -303,12 +303,19 @@ pub fn step(
                             cx,
                         )),
                 )
-                .child(div().p_2().rounded_md().bg(surface).child(
-                    // Selectable so part of the command or output can be copied, not
-                    // only the whole through the button. The raw text is shown as is:
-                    // JSON and output, never markdown.
-                    gpui_kit::base::SelectableText::new(body, drawn).text_style(mono_meta.clone()),
-                ))
+                .child(
+                    div()
+                        .p_2()
+                        .rounded(px(crate::ui::radius::S))
+                        .bg(surface)
+                        .child(
+                            // Selectable so part of the command or output can be copied, not
+                            // only the whole through the button. The raw text is shown as is:
+                            // JSON and output, never markdown.
+                            gpui_kit::base::SelectableText::new(body, drawn)
+                                .text_style(mono_meta.clone()),
+                        ),
+                )
         };
         let mut details = div()
             .flex()

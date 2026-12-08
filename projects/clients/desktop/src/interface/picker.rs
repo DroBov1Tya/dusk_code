@@ -378,7 +378,7 @@ fn tile(ws: &Workspace, entry: &Entry, cx: &App) -> Div {
     let tile = div()
         .size(px(TILE))
         .flex_none()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .overflow_hidden()
         .bg(theme.list_active)
         .flex()

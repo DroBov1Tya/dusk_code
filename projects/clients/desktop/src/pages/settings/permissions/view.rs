@@ -232,7 +232,7 @@ fn row(ws: &Workspace, permission: &Permission, cx: &mut Context<Workspace>) -> 
                     .child(
                         img(picture.clone())
                             .max_w(px(THUMBNAIL))
-                            .rounded_md()
+                            .rounded(px(crate::ui::radius::S))
                             .object_fit(ObjectFit::Contain),
                     )
                     .child(words(

@@ -38,24 +38,37 @@ pub use motion::{OPEN, UNFOLD};
 
 /// Corner radii: one scale for every rounded surface. A shape set inside another keeps
 /// their corners concentric: its radius is the outer one less the room between them
-/// (`inner`), so a row 4 px inside a menu of `L` is `M`, and a control 8 px inside the
-/// message box of `XL` is `M`. gpui rounds corners as circular arcs only: a continuous
-/// (squircle) corner would take a path per surface each frame and lose the quad's border
-/// and shadow, so the scale and the nesting are what keep the corners calm.
+/// (`inner`), so a row 4 px inside a menu of `L` is `M`, and a control 10 px inside the
+/// message box of `XL` is `M`. gpui rounds corners as circular arcs only, and a
+/// continuous (squircle) corner starts bending earlier and covers more of the edge than
+/// a circle of the same radius, so a plain circle reads tighter. The values here are the
+/// nominal radii of the design (6, 8, 12, 16) raised by about 1.2 to 1.25, the nearest a
+/// circle comes to the continuous corner. A real squircle must not be raised again: the
+/// browser client uses the nominal values where it can draw one.
 pub mod radius {
     /// Small marks: a chip's inner fill, a tag.
-    pub const S: f32 = 6.;
+    pub const S: f32 = 7.;
     /// Rows, buttons and fields.
-    pub const M: f32 = 8.;
+    pub const M: f32 = 10.;
     /// Cards, menus and windows over the page.
-    pub const L: f32 = 12.;
+    pub const L: f32 = 14.;
     /// The message box and what stands on it.
-    pub const XL: f32 = 16.;
+    pub const XL: f32 = 20.;
+
+    /// The share of a shape's shorter side a corner may take before a control reads as a
+    /// pill.
+    const CAP: f32 = 0.45;
 
     /// The radius of a shape `inset` px inside one rounded by `outer`, so the two curves
     /// stay concentric; never sharper than half of `S`.
     pub fn inner(outer: f32, inset: f32) -> f32 {
         (outer - inset).max(S / 2.)
+    }
+
+    /// `radius` held to 45 % of the shape's shorter side `side`, for shapes small enough
+    /// that the scale would round them into pills.
+    pub fn fit(radius: f32, side: f32) -> f32 {
+        radius.min(side * CAP)
     }
 
     #[cfg(test)]
@@ -65,8 +78,23 @@ pub mod radius {
         #[test]
         fn nested_corners_follow_the_scale() {
             assert_eq!(inner(L, 4.), M);
-            assert_eq!(inner(XL, 8.), M);
+            assert_eq!(inner(XL, 10.), M);
             assert_eq!(inner(M, 8.), S / 2.);
+        }
+
+        #[test]
+        fn small_shapes_do_not_become_pills() {
+            assert_eq!(fit(M, 32.), M);
+            assert!((fit(M, 20.) - 9.).abs() < 1e-4);
+            assert!((fit(S, 12.) - 5.4).abs() < 1e-4);
+        }
+
+        #[test]
+        fn scale_rises_by_a_continuous_corner_share() {
+            for (circle, nominal) in [(S, 6.), (M, 8.), (L, 12.), (XL, 16.)] {
+                let ratio = circle / nominal;
+                assert!((1.15..=1.26).contains(&ratio), "{circle} / {nominal}");
+            }
         }
     }
 }

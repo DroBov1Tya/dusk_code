@@ -8,7 +8,11 @@
   /* Type: meta for counts and hints, small for secondary lines and group names, body for
      what is read and pressed, title for a page, display for the one large name. */
   --fs-meta: .78rem; --fs-small: .86rem; --fs-body: .95rem; --fs-title: 1.3rem; --fs-display: 1.8rem;
-  --r-sm: 6px; --r: 8px; --r-lg: 12px; --r-xl: 16px;
+  /* Radii: circular corners are drawn about 1.2 to 1.25 times the nominal 6, 8, 12 and 16,
+     which is how a circle comes closest to a continuous corner; where the browser draws a
+     real superellipse (see @supports below) those surfaces take the nominal values back.
+     The same scale as the desktop client's `ui::radius`. */
+  --r-sm: 7px; --r: 10px; --r-lg: 14px; --r-xl: 20px;
   /* Motion answers a click: menus in 160 ms, folds in 180 ms, always easing out. */
   --t-open: 160ms; --t-fold: 180ms; --ease: cubic-bezier(.22, 1, .36, 1);
   /* A press goes in on the frame (60 ms) and lets go over 140 ms. */
@@ -354,7 +358,7 @@ button.key-eye .glyph { width: 14px; height: 14px; }
 /* Rows of a section stand on one card, as macOS groups them: a hairline between rows. */
 .row { display: flex; justify-content: space-between; align-items: center; min-height: 56px; background: var(--surface); border: 1px solid var(--line); border-top: 0; box-shadow: var(--lift); }
 :not(.row) + .row, .row:first-child { border-top: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0; }
-.row:not(:has(+ .row)) { border-radius: 0 0 12px 12px; }
+.row:not(:has(+ .row)) { border-radius: 0 0 var(--r-lg) var(--r-lg); }
 :not(.row) + .row:not(:has(+ .row)), .row:only-child { border-radius: var(--r-lg); }
 .row-control code { display: block; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); }
 .row-name { font-size: var(--fs-body); }
@@ -481,6 +485,9 @@ select.chip.quiet:hover { background: var(--raised); }
   .run-card, .approval, .question, .card-tile, .tile, .form-card,
   .proposal, .plan-strip, .goal-strip, button.primary, button.ghost, button.icon, button.chip {
     corner-shape: superellipse(1.5);
+    /* A real superellipse is not raised: these surfaces and what sits in them use the
+       nominal radii. */
+    --r-sm: 6px; --r: 8px; --r-lg: 12px; --r-xl: 16px;
   }
 }
 

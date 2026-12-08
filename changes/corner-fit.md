@@ -1,0 +1,2 @@
+Changed
+Rounded corners are drawn a little larger, about a fifth above the nominal 6, 8, 12 and 16 px, so the circular corners of the desktop app and of the browser client read as close as a circle can to the continuous corners of the design; where the browser draws real continuous corners it keeps the nominal sizes. Cards, menus, windows, rows, buttons, fields, chips, message boxes, code blocks and pictures all follow the one scale.

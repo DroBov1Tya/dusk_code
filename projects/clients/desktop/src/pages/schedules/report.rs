@@ -41,7 +41,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
         .flex()
         .flex_col()
         .gap_2()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .border_1()
         .border_color(accent.opacity(0.3))
         .bg(accent.opacity(0.06))

@@ -62,7 +62,7 @@ pub fn row(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
             wash(hover)
                 .chosen(active.then_some(selected))
                 .over_edge()
-                .rounded_lg(),
+                .rounded(px(crate::ui::radius::M)),
         )
         .press(selected, cx)
         .focusable_row(cx)
@@ -83,7 +83,7 @@ pub fn menu_item(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
         .h(px(crate::ui::ROW))
         .rounded(px(super::radius::inner(super::radius::L, 4.)))
         .cursor_pointer()
-        .child(wash(hover).over_edge().rounded_lg())
+        .child(wash(hover).over_edge().rounded(px(crate::ui::radius::M)))
         .press(hover.opacity(0.7), cx)
         .focusable_row(cx)
 }

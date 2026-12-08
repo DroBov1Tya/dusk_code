@@ -56,7 +56,7 @@ pub fn render(ws: &Workspace, tree: &AgentTree, cx: &mut Context<Workspace>) -> 
         .gap_3()
         .px_4()
         .py_3()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .bg(surface)
         .child(widgets::icon(IconName::Network, muted))
         .child(
@@ -245,7 +245,7 @@ fn card(
         .flex_col()
         .gap_1()
         .overflow_hidden()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .elevation(Level::Raised, cx)
         .cursor_pointer()
         .hover(|card| card.border_color(muted.opacity(0.5)))

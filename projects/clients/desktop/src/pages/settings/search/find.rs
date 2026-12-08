@@ -110,7 +110,7 @@ pub fn field(ws: &Workspace, cx: &mut Context<Workspace>) -> (Div, Option<Div>) 
             .mx_1()
             .px_2()
             .py_1p5()
-            .rounded_lg()
+            .rounded(px(crate::ui::radius::M))
             .cursor_pointer()
             .hover(move |row| row.bg(hover))
             .child(

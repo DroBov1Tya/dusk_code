@@ -151,7 +151,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .h(px(28.))
                 .pl_3()
                 .pr_1()
-                .rounded_md()
+                .rounded(px(crate::ui::radius::S))
                 .small()
                 .cursor_pointer()
                 .text_color(if chosen { foreground } else { muted })

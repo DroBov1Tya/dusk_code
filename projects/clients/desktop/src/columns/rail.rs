@@ -277,13 +277,13 @@ fn item(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .cursor_pointer()
         .child(
             crate::ui::hover::wash(hover)
                 .chosen(active.then_some(selected))
                 .over_edge()
-                .rounded_lg(),
+                .rounded(px(crate::ui::radius::M)),
         )
         .press(hover, cx)
         .focusable_row(cx)

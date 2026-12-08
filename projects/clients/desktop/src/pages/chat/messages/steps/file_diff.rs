@@ -128,7 +128,7 @@ pub fn block(
     let mut lines = div()
         .flex()
         .flex_col()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .bg(surface)
         .py_1()
         .overflow_hidden();

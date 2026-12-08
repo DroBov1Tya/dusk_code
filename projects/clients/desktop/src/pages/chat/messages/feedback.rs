@@ -19,7 +19,7 @@ pub fn answered(key: &str, answers: &[Answered], cx: &App) -> Div {
         .max_w(px(600.))
         .flex()
         .flex_col()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Raised, cx)
         .bg(theme.secondary)
         .overflow_hidden();

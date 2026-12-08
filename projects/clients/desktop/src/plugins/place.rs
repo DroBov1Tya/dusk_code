@@ -135,7 +135,7 @@ fn square(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .cursor_pointer()
         .when(shown, |square| square.bg(selected))
         .hover(move |square| square.bg(hover))

@@ -53,7 +53,7 @@ pub fn render(
         .bottom(px(8.))
         .left(px(crate::columns::rail::width(ws) + 6.))
         .w(px(width))
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .overflow_hidden()
         .elevation(Level::Floating, cx)
         .bg(theme.sidebar)

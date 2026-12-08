@@ -51,7 +51,7 @@ pub fn render(
         .gap_1()
         .px_4()
         .py_3()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .bg(surface)
         .cursor_pointer()
         .focusable_row(cx)
