@@ -35,6 +35,7 @@
 //! 60 and 120 Hz, and asks for frames only until it settles. When the system asks for less
 //! motion, and in the screenshot tool, everything stands at its end.
 
+pub mod divider;
 pub mod hover;
 pub mod looping;
 pub mod press;
@@ -53,6 +54,11 @@ pub const HOVER_OUT: Duration = Duration::from_millis(100);
 /// A link in the text lights and goes out over this, each way: softer than a row, as it
 /// is read more than aimed at.
 pub const LINK_HOVER: Duration = Duration::from_millis(140);
+/// How long the pointer rests on a drag edge before it lights and answers, so sweeping
+/// across the window does not flash it or start a resize.
+pub const DIVIDER_HOVER_DELAY: Duration = Duration::from_millis(400);
+/// An armed drag edge lighting, and going out when the pointer has left.
+pub const DIVIDER_FADE: Duration = Duration::from_millis(120);
 /// A menu, a popup or a note appearing.
 pub const OPEN: Duration = Duration::from_millis(160);
 /// A menu, a popup or a note going.
