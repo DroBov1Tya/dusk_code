@@ -120,7 +120,10 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .fit_square(Height::Compact)
                 .icon(Icon::default().path(icons::HOME))
                 .tooltip("Back to chats")
-                .on_click(cx.listener(|ws, _, _, cx| ws.leave_settings(cx))),
+                .on_press(
+                    "settings.home",
+                    cx.listener(|ws, _, _, cx| ws.leave_settings(cx)),
+                ),
         )
         .child(
             div()

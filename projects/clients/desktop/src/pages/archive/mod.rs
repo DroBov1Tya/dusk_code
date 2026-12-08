@@ -6,6 +6,7 @@
 mod actions;
 
 use crate::ui::Reported;
+use crate::ui::press::Pulsed;
 use std::collections::BTreeSet;
 
 use dusk_protocol::project::{Archive, ArchivedChat, ArchivedProject};
@@ -317,6 +318,7 @@ fn row(
         .child(
             Checkbox::new(id("pick"))
                 .checked(picked)
+                .pulsed("archive.select")
                 .on_click(cx.listener(move |ws, checked: &bool, _, cx| {
                     crate::ui::reported::report("archive.select", cx);
                     match checked {

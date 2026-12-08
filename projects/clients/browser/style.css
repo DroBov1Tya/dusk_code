@@ -11,6 +11,8 @@
   --r-sm: 6px; --r: 8px; --r-lg: 12px;
   /* Motion answers a click: menus in 160 ms, folds in 180 ms, always easing out. */
   --t-open: 160ms; --t-fold: 180ms; --ease: cubic-bezier(.22, 1, .36, 1);
+  /* A press goes in on the frame (60 ms) and lets go over 140 ms. */
+  --t-press-in: 60ms; --t-press: 140ms;
 }
 /* Dusk, the default, as the catalogue's Dusk Dark; another theme of the catalogue sets
    these on the root (ui/theme.rs). Amber is action: buttons, focus, selection, links.
@@ -478,6 +480,25 @@ select.chip.quiet:hover { background: var(--raised); }
 details[open] > :not(summary) { animation: unfold var(--t-fold) var(--ease); }
 .row, .nav-item, .model, button.icon, button.ghost { transition: background var(--t-open) var(--ease), color var(--t-open) var(--ease), border-color var(--t-open) var(--ease); }
 .msg { animation: rise var(--t-fold) var(--ease); }
+/* Press: whatever can be pressed sinks a little and dims as it goes down, and comes back
+   eased as it is let go, so every click is seen to land. Wide rows sink less than buttons.
+   The `:not(#-)` outweighs each control's own transition, which this list carries on. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, summary, [role="button"], [role="tab"], [role="switch"], [role="menuitem"], [role="option"], .row, .nav-item, .model, .switch .track):not(#-) {
+    transition: scale var(--t-press) var(--ease), filter var(--t-press) var(--ease),
+      background-color var(--t-open) var(--ease), color var(--t-open) var(--ease),
+      border-color var(--t-open) var(--ease), opacity var(--t-open) var(--ease),
+      box-shadow var(--t-open) var(--ease), width var(--t-open) var(--ease);
+  }
+  :is(button, [role="button"], [role="tab"], [role="switch"], .switch .track):active:not(:disabled):not(#-),
+  .switch:active .track:not(#-) {
+    scale: .96; filter: brightness(.9); transition-duration: var(--t-press-in);
+  }
+  :is(summary, [role="menuitem"], [role="option"], .row, .nav-item, .model):active:not(#-) {
+    scale: .99; filter: brightness(.9); transition-duration: var(--t-press-in);
+  }
+}
+:root[data-mode="light"] :is(button, summary, [role="button"], [role="tab"], [role="switch"], [role="menuitem"], [role="option"], .row, .nav-item, .model):active:not(:disabled):not(#-) { filter: brightness(.95); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* The header and panels share their tracks. Each column owns its scroll. */

@@ -1,6 +1,7 @@
 //! The pictures a user's message carries, as thumbnails under its words. The bytes come
 //! from the core by the source's name, never from a path; a click opens one large.
 
+use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use std::sync::Arc;
 
@@ -119,9 +120,12 @@ pub fn sent_pictures(
                             .rounded_lg()
                             .object_fit(ObjectFit::Cover),
                     )
-                    .on_click(cx.listener(move |ws, _, window, cx| {
-                        ws.open_picture(large.clone().into(), window, cx);
-                    }));
+                    .on_press(
+                        "chat.open_sent_picture",
+                        cx.listener(move |ws, _, window, cx| {
+                            ws.open_picture(large.clone().into(), window, cx);
+                        }),
+                    );
                 super::menu::with_menu(tile, name, super::menu::Bytes::Held(image.clone()), cx)
                     .into_any_element()
             }

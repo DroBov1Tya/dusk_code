@@ -2,6 +2,7 @@
 //! with the reason, a disclosure to the diff and Undo. The skill's text and the reason are
 //! data from a file: drawn as plain text, never as markup.
 
+use crate::ui::Reported;
 use dusk_protocol::catalog::{DiffKind, SkillChange, SkillDiff};
 use gpui_kit::{
     component::{
@@ -104,7 +105,10 @@ fn skill_row(
             )
         })
         .child(disclosure_icon(open, muted))
-        .on_click(cx.listener(move |ws, _, _, cx| ws.open_skill_change(&thread, id, cx)));
+        .on_press(
+            "chat.skill_change",
+            cx.listener(move |ws, _, _, cx| ws.open_skill_change(&thread, id, cx)),
+        );
     let mut line = div().flex().items_center().gap_2().child(header);
     if change.can_undo {
         let (thread, busy) = (shown.to_owned(), row.busy);
@@ -115,7 +119,10 @@ fn skill_row(
                 .label("Undo")
                 .tooltip("Put the skill back as it was before this change")
                 .disabled(busy)
-                .on_click(cx.listener(move |ws, _, _, cx| ws.undo_skill(&thread, id, cx))),
+                .on_press(
+                    "chat.undo_skill",
+                    cx.listener(move |ws, _, _, cx| ws.undo_skill(&thread, id, cx)),
+                ),
         );
     }
     let mut block = div().flex().flex_col().child(line);

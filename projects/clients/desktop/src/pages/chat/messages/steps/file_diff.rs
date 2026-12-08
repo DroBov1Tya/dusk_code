@@ -4,6 +4,7 @@
 //! long diff shows its first lines and unfolds to the rest. The same block shows the
 //! change an approval asks a yes for. The text is a file's: drawn plain, never markup.
 
+use crate::ui::Reported;
 use dusk_protocol::project::{DiffKind, EditKind, rewritten_parts, unified_counts, unified_hunks};
 use gpui_kit::{
     component::{ActiveTheme, IconName},
@@ -207,7 +208,7 @@ pub fn block(
                 .aria_label(label.clone())
                 .child(disclosure_icon(open, muted))
                 .child(label)
-                .on_click(toggle),
+                .on_press("chat.file_diff", toggle),
         );
     }
     if diff

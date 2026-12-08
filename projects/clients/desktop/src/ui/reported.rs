@@ -8,7 +8,7 @@
 
 use gpui_kit::{component::button::Button, *};
 
-use crate::core::Core;
+use crate::{core::Core, ui::press::Pulsed};
 
 /// The core the presses go to; set once the window's core runs.
 struct Presses(Core);
@@ -36,7 +36,8 @@ pub fn report(control: &'static str, cx: &App) {
     });
 }
 
-/// `on_click` that also reports the press under `control`.
+/// `on_click` that also reports the press under `control`, and shows the press as every
+/// control does (`press::Pulsed`).
 pub trait Reported: Sized {
     fn on_press(
         self,
@@ -51,7 +52,7 @@ impl Reported for Button {
         control: &'static str,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_click(move |event, window, cx| {
+        self.pulsed(control).on_click(move |event, window, cx| {
             report(control, cx);
             handler(event, window, cx);
         })
@@ -64,7 +65,7 @@ impl Reported for Stateful<Div> {
         control: &'static str,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_click(move |event, window, cx| {
+        self.pulsed(control).on_click(move |event, window, cx| {
             report(control, cx);
             handler(event, window, cx);
         })

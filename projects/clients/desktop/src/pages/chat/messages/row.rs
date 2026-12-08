@@ -1,6 +1,7 @@
 //! One row of the list: the user's words, an answer, a command, a block, a picture, a
 //! notice, the working row; and going back to a sent message.
 
+use crate::ui::Reported;
 use gpui_kit::{
     component::{
         ActiveTheme, Disableable, IconName, Sizable,
@@ -114,7 +115,7 @@ impl Workspace {
                                 .small()
                                 .icon(clipboard::icon(&copy_id, cx))
                                 .tooltip("Copy the message")
-                                .on_click(move |_, _, cx| {
+                                .on_press("chat.copy_message", move |_, _, cx| {
                                     clipboard::copy(&copy_id, copied.clone(), cx)
                                 }),
                         );
@@ -131,9 +132,12 @@ impl Workspace {
                                     .small()
                                     .icon(IconName::Undo2)
                                     .tooltip("Go back to this message")
-                                    .on_click(cx.listener(move |ws, _, _, cx| {
-                                        ws.ask_rollback(&thread_id, sequence, at, &text, cx)
-                                    })),
+                                    .on_press(
+                                        "chat.rollback",
+                                        cx.listener(move |ws, _, _, cx| {
+                                            ws.ask_rollback(&thread_id, sequence, at, &text, cx)
+                                        }),
+                                    ),
                             );
                         }
                         // A bubble hugs its words, so its width comes from them. The rows
@@ -271,7 +275,7 @@ impl Workspace {
                                         .small()
                                         .icon(clipboard::icon(&copy_id, cx))
                                         .tooltip("Copy the answer")
-                                        .on_click(move |_, _, cx| {
+                                        .on_press("chat.copy_answer", move |_, _, cx| {
                                             clipboard::copy(&copy_id, copied.clone(), cx)
                                         }),
                                 )
@@ -286,13 +290,16 @@ impl Workspace {
                                         })
                                         .disabled(other_busy)
                                         .tooltip(if listening { "Stop reading" } else { "Listen" })
-                                        .on_click(cx.listener(move |ws, _, _, cx| {
-                                            if listening {
-                                                ws.stop_listening(cx);
-                                            } else {
-                                                ws.speak_answer(&spoken_key, &spoken, cx);
-                                            }
-                                        })),
+                                        .on_press(
+                                            "chat.listen",
+                                            cx.listener(move |ws, _, _, cx| {
+                                                if listening {
+                                                    ws.stop_listening(cx);
+                                                } else {
+                                                    ws.speak_answer(&spoken_key, &spoken, cx);
+                                                }
+                                            }),
+                                        ),
                                 )
                                 .children(crate::pages::chat::pins::button(self, &shown, at, cx))
                                 .children(crate::pages::chat::pins::fork_button(

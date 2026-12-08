@@ -7,6 +7,7 @@
 //! `Links::Web`: only web and mail links, never a file.
 //! A link with words of its own says where it goes under the pointer (`LinkPreview`).
 
+use crate::ui::Reported;
 use std::time::Duration;
 
 use gpui_kit::{
@@ -184,7 +185,7 @@ impl MarkdownPlugin for LinkPreview {
                     .id(id)
                     .focusable_row(cx)
                     .role(Role::Link)
-                    .on_click(move |event, _, cx| {
+                    .on_press("chat.pull_link", move |event, _, cx| {
                         if primary(event) {
                             cx.open_url(&url);
                         }
@@ -211,7 +212,7 @@ impl MarkdownPlugin for LinkPreview {
                     .rounded_sm(),
             )
             .child(label)
-            .on_click(move |event, window, cx| {
+            .on_press("chat.link", move |event, window, cx| {
                 if !primary(event) {
                     return;
                 }
@@ -337,7 +338,9 @@ fn card(url: &str, cx: &App) -> Div {
                 .small()
                 .label("Open")
                 .icon(IconName::ExternalLink)
-                .on_click(move |_, _, cx| cx.open_url(&opened)),
+                .on_press("chat.link_preview_open", move |_, _, cx| {
+                    cx.open_url(&opened)
+                }),
         );
     div()
         .w(px(340.))

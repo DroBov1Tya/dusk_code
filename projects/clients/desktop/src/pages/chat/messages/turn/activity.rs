@@ -1,6 +1,7 @@
 //! A group of activity folded into one row, and the foldable texts inside it: thoughts,
 //! agent reports, background results.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use dusk_protocol::thread::ToolState;
 use gpui_kit::{
@@ -86,7 +87,10 @@ pub fn turn_activity(
             title,
         ),
     };
-    let header = header.on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, key, cx)));
+    let header = header.on_press(
+        "chat.fold_turn",
+        cx.listener(move |ws, _, _, cx| ws.fold(&id, key, cx)),
+    );
     let mut block = div().flex().flex_col().gap_1().child(header);
     // A change to a file or a skill stays in sight when the turn is folded; open, its
     // step shows it. While the turn works in this group, they wait for it to end.
@@ -124,7 +128,10 @@ pub fn turn_activity(
                     foot_title,
                     cx,
                 )
-                .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, key, cx))),
+                .on_press(
+                    "chat.fold_turn",
+                    cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, key, cx)),
+                ),
             );
         }
     }
@@ -463,7 +470,10 @@ fn text_row(
                         })
                     })
                     .child(disclosure_icon(open, muted))
-                    .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, index, cx))),
+                    .on_press(
+                        "chat.fold_text",
+                        cx.listener(move |ws, _, _, cx| ws.fold(&id, index, cx)),
+                    ),
                 ),
         )
         .when(open, |block| {
@@ -495,7 +505,10 @@ fn text_row(
                     title.to_owned(),
                     cx,
                 )
-                .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, index, cx))),
+                .on_press(
+                    "chat.fold_text",
+                    cx.listener(move |ws, _, _, cx| ws.fold(&foot_id, index, cx)),
+                ),
             )
         })
 }

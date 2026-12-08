@@ -5,6 +5,7 @@
 
 use crate::ui::Reported;
 use crate::ui::Type;
+use crate::ui::press::Pulsed;
 use std::time::Duration;
 
 use gpui_kit::{
@@ -158,6 +159,7 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
             Checkbox::new("uninstall-files")
                 .checked(state.files)
                 .label("Also delete the files the chats made, in ~/Documents/duskcode")
+                .pulsed("settings.uninstall_choice")
                 .on_click(cx.listener(|ws, checked: &bool, _, cx| {
                     crate::ui::reported::report("settings.uninstall_delete_files", cx);
                     if let Some(Modal::Uninstall(state)) = &mut ws.modal {

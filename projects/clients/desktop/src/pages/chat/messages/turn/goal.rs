@@ -1,6 +1,7 @@
 //! The evaluator's verdict on the chat's goal after a turn: one line that says how it
 //! stands (not met yet, achieved, failed), folded over the reason it gave.
 
+use crate::ui::Reported;
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use dusk_protocol::thread::{GoalEvaluation, GoalVerdict};
@@ -65,7 +66,10 @@ pub fn verdict(
                     .child(title),
             )
             .child(disclosure_icon(open, muted))
-            .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, index, cx))),
+            .on_press(
+                "chat.fold_goal",
+                cx.listener(move |ws, _, _, cx| ws.fold(&id, index, cx)),
+            ),
         )
         .when(open, |row| {
             row.child(
