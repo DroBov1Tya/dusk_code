@@ -67,6 +67,8 @@ pub enum BalanceApi {
     Kimi,
     Openrouter,
     Litellm,
+    /// Read by the NanoGPT plugin of the Workshop now; kept so a config that names it
+    /// still loads.
     Nanogpt,
 }
 

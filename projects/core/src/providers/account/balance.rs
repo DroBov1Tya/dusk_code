@@ -17,18 +17,19 @@ pub use dusk_protocol::model::Balance;
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_BODY_BYTES: usize = 64 * 1024;
 
-/// The configured endpoint, or the one a known host has.
+/// The configured endpoint, or the one a known host has. NanoGPT's is read by its
+/// plugin now, so a config that still names it asks nothing here.
 pub fn api(settings: &ProviderConfig) -> Option<BalanceApi> {
-    settings.balance.or_else(|| {
+    let api = settings.balance.or_else(|| {
         let host = Url::parse(&settings.base_url).ok()?.host_str()?.to_owned();
         match host.as_str() {
             "api.deepseek.com" => Some(BalanceApi::Deepseek),
             "api.moonshot.ai" | "api.moonshot.cn" => Some(BalanceApi::Kimi),
             "openrouter.ai" => Some(BalanceApi::Openrouter),
-            "nano-gpt.com" | "api.nano-gpt.com" => Some(BalanceApi::Nanogpt),
             _ => None,
         }
-    })
+    });
+    api.filter(|api| *api != BalanceApi::Nanogpt)
 }
 
 /// None when the provider has no balance endpoint.
@@ -48,8 +49,7 @@ async fn read(settings: &ProviderConfig, api: BalanceApi) -> Result<Balance> {
         BalanceApi::Kimi => ("/v1/users/me/balance", Ask::Get),
         BalanceApi::Openrouter => ("/api/v1/key", Ask::Get),
         BalanceApi::Litellm => ("/key/info", Ask::Get),
-        // https://docs.nano-gpt.com/api-reference/endpoint/check-balance
-        BalanceApi::Nanogpt => ("/api/check-balance", Ask::PostWithApiKey),
+        BalanceApi::Nanogpt => anyhow::bail!("the NanoGPT plugin reads this balance"),
     };
     let (value, host) = ask_json(settings, path, ask, "the balance").await?;
     let balance = parse(api, &value, &host)?;
@@ -65,8 +65,6 @@ async fn read(settings: &ProviderConfig, api: BalanceApi) -> Result<Balance> {
 pub(super) enum Ask {
     /// GET with the key as a bearer token.
     Get,
-    /// POST with the key in `x-api-key`, as NanoGPT's balance wants it.
-    PostWithApiKey,
     /// GET with the key alone in `Authorization`, without `Bearer`, as Z.ai's usage
     /// wants it.
     GetWithPlainKey,
@@ -103,13 +101,6 @@ pub(super) async fn ask_json_at(
             match key.is_empty() {
                 true => request,
                 false => request.bearer_auth(key),
-            }
-        }
-        Ask::PostWithApiKey => {
-            let request = client.post(url);
-            match http::sensitive_header(key, "")? {
-                Some(value) => request.header("x-api-key", value),
-                None => request,
             }
         }
         Ask::GetWithPlainKey => {
@@ -176,16 +167,20 @@ fn parse(api: BalanceApi, value: &Value, host: &str) -> Result<Balance> {
                 currency: "USD".into(),
             })
         }
-        // `usd_balance` is a string with eight decimals; cents are enough to show.
-        BalanceApi::Nanogpt => {
-            let left = decimal(&value["usd_balance"]).ok_or_else(unknown)?;
-            let left: f64 = left.parse().map_err(|_| unknown())?;
-            Ok(Balance {
-                left: Some(format!("{left:.2}")),
-                currency: "USD".into(),
-            })
-        }
+        BalanceApi::Nanogpt => Err(unknown()),
     }
+}
+
+/// A balance a plugin gave, when its number and currency are plain enough to show.
+pub(in crate::providers) fn checked(balance: Balance) -> Option<Balance> {
+    let left = match balance.left {
+        Some(left) => Some(decimal(&Value::String(left))?),
+        None => None,
+    };
+    Some(Balance {
+        left,
+        currency: currency(&Value::String(balance.currency))?,
+    })
 }
 
 /// A number or a numeric string; anything else from the server is refused, since the
@@ -240,12 +235,6 @@ mod tests {
         let balance = parse(BalanceApi::Openrouter, &open, "openrouter.ai").unwrap();
         assert_eq!(balance.text(), "no limit");
 
-        // https://docs.nano-gpt.com/api-reference/endpoint/check-balance
-        let nano = json!({"usd_balance": "129.46956147", "nano_balance": "26.71801147",
-            "nanoDepositAddress": "nano_1gx3"});
-        let balance = parse(BalanceApi::Nanogpt, &nano, "nano-gpt.com").unwrap();
-        assert_eq!(balance.text(), "129.47 USD");
-
         let litellm = json!({"info": {"spend": 2.5, "max_budget": 10.0}});
         let balance = parse(BalanceApi::Litellm, &litellm, "proxy").unwrap();
         assert_eq!(balance.text(), "7.50 USD");
@@ -264,5 +253,23 @@ mod tests {
         assert_eq!(api(&settings), Some(BalanceApi::Deepseek));
         settings.base_url = "https://api.deepseek.com.evil.example/v1".into();
         assert_eq!(api(&settings), None);
+        // NanoGPT's moved to its plugin: its host and a config naming it ask nothing.
+        settings.base_url = "https://nano-gpt.com/api/v1".into();
+        assert_eq!(api(&settings), None);
+        settings.balance = Some(BalanceApi::Nanogpt);
+        assert_eq!(api(&settings), None);
+    }
+
+    #[test]
+    fn a_plugins_balance_is_shown_only_as_a_number_and_a_currency() {
+        let given = |left: Option<&str>, currency: &str| Balance {
+            left: left.map(str::to_owned),
+            currency: currency.into(),
+        };
+        let shown = checked(given(Some("12.40"), "USD")).unwrap();
+        assert_eq!(shown.text(), "12.40 USD");
+        assert_eq!(checked(given(None, "USD")).unwrap().text(), "no limit");
+        assert!(checked(given(Some("1\u{1b}[31m"), "USD")).is_none());
+        assert!(checked(given(Some("1"), "<b>")).is_none());
     }
 }

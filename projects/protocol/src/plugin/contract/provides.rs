@@ -55,14 +55,16 @@ impl Provides {
             (Some(_), None) => false,
             (Some(want), Some(have)) => want.hosts.iter().all(|host| have.hosts.contains(host)),
         };
-        // The same kinds, each let in the same way: a kind that comes to sign in is more.
+        // The same kinds, each let in the same way: a kind that comes to sign in, or to
+        // read its account with the key, is more.
         let provider = match (&wanted.provider, &self.provider) {
             (None, _) => true,
             (Some(_), None) => false,
-            (Some(want), Some(have)) => want
-                .kinds
-                .iter()
-                .all(|(id, spec)| have.kinds.get(id).is_some_and(|had| had.auth == spec.auth)),
+            (Some(want), Some(have)) => want.kinds.iter().all(|(id, spec)| {
+                have.kinds
+                    .get(id)
+                    .is_some_and(|had| had.auth == spec.auth && (had.account || !spec.account))
+            }),
         };
         forge && provider
     }
@@ -104,5 +106,29 @@ mod tests {
         assert!(!forge(&["a.com"]).covers(&both));
         assert!(!Provides::default().covers(&both));
         assert!(Provides::default().covers(&Provides::default()));
+
+        let kind = |account: bool| Provides {
+            provider: Some(crate::plugin::ProviderProvides {
+                versions: vec![1],
+                kinds: [(
+                    "k".to_owned(),
+                    crate::plugin::KindSpec {
+                        title: "K".into(),
+                        about: String::new(),
+                        api: crate::config::ProviderKind::OpenAiCompatible,
+                        base_url: "https://k.example/v1".into(),
+                        auth: crate::plugin::KindAuth::Key,
+                        key_url: None,
+                        usage_url: None,
+                        account,
+                    },
+                )]
+                .into(),
+            }),
+            ..Default::default()
+        };
+        // Reading the account with the key is asking for more.
+        assert!(!kind(false).covers(&kind(true)));
+        assert!(kind(true).covers(&kind(false)));
     }
 }

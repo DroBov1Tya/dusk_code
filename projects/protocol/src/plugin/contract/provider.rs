@@ -2,13 +2,16 @@
 //! makes every model request itself; the plugin says which API a kind speaks and, for a
 //! kind the user signs in to, runs the sign-in and gives the headers each request carries.
 //! A sign-in's record is the plugin's own, opaque to the core, which keeps it in the
-//! system keychain as the provider's key and hands it in with each call.
+//! system keychain as the provider's key and hands it in with each call. A `key` kind may
+//! also read its account (balance and usage windows) with the provider's key, which the
+//! core's broker puts into the plugin's requests; the plugin never sees it.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::config::ProviderKind;
+use crate::model::{Balance, WindowAmount};
 
 /// The versions the core speaks, newest last.
 pub const VERSIONS: [u32; 1] = [1];
@@ -46,6 +49,10 @@ pub struct KindSpec {
     /// Where the user sees what the account has used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage_url: Option<String>,
+    /// A `key` kind whose program answers `account`: the core asks it for the balance
+    /// and usage windows when the provider is checked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub account: bool,
 }
 
 /// How a kind's requests are let in.
@@ -154,6 +161,29 @@ pub struct UsageWindow {
     /// Seconds until it is empty again.
     #[serde(default)]
     pub resets_in: Option<u64>,
+    /// What was used of how much, when the provider counts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amount: Option<WindowAmount>,
+}
+
+/// `account`: a call about a provider of a `key` kind that reads its account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountArgs {
+    pub kind: String,
+    /// The provider's base URL; its origin is where `key` is put in.
+    pub base_url: String,
+    /// Written where the key goes, in a header value or the URL of a request to the
+    /// origin of `base_url`: the core's broker puts the key in on the way.
+    pub key: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AccountAnswer {
+    /// The money left on the account; none when the provider says nothing of it.
+    #[serde(default)]
+    pub balance: Option<Balance>,
+    #[serde(default)]
+    pub usage: Vec<UsageWindow>,
 }
 
 impl ProviderProvides {
@@ -203,6 +233,9 @@ impl ProviderProvides {
             {
                 return Some(format!("the addresses of `{id}` are https"));
             }
+            if spec.account && spec.auth != KindAuth::Key {
+                return Some(format!("only a key kind reads its account, not `{id}`"));
+            }
         }
         None
     }
@@ -222,6 +255,12 @@ impl ProviderProvides {
         if signs_in {
             line.push_str("; it runs their sign-in and is handed that sign-in on each use");
         }
+        if self.kinds.values().any(|spec| spec.account) {
+            line.push_str(
+                "; it reads their balance and usage with your key, which the core puts into \
+                 its requests to the provider without showing it",
+            );
+        }
         line
     }
 }
@@ -239,6 +278,7 @@ mod tests {
             auth,
             key_url: None,
             usage_url: None,
+            account: false,
         }
     }
 
@@ -254,6 +294,23 @@ mod tests {
         assert!(provides.problem().is_some());
         provides.kinds.remove("google");
         provides.kinds.get_mut("chatgpt").unwrap().base_url = "http://x".into();
+        assert!(provides.problem().is_some());
+    }
+
+    #[test]
+    fn only_a_key_kind_reads_its_account_and_says_so() {
+        let mut provides = ProviderProvides {
+            versions: vec![1],
+            kinds: [("nanogpt".to_owned(), spec(KindAuth::Key))].into(),
+        };
+        provides.kinds.get_mut("nanogpt").unwrap().account = true;
+        assert_eq!(provides.problem(), None);
+        assert!(
+            provides
+                .line()
+                .contains("reads their balance and usage with your key")
+        );
+        provides.kinds.get_mut("nanogpt").unwrap().auth = KindAuth::SignIn;
         assert!(provides.problem().is_some());
     }
 }

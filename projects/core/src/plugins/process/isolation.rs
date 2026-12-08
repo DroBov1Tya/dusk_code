@@ -29,9 +29,9 @@ use anyhow::{Context, Result, ensure};
 use dusk_protocol::plugin::{Permissions, ProjectAccess};
 use tokio::process::Command;
 
-use super::super::broker::Broker;
 #[cfg(target_os = "linux")]
 use super::super::broker::Gate;
+use super::super::broker::{Broker, Lent};
 use crate::{
     init::paths::{Paths, expand_home},
     platform::{self, Confinement, Network},
@@ -62,6 +62,8 @@ pub struct Isolation {
     /// Its variables, its settings among them: never logged.
     env: Vec<(String, String)>,
     confinement: Confinement,
+    /// Where the core lends its broker a key for one call; none without a broker.
+    lent: Option<Lent>,
     /// The broker as served in each program's own network namespace.
     #[cfg(target_os = "linux")]
     gate: Option<Gate>,
@@ -224,9 +226,15 @@ impl Isolation {
                 listed: Vec::new(),
                 every_file_right: false,
             },
+            lent: broker.map(Broker::lent),
             #[cfg(target_os = "linux")]
             gate,
         })
+    }
+
+    /// Where its broker takes a key lent for one call; none when it cannot connect.
+    pub fn lent(&self) -> Option<&Lent> {
+        self.lent.as_ref()
     }
 
     /// The same for the plugin's interface program, which opens a window of its own.

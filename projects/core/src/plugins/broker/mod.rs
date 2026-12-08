@@ -34,7 +34,7 @@ use tokio::{
 };
 use tracing::debug;
 
-pub use policy::{Key, Origin, Policy};
+pub use policy::{Key, Lent, Origin, Policy};
 
 /// A request's line and headers; more is not a request a plugin needs to send.
 const MAX_HEAD: usize = 64 * 1024;
@@ -85,10 +85,17 @@ impl Broker {
         }
     }
 
-    /// The token stays: programs already running keep theirs.
+    /// The token stays: programs already running keep theirs. So do the keys lent now.
     pub fn set_policy(&self, mut policy: Policy) {
         policy.token = self.token.clone();
-        *self.policy.write() = Arc::new(policy);
+        let mut current = self.policy.write();
+        policy.lent = current.lent.clone();
+        *current = Arc::new(policy);
+    }
+
+    /// Where the core lends a key for one call.
+    pub fn lent(&self) -> Lent {
+        self.policy.read().lent.clone()
     }
 
     /// What a program of the plugin is given: the proxy, plain and as the standard

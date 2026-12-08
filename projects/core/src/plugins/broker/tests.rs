@@ -135,3 +135,33 @@ async fn a_key_is_put_in_for_its_origin_only() {
     assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
     assert!(!answer.contains("123:abc"));
 }
+
+#[tokio::test]
+async fn a_lent_key_is_put_in_while_lent_and_survives_a_new_policy() {
+    let server = echo_server().await;
+    let fresh = || {
+        let mut policy = Policy::new(Secret(TOKEN.into()), vec![local(server)], Vec::new());
+        policy.public_only = false;
+        policy
+    };
+    let broker = Broker::start(fresh()).unwrap();
+    let lent = broker.lent().lend(Secret("sk-lent".into()), local(server));
+    // A rescan of the plugins gives the broker a new policy during the call.
+    broker.set_policy(fresh());
+    let request = format!(
+        "POST http://127.0.0.1:{}/api/check-balance HTTP/1.1\r\n{}x-api-key: {}\r\n\r\n",
+        server.port(),
+        auth(TOKEN),
+        lent.placeholder()
+    );
+    let answer = ask(&broker, request.clone()).await;
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(
+        answer.to_ascii_lowercase().contains("x-api-key: [hidden]"),
+        "{answer}"
+    );
+    assert!(!answer.contains("sk-lent"));
+    drop(lent);
+    let answer = ask(&broker, request).await;
+    assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
+}
