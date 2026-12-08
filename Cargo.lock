@@ -2283,6 +2283,7 @@ dependencies = [
  "objc2-quartz-core 0.3.2",
  "objc2-user-notifications",
  "parking_lot 0.13.0",
+ "percent-encoding",
  "portable-pty",
  "proptest",
  "regex",

@@ -1,0 +1,2 @@
+Fixed
+A file an agent names in a chat, such as `src/lib.rs:3`, now opens from the folder that chat works in (its worktree, its project, its agents' worktrees, then its own folder) instead of the project picked in the sidebar or the home folder; the core finds the path, so the click and the full path under the pointer agree, `#L10`, `:line:col`, `./`, Windows separators and a repeated project name are understood, and a missing file says "File not found: <path> (looked in <folders>)".
