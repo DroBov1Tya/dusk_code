@@ -15,7 +15,7 @@ pub struct Tool {
     pub detail: String,
     /// What the call does in the model's words, "Find where sessions are created": one
     /// masked line, `None` when the call gave none. A client shows it on the step's own
-    /// row, over `detail`, and nowhere else: the live line never carries it.
+    /// row, over `detail`, and on the live line while the call runs (`Work::description`).
     pub description: Option<String>,
     /// The arguments, clipped, for the unfolded step.
     pub arguments: String,
