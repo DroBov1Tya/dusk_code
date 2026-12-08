@@ -15,6 +15,8 @@
   --r-sm: 7px; --r: 10px; --r-lg: 14px; --r-xl: 20px;
   /* Motion answers a click: menus in 160 ms, folds in 180 ms, always easing out. */
   --t-open: 160ms; --t-fold: 180ms; --ease: cubic-bezier(.22, 1, .36, 1);
+  /* A finished turn's way folding into its line, or opening from it: taller, so longer. */
+  --t-turn-fold: 300ms;
   /* A press goes in on the frame (60 ms) and lets go over 140 ms. */
   --t-press-in: 60ms; --t-press: 140ms;
 }
@@ -157,6 +159,27 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .worked-fold > summary:hover { color: var(--fg2); }
 .worked-fold > summary .glyph { width: 12px; height: 12px; transition: transform var(--t-fold) var(--ease); }
 .worked-fold[open] > summary .glyph { transform: rotate(90deg); }
+/* Opened or folded by the reader, the way's height runs to where it rests as it fades. */
+@media (prefers-reduced-motion: no-preference) {
+  .worked-fold { interpolate-size: allow-keywords; }
+  .worked-fold::details-content {
+    block-size: 0; overflow: clip; opacity: 0;
+    transition: block-size var(--t-turn-fold) var(--ease), opacity var(--t-turn-fold) linear,
+      content-visibility var(--t-turn-fold) allow-discrete;
+  }
+  .worked-fold[open]::details-content { block-size: auto; opacity: 1; }
+}
+/* A way that just folded at the end of the list: copies of it stand under the line, kept
+   to the bottom so what was over the answer stays there, gone by half way, as their room
+   closes; the line comes in over the last part. Nothing else holds room here. */
+.fold-away { position: relative; overflow: clip; height: 0; margin: 0 auto; }
+.fold-away > div { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.fold-away.going { animation: fold-away var(--t-turn-fold) var(--ease) both; }
+.fold-away.going > div { animation: fold-away-fade var(--t-turn-fold) linear both; }
+.worked-fold.coming > summary { animation: fold-line-in var(--t-turn-fold) linear both; }
+@keyframes fold-away { from { height: var(--from); } to { height: 0; } }
+@keyframes fold-away-fade { from { opacity: 1; } 50%, to { opacity: 0; } }
+@keyframes fold-line-in { 0%, 60% { opacity: 0; } to { opacity: 1; } }
 /* What the agent said on its way reads as its messages do, in line with the answer; each
    run of steps between its words stands on a rail of its own, smaller and quieter, under a
    line that counts them. */

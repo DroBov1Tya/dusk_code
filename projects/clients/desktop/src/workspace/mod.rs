@@ -395,8 +395,9 @@ pub struct Workspace {
     /// The sent messages of the chat `rows_key` names, by transcript row and item. Read
     /// through `sent_messages`, which gives none while another chat or none is shown.
     pub sent_rows: Vec<(usize, usize)>,
-    /// What `rows` were built from: the chat, its shape and whether a turn ran.
-    pub rows_key: Option<(String, u64, bool)>,
+    /// What `rows` were built from: the chat, its shape, whether a turn ran and the turn
+    /// whose way is held open.
+    pub rows_key: Option<(String, u64, bool, Option<usize>)>,
     pub navigator_open: bool,
     /// Fields for the settings a plugin lacks, in its detail window.
     pub secret_inputs: Vec<(String, Entity<InputState>)>,
@@ -442,9 +443,10 @@ pub struct Workspace {
     pub texts: crate::pages::chat::messages::Texts,
     /// The rows above the reader already drawn out of sight, so they scroll in made.
     pub warm: crate::pages::chat::messages::Warm,
-    /// The row of a turn's answer that just folded what led to it, and its top below the
-    /// list's, held for the frame after the fold is measured.
-    pub fold_anchor: Option<(usize, Pixels)>,
+    /// A finished turn's way folding or opening in the shown chat, frame by frame.
+    pub fold_motion: Option<crate::pages::chat::messages::FoldMotion>,
+    /// A turn whose way the reader was reading when it ended: open until they leave it.
+    pub held_fold: Option<crate::pages::chat::messages::HeldFold>,
     /// A row changed height, as when folded: measure every row again.
     pub measure_again: bool,
     /// Proposed sessions whose whole brief is shown, by chat and call.
