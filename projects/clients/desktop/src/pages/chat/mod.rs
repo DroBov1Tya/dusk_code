@@ -57,10 +57,19 @@ pub fn render(
     let theme = cx.theme();
     let danger = theme.danger;
     // The words can be selected, so the banner goes away from its own button, not from
-    // a click anywhere on it, which a drag to select would end with.
-    let notice = ws.notice.clone().map(|text| {
+    // a click anywhere on it, which a drag to select would end with. It fades in and
+    // settles, and fades where it stands once put away.
+    let notice = motion::linger(
+        "chat-notice",
+        ws.notice.clone(),
+        (motion::OPEN, motion::CLOSE),
+        window,
+        cx,
+    )
+    .map(|shown| {
+        let text = shown.value.clone();
         let permission = dusk_protocol::system::PermissionKind::named_in(&text).is_some();
-        div()
+        let banner = div()
             .mx_4()
             .mt_2()
             .pl_3()
@@ -100,7 +109,8 @@ pub fn render(
                             cx.notify();
                         }),
                     ),
-            )
+            );
+        shown.dress(div().child(banner), motion::RISE)
     });
     let body = if ws.shown.is_some() {
         messages::render(ws, window, cx).into_any_element()
@@ -144,7 +154,7 @@ pub fn render(
                 // of being cut at the transcript's foot.
                 .child(foot_fade(cx))
                 .children(fireflies::render(ws, cx))
-                .children(to_bottom(ws, cx))
+                .children(to_bottom(ws, window, cx))
                 .children(pins::drawer(ws, cx)),
         )
         .child(
@@ -157,13 +167,18 @@ pub fn render(
                 // An archived chat is read: its plan, goal and requests take no answer,
                 // and the bar that restores it stands where the message box was.
                 .when(!ws.reads_archived(), |page| {
-                    page.children(dock::plan_strip(ws, window, cx))
-                        .children(dock::goal_strip(ws, cx))
-                        // The ended team's one question, asked where the user reads its end.
-                        .children(
-                            crate::pages::team::delivery_strip(ws, cx).map(composer::dock_lane),
-                        )
-                        .child(composer::dock_lane(approval::render(ws, window, cx)))
+                    // A strip that comes fades in and settles, as a fold opens.
+                    page.children(
+                        dock::plan_strip(ws, window, cx)
+                            .map(|strip| crate::ui::widgets::unfold("plan-strip-in", strip)),
+                    )
+                    .children(
+                        dock::goal_strip(ws, cx)
+                            .map(|strip| crate::ui::widgets::unfold("goal-strip-in", strip)),
+                    )
+                    // The ended team's one question, asked where the user reads its end.
+                    .children(crate::pages::team::delivery_strip(ws, cx).map(composer::dock_lane))
+                    .child(composer::dock_lane(approval::render(ws, window, cx)))
                 })
                 .child(match crate::pages::archive::restore_bar(ws, cx) {
                     Some(bar) => bar.into_any_element(),
@@ -201,19 +216,21 @@ fn foot_fade(cx: &App) -> Div {
 }
 
 /// A round button over the composer while the chat is scrolled up: one click goes
-/// to the newest message and follows the chat again.
-fn to_bottom(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
+/// to the newest message and follows the chat again. It fades in and out.
+fn to_bottom(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Option<Div> {
     // The list keeps the last chat's rows while a new chat or one being opened is shown.
-    if !ws.list_is_shown_chat() {
-        return None;
-    }
-    to_end_button(
+    let far = ws.list_is_shown_chat() && far_from_end(&ws.list);
+    let shown = motion::linger(
         "to-bottom",
-        &ws.list,
-        cx.listener(|ws, _, _, cx| ws.glide_to_end(cx)),
-    )
-    // Over the box, not under it: the transcript runs on under the box's top.
-    .map(|button| button.bottom(px(12. + UNDER)))
+        far.then_some(()),
+        (motion::OPEN, motion::CLOSE),
+        window,
+        cx,
+    )?;
+    let button = end_button("to-bottom", cx.listener(|ws, _, _, cx| ws.glide_to_end(cx)))
+        // Over the box, not under it: the transcript runs on under the box's top.
+        .bottom(px(12. + UNDER));
+    Some(shown.dress(button, motion::RISE))
 }
 
 /// The round button at the foot of a list that is read well above its end, and nothing
@@ -223,28 +240,35 @@ pub fn to_end_button(
     list: &ListState,
     to_end: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Option<Div> {
+    far_from_end(list).then(|| end_button(id, to_end))
+}
+
+/// Whether a list is read well above its end.
+fn far_from_end(list: &ListState) -> bool {
     const SHOWN_PAST: f32 = 240.;
     let max = list.max_offset_for_scrollbar().y;
     let scrolled = -list.scroll_px_offset_for_scrollbar().y;
-    if max - scrolled < px(SHOWN_PAST) {
-        return None;
-    }
-    Some(
-        div()
-            .absolute()
-            .bottom(px(12.))
-            .left_0()
-            .right_0()
-            .flex()
-            .justify_center()
-            .child(
-                Button::new(id)
-                    .rounded(gpui_kit::component::button::ButtonRounded::Size(px(999.)))
-                    .icon(IconName::ArrowDown)
-                    .tooltip("To the newest message")
-                    .on_press("chat.to_end", to_end),
-            ),
-    )
+    max - scrolled >= px(SHOWN_PAST)
+}
+
+fn end_button(
+    id: &'static str,
+    to_end: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
+    div()
+        .absolute()
+        .bottom(px(12.))
+        .left_0()
+        .right_0()
+        .flex()
+        .justify_center()
+        .child(
+            Button::new(id)
+                .rounded(gpui_kit::component::button::ButtonRounded::Size(px(999.)))
+                .icon(IconName::ArrowDown)
+                .tooltip("To the newest message")
+                .on_press("chat.to_end", to_end),
+        )
 }
 
 /// The way to the Permissions page, beside an error that names a missing permission.

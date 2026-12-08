@@ -480,7 +480,8 @@ fn text_row(
             // The copy button rides at the top-right of what is in sight of the text, so
             // it is at hand wherever the reading is, not only at the heading.
             let copy = SharedString::from(format!("activity-text-copy-{shown}-{index}"));
-            block.child(
+            block.child(widgets::unfold(
+                SharedString::from(format!("unfold-text-{shown}-{index}")),
                 div()
                     .relative()
                     .ml_4()
@@ -496,7 +497,7 @@ fn text_row(
                             .rounded_md()
                             .bg(cx.theme().background),
                     )),
-            )
+            ))
         })
         .when(open && long, |block| {
             block.child(

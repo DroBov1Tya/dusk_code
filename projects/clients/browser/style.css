@@ -491,6 +491,18 @@ select.chip.quiet:hover { background: var(--raised); }
 details[open] > :not(summary) { animation: unfold var(--t-fold) var(--ease); }
 .row, .nav-item, .model, button.icon, button.ghost { transition: background var(--t-open) var(--ease), color var(--t-open) var(--ease), border-color var(--t-open) var(--ease); }
 .msg { animation: rise var(--t-fold) var(--ease); }
+/* What opens over or beside the page comes in rather than appearing: a shade fades, a
+   sheet or a strip rises, a side column slides in from its own side, and a tab's page
+   fades in over the last. */
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(8px); } }
+.overlay, .project-dialog::backdrop { animation: fade-in var(--t-open) var(--ease); }
+.skill-sheet, .composer-panel { animation: rise var(--t-open) var(--ease); }
+.plan-strip, .goal-strip, .approval { animation: rise var(--t-fold) var(--ease); }
+.tab-body > * { animation: fade-in var(--t-open) var(--ease); }
+.sidebar { animation: from-left var(--t-fold) var(--ease); }
+.inspector { animation: from-right var(--t-fold) var(--ease); }
 /* Press: whatever can be pressed sinks a little and dims as it goes down, and comes back
    eased as it is let go, so every click is seen to land. Wide rows sink less than buttons.
    The `:not(#-)` outweighs each control's own transition, which this list carries on. */

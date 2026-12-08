@@ -72,7 +72,8 @@ pub fn verdict(
             ),
         )
         .when(open, |row| {
-            row.child(
+            row.child(crate::ui::widgets::unfold(
+                SharedString::from(format!("unfold-goal-{shown}-{index}")),
                 div()
                     .ml_4()
                     .pl_3()
@@ -86,6 +87,6 @@ pub fn verdict(
                         false,
                         cx,
                     )),
-            )
+            ))
         })
 }
