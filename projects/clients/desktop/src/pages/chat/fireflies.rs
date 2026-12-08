@@ -34,7 +34,7 @@ pub fn render(ws: &Workspace, cx: &App) -> Option<impl IntoElement + use<>> {
             .absolute()
             .left_0()
             .right_0()
-            .bottom_0()
+            .bottom(px(super::UNDER))
             .h(px(BAND))
             .looping(Duration::from_secs(24), move |band, phase| {
                 band.children((0..working).map(|index| firefly(index, phase)))

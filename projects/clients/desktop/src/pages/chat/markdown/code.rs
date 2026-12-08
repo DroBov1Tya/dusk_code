@@ -3,6 +3,7 @@
 //! tools are, and the output lands in the chat under a bar that fills while it runs.
 //! While it runs the button turns, and under the pointer it is an X that stops it.
 
+use crate::ui::Reported;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -78,7 +79,9 @@ pub fn actions(block: &CodeBlock, _: &mut Window, cx: &mut App) -> Div {
             .small()
             .icon(clipboard::icon(&id, cx))
             .tooltip("Copy")
-            .on_click(move |_, _, cx| clipboard::copy(&id, text.clone(), cx))
+            .on_press("chat.copy_code", move |_, _, cx| {
+                clipboard::copy(&id, text.clone(), cx)
+            })
     };
     let run = shell.then(|| {
         let command = shell_lines(&code);
@@ -89,7 +92,7 @@ pub fn actions(block: &CodeBlock, _: &mut Window, cx: &mut App) -> Div {
                 .small()
                 .icon(IconName::Play)
                 .tooltip("Run in the chat's folder")
-                .on_click(move |_, window, cx| {
+                .on_press("chat.run_code", move |_, window, cx| {
                     let command = command.clone();
                     window.dispatch_action(Box::new(RunCode { command }), cx)
                 })
@@ -111,7 +114,9 @@ fn stop(run: u64) -> Div {
         .small()
         .icon(IconName::Close)
         .tooltip("Stop")
-        .on_click(move |_, window, cx| window.dispatch_action(Box::new(StopCode { run }), cx));
+        .on_press("chat.stop_code", move |_, window, cx| {
+            window.dispatch_action(Box::new(StopCode { run }), cx)
+        });
     // Both are drawn and only fade: a part that leaves the layout under the pointer
     // would change between the frame's prepaint and its paint.
     div()

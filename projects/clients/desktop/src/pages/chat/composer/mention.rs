@@ -21,7 +21,7 @@ pub fn mention_menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> 
         .p_1()
         .flex()
         .flex_col()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Floating, cx);
     for (index, name) in names.into_iter().enumerate() {
         let label = format!("@{name}");

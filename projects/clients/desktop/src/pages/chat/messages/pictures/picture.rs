@@ -1,5 +1,6 @@
 //! A picture the agent showed, as a card from the pictures folder.
 
+use crate::ui::Reported;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -127,9 +128,12 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
                                 .rounded_lg()
                                 .object_fit(ObjectFit::Contain),
                         )
-                        .on_click(cx.listener(move |ws, _, window, cx| {
-                            ws.open_picture(path.clone().into(), window, cx);
-                        })),
+                        .on_press(
+                            "chat.open_picture",
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.open_picture(path.clone().into(), window, cx);
+                            }),
+                        ),
                     image.title.clone().unwrap_or_else(|| "picture".to_owned()),
                     super::menu::Bytes::File(saved),
                     cx,

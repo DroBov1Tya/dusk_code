@@ -46,7 +46,7 @@ pub(in crate::pages::chat) fn menu(ws: &Workspace, cx: &mut Context<Workspace>) 
         .p_1()
         .flex()
         .flex_col()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Floating, cx);
     for (index, (name, help)) in matches.into_iter().enumerate() {
         menu = menu.child(

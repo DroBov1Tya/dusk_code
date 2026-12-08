@@ -6,6 +6,7 @@
 //! round, 32 px, and only they are ever filled or danger coloured. A pill is never either,
 //! whatever its label says, so a model cannot dress one up as an approval.
 
+use crate::ui::Reported;
 use crate::ui::press::Press;
 use std::rc::Rc;
 
@@ -151,7 +152,10 @@ pub fn pills(
                     }
                     cx.stop_propagation();
                 }))
-                .on_click(cx.listener(move |ws, _, window, cx| pick(ws, index, window, cx)))
+                .on_press(
+                    "chat.choice",
+                    cx.listener(move |ws, _, window, cx| pick(ws, index, window, cx)),
+                )
         }))
 }
 

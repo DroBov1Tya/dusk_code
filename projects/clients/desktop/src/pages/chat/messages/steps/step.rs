@@ -1,6 +1,7 @@
 //! The agent's steps: a run of them with the latest in sight, and one step unfolded to
 //! its arguments and answer.
 
+use crate::ui::Reported;
 use dusk_protocol::thread::{Tool, ToolState};
 use gpui_kit::{
     component::{
@@ -60,7 +61,10 @@ pub fn run(
                 .aria_label(label.clone())
                 .child(disclosure_icon(open, step_muted(cx)))
                 .child(label)
-                .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, start | RUN, cx))),
+                .on_press(
+                    "chat.fold_run",
+                    cx.listener(move |ws, _, _, cx| ws.fold(&id, start | RUN, cx)),
+                ),
         );
     }
     let first = if open { 0 } else { tools.len() - 1 };
@@ -80,7 +84,10 @@ pub fn run(
                 widgets::count(tools.len(), "step"),
                 cx,
             )
-            .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, start | RUN, cx))),
+            .on_press(
+                "chat.fold_run",
+                cx.listener(move |ws, _, _, cx| ws.fold(&id, start | RUN, cx)),
+            ),
         );
     }
     block
@@ -235,7 +242,10 @@ pub fn step(
         cx,
     ))
     .child(disclosure_icon(open, muted))
-    .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, index | STEP, cx)));
+    .on_press(
+        "chat.fold_step",
+        cx.listener(move |ws, _, _, cx| ws.fold(&id, index | STEP, cx)),
+    );
     let mut row = div().flex().items_center().gap_2().child(button);
     // A long command can go on in the background while the agent works on. The button
     // stands at the row's end, outside the words that change, and is known by its call:
@@ -322,7 +332,10 @@ pub fn step(
                     summary,
                     cx,
                 )
-                .on_click(cx.listener(move |ws, _, _, cx| ws.fold(&id, index | STEP, cx))),
+                .on_press(
+                    "chat.fold_step",
+                    cx.listener(move |ws, _, _, cx| ws.fold(&id, index | STEP, cx)),
+                ),
             );
         }
     }
@@ -339,10 +352,13 @@ fn background_button(shown: &str, tool: &Tool, cx: &mut Context<Workspace>) -> B
     .small()
     .label("To background")
     .tooltip("The agent goes on; the result comes when it ends")
-    .on_click(cx.listener(move |ws, _, _, cx| {
-        cx.stop_propagation();
-        ws.send_to_background(&thread_id, &call_id, cx);
-    }))
+    .on_press(
+        "chat.to_background",
+        cx.listener(move |ws, _, _, cx| {
+            cx.stop_propagation();
+            ws.send_to_background(&thread_id, &call_id, cx);
+        }),
+    )
 }
 
 impl Workspace {
