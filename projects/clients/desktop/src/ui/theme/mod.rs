@@ -416,8 +416,8 @@ fn config(p: &Palette, prefs: &Prefs) -> Value {
     let mut config = json!({
         "name": p.name,
         "mode": if p.dark { "dark" } else { "light" },
-        "radius": 8,
-        "radius.lg": 12,
+        "radius": super::radius::M as u32,
+        "radius.lg": super::radius::L as u32,
         "shadow": !p.dark,
         "font.size": prefs.font_size,
         "mono_font.size": prefs.mono_size,

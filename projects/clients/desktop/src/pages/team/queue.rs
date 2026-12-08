@@ -89,7 +89,7 @@ pub fn strip(branch: &TeamBranch, tasks: &[Task], cx: &App) -> Div {
                 .gap_1()
                 .px_1p5()
                 .py_0p5()
-                .rounded_md()
+                .rounded(px(crate::ui::radius::S))
                 .border_1()
                 .border_color(color.opacity(0.4))
                 .child(div().meta().child(format!("{place}{title}")))

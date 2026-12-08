@@ -103,7 +103,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
         .px_5()
         .pt_3()
         .pb_3()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Raised, cx)
         .child(indicator)
         .child(

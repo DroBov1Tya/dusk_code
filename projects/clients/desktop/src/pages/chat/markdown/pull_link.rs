@@ -176,7 +176,7 @@ fn chip(github: &str, pull: &PullStatus, cx: &App) -> AnyElement {
         .items_center()
         .gap_1()
         .px_1p5()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .bg(theme.muted)
         // The link's underline and color are inherited; the chip is its own.
         .text_decoration_0()

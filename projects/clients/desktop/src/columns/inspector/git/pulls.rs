@@ -77,7 +77,7 @@ fn sign_in_line(host: &str, hint: &str, cx: &App) -> Div {
                 .min_w_0()
                 .truncate()
                 .px_1p5()
-                .rounded_md()
+                .rounded(px(crate::ui::radius::S))
                 .bg(theme.muted)
                 .font_family(mono)
                 .child(hint.to_owned()),

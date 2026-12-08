@@ -48,7 +48,7 @@ fn joined(ws: &Workspace, name: String, cx: &mut Context<Workspace>) -> Div {
         .gap_3()
         .px_4()
         .py_4()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .border_1()
         .border_color(theme.border)
         .child(

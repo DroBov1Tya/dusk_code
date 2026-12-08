@@ -171,7 +171,7 @@ fn folder(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
         .gap_1()
         .min_w_0()
         .px_1()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .cursor_pointer()
         .hover(move |link| link.bg(raised))
         .press(raised, cx)

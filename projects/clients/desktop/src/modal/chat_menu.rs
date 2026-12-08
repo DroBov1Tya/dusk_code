@@ -95,7 +95,7 @@ pub fn render(
                 .p_1()
                 .flex()
                 .flex_col()
-                .rounded_lg()
+                .rounded(px(crate::ui::radius::M))
                 .elevation(Level::Floating, cx)
                 .child(
                     widgets::menu_item("menu-rename", cx)

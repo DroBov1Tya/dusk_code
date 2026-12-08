@@ -22,7 +22,7 @@ pub fn render(checks: &Checks, cx: &App) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .rounded(px(12.))
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Raised, cx)
         .overflow_hidden()
         .child(

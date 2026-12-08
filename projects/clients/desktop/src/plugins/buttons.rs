@@ -116,7 +116,7 @@ fn frame(name: String, side: f32, tip: SharedString, cx: &mut Context<Workspace>
         .flex()
         .items_center()
         .justify_center()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .cursor_pointer()
         .hover(move |square| square.bg(hover))
         .press(selected, cx)

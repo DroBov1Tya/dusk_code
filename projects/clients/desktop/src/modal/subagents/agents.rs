@@ -70,7 +70,7 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
             .flex_col()
             .gap_1()
             .p_2()
-            .rounded_lg()
+            .rounded(px(crate::ui::radius::M))
             .bg(surface)
             .child(
                 div()
@@ -248,7 +248,7 @@ fn figure(
         .items_center()
         .gap_2()
         .p_2()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .cursor_pointer()
         .hover(move |row| row.bg(hover))
         .press(hover, cx)

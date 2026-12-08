@@ -58,7 +58,7 @@ pub fn render(
                         .w(px(COVER_W))
                         .h(px(COVER_H))
                         .flex_none()
-                        .rounded_xl()
+                        .rounded(px(crate::ui::radius::L))
                         .overflow_hidden()
                         .bg(surface)
                         .child(

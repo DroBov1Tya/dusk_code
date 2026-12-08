@@ -74,7 +74,10 @@ fn frame(form: Form, title: &'static str, aside: Option<Div>, body: Div, cx: &Ap
     let section = div().flex().flex_col().child(head).child(body.px_4());
     match form {
         Form::Narrow => section.pb_3(),
-        Form::Wide => section.pb_4().rounded_xl().elevation(Level::Raised, cx),
+        Form::Wide => section
+            .pb_4()
+            .rounded(px(crate::ui::radius::L))
+            .elevation(Level::Raised, cx),
     }
 }
 

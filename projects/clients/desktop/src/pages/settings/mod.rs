@@ -355,7 +355,7 @@ pub fn list(rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Raised, cx)
         .overflow_hidden()
         .children(rows.into_iter().enumerate().map(move |(index, row)| {
@@ -384,7 +384,7 @@ fn section(title: &str, hint: &str, cx: &App) -> Div {
         .flex_col()
         .gap_3()
         .p_5()
-        .rounded_xl()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Raised, cx)
         .child(
             div()

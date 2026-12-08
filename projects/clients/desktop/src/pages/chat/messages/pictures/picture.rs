@@ -115,7 +115,7 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
                         .w(px(width))
                         .h(px(height))
                         .flex_none()
-                        .rounded_lg()
+                        .rounded(px(crate::ui::radius::M))
                         .overflow_hidden()
                         .bg(surface)
                         .cursor_pointer()
@@ -125,7 +125,7 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
                         .child(
                             img(path.clone())
                                 .size_full()
-                                .rounded_lg()
+                                .rounded(px(crate::ui::radius::M))
                                 .object_fit(ObjectFit::Contain),
                         )
                         .on_press(

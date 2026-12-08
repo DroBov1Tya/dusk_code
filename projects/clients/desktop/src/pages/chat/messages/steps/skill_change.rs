@@ -175,7 +175,7 @@ fn diff_view(shown: &str, id: i64, row: &SkillRow, cx: &mut Context<Workspace>) 
         .flex_col()
         .max_h(px(320.))
         .overflow_y_scroll()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .bg(surface)
         .py_1();
     for line in &diff.lines {

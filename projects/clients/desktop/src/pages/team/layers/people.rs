@@ -78,7 +78,7 @@ fn lead(layout: &People, team: &Team, cx: &App) -> Div {
         Some(_) => graph::glyph(dusk_protocol::thread::TaskStatus::Blocked, cx),
     };
     graph::at(layout.lead)
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .bg(elevation::surface(Level::Raised, cx))
         .line_height(px(18.))
         .overflow_hidden()
@@ -137,7 +137,7 @@ fn node(
         .top(px(member.rect.y))
         .w(px(member.rect.w))
         .h(px(member.rect.h))
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .border_1()
         .border_color(transparent_black())
         .bg(elevation::surface(Level::Raised, cx))
@@ -256,7 +256,7 @@ fn fold(index: usize, chip: &FoldChip, cx: &App) -> Stateful<Div> {
     let names = chip.names.join("\n");
     graph::at(chip.rect)
         .id(("team-fold", index))
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .border_1()
         .border_dashed()
         .border_color(theme.border)

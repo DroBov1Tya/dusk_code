@@ -219,7 +219,7 @@ fn tile(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
         .gap_0p5()
         .px_3()
         .py_2()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .cursor_pointer()
         .focusable_row(cx)
         .border_color(theme.border)

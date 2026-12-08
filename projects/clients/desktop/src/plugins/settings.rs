@@ -350,7 +350,7 @@ fn parts(ws: &Workspace, plugin: &str, cx: &mut Context<Workspace>) -> Option<Di
                 .flex_col()
                 .gap_3()
                 .p_5()
-                .rounded_xl()
+                .rounded(px(crate::ui::radius::L))
                 .elevation(Level::Raised, cx)
                 .child(
                     div()

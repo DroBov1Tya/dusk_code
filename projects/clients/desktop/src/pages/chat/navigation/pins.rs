@@ -174,7 +174,7 @@ fn list_row(
         .items_center()
         .gap_2()
         .px_2()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .cursor_pointer()
         .hover(move |row| row.bg(raised))
         .press(raised, cx)

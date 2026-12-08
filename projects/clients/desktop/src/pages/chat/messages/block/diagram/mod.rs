@@ -97,7 +97,7 @@ pub fn render(
         let r = group.rect;
         picture = picture.child(
             place(r.x, r.y, r.w, r.h)
-                .rounded(px(10.))
+                .rounded(px(crate::ui::radius::M))
                 .border_1()
                 .border_color(palette.hair.opacity(0.7))
                 .bg(palette.text.opacity(0.022)),
@@ -204,7 +204,7 @@ pub fn render(
         .flex_col()
         .gap_3()
         .p(px(PAD))
-        .rounded(px(12.))
+        .rounded(px(crate::ui::radius::L))
         .border_1()
         .border_color(cx.theme().border)
         .bg(palette.background);
