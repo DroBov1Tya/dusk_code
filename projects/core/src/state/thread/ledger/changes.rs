@@ -7,6 +7,7 @@ use sqlx::{Row, sqlite::SqliteRow};
 use uuid::Uuid;
 
 use crate::project::ledger::Edit;
+use crate::state::thread::threads::family;
 use crate::state::{State, timestamp_ms};
 
 /// Calls whose changes went unrecorded, kept for their turns to read.
@@ -324,6 +325,45 @@ impl State {
         .context("read the diffs of the task's turns")
     }
 
+    /// The files the chat `thread_id` and its agents created, as the project folder and
+    /// the path in it, newest first, each once, at most `MAX_FILE_CHANGES`.
+    pub async fn family_created(&self, thread_id: &str) -> Result<Vec<(String, String)>> {
+        let limit = i64::try_from(MAX_FILE_CHANGES).context("limit is too large")?;
+        sqlx::query_as(family!(
+            "SELECT c.project, c.path FROM changes c
+             WHERE c.thread_id IN (SELECT id FROM family) AND c.kind = 'created'
+             GROUP BY c.project, c.path ORDER BY MAX(c.created_at) DESC, MAX(c.rowid) DESC
+             LIMIT ?2"
+        ))
+        .bind(thread_id)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
+        .context("list the files the chat created")
+    }
+
+    /// Whether the chat `thread_id` or one of its agents changed a file in `project`.
+    pub async fn family_changed_in(&self, thread_id: &str, project: &str) -> Result<bool> {
+        sqlx::query_scalar(family!(
+            "SELECT EXISTS (SELECT 1 FROM changes
+                WHERE thread_id IN (SELECT id FROM family) AND project = ?2)"
+        ))
+        .bind(thread_id)
+        .bind(project)
+        .fetch_one(&self.pool)
+        .await
+        .context("tell whether the chat changed its folder")
+    }
+
+    /// The chat `thread_id` and its agents' threads.
+    pub async fn family_ids(&self, thread_id: &str) -> Result<Vec<String>> {
+        sqlx::query_scalar(family!("SELECT id FROM family"))
+            .bind(thread_id)
+            .fetch_all(&self.pool)
+            .await
+            .context("list the chat's threads")
+    }
+
     /// The thread's own changes for a client, newest first, at most `MAX_FILE_CHANGES`.
     pub async fn thread_changes(&self, thread_id: &str) -> Result<Vec<FileChange>> {
         sqlx::query(select!(
@@ -380,4 +420,54 @@ fn from_row(row: &SqliteRow) -> Result<FileChange> {
         diff_cut: row.try_get("diff_cut")?,
         at: row.try_get("created_at")?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::project::ledger::Edit;
+    use crate::testing::temp_state;
+    use dusk_protocol::project::EditKind;
+
+    fn edit(path: &str, kind: EditKind) -> Edit {
+        Edit {
+            path: path.to_owned(),
+            kind,
+            size_before: (kind != EditKind::Created).then_some(1),
+            size_after: Some(1),
+            hash_after: None,
+            diff: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_chat_lists_what_it_and_its_agents_created_newest_first_once_each() {
+        let state = temp_state("family_created").await;
+        state.create_thread("chat", "test").await.unwrap();
+        state.create_thread("other", "test").await.unwrap();
+        state
+            .create_agent_thread("agent", "chat", "general", "agent")
+            .await
+            .unwrap();
+        let record = |thread: &'static str, edits: Vec<Edit>| {
+            let state = &state;
+            async move {
+                state
+                    .record_changes(thread, None, "/p", &edits)
+                    .await
+                    .unwrap();
+            }
+        };
+        record("chat", vec![edit("a.md", EditKind::Created)]).await;
+        record("chat", vec![edit("src/lib.rs", EditKind::Modified)]).await;
+        record("other", vec![edit("theirs.md", EditKind::Created)]).await;
+        record("agent", vec![edit("report.pdf", EditKind::Created)]).await;
+        // Written again later: it moves to the top, still once.
+        record("chat", vec![edit("a.md", EditKind::Created)]).await;
+        let created = state.family_created("chat").await.unwrap();
+        let paths: Vec<&str> = created.iter().map(|(_, path)| path.as_str()).collect();
+        assert_eq!(paths, ["a.md", "report.pdf"]);
+        assert!(created.iter().all(|(project, _)| project == "/p"));
+        assert!(state.family_changed_in("chat", "/p").await.unwrap());
+        assert!(!state.family_changed_in("chat", "/q").await.unwrap());
+    }
 }

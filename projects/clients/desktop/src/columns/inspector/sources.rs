@@ -45,7 +45,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .items_center()
                 .gap_2()
                 .p_2()
-                .rounded_md()
+                .rounded(px(crate::ui::radius::S))
                 .bg(surface)
                 .child(
                     div()

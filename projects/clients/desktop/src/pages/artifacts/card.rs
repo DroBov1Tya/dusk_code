@@ -83,7 +83,7 @@ pub fn card(index: usize, file: &OutputFile, cx: &mut Context<Workspace>) -> Sta
         .when(!image, |tile| tile.w(px(250.)))
         .max_w_full()
         .items_center()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .elevation(Level::Raised, cx)
         .overflow_hidden()
         .cursor_pointer()
@@ -97,7 +97,7 @@ pub fn card(index: usize, file: &OutputFile, cx: &mut Context<Workspace>) -> Sta
                     .size(px(36.))
                     .ml_2()
                     .flex_none()
-                    .rounded_md()
+                    .rounded(px(crate::ui::radius::S))
                     .bg(theme.background)
             }
             .overflow_hidden()

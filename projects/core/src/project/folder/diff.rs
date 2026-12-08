@@ -68,7 +68,32 @@ pub async fn diff(dir: &Path, path: Option<&str>) -> Result<Vec<FileDiff>> {
 /// Lines added and removed in all changes, for a one-line summary.
 pub async fn stat(dir: &Path, listed: &[Change]) -> DiffStat {
     let base = base(dir).await;
-    let numstat = git(dir, &["diff", "--numstat", "--no-renames", &base, "--"])
+    stat_from(dir, &base, listed).await
+}
+
+/// Lines added and removed on the branch checked out in `dir` since it left `from`, the
+/// work not yet committed included; against the last commit when `from` is `None` or
+/// shares no history with it.
+pub async fn branch_stat(dir: &Path, from: Option<&str>) -> DiffStat {
+    let listed = changes(dir).await;
+    let fork = match from {
+        // `--end-of-options`: a branch name never reads as an option of git's.
+        Some(from) => git(dir, &["merge-base", "--end-of-options", from, "HEAD"])
+            .await
+            .ok()
+            .map(|sha| sha.trim().to_owned())
+            .filter(|sha| !sha.is_empty()),
+        None => None,
+    };
+    let base = match fork {
+        Some(fork) => fork,
+        None => base(dir).await,
+    };
+    stat_from(dir, &base, &listed).await
+}
+
+async fn stat_from(dir: &Path, base: &str, listed: &[Change]) -> DiffStat {
+    let numstat = git(dir, &["diff", "--numstat", "--no-renames", base, "--"])
         .await
         .unwrap_or_default();
     let mut stat = DiffStat::default();
@@ -340,5 +365,35 @@ mod tests {
         let listed = changes(&dir).await;
         let stat = stat(&dir, &listed).await;
         assert_eq!((stat.files, stat.added, stat.removed), (2, 4, 1));
+    }
+
+    #[tokio::test]
+    async fn a_branch_counts_its_commits_and_its_open_work_since_it_left_its_base() {
+        let dir = crate::testing::temp_dir("branch-stat");
+        let run = |args: &[&str]| {
+            std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .current_dir(&dir)
+                .output()
+                .map(|out| out.status.success())
+                .unwrap_or(false)
+        };
+        if !run(&["init", "-q", "-b", "main"]) {
+            return;
+        }
+        std::fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
+        assert!(run(&["add", "a.txt"]) && run(&["commit", "-qm", "first"]));
+        assert!(run(&["switch", "-qc", "work"]));
+        std::fs::write(dir.join("a.txt"), "one\n2\nthree\n").unwrap();
+        assert!(run(&["commit", "-qam", "second"]));
+        // Open work on top: one more line, and a new file of two.
+        std::fs::write(dir.join("a.txt"), "one\n2\nthree\nfour\n").unwrap();
+        std::fs::write(dir.join("new.txt"), "x\ny\n").unwrap();
+        let stat = branch_stat(&dir, Some("main")).await;
+        assert_eq!((stat.files, stat.added, stat.removed), (2, 5, 1));
+        // Against the last commit only the open work counts.
+        let stat = branch_stat(&dir, None).await;
+        assert_eq!((stat.files, stat.added, stat.removed), (2, 3, 0));
     }
 }

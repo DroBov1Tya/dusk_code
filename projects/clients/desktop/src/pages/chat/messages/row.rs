@@ -40,9 +40,43 @@ impl Workspace {
             self.load_sent_pictures(&shown, &text, cx);
         }
         let arriving = self.arriving(&shown, ix);
-        let (Some(row), Some(chat)) = (self.rows.get(ix).copied(), self.chats.get(&shown)) else {
+        let drawn = match self.folding_row(ix, cx) {
+            Some(drawn) => Some(drawn),
+            None => match self.rows.get(ix).copied() {
+                Some(row) => self.row_element(row, self.row_place(ix), cx),
+                None => None,
+            },
+        };
+        let Some(row) = drawn else {
             return div().into_any_element();
         };
+        match arriving {
+            Some((at, since)) => {
+                let id = SharedString::from(format!("arrive-{shown}-{at}"));
+                motion::arrive(id, row, since).into_any_element()
+            }
+            None => row.into_any_element(),
+        }
+    }
+
+    /// Where row `ix` stands in the list, which sets the air around it.
+    pub(super) fn row_place(&self, ix: usize) -> Place {
+        Place {
+            first: ix == 0,
+            last: ix + 1 == self.rows.len(),
+            next: self.rows.get(ix + 1).copied(),
+        }
+    }
+
+    /// One row as the list draws it at `place`, the air above and under it included.
+    pub(super) fn row_element(
+        &mut self,
+        row: Row,
+        place: Place,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        let shown = self.shown.clone().unwrap_or_default();
+        let chat = self.chats.get(&shown)?;
         let theme = cx.theme();
         let (muted, accent) = (theme.muted_foreground, theme.primary);
         // Space between rows lives in the rows, as the list has no gap of its own.
@@ -58,8 +92,8 @@ impl Workspace {
             } => {
                 let spend = spend_of(chat, spent);
                 // A turn's fold stands just above its answer.
-                let answer = match (turn, self.rows.get(ix + 1)) {
-                    (true, Some(Row::Item(answer))) => Some(*answer),
+                let answer = match (turn, place.next) {
+                    (true, Some(Row::Item(answer))) => Some(answer),
                     _ => None,
                 };
                 turn_activity(
@@ -171,7 +205,7 @@ impl Workspace {
                                             .when(wide, |bubble| bubble.w_full())
                                             .px_4()
                                             .py_2()
-                                            .rounded_xl()
+                                            .rounded(px(crate::ui::radius::L))
                                             .bg(accent.opacity(0.09))
                                             .border_1()
                                             .border_color(accent.opacity(0.16))
@@ -357,31 +391,26 @@ impl Workspace {
         // A message of the user opens a turn: the air above it parts one exchange from the
         // next, so the chat reads in pieces.
         let opens_turn = matches!(row, Row::Item(at) if matches!(chat.items[at], Item::User { sequence: Some(_), .. }));
-        let top = match (ix, opens_turn) {
-            (0, _) => 24.,
+        let top = match (place.first, opens_turn) {
+            (true, _) => 24.,
             (_, true) => TURN_GAP - 8.,
             _ => gutter,
         };
         // The last row stands clear of the foot the transcript runs on under the box.
-        let bottom = if ix + 1 == self.rows.len() {
+        let bottom = if place.last {
             crate::pages::chat::UNDER + 14.
         } else {
             gutter
         };
         // A message gone to from the pinned bar is tinted for a moment, then plain.
         let flashed = matches!(row, Row::Item(at) if self.flashed(&shown, at));
-        let row = div()
-            .pt(px(top))
-            .pb(px(bottom))
-            .when(flashed, |row| row.bg(accent.opacity(0.12)))
-            .child(lane(content));
-        match arriving {
-            Some((at, since)) => {
-                let id = SharedString::from(format!("arrive-{shown}-{at}"));
-                motion::arrive(id, row, since).into_any_element()
-            }
-            None => row.into_any_element(),
-        }
+        Some(
+            div()
+                .pt(px(top))
+                .pb(px(bottom))
+                .when(flashed, |row| row.bg(accent.opacity(0.12)))
+                .child(lane(content)),
+        )
     }
 
     /// The item of row `ix` and when it was first drawn, when it came after the chat was
@@ -400,6 +429,14 @@ impl Workspace {
             .or_insert_with(std::time::Instant::now);
         Some((at, since))
     }
+}
+
+/// Where a row stands in the list: first, last, and the row after it.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Place {
+    pub first: bool,
+    pub last: bool,
+    pub next: Option<Row>,
 }
 
 /// The air between the end of one turn and the message that opens the next.

@@ -2,6 +2,7 @@
 //! stands in the text as one chip character until the message is sent.
 
 use super::paste::{self, PASTE_THRESHOLD, Part};
+use dusk_protocol::text::{ListKey, list_edit};
 
 /// Undo steps kept; older ones are dropped.
 const UNDO_DEPTH: usize = 100;
@@ -229,6 +230,23 @@ impl Input {
         });
     }
 
+    /// Lets a list line in the text take `key` (see `dusk_protocol::text::list_edit`) as
+    /// one step of undo. False leaves the key its own meaning.
+    pub fn list_key(&mut self, key: ListKey) -> bool {
+        if self.selection().is_some() {
+            return false;
+        }
+        let Some(edit) = list_edit(&self.text, self.cursor, key) else {
+            return false;
+        };
+        self.command_cycle = None;
+        self.edit(Kind::Other, |input| {
+            input.text.replace_range(edit.range, &edit.text);
+            input.cursor = edit.caret;
+        });
+        true
+    }
+
     pub fn backspace(&mut self) {
         self.command_cycle = None;
         if self.delete_selection() {
@@ -380,6 +398,25 @@ impl Input {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_line_takes_its_keys_as_one_undo_step() {
+        let mut input = Input::holding("1. one".into());
+        input.cursor = input.text.len();
+        assert!(input.list_key(ListKey::Newline));
+        assert_eq!(input.text, "1. one\n2. ");
+        assert_eq!(input.cursor, input.text.len());
+        assert!(input.list_key(ListKey::Backspace));
+        assert_eq!(input.text, "1. one\n");
+        assert!(input.undo());
+        assert_eq!(input.text, "1. one\n2. ");
+        assert!(input.undo());
+        assert_eq!(input.text, "1. one");
+        // Off a list line the keys are the box's own.
+        let mut plain = Input::holding("text".into());
+        assert!(!plain.list_key(ListKey::Newline));
+        assert!(!plain.list_key(ListKey::Indent));
+    }
 
     #[test]
     fn past_the_last_line_the_cursor_goes_to_the_end_first() {

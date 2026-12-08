@@ -67,7 +67,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         .occlude()
         .flex()
         .flex_col()
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .bg(cx.theme().background)
         .p_1();
     let current = prefs.font.clone();
@@ -109,7 +109,8 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         )
         .child(fonts);
     let font_controls = super::marks::mark(ws, SettingRow::InterfaceFont, font_controls, cx);
-    let themes = super::marks::mark(ws, SettingRow::Theme, themes, cx).rounded_md();
+    let themes =
+        super::marks::mark(ws, SettingRow::Theme, themes, cx).rounded(px(crate::ui::radius::S));
     div()
         .flex()
         .flex_col()
@@ -431,7 +432,7 @@ fn type_size(ws: &Workspace, row: SettingRow, control: Div, cx: &mut Context<Wor
                 .children(super::marks::reset(ws, row, cx))
                 .child(control),
         );
-    super::marks::mark(ws, row, line, cx).rounded_md()
+    super::marks::mark(ws, row, line, cx).rounded(px(crate::ui::radius::S))
 }
 
 fn font_row(

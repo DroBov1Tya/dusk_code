@@ -44,9 +44,10 @@ pub fn tone(shade: usize, cx: &App) -> Hsla {
 /// The tile for `name`, `size` px square. `bundled_icon` is the slot for a picture the
 /// signed catalog ships for the connector; when present it is drawn instead of the letter.
 pub fn avatar(name: &str, size: f32, bundled_icon: Option<std::path::PathBuf>, cx: &App) -> Div {
-    let tile = div().size(px(size)).flex_none().rounded_md();
+    let corner = px(crate::ui::radius::fit(crate::ui::radius::S, size));
+    let tile = div().size(px(size)).flex_none().rounded(corner);
     if let Some(path) = bundled_icon {
-        return tile.child(img(path).size_full().rounded_md());
+        return tile.child(img(path).size_full().rounded(corner));
     }
     let theme = cx.theme();
     let color = tone(shade(name), cx);

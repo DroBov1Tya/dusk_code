@@ -7,7 +7,8 @@
 //! `block` what the model showed with `show`; `working_row` the last row while a turn runs;
 //! `texts` the parsed words of the rows, kept while the chat is shown; `run_card` a team
 //! or subagents the chat started, where it started them; `warm` the rows above the reader
-//! drawn once out of sight before they scroll in.
+//! drawn once out of sight before they scroll in; `fold` a finished turn's way folding
+//! into its line in motion.
 
 mod block;
 mod command;
@@ -23,12 +24,13 @@ mod warm;
 
 use pictures::{picture, sent_picture};
 use steps::{file_diff, skill_change, step};
-use turn::{activity, cost, goal, working_row};
+use turn::{activity, cost, fold, goal, working_row};
 
 pub use activity::{activity_text, agent_report, notice, selectable};
 pub use block::{Pick, pills, render as block};
 pub use feedback::{answered, job};
 pub use file_diff::block as diff_block;
+pub use fold::{Held as HeldFold, Motion as FoldMotion};
 pub use picture::picture_path;
 pub use row::label;
 pub use sent_picture::SentPicture;
@@ -78,6 +80,9 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     let room = ws.chat_width(window, cx) - crate::plugins::right_width(ws);
     ws.reading_width = super::composer::lane_width(room);
     let shown = ws.shown.clone().unwrap_or_default();
+    let still = crate::ui::motion::still(cx);
+    ws.release_held(&shown, still);
+    let held = ws.held_turn(&shown);
     let Some(chat) = ws.chats.get(&shown) else {
         // Read again, the chat may be the one the rows were built from: they are not its
         // rows until it is drawn.
@@ -85,12 +90,41 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         return widgets::muted("Opening...", cx).into_any_element();
     };
     // The rows change only with the chat's shape: streamed text and timers keep them.
-    let key = (shown.clone(), chat.shape(), chat.working);
+    let mut key = (shown.clone(), chat.shape(), chat.working, held);
     let fresh = ws.rows_key.as_ref() != Some(&key);
-    let rows = match fresh {
-        true => transcript_rows(chat),
+    let mut rows = match fresh {
+        true => transcript_rows(chat, held),
         false => std::mem::take(&mut ws.rows),
     };
+    // A turn's way that folds now: in motion at the end of the chat, at once out of sight,
+    // and not yet while the reader reads it.
+    let same_list = ws.list_chat.as_deref() == Some(shown.as_str())
+        && ws.rows_key.as_ref().is_some_and(|key| key.0 == shown);
+    if let Some((fold_row, taken)) = fresh
+        .then(|| fold::new_fold(&ws.rows, &rows))
+        .flatten()
+        .filter(|_| same_list)
+        && let Row::Activity { start, .. } = fold_row
+    {
+        match fold::decide(fold::reader(&ws.list, &taken), still, false) {
+            fold::Fold::Hold => {
+                let turn = fold::turn_of(chat, start);
+                let way = taken.iter().map(|&ix| ws.rows[ix]).collect();
+                ws.held_fold = Some(fold::Held::new(&shown, turn, way));
+                key.3 = Some(turn);
+                rows = transcript_rows(chat, Some(turn));
+            }
+            fold::Fold::Instant => {}
+            fold::Fold::Animate | fold::Fold::Fade => {
+                let drawn = taken
+                    .iter()
+                    .filter(|&&ix| ws.list.bounds_for_item(ix).is_some())
+                    .map(|&ix| ws.rows[ix])
+                    .collect();
+                ws.fold_motion = Some(fold::Motion::ended(&shown, start, drawn));
+            }
+        }
+    }
     if fresh {
         ws.sent_rows = sent_rows(&rows, chat);
     }
@@ -112,15 +146,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 Row::Activity { .. } | Row::Working => false,
             })
         });
-    ws.hold_folded_answer(window);
     let changed_from = ws
         .chats
         .get_mut(&shown)
         .and_then(|chat| chat.take_changed());
     sync(ws, &shown, &rows, changed_from, fresh, cx);
-    if ws.fold_anchor.is_some() {
-        window.request_animation_frame();
-    }
     if let Some(at) = jump {
         ws.jump = None;
         if let Some(item_ix) = at {
@@ -132,6 +162,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     }
     ws.rows = rows;
     ws.rows_key = Some(key);
+    ws.advance_fold(window, cx);
     div()
         .relative()
         .size_full()
@@ -192,7 +223,8 @@ impl Workspace {
     }
 }
 
-fn transcript_rows(chat: &Transcript) -> Vec<Row> {
+/// The rows of `chat`; the way of turn `held` stays open as it was drawn while it ran.
+fn transcript_rows(chat: &Transcript, held: Option<usize>) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut start = 0;
     for (turn, end) in chat
@@ -203,7 +235,8 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
         .enumerate()
     {
         let first_row = rows.len();
-        let finished = matches!(chat.span(turn), Some((_, Some(_))));
+        let held = held == Some(turn);
+        let finished = !held && matches!(chat.span(turn), Some((_, Some(_))));
         // A finished turn's pictures shown by a tool travel with its final answer
         // (`completed_answer`), so the fold over the steps that showed them hides none.
         let answered = finished && final_answer(&chat.items[start..end]).is_some();
@@ -239,7 +272,9 @@ fn transcript_rows(chat: &Transcript) -> Vec<Row> {
             .iter_mut()
             .rfind(|row| matches!(row, Row::Activity { .. }))
         {
-            *span = chat.span(turn);
+            *span = chat
+                .span(turn)
+                .map(|(began, ended)| (began, ended.filter(|_| !held)));
             *spent = chat.boundary_spend.get(turn).copied().flatten();
         }
         start = end;
@@ -407,6 +442,8 @@ fn sync(
         crate::pages::chat::keys::forget(cx);
         ws.list.reset(rows.len());
         ws.list.set_follow_mode(FollowMode::Tail);
+        ws.fold_motion = None;
+        ws.held_fold = None;
         return;
     }
     // Rows kept from the last frame are the rows the list has.
@@ -416,7 +453,6 @@ fn sync(
     if !rows.starts_with(&previous[..previous.len().saturating_sub(1)]) {
         ws.warm = Warm::default();
     }
-    let answer = folded_answer(&ws.list, previous, rows);
     sync_list(
         &ws.list,
         previous,
@@ -424,54 +460,6 @@ fn sync(
         changed_from,
         &mut ws.measure_again,
     );
-    if let Some((at, top)) = answer {
-        // The fold is not measured yet: guessed at its one line, then set right once drawn.
-        ws.list.scroll_to(ListOffset {
-            item_ix: at,
-            offset_in_item: px(0.),
-        });
-        ws.list.scroll_by(px(FOLD_LINE) - top);
-        ws.fold_anchor = Some((at, top));
-    }
-}
-
-/// About how tall the line a finished turn folds into is, before it is measured.
-const FOLD_LINE: f32 = 34.;
-
-/// Where the answer of a turn that just folded stood, when the reader is up in the chat:
-/// its row in `rows` and its top below the list's, so it stays there as what was above
-/// it folds away. At the end of the chat the list follows it on its own.
-fn folded_answer(list: &ListState, previous: &[Row], rows: &[Row]) -> Option<(usize, Pixels)> {
-    if list.is_following_tail() {
-        return None;
-    }
-    let fold = rows.iter().position(|row| {
-        matches!(row, Row::Activity { turn: true, .. }) && !previous.contains(row)
-    })?;
-    let answer = rows.get(fold + 1)?;
-    let before = previous.iter().position(|row| row == answer)?;
-    let top = list.bounds_for_item(before)?.top() - list.viewport_bounds().top();
-    Some((fold + 1, top))
-}
-
-impl Workspace {
-    /// Sets the reader back where the answer of a turn that folded stood, now that the
-    /// fold was drawn and measured.
-    fn hold_folded_answer(&mut self, window: &mut Window) {
-        let Some((at, top)) = self.fold_anchor else {
-            return;
-        };
-        match self.list.bounds_for_item(at) {
-            Some(bounds) => {
-                self.fold_anchor = None;
-                let off = bounds.top() - self.list.viewport_bounds().top() - top;
-                if off.abs() >= px(0.5) {
-                    self.list.scroll_by(off);
-                }
-            }
-            None => window.request_animation_frame(),
-        }
-    }
 }
 
 pub(crate) fn sync_list(
@@ -584,7 +572,7 @@ mod tests {
     }
 
     fn layout(chat: &Transcript) -> Vec<(usize, usize)> {
-        transcript_rows(chat)
+        transcript_rows(chat, None)
             .iter()
             .filter_map(|row| match *row {
                 Row::Activity { start, end, .. } => Some((start, end)),
@@ -616,7 +604,7 @@ mod tests {
         let mut chat = Transcript::default();
         chat.working = true;
         let tail = |chat: &Transcript| {
-            transcript_rows(chat)
+            transcript_rows(chat, None)
                 .iter()
                 .rev()
                 .take(2)
@@ -666,7 +654,7 @@ mod tests {
             fragment: r#"{"description":"Write 3D city driving game HTML","path":"game.html","content":"<html>"#
                 .into(),
         }));
-        let rows = transcript_rows(&chat);
+        let rows = transcript_rows(&chat, None);
         let Some(Row::Activity {
             start,
             end,
@@ -699,7 +687,7 @@ mod tests {
             message(MessageRole::Assistant, "Looking.", vec![call("c")]),
             answer_to("c"),
         ]);
-        let rows = transcript_rows(&chat);
+        let rows = transcript_rows(&chat, None);
         let [
             Row::Item(asked),
             Row::Activity {
@@ -737,7 +725,7 @@ mod tests {
         chat.apply(ThreadEvent::ToolStarted(call("a")));
         chat.apply(ThreadEvent::Model(ModelEvent::Text("final".into())));
         assert!(
-            !transcript_rows(&chat)
+            !transcript_rows(&chat, None)
                 .iter()
                 .any(|row| matches!(row, Row::Activity { turn: true, .. })),
             "nothing folds while the turn works"
@@ -784,7 +772,7 @@ mod tests {
         let ids: Vec<&str> = carried.iter().map(|card| card.id.as_str()).collect();
         assert_eq!(ids, ["photo", "chart"]);
         // Only the answer draws them, and only the turn's final answer carries them.
-        assert!(!transcript_rows(&images).iter().any(|row| matches!(row, Row::Item(index) if matches!(images.items[*index], Item::Image { .. }))));
+        assert!(!transcript_rows(&images, None).iter().any(|row| matches!(row, Row::Item(index) if matches!(images.items[*index], Item::Image { .. }))));
         assert!(super::completed_answer(&images, 0).is_none());
     }
 
@@ -814,7 +802,7 @@ mod tests {
             live: true,
             turn: false,
         }];
-        assert!(transcript_rows(&chat) == live);
+        assert!(transcript_rows(&chat, None) == live);
         let steps = |chat: &Transcript| {
             chat.items
                 .iter()
@@ -833,7 +821,7 @@ mod tests {
         });
         chat.apply(ThreadEvent::Idle);
         assert!(matches!(
-            transcript_rows(&chat).as_slice(),
+            transcript_rows(&chat, None).as_slice(),
             [Row::Activity {
                 start: 0,
                 live: false,
@@ -1266,7 +1254,7 @@ mod tests {
             message(MessageRole::Assistant, "answer", Vec::new()),
             message(MessageRole::User, "second", Vec::new()),
         ]);
-        let sent = sent_rows(&transcript_rows(&chat), &chat);
+        let sent = sent_rows(&transcript_rows(&chat, None), &chat);
         assert_eq!(sent.len(), 2);
         for &(_, item) in &sent {
             assert!(matches!(chat.items[item], Item::User { .. }));

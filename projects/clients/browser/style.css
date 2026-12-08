@@ -8,9 +8,15 @@
   /* Type: meta for counts and hints, small for secondary lines and group names, body for
      what is read and pressed, title for a page, display for the one large name. */
   --fs-meta: .78rem; --fs-small: .86rem; --fs-body: .95rem; --fs-title: 1.3rem; --fs-display: 1.8rem;
-  --r-sm: 6px; --r: 8px; --r-lg: 12px; --r-xl: 16px;
+  /* Radii: circular corners are drawn about 1.2 to 1.25 times the nominal 6, 8, 12 and 16,
+     which is how a circle comes closest to a continuous corner; where the browser draws a
+     real superellipse (see @supports below) those surfaces take the nominal values back.
+     The same scale as the desktop client's `ui::radius`. */
+  --r-sm: 7px; --r: 10px; --r-lg: 14px; --r-xl: 20px;
   /* Motion answers a click: menus in 160 ms, folds in 180 ms, always easing out. */
   --t-open: 160ms; --t-fold: 180ms; --ease: cubic-bezier(.22, 1, .36, 1);
+  /* A finished turn's way folding into its line, or opening from it: taller, so longer. */
+  --t-turn-fold: 300ms;
   /* A press goes in on the frame (60 ms) and lets go over 140 ms. */
   --t-press-in: 60ms; --t-press: 140ms;
 }
@@ -153,6 +159,27 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .worked-fold > summary:hover { color: var(--fg2); }
 .worked-fold > summary .glyph { width: 12px; height: 12px; transition: transform var(--t-fold) var(--ease); }
 .worked-fold[open] > summary .glyph { transform: rotate(90deg); }
+/* Opened or folded by the reader, the way's height runs to where it rests as it fades. */
+@media (prefers-reduced-motion: no-preference) {
+  .worked-fold { interpolate-size: allow-keywords; }
+  .worked-fold::details-content {
+    block-size: 0; overflow: clip; opacity: 0;
+    transition: block-size var(--t-turn-fold) var(--ease), opacity var(--t-turn-fold) linear,
+      content-visibility var(--t-turn-fold) allow-discrete;
+  }
+  .worked-fold[open]::details-content { block-size: auto; opacity: 1; }
+}
+/* A way that just folded at the end of the list: copies of it stand under the line, kept
+   to the bottom so what was over the answer stays there, gone by half way, as their room
+   closes; the line comes in over the last part. Nothing else holds room here. */
+.fold-away { position: relative; overflow: clip; height: 0; margin: 0 auto; }
+.fold-away > div { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.fold-away.going { animation: fold-away var(--t-turn-fold) var(--ease) both; }
+.fold-away.going > div { animation: fold-away-fade var(--t-turn-fold) linear both; }
+.worked-fold.coming > summary { animation: fold-line-in var(--t-turn-fold) linear both; }
+@keyframes fold-away { from { height: var(--from); } to { height: 0; } }
+@keyframes fold-away-fade { from { opacity: 1; } 50%, to { opacity: 0; } }
+@keyframes fold-line-in { 0%, 60% { opacity: 0; } to { opacity: 1; } }
 /* What the agent said on its way reads as its messages do, in line with the answer; each
    run of steps between its words stands on a rail of its own, smaller and quieter, under a
    line that counts them. */
@@ -246,7 +273,7 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 /* A key in a message: hidden as its first characters and dots, an eye beside it. The eye
    stays inline with the text, so it is small; a long revealed key may break anywhere. */
 .key-text { font-family: var(--mono, ui-monospace, monospace); font-size: .95em; overflow-wrap: anywhere; }
-button.key-eye { display: inline-flex; vertical-align: -2px; padding: 2px; margin-left: 3px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; }
+button.key-eye { display: inline-flex; vertical-align: -2px; padding: 2px; margin-left: 3px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; user-select: none; }
 button.key-eye:hover { background: var(--raised); color: var(--fg); }
 button.key-eye[aria-pressed="true"] { color: var(--accent); }
 button.key-eye .glyph { width: 14px; height: 14px; }
@@ -354,7 +381,7 @@ button.key-eye .glyph { width: 14px; height: 14px; }
 /* Rows of a section stand on one card, as macOS groups them: a hairline between rows. */
 .row { display: flex; justify-content: space-between; align-items: center; min-height: 56px; background: var(--surface); border: 1px solid var(--line); border-top: 0; box-shadow: var(--lift); }
 :not(.row) + .row, .row:first-child { border-top: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0; }
-.row:not(:has(+ .row)) { border-radius: 0 0 12px 12px; }
+.row:not(:has(+ .row)) { border-radius: 0 0 var(--r-lg) var(--r-lg); }
 :not(.row) + .row:not(:has(+ .row)), .row:only-child { border-radius: var(--r-lg); }
 .row-control code { display: block; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); }
 .row-name { font-size: var(--fs-body); }
@@ -481,6 +508,9 @@ select.chip.quiet:hover { background: var(--raised); }
   .run-card, .approval, .question, .card-tile, .tile, .form-card,
   .proposal, .plan-strip, .goal-strip, button.primary, button.ghost, button.icon, button.chip {
     corner-shape: superellipse(1.5);
+    /* A real superellipse is not raised: these surfaces and what sits in them use the
+       nominal radii. */
+    --r-sm: 6px; --r: 8px; --r-lg: 12px; --r-xl: 16px;
   }
 }
 
@@ -599,6 +629,21 @@ a { text-underline-offset: 3px; }
   --foot-fade: 28px;
   padding-bottom: calc(var(--s2) + var(--foot-fade));
   mask-image: linear-gradient(to top, transparent, var(--fg) var(--foot-fade));
+}
+/* The mirror at the top: text scrolled up past the top dissolves into the page. The
+   fade's height follows the scroll offset from 0 to 14px, so it is absent at the very top
+   (the first message is not dimmed) and in a transcript that does not scroll. Browsers
+   without scroll-driven animations keep the hard edge. */
+@property --top-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes top-fade { to { --top-fade: 14px; } }
+@supports (animation-timeline: scroll()) {
+  .chat > .transcript, .window .transcript {
+    mask-image: linear-gradient(to bottom, transparent, var(--fg) var(--top-fade)), linear-gradient(to top, transparent, var(--fg) var(--foot-fade, 0px));
+    mask-composite: intersect;
+    animation: top-fade linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0 14px;
+  }
 }
 .chat > .transcript > * { max-width: var(--chat-width); }
 .chat > :is(.composer-wrap, .approvals, .question) {
@@ -793,7 +838,7 @@ a { text-underline-offset: 3px; }
   position: absolute; top: 14px; right: 16px; color: var(--muted); font-size: var(--fs-meta); line-height: 16px;
   pointer-events: none;
 }
-.composer.suggesting textarea { padding-right: 96px; }
+.composer.suggesting textarea { padding-right: 128px; }
 .composer-actions { flex-wrap: wrap; }
 .composer-submit {
   display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
@@ -824,6 +869,16 @@ a { text-underline-offset: 3px; }
 .job-stop { padding: 2px 8px; font-size: var(--fs-meta); }
 .job-detail { grid-column: 1 / -1; display: grid; gap: 4px; padding: 0 8px 8px; }
 .job-detail pre { max-height: 240px; overflow: auto; margin: 0; }
+.job-kind { flex: none; font-size: var(--fs-meta); }
+.job-state.bad { color: var(--bad); }
+.background-finished { width: 100%; margin-top: 4px; }
+.branches { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-small); }
+.branches li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.branches .branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branches .add { color: var(--good); } .branches .del { color: var(--bad); }
+.output { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; }
+.output-text { flex: 1; min-width: 0; }
+.output-folder { font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page {
   padding: var(--s6) clamp(var(--s4), 3.3cqi, 32px);
   margin-inline: auto; max-width: 880px; min-width: 0; overflow-wrap: anywhere;

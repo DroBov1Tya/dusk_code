@@ -1,8 +1,8 @@
 //! The pictures a user's message carries, as thumbnails under its words. The bytes come
 //! from the core by the source's name, never from a path; a click opens one large.
 
-use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
+use crate::ui::{OwnsPress, Reported};
 use std::sync::Arc;
 
 use gpui_kit::{component::ActiveTheme, *};
@@ -104,7 +104,7 @@ pub fn sent_pictures(
             .w(px(WIDTH))
             .h(px(HEIGHT))
             .flex_none()
-            .rounded_lg()
+            .rounded(px(crate::ui::radius::M))
             .overflow_hidden()
             .elevation(Level::Raised, cx);
         match ws.sent_pictures.get(&(thread_id.to_owned(), name.clone())) {
@@ -112,12 +112,13 @@ pub fn sent_pictures(
                 let large = image.clone();
                 let tile = tile
                     .cursor_pointer()
+                    .owns_press()
                     .hover(|tile| tile.opacity(0.9))
                     .active(|tile| tile.opacity(0.8))
                     .child(
                         img(image.clone())
                             .size_full()
-                            .rounded_lg()
+                            .rounded(px(crate::ui::radius::M))
                             .object_fit(ObjectFit::Cover),
                     )
                     .on_press(

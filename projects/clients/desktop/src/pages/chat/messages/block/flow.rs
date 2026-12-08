@@ -98,7 +98,7 @@ fn layer_card(layer: &Layer, columns: usize, cx: &App) -> Div {
         .flex()
         .flex_col()
         .p(px(PAD))
-        .rounded(px(12.))
+        .rounded(px(crate::ui::radius::L))
         .border_1()
         // The one emphasised layer: its border is the accent, softened. Nothing else changes.
         .border_color(if layer.emphasis {
@@ -136,7 +136,7 @@ fn layer_card(layer: &Layer, columns: usize, cx: &App) -> Div {
                         .min_h(px(CARD))
                         .px_3()
                         .py_2()
-                        .rounded_lg()
+                        .rounded(px(crate::ui::radius::M))
                         .bg(raised)
                         .child(
                             div()

@@ -15,29 +15,39 @@ use std::{
 use anyhow::{Result, anyhow};
 use dusk_protocol::{
     config::{MOVED_KINDS, ProviderKind, ProviderType},
-    model::WindowKind,
+    model::{Balance, WindowKind},
     plugin::{
         KindAuth, KindSpec,
         contract::{
             ContractError, ErrorKind,
             provider::{
-                HeadersAnswer, MAX_CREDENTIAL, ModelsAnswer, SignedInArgs, UsageAnswer, UsageWindow,
+                AccountAnswer, AccountArgs, HeadersAnswer, MAX_CREDENTIAL, ModelsAnswer,
+                SignedInArgs, UsageAnswer, UsageWindow,
             },
         },
     },
 };
 use parking_lot::{Mutex, RwLock};
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use reqwest::{
+    Url,
+    header::{HeaderMap, HeaderName, HeaderValue},
+};
 use serde::de::DeserializeOwned;
 
 use super::{
     Account,
-    account::limits::Polled,
+    account::{balance, limits::Polled},
     errors::{ProviderError, ProviderErrorKind},
     registry::Model,
     transport::http,
 };
-use crate::plugins::contract::{Contracts, provider::ServedKind};
+use crate::{
+    config::ProviderConfig,
+    plugins::{
+        broker::Origin,
+        contract::{Contracts, provider::ServedKind},
+    },
+};
 
 /// Headers are asked for again this long before the plugin said they end.
 const MARGIN: Duration = Duration::from_secs(60);
@@ -148,6 +158,103 @@ pub fn missing(id: &str) -> (Option<&'static str>, String) {
             ),
         ),
     }
+}
+
+/// A plugin's account reads stop after this long, as the core's own did.
+const ACCOUNT_TIMEOUT: Duration = Duration::from_secs(10);
+/// More windows than this are not one account's.
+const MAX_WINDOWS: usize = 16;
+
+/// The `key` kind whose plugin reads the account of a provider: the provider's own kind
+/// when it says `account`, or, for a provider saved as a plain OpenAI-compatible one,
+/// such a kind whose `base_url` is on the same origin, so a provider connected before
+/// the plugin was installed is read without connecting it again.
+pub fn account_kind(settings: &ProviderConfig) -> Option<Kind> {
+    match &settings.kind {
+        ProviderType::Plugin(id) => kind(id).filter(|kind| reads_account(settings, &kind.spec)),
+        ProviderType::Builtin(_) => kinds()
+            .into_iter()
+            .find(|kind| reads_account(settings, &kind.spec)),
+    }
+}
+
+/// Whether a kind's plugin reads the account of the provider: one of its own kind, or a
+/// plain OpenAI-compatible one on the origin of its `base_url`.
+fn reads_account(settings: &ProviderConfig, spec: &KindSpec) -> bool {
+    if !spec.account || spec.auth != KindAuth::Key {
+        return false;
+    }
+    match &settings.kind {
+        ProviderType::Plugin(_) => true,
+        ProviderType::Builtin(ProviderKind::OpenAiCompatible) => {
+            origin_of(&settings.base_url).is_some_and(|at| origin_of(&spec.base_url) == Some(at))
+        }
+        ProviderType::Builtin(_) => false,
+    }
+}
+
+fn origin_of(url: &str) -> Option<Origin> {
+    Origin::parse(
+        Url::parse(url)
+            .ok()?
+            .origin()
+            .ascii_serialization()
+            .as_str(),
+    )
+    .ok()
+}
+
+/// The balance and usage windows a plugin reads for the provider, the windows kept with
+/// the account's other limits; none when no plugin reads its account. The provider's key
+/// is lent to the plugin's broker for the call, for the provider's origin only: the
+/// plugin writes the placeholder it is given and never sees the key.
+pub async fn read_account(settings: &ProviderConfig) -> Option<Result<Balance, String>> {
+    let kind = account_kind(settings)?;
+    let read = async {
+        let origin = origin_of(&settings.base_url)
+            .ok_or_else(|| "the provider's address is not https".to_owned())?;
+        let lent = kind
+            .served
+            .served
+            .isolation
+            .lent()
+            .ok_or_else(|| format!("{} may not connect anywhere", kind.plugin))?
+            .lend(
+                dusk_protocol::client::Secret(settings.api_key.0.clone()),
+                origin,
+            );
+        let args = AccountArgs {
+            kind: kind.id.clone(),
+            base_url: settings.base_url.clone(),
+            key: lent.placeholder(),
+        };
+        let answer: AccountAnswer =
+            kind.call("account", args)
+                .await
+                .map_err(|error| match error.message.is_empty() {
+                    true => format!("{} did not answer", kind.plugin),
+                    false => format!("{}: {}", kind.plugin, error.message),
+                })?;
+        drop(lent);
+        Ok(answer)
+    };
+    let answer = match tokio::time::timeout(ACCOUNT_TIMEOUT, read).await {
+        Ok(Ok(answer)) => answer,
+        Ok(Err(error)) => {
+            tracing::debug!("the account was not read: {error}");
+            return Some(Err(error));
+        }
+        Err(_) => return Some(Err("no answer in time".into())),
+    };
+    let windows = answer.usage.iter().take(MAX_WINDOWS).map(polled).collect();
+    Account::of(settings).note_polled(windows);
+    let balance = answer.balance?;
+    Some(balance::checked(balance).ok_or_else(|| {
+        format!(
+            "{} gave a balance that is not a number and a currency",
+            kind.plugin
+        )
+    }))
 }
 
 /// Reads the record kept for the provider of a name.
@@ -398,13 +505,14 @@ fn polled(window: &UsageWindow) -> Polled {
         Some(300) => WindowKind::FiveHour,
         Some(1440) => WindowKind::Daily,
         Some(10080) => WindowKind::Weekly,
+        None if window.name == "monthly" => WindowKind::Monthly,
         _ => WindowKind::Other(crate::plugins::contract::untrusted::line(&window.name, 40)),
     };
     Polled {
         kind,
         minutes: window.minutes,
         used_percent: window.used_percent,
-        amount: None,
+        amount: window.amount,
         reset: window.resets_in.map(Duration::from_secs),
     }
 }
@@ -430,15 +538,61 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_reads_the_account_of_its_own_and_of_a_plain_provider_on_its_origin() {
+        let spec = |account, auth| KindSpec {
+            title: "NanoGPT".into(),
+            about: String::new(),
+            api: ProviderKind::OpenAiCompatible,
+            base_url: "https://nano-gpt.com/api/v1".into(),
+            auth,
+            key_url: None,
+            usage_url: None,
+            account,
+        };
+        let provider = |yaml: &str| -> ProviderConfig { serde_saphyr::from_str(yaml).unwrap() };
+        let reads = spec(true, KindAuth::Key);
+        // Saved before the plugin, as a plain OpenAI-compatible provider.
+        let saved =
+            provider("base_url: https://nano-gpt.com/api/v1/\napi_key: k\nbalance: nanogpt\n");
+        assert!(reads_account(&saved, &reads));
+        assert!(!reads_account(&saved, &spec(false, KindAuth::Key)));
+        assert!(!reads_account(&saved, &spec(true, KindAuth::SignIn)));
+        assert!(reads_account(
+            &provider("kind: nanogpt\nbase_url: https://nano-gpt.com/api/v1\n"),
+            &reads
+        ));
+        for elsewhere in [
+            "base_url: https://api.nano-gpt.com/api/v1\n",
+            "base_url: https://nano-gpt.com.evil.example/api/v1\n",
+            "base_url: http://nano-gpt.com/api/v1\n",
+            "kind: anthropic\nbase_url: https://nano-gpt.com/api/v1\n",
+        ] {
+            assert!(!reads_account(&provider(elsewhere), &reads), "{elsewhere}");
+        }
+    }
+
+    #[test]
     fn a_window_is_known_by_its_length() {
         let window = |minutes| UsageWindow {
             name: "x\u{202e}y".into(),
             minutes,
             used_percent: 5.0,
             resets_in: Some(60),
+            amount: None,
         };
         assert_eq!(polled(&window(Some(300))).kind, WindowKind::FiveHour);
         assert_eq!(polled(&window(Some(10080))).kind, WindowKind::Weekly);
         assert_eq!(polled(&window(None)).kind, WindowKind::Other("xy".into()));
+        let month = UsageWindow {
+            name: "monthly".into(),
+            amount: Some(dusk_protocol::model::WindowAmount {
+                used: 2,
+                limit: 10,
+                unit: dusk_protocol::model::UsageUnit::Images,
+            }),
+            ..window(None)
+        };
+        assert_eq!(polled(&month).kind, WindowKind::Monthly);
+        assert_eq!(polled(&month).amount.map(|a| a.limit), Some(10));
     }
 }

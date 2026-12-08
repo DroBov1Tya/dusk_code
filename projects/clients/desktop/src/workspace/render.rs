@@ -11,7 +11,7 @@ use crate::{
     },
     modal,
     pages::{artifacts, chat, customize, review, schedules, settings, welcome},
-    ui::motion,
+    ui::{EndsSelection, motion},
 };
 
 impl Workspace {
@@ -221,6 +221,7 @@ impl Render for Workspace {
                     }),
                 )
             })
+            .ends_selection()
             .capture_any_mouse_down(cx.listener(|ws, _, _, cx| ws.attended(cx)))
             .capture_key_down(cx.listener(|ws, _: &KeyDownEvent, _, cx| ws.attended(cx)))
             .track_focus(&self.focus)

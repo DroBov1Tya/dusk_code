@@ -41,7 +41,7 @@ pub fn error_row(
         .pl_4()
         .pr_2()
         .py_1p5()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .overflow_hidden()
         .elevation(Level::Raised, cx)
         .child(

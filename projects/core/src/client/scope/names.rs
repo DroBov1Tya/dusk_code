@@ -77,6 +77,8 @@ named! {
     R::Work(W::Diff { .. }) => "work.diff",
     R::Work(W::ChangedFiles { .. }) => "work.changed_files",
     R::Work(W::FileChanges { .. }) => "work.file_changes",
+    R::Work(W::ChatOutputs { .. }) => "work.chat_outputs",
+    R::Work(W::ChatChanges { .. }) => "work.chat_changes",
     R::Work(W::PlanTasks { .. }) => "work.plan_tasks",
     R::Work(W::Team { .. }) => "work.team",
     R::Work(W::Overview { .. }) => "work.overview",

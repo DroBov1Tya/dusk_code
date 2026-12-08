@@ -26,7 +26,7 @@ impl Render for Dragged {
         div()
             .px_3()
             .py_1()
-            .rounded_md()
+            .rounded(px(crate::ui::radius::S))
             .border_1()
             .border_color(theme.border)
             .bg(theme.popover)

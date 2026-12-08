@@ -78,6 +78,28 @@ pub struct Worktree {
     pub branch: Option<String>,
 }
 
+/// One branch a chat worked on and what is changed on it: a worktree's branch against
+/// the branch it was made from, or the chat's own folder against its last commit.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatBranch {
+    /// `None` on a detached head.
+    pub branch: Option<String>,
+    /// The branch a worktree was made from; `None` for the chat's own folder.
+    pub base: Option<String>,
+    pub dir: PathBuf,
+    pub stat: DiffStat,
+}
+
+/// What a chat changed: the branches it and its agents worked on, and the pull requests
+/// they opened or linked.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatChanges {
+    pub branches: Vec<ChatBranch>,
+    pub pulls: Vec<crate::project::ThreadPull>,
+}
+
 /// The branch a thread works on in a worktree of its own, beside the folder it started in,
 /// until it is merged back or abandoned.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

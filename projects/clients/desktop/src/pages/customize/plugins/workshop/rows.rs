@@ -124,7 +124,7 @@ fn frame(id: SharedString, tile: Div, text: Div, width: f32, cx: &App) -> Statef
         .w(px(width))
         .pt(px(size::GAP_M))
         .px(px(size::GAP_XS))
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .cursor_pointer()
         .hover(move |row| row.bg(hover))
         .press(hover, cx)

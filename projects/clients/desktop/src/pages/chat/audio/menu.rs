@@ -45,7 +45,7 @@ pub fn menu(
                 .p_1()
                 .flex()
                 .flex_col()
-                .rounded_lg()
+                .rounded(px(crate::ui::radius::M))
                 .elevation(Level::Floating, cx)
                 .child(
                     widgets::menu_item("audio-menu-reveal", cx)

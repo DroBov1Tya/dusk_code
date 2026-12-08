@@ -129,7 +129,7 @@ fn chip(key: &str, label: String, count: usize, chosen: bool, cx: &App) -> State
         .h(px(size::GAP_XL + size::GAP_XS))
         .px(px(size::GAP_M))
         .pt(px(size::GAP_XS))
-        .rounded_full()
+        .rounded(px(crate::ui::radius::M))
         .border_1()
         .cursor_pointer()
         .small()
@@ -255,7 +255,7 @@ pub fn panel(
         .w(px(width))
         .flex()
         .flex_col()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::L))
         .elevation(Level::Floating, cx)
         .occlude()
         .on_mouse_down_out(cx.listener(move |ws, _, _, cx| {

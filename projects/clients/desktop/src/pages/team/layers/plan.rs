@@ -46,7 +46,7 @@ fn fold(folded: &Folded, cx: &mut Context<Workspace>) -> Stateful<Div> {
     let theme = cx.theme();
     graph::at(folded.rect)
         .id("team-plan-fold")
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .border_1()
         .border_dashed()
         .border_color(theme.border)
@@ -146,7 +146,7 @@ fn node(task: &TaskNode, lit: Option<Lit>, cx: &mut Context<Workspace>) -> State
         .top(px(task.rect.y))
         .w(px(task.rect.w))
         .h(px(task.rect.h))
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .border_1()
         .border_color(transparent_black())
         .bg(elevation::surface(Level::Raised, cx))

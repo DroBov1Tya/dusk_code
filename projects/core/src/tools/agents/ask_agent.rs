@@ -53,7 +53,9 @@ pub struct AskAgent {
 struct AskAgentArguments {
     /// Agent name, as listed; general when left out.
     agent: Option<String>,
-    /// Everything the agent needs.
+    /// The brief, whole: the agent sees nothing of this conversation. The goal as one
+    /// outcome; what is known (paths, decisions, what was tried); the scope (what it may
+    /// change, what it must not touch); what done looks like and what to report.
     task: String,
     #[allow(dead_code)]
     description: Option<schema::CallDescription>,
@@ -68,9 +70,10 @@ struct AskAgentArguments {
     /// mechanical work and read-only scouting, default otherwise. A tier the user did not
     /// set is this chat's model. It keeps the tier until asked with another.
     tier: Option<Tier>,
-    /// A new agent works on a git branch of its own, made from your current branch in a
-    /// worktree beside the repository, so its changes stay apart from yours until you
-    /// merge them with `branch` (action merge, agent <its name>).
+    /// For parallel or risky changes: a new agent works on a git branch of its own, made
+    /// from your current branch in a worktree beside the repository, so its changes stay
+    /// apart from yours until you check them and merge them with `branch` (action merge,
+    /// agent <its name>).
     isolated: Option<bool>,
 }
 
@@ -340,22 +343,13 @@ impl Tool for AskAgent {
         }
         format!(
             "Give a task to a subagent, or send more to one at work. It works in its own \
-             thread with its own context and tools, in the background, so a long search or \
-             a self-contained part of the work does not fill this conversation, and several \
-             can work at once. It sees nothing of this conversation, so describe the task \
-             fully. Leave out `agent` for {GENERAL_AGENT}. The call returns at once with \
-             the name the agent got, such as Fable-3a: use it for the agent, with the user \
-             too. What the agent writes and its final answer arrive later as messages from \
-             that name. Pass the name as `thread` to write to the same agent again; \
-             end your turn when there is nothing else to do until it answers. A brief \
-             gives the goal, the relevant paths, what is already known and what to \
-             report. Use agents for large searches, independent review and parts that \
-             would fill this context; do small things yourself. Pick `tier` by the work: \
-             strong for design, review and hard debugging, weak for mechanical edits and \
-             read-only scouting, default otherwise; a tier the user left unset is this \
-             chat's model. Pick `effort` the same way. Set `isolated` for an agent \
-             whose edits should stay on a branch of its own, such as parallel or risky \
-             changes; merge it with `branch` once checked.\nAgents:\n{}",
+             thread with its own context and tools, in the background, so its work does \
+             not fill this conversation, and several can work at once. Leave out `agent` \
+             for {GENERAL_AGENT}. The call returns at once with the name the agent got, \
+             such as Fable-3a: use it for the agent, with the user too. What the agent \
+             writes and its final answer arrive later as messages from that name. Pass the \
+             name as `thread` to write to the same agent again; end your turn when there \
+             is nothing else to do until it answers.\nAgents:\n{}",
             agents.join("\n")
         )
     }

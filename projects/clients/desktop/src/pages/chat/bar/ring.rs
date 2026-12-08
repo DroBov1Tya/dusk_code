@@ -153,7 +153,7 @@ pub fn limits(ws: &Workspace, size: f32, window: &mut Window, cx: &mut App) -> O
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_md()
+                    .rounded(px(crate::ui::radius::S))
                     .child(render(
                         size,
                         shown,

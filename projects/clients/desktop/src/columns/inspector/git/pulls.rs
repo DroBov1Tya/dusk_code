@@ -1,4 +1,4 @@
-//! The pull requests under the Changes module: a state icon, the title, the repository
+//! The pull requests under the Git module: a state icon, the title, the repository
 //! with the number and the lines, and the checks as a pill of a dot and a count. The core
 //! reads them, keeps them fresh while the project is shown, and says when they change; a
 //! row opens its page, its pill opens the checks.
@@ -77,7 +77,7 @@ fn sign_in_line(host: &str, hint: &str, cx: &App) -> Div {
                 .min_w_0()
                 .truncate()
                 .px_1p5()
-                .rounded_md()
+                .rounded(px(crate::ui::radius::S))
                 .bg(theme.muted)
                 .font_family(mono)
                 .child(hint.to_owned()),

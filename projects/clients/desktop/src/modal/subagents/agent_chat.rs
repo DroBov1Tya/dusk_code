@@ -59,7 +59,12 @@ impl Default for AgentList {
     }
 }
 
-pub fn render(ws: &mut Workspace, agent: &str, cx: &mut Context<Workspace>) -> Div {
+pub fn render(
+    ws: &mut Workspace,
+    agent: &str,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Div {
     let mut column = div().flex_1().min_h_0().flex().flex_col();
     column = column.children(head(ws, agent, cx).map(|head| div().px_5().pt_5().child(head)));
     let shown = ws.shown.as_deref().unwrap_or_default();
@@ -101,6 +106,8 @@ pub fn render(ws: &mut Workspace, agent: &str, cx: &mut Context<Workspace>) -> D
     }
     state.key = Some(key);
     let list_state = state.list.clone();
+    let top_fade =
+        crate::pages::chat::top_fade("agent-chat-top-fade", Some(&list_state), window, cx);
     let to_end = crate::pages::chat::to_end_button(
         "agent-chat-to-bottom",
         &list_state,
@@ -126,6 +133,7 @@ pub fn render(ws: &mut Workspace, agent: &str, cx: &mut Context<Workspace>) -> D
                 )
                 .size_full(),
             )
+            .children(top_fade)
             .children(to_end),
     )
 }
@@ -259,7 +267,7 @@ fn agent_item(
             .group(group.clone())
             .px_3()
             .py_2()
-            .rounded_lg()
+            .rounded(px(crate::ui::radius::M))
             .bg(surface)
             .small()
             .child(texts.message(key("asked"), at, text, cx))
@@ -358,7 +366,7 @@ fn agent_item(
             .child(copy(text, cx))
             .px_3()
             .py_2()
-            .rounded_lg()
+            .rounded(px(crate::ui::radius::M))
             .bg(danger.opacity(0.1))
             .small()
             .text_color(danger)

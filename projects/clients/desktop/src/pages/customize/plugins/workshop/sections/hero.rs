@@ -232,7 +232,7 @@ pub fn tags(listing: &Listing, cx: &App) -> Option<Div> {
                     .items_center()
                     .h(px(size::GAP_XL))
                     .px(px(size::GAP_S))
-                    .rounded_md()
+                    .rounded(px(crate::ui::radius::S))
                     .bg(chip)
                     .meta()
                     .text_color(muted)

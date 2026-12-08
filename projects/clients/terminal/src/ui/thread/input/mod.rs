@@ -30,7 +30,7 @@ use dusk_protocol::config::ApprovalPolicy;
 
 /// After a suggestion in the empty box: the key that fills it in, and the way to the
 /// mode Tab switches otherwise (Shift+Tab browses the transcript here).
-const SUGGESTION_KEYS: &str = "  Tab fills in \u{00B7} Esc, then Tab: mode";
+const SUGGESTION_KEYS: &str = "  Tab / \u{2192} fills in \u{00B7} Esc, then Tab: mode";
 /// With the agents strip over the empty box: Tab opens an agent, as F3 does.
 const STRIP_KEYS: &str = "  Tab: agents \u{00B7} Esc, then Tab: mode";
 const STRIP_KEYS_BUSY: &str = "  Tab: agents";

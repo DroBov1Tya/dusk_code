@@ -24,7 +24,7 @@ pub fn parse_arguments<T: DeserializeOwned>(arguments: Value) -> Result<T> {
 /// (`dusk_protocol::tools::call_description`). The tool itself never reads it.
 #[derive(Deserialize, JsonSchema)]
 #[schemars(
-    description = "What this call does, in 5-10 words, present tense, for the person watching, such as \"Find where sessions are created\"."
+    description = "Always give it; the user reads it while the call runs: what the call does in 5-10 words, present tense, such as \"Find where sessions are created\"."
 )]
 pub struct CallDescription(#[allow(dead_code)] String);
 
@@ -81,8 +81,12 @@ fn simplify(schema: &mut Value) {
                 if let [only] = kept.as_slice() {
                     let only = only.clone();
                     object.remove("anyOf");
+                    // The field's own doc says what it is for; the type's doc only
+                    // fills in when the field has none.
                     if let Value::Object(only) = only {
-                        object.extend(only);
+                        for (key, value) in only {
+                            object.entry(key).or_insert(value);
+                        }
                     }
                 }
             }
@@ -193,6 +197,33 @@ mod tests {
         }
         let wrong = json!({ "path": "a", "description": 3 });
         assert!(check.problems("t", &schema, &wrong).is_some());
+    }
+
+    /// The type's doc is for this code; a field's doc is what the model is told.
+    #[derive(Deserialize, JsonSchema)]
+    #[allow(dead_code)]
+    enum Documented {
+        A,
+        B,
+    }
+
+    #[derive(Deserialize, JsonSchema)]
+    #[allow(dead_code)]
+    struct WithDocs {
+        /// What this field picks.
+        chosen: Option<Documented>,
+        plain: Option<Documented>,
+    }
+
+    #[test]
+    fn an_optional_field_keeps_its_own_doc_over_its_type() {
+        let schema = of::<WithDocs>();
+        let chosen = &schema["properties"]["chosen"];
+        assert_eq!(chosen["description"], "What this field picks.", "{chosen}");
+        assert_eq!(chosen["enum"], json!(["A", "B"]), "{chosen}");
+        let plain = &schema["properties"]["plain"];
+        let told = plain["description"].as_str().unwrap_or_default();
+        assert!(told.starts_with("The type's doc"), "{plain}");
     }
 
     #[test]

@@ -256,7 +256,10 @@ the keychain are out of their reach, and a plugin gets nothing it does not ask f
 - **Your keys.** The keys of your providers and your sign-ins are never given to a
   plugin, by any message or setting. The one exception is a plugin's own sign-in: a
   plugin that brings a kind of provider you sign in to (see Providers) is handed the
-  record of that sign-in, which it made, with each call about it, and no other.
+  record of that sign-in, which it made, with each call about it, and no other. A
+  plugin that reads a provider's account (see Providers) is lent the provider's key
+  inside the broker for that call: the broker puts it into requests to the provider's
+  own origin, and the plugin never sees it.
 
 ```yaml
 permissions:
@@ -1218,6 +1221,7 @@ provides:
         base_url: https://api.openai.com/v1
         auth: key
         key_url: https://platform.openai.com/api-keys      # optional
+        account: false             # optional; a key kind whose program answers `account`
 ```
 
 Checked when the plugin loads: 1 to 8 kinds; an id is 1 to 32 characters of `a-z`,
@@ -1225,8 +1229,10 @@ Checked when the plugin loads: 1 to 8 kinds; an id is 1 to 32 characters of `a-z
 `anthropic`, `google`); every address is https. A kind two plugins bring goes to the
 better tier, then the first name. Before you switch the plugin on, it is shown as "brings
 the model providers ChatGPT, OpenAI API; it runs their sign-in and is handed that sign-in
-on each use". An update that brings another kind, or one that turns a `key` kind into a
-`sign_in` one, stays off until you switch it on again.
+on each use". A kind with `account: true` (a `key` kind only) adds "it reads their
+balance and usage with your key, which the core puts into its requests to the provider
+without showing it". An update that brings another kind, turns a `key` kind into a
+`sign_in` one, or turns `account` on, stays off until you switch it on again.
 
 Each kind is offered in the connect form of every client. A `key` kind needs no call at
 all: the core keeps the key in the keychain, sends it as `Authorization: Bearer`, and
@@ -1261,6 +1267,7 @@ processes of duskcode never spend the same refresh token.
 | `headers` | `credential`, `refused` | `headers` (name to value), `expires_in` (seconds), `credential`? |
 | `models` | `credential` | `models` (`[{"id", "context_window"}]`), `usage`?, `credential`? |
 | `usage` | `credential` | `usage`, `credential`? |
+| `account` | `base_url`, `key` | `balance`?, `usage`? |
 
 - `sign_in`: the core listens on `redirect_uri` (`http://127.0.0.1:<port>/auth/callback`),
   opens `url` in the browser, and waits up to 5 minutes for a callback that carries
@@ -1274,8 +1281,23 @@ processes of duskcode never spend the same refresh token.
   `GET {base_url}/models` and the headers, and shows no use. `usage` is asked when the
   provider is checked and at most once a minute after a turn on it. A window is
   `{"name": "weekly", "minutes": 10080, "used_percent": 12.5, "resets_in": 3600}`; 300,
-  1440 and 10080 minutes show as the five-hour, daily and weekly windows, any other by
-  its `name`.
+  1440 and 10080 minutes show as the five-hour, daily and weekly windows, `"monthly"`
+  without minutes as the month, any other by its `name`. A window may say what was used
+  of how much: `"amount": {"used": 250000, "limit": 1000000, "unit": "tokens"}`, the unit
+  `tokens`, `requests`, `images` or `usd_cents`; it then shows as "250k of 1M tokens".
+- `account`, for a kind with `account: true`: asked when a provider of the kind is
+  checked, in place of the core's own balance and usage reads, never more often. Its
+  provider is one saved with the kind, or a plain OpenAI-compatible one whose address is
+  on the origin of the kind's `base_url`, so a provider connected before the plugin was
+  installed is read too. `base_url` is the provider's address; `key` is a placeholder
+  such as `{{key:lent-1f0c}}`: write it where the key goes, in a header value or the URL
+  of a request in absolute form to the origin of `base_url` (see Talking to the network),
+  and the broker puts the provider's key in for that call only; it is never put into a
+  `CONNECT` tunnel, nor sent to another origin. The origin must be among the plugin's
+  `network`. `balance` is `{"left": "12.40", "currency": "USD"}` (`left` a decimal
+  number as text, `null` for no limit; `currency` 1 to 5 capital letters) and shows
+  where a provider's balance does, as the windows of `usage` show beside it. Within
+  10 seconds; a failure shows as the balance's error.
 
 Error kinds: `signed_out` when the sign-in has ended (the settings say "sign in again"),
 `unavailable` when the service did not answer, `unsupported`, and `failed`; `not_found`

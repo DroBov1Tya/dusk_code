@@ -22,8 +22,13 @@
 //! - `chat`: show an empty chat that exists only in the window; with `DUSK_METEOR=MS` in
 //!   the environment the sky holds a falling star that many milliseconds into its flight
 //!   (`DUSK_METEOR_SMALL`: a small one, `DUSK_METEOR_LEFT`: a great one from the left);
-//! - `fake=jobs`, `fake=jobs-open`: four background jobs in the Jobs module, the failed one
-//!   unfolded with `-open`;
+//! - `fake=next`: a suggested next message in the shown chat's empty box, with its key hint;
+//! - `fake=jobs`, `fake=jobs-open`: four background jobs in the Background tasks module,
+//!   the failed one unfolded with `-open`;
+//! - `fake=session`: background commands and agents at work and finished, files the chat
+//!   made and a picture it showed, two branches and three pull requests, for the
+//!   Background tasks, Outputs and Changes modules (after `right=all`); `fake=session-empty`
+//!   clears them;
 //! - `fake=sources`: five made-up sources in the side panel (after `right=all`);
 //!   `modal=source-md|code|long|picture|binary`: one of them opened to read;
 //! - `fake=agents`: eight subagents of different roles, one in each state of the mascot;
@@ -48,15 +53,18 @@
 //! - `fake=keys`: a chat with made-up keys, hidden; `fake=keys-show` shows one (see `dev::keys`);
 //! - `fake=chat|chat-open`: a long chat with folded turns, steps, markdown, a picture, tasks
 //!   and pins (see `dev::polish`); `open=pins|plan|panel|done`: the pins drawer, the plan's rows,
-//!   the composer's panel, the Todo's finished tasks; `fake=todo-short`: its board cut to
+//!   the composer's panel, the Todo's finished tasks (`open=finished`: the finished
+//!   background tasks); `fake=todo-short`: its board cut to
 //!   three open tasks; `fake=mcp`: five connectors, one of each state; `scroll=N`: the transcript from its Nth row;
+//!   `fake=fold-N` (after `fake=chat`): the first turn's way held N % into its fold, as it
+//!   folds when the turn ends at the end of the chat;
 //! - `fake=team|team-ended`: after `fake=chat`, the chat leads a team of seven members on
 //!   eight tasks, one in each status, running or ended on its steps (see `dev::team`);
-//! - `fake=pulls`: four pull requests in Changes, one of each state and checks, a chat of
+//! - `fake=pulls`: four pull requests in Git, one of each state and checks, a chat of
 //!   the chosen project in the sidebar with eight pull requests of its own (merged,
 //!   closed, draft, open, one not read yet, which is not shown) under its icon, and a chat that links two of
 //!   them, drawn as chips;
-//! - `fake=forge-signin|forge-unserved`: the quiet line in Changes when the forge asks to sign in,
+//! - `fake=forge-signin|forge-unserved`: the quiet line in Git when the forge asks to sign in,
 //!   or no plugin serves the host;
 //! - `fake=approval|approval-long|question`: put a request for approval (a long heredoc
 //!   command for `approval-long`), or a question, in the shown chat;
@@ -751,6 +759,11 @@ fn act(
         "fake" if value == "jobs" || value == "jobs-open" => {
             fake_jobs(ws, value == "jobs-open", cx)
         }
+        // What the shown chat runs, handed over and changed, for the Background tasks,
+        // Outputs and Changes modules; `session-empty`: nothing of any.
+        "fake" if value == "session" || value == "session-empty" => {
+            fake_session(ws, value == "session", cx)
+        }
         // The shown chat works on a branch of its own in a worktree.
         "fake" if value == "branch" => {
             // A fake chat not in the list (`fake=pulls` shows one) becomes the first listed.
@@ -841,6 +854,12 @@ fn act(
         "fake" if value == "keys" => super::keys::fake(ws, cx),
         "fake" if value == "keys-show" => super::keys::show(ws, cx),
         "fake" if value.starts_with("chat") => super::polish::fake(ws, value, cx),
+        "fake" if value.starts_with("fold-") => {
+            if let Ok(percent) = value["fold-".len()..].parse::<f32>() {
+                ws.pin_fold(percent / 100.);
+            }
+            cx.notify();
+        }
         "fake" if value.starts_with("goal-") => super::goal::fake(ws, value, cx),
         "fake" if value == "team" || value == "team-ended" => super::team::fake(ws, value, cx),
         "fake" if value == "subagents" || value == "subagents-ended" => {
@@ -875,6 +894,9 @@ fn act(
                 "goal" => ws.dock.goal_open = true,
                 "panel" => ws.toggle_panel(cx),
                 "done" => ws.todo_done_open = true,
+                "finished" => {
+                    ws.unfolded_modules.insert(crate::workspace::Right::Jobs);
+                }
                 other if other.starts_with("models:") => {
                     ws.providers_page.open_models(&other["models:".len()..]);
                 }
@@ -883,6 +905,20 @@ fn act(
             cx.notify();
         }
         "fake" if value == "store" => super::store::fake(ws, cx),
+        // A next message suggested in the shown chat, greyed in its empty box.
+        "fake" if value == "next" => {
+            use dusk_protocol::thread::ThreadEvent;
+            // A home without a provider would show the welcome over the chat.
+            ws.welcome.page = None;
+            let shown = ws.shown.clone().unwrap_or_default();
+            ws.suggestions
+                .entry(shown)
+                .or_default()
+                .hear(&ThreadEvent::NextSuggested {
+                    text: "Run the tests and fix whatever fails".into(),
+                });
+            cx.notify();
+        }
         "fake" if value == "suggest" => super::store::suggest(ws, cx),
         "fake" if value == "proposal" => super::blocks::proposals(ws, cx),
         "workshop" => super::store::step(ws, value, window, cx),
@@ -932,6 +968,7 @@ fn act(
                     auth,
                     key_url: Some("https://example.com/keys".into()),
                     usage_url: None,
+                    account: false,
                 },
                 sign_in: match value {
                     "connect-waiting" => SignIn::Waiting,
@@ -1593,7 +1630,7 @@ pub(super) fn demo_png() -> Vec<u8> {
     bytes.into_inner()
 }
 
-/// A repository whose forge asks to sign in, or has no plugin: the quiet line in Changes.
+/// A repository whose forge asks to sign in, or has no plugin: the quiet line in Git.
 fn fake_forge(ws: &mut Workspace, sign_in: bool, cx: &mut Context<Workspace>) {
     use dusk_protocol::project::{Forge, ForgeSignIn, RepositoryStatus};
     let host = "github.com".to_owned();
@@ -2105,6 +2142,175 @@ fn fake_jobs(ws: &mut Workspace, open: bool, cx: &mut Context<Workspace>) {
                     .to_owned(),
             ),
         )
+    });
+    cx.notify();
+}
+
+/// The shown chat's background tasks, outputs and changes, made up; or none at all.
+fn fake_session(ws: &mut Workspace, full: bool, cx: &mut Context<Workspace>) {
+    use dusk_protocol::{
+        project::{
+            ChatBranch, ChatChanges, Checks, DiffStat, OutputFile, OutputKind, PullState,
+            PullStatus, ThreadPull,
+        },
+        thread::{AgentState, Subagent, transcript::Item},
+        tools::{Card, CardKind},
+    };
+    ws.welcome.page = None;
+    if !full {
+        ws.jobs.clear();
+        ws.job_open = None;
+        ws.chat_outputs.clear();
+        ws.chat_changes = Some(ChatChanges::default());
+        if let Some(chat) = ws.shown.clone().and_then(|id| ws.chats.get_mut(&id)) {
+            chat.agents.clear();
+        }
+        cx.notify();
+        return;
+    }
+    fake_jobs(ws, false, cx);
+    let now = dusk_protocol::system::now_ms();
+    let agent =
+        |id: &str, name: &str, state: AgentState, team: bool, ran: i64, ago: i64| Subagent {
+            thread_id: id.to_owned(),
+            name: name.to_owned(),
+            role: "general".to_owned(),
+            model: None,
+            effort: None,
+            call_id: format!("call-{id}"),
+            task: "Look into it".to_owned(),
+            task_id: team.then(|| "t4".to_owned()),
+            ended_at: (!state.working()).then_some(now - ago),
+            started_at: now - ago - ran,
+            running: Vec::new(),
+            state,
+        };
+    let agents = [
+        agent(
+            "fake-a1",
+            "Workshop catalog tolerates",
+            AgentState::Thinking,
+            false,
+            1_212_000,
+            0,
+        ),
+        agent(
+            "fake-a2",
+            "Ember-0c",
+            AgentState::Tool("run_command".into()),
+            true,
+            39_000,
+            0,
+        ),
+        agent("fake-a3", "Sagan", AgentState::Done, false, 250_000, 60_000),
+        agent(
+            "fake-a4",
+            "Averroes",
+            AgentState::Failed,
+            true,
+            80_000,
+            120_000,
+        ),
+    ];
+    let home = ws.home.clone();
+    let file = |path: &str, kind, ago: i64| OutputFile {
+        path: home.join(path),
+        kind,
+        preview: Default::default(),
+        bytes: 2048,
+        modified: now - ago,
+    };
+    ws.chat_outputs = vec![
+        file("code/app/docs/release-notes.md", OutputKind::Text, 60_000),
+        file(
+            "code/app/exports/usage-report.pdf",
+            OutputKind::Document,
+            300_000,
+        ),
+        file("code/app/src/cache/expiry.rs", OutputKind::Text, 900_000),
+        file("Desktop/chart.png", OutputKind::Image, 1_800_000),
+    ];
+    if let Some(chat) = ws.shown.clone().and_then(|id| ws.chats.get_mut(&id)) {
+        for agent in agents {
+            chat.agents.insert(agent.thread_id.clone(), agent);
+        }
+        chat.push(
+            Item::Image {
+                card: Card {
+                    id: "0a1b2c3d".into(),
+                    title: Some("Login flow".into()),
+                    kind: CardKind::Image,
+                    ..Card::default()
+                },
+                call_id: Some("call-show".into()),
+                aside: false,
+            },
+            now - 120_000,
+        );
+    }
+    let pull = |number: u64, title: &str, state, branch: &str| ThreadPull {
+        repository: "example/app".to_owned(),
+        number,
+        url: format!("https://github.com/example/app/pull/{number}"),
+        pull: Some(PullStatus {
+            number,
+            title: title.to_owned(),
+            state,
+            branch: branch.to_owned(),
+            author: "octo-dev".to_owned(),
+            created: None,
+            updated: None,
+            added: 44 * number,
+            removed: 23 * number,
+            files: Some(number),
+            url: format!("https://github.com/example/app/pull/{number}"),
+            checks_url: String::new(),
+            checks: Checks::default(),
+        }),
+    };
+    ws.chat_changes = Some(ChatChanges {
+        branches: vec![
+            ChatBranch {
+                branch: Some("main".to_owned()),
+                base: None,
+                dir: ws.project_dir().unwrap_or_else(|| home.join("code/app")),
+                stat: DiffStat {
+                    files: 3,
+                    added: 44,
+                    removed: 23,
+                },
+            },
+            ChatBranch {
+                branch: Some("agent/cache-expiry".to_owned()),
+                base: Some("main".to_owned()),
+                dir: home.join("code/app-worktrees/agent-cache-expiry"),
+                stat: DiffStat {
+                    files: 9,
+                    added: 177,
+                    removed: 50,
+                },
+            },
+        ],
+        pulls: vec![
+            pull(
+                3,
+                "Expire cached sessions after a day",
+                PullState::Open,
+                "agent/cache-expiry",
+            ),
+            pull(
+                2,
+                "Measure the cache's memory",
+                PullState::Merged,
+                "agent/measure",
+            ),
+            ThreadPull {
+                repository: "example/app".to_owned(),
+                number: 4,
+                url: "https://github.com/example/app/pull/4".to_owned(),
+                pull: None,
+            },
+        ],
     });
     cx.notify();
 }

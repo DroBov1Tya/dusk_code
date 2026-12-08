@@ -138,7 +138,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> O
             div()
                 .flex()
                 .flex_col()
-                .rounded_xl()
+                .rounded(px(crate::ui::radius::L))
                 .elevation(Level::Raised, cx)
                 .overflow_hidden()
                 .child(head)

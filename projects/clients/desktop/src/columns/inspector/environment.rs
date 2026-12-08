@@ -103,7 +103,7 @@ fn path_menu(dir: PathBuf, web: Option<String>, cx: &mut Context<Workspace>) -> 
         .p_1()
         .flex()
         .flex_col()
-        .rounded_lg()
+        .rounded(px(crate::ui::radius::M))
         .elevation(Level::Floating, cx)
         .occlude()
         .child(

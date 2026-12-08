@@ -1,4 +1,4 @@
-//! The checks of a pull request, in a window over its row in Changes: one row per state
+//! The checks of a pull request, in a window over its row in Git: one row per state
 //! with its count, which unfolds to a line per check with its name and workflow, and how
 //! long it has run or how long ago it ended; a line opens the check's page. The core
 //! orders the checks, the ones that need a look first, and caps them.
@@ -132,7 +132,7 @@ fn group(
         .gap_1p5()
         .px_1()
         .h(px(24.))
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .cursor_pointer()
         .hover(|row| row.bg(cx.theme().list_hover))
         .child(stage_icon(stage, cx))
@@ -181,7 +181,7 @@ fn group(
                     .h(px(22.))
                     .flex()
                     .items_center()
-                    .rounded_md()
+                    .rounded(px(crate::ui::radius::S))
                     .cursor_pointer()
                     .hover(|line| line.bg(cx.theme().list_hover))
                     .meta()
@@ -207,7 +207,7 @@ fn line(number: u64, index: usize, check: &Check, now: i64, cx: &App) -> Statefu
         .gap_1p5()
         .px_1()
         .h(px(22.))
-        .rounded_md()
+        .rounded(px(crate::ui::radius::S))
         .when(!url.is_empty(), |line| {
             line.cursor_pointer()
                 .hover(|line| line.bg(cx.theme().list_hover))

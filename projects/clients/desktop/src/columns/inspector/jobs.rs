@@ -1,122 +1,194 @@
-//! The shown chat's background jobs, one line each by name, with a stop for those this
-//! run owns. A line unfolds in place to the whole command and what it printed.
+//! Everything the shown chat runs in the background: its background commands and its
+//! subagents, those at work first with a live clock and a stop, then a quiet line of how
+//! many finished and failed that unfolds to the finished ones. A command's row unfolds in
+//! place to the whole command and what it printed; an agent's opens its chat.
 
 use crate::ui::Reported;
 use crate::ui::Type;
-use crate::ui::press::Press;
 use gpui_kit::{
     component::{
-        ActiveTheme, Sizable,
+        ActiveTheme, Icon, IconName,
         button::{Button, ButtonVariants},
     },
-    prelude::FluentBuilder,
     *,
 };
 
-use crate::ui::looping::Loop;
-use crate::{ui::widgets, workspace::Workspace};
-use dusk_protocol::thread::JobInfo;
+use crate::{
+    ui::{
+        controls::{Fit, Height},
+        widgets,
+    },
+    workspace::{Right, Workspace},
+};
+use dusk_protocol::thread::{Background, BackgroundTask, JobInfo, TaskEnd, TaskKind};
 
 /// Lines of an unfolded job's output the column shows: the end, where a failure is.
 const OUTPUT_LINES: usize = 40;
+/// Finished tasks the unfolded summary lists, newest first.
+const FINISHED_SHOWN: usize = 50;
+
+/// The shown chat's background tasks.
+pub fn background(ws: &Workspace) -> Background {
+    let agents = ws.shown_chat().map(|chat| chat.agents.values());
+    Background::gather(&ws.jobs, agents.into_iter().flatten())
+}
 
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    if ws.jobs.is_empty() {
-        return div().child(widgets::muted("No background jobs in this chat.", cx));
-    }
+    let tasks = background(ws);
     let theme = cx.theme();
-    let (muted, hover, surface) = (theme.muted_foreground, theme.list_hover, theme.muted);
-    let mut column = div().flex().flex_col().gap_0p5().p_2();
-    for job in &ws.jobs {
-        let id = job.job_id.clone();
-        let open = ws.job_open.as_ref().filter(|(open, _)| *open == job.job_id);
-        let stop = (job.running && job.stoppable).then(|| {
-            Button::new(SharedString::from(format!("stop-{id}")))
-                .danger()
-                .xsmall()
-                .label("Stop")
-                .tooltip("Stops the command; the agent is told it was cancelled")
-                .on_press(
-                    "inspector.stop_job",
-                    cx.listener(move |ws, _, _, cx| {
-                        cx.stop_propagation();
-                        ws.stop_job(&id, cx);
-                    }),
-                )
-        });
-        let toggle = job.job_id.clone();
-        let row = div()
-            .id(SharedString::from(format!("job-{}", job.job_id)))
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .when(open.is_some(), |row| row.bg(surface))
-            .cursor_pointer()
-            .hover(move |row| row.bg(hover))
-            .press(hover, cx)
-            .on_press(
-                "inspector.fold_job",
-                cx.listener(move |ws, _, _, cx| ws.toggle_job(&toggle, cx)),
-            )
-            .child(dot(job, cx))
+    let (muted, danger) = (theme.muted_foreground, theme.danger);
+    let now = dusk_protocol::system::now_ms();
+    let mut column = div().flex().flex_col();
+    if tasks.running.is_empty() {
+        column = column.child(widgets::muted("Nothing runs in the background.", cx));
+    } else {
+        // The clocks of what runs tick each second.
+        column = column.child(crate::pages::chat::activity::second_tick());
+    }
+    for task in &tasks.running {
+        column = task_rows(column, ws, task, now, cx);
+    }
+    if tasks.finished.is_empty() {
+        return column;
+    }
+    let all = ws.unfolded_modules.contains(&Right::Jobs);
+    let failed = tasks.failed();
+    let done = tasks.finished.len();
+    column = column.child(
+        widgets::row("background-finished", false, cx)
+            .text_color(muted)
+            .child(widgets::icon(
+                if all {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                },
+                muted,
+            ))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .small()
                     .truncate()
-                    .child(job.name.clone()),
+                    .child(format!("{done} finished")),
             )
-            .child(div().meta().text_color(muted).child(state(job)))
-            .children(stop);
-        column = column.child(row);
-        if let Some((_, output)) = open {
-            column = column.child(detail(job, output.as_deref(), cx));
+            .children((failed > 0).then(|| {
+                div()
+                    .small()
+                    .text_color(danger)
+                    .child(format!("{failed} failed"))
+            }))
+            .on_press(
+                "inspector.background_finished",
+                cx.listener(|ws, _, _, cx| {
+                    if !ws.unfolded_modules.remove(&Right::Jobs) {
+                        ws.unfolded_modules.insert(Right::Jobs);
+                    }
+                    cx.notify();
+                }),
+            ),
+    );
+    if all {
+        let mut finished = div().flex().flex_col();
+        for task in tasks.finished.iter().take(FINISHED_SHOWN) {
+            finished = task_rows(finished, ws, task, now, cx);
         }
+        column = column.child(widgets::unfold("background-finished-list", finished));
     }
     column
 }
 
-/// Green done, red failed, the accent breathing while it runs, grey otherwise.
-fn dot(job: &JobInfo, cx: &Context<Workspace>) -> AnyElement {
+/// A task's row, and under a command's row, when it is unfolded, the command and what it
+/// printed.
+fn task_rows(
+    column: Div,
+    ws: &Workspace,
+    task: &BackgroundTask,
+    now: i64,
+    cx: &mut Context<Workspace>,
+) -> Div {
     let theme = cx.theme();
-    let color = match job.status.as_str() {
-        "completed" => theme.success,
-        "failed" | "timed_out" => theme.danger,
-        _ if job.running => theme.primary,
-        _ => theme.muted_foreground,
+    let (muted, danger) = (theme.muted_foreground, theme.danger);
+    let open = match task.kind {
+        TaskKind::Command => ws.job_open.as_ref().filter(|(open, _)| *open == task.id),
+        _ => None,
     };
-    let dot = div().flex_none().size_1p5().rounded_full().bg(color);
-    if job.running {
-        dot.looping(std::time::Duration::from_millis(1400), |dot, phase| {
-            dot.opacity(0.35 + 0.65 * (phase * std::f32::consts::TAU).cos().abs())
-        })
-        .breathing()
-        .into_any_element()
-    } else {
-        dot.into_any_element()
+    let icon: Icon = match task.kind {
+        TaskKind::Command => IconName::SquareTerminal.into(),
+        TaskKind::Agent => IconName::Bot.into(),
+        TaskKind::Member => IconName::Map.into(),
+    };
+    let took = dusk_protocol::thread::duration_words(task.run_ms(now));
+    let (state, color) = match task.end {
+        TaskEnd::Running | TaskEnd::Done => (took, muted),
+        TaskEnd::Failed => (format!("failed \u{00B7} {took}"), danger),
+        TaskEnd::Stopped => (format!("stopped \u{00B7} {took}"), muted),
+    };
+    let stop = task.stoppable.then(|| {
+        let (id, kind) = (task.id.clone(), task.kind);
+        Button::new(SharedString::from(format!("background-stop-{}", task.id)))
+            .fit_square(Height::Compact)
+            .ghost()
+            .icon(IconName::Square)
+            .tooltip(match kind {
+                TaskKind::Command => "Stop the command; the agent is told it was cancelled",
+                _ => "Stop this agent",
+            })
+            .on_press(
+                "inspector.background_stop",
+                cx.listener(move |ws, _, _, cx| {
+                    cx.stop_propagation();
+                    match kind {
+                        TaskKind::Command => ws.stop_job(&id, cx),
+                        _ => ws.stop_agent(&id, cx),
+                    }
+                }),
+            )
+    });
+    let (id, kind) = (task.id.clone(), task.kind);
+    let row = widgets::row(
+        SharedString::from(format!("background-{}", task.id)),
+        open.is_some(),
+        cx,
+    )
+    .child(widgets::icon(
+        icon,
+        if task.end == TaskEnd::Failed {
+            danger
+        } else {
+            muted
+        },
+    ))
+    .child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .small()
+            .truncate()
+            .child(task.name.clone()),
+    )
+    .child(
+        div()
+            .flex_none()
+            .meta()
+            .text_color(color)
+            .font_features(crate::pages::chat::working::tabular())
+            .child(state),
+    )
+    .children(stop)
+    .on_press(
+        "inspector.background_open",
+        cx.listener(move |ws, _, _, cx| match kind {
+            TaskKind::Command => ws.toggle_job(&id, cx),
+            _ => ws.open_agent_chat(&id, cx),
+        }),
+    );
+    let column = column.child(row);
+    match (open, ws.jobs.iter().find(|job| job.job_id == task.id)) {
+        (Some((_, output)), Some(job)) => column.child(detail(job, output.as_deref(), cx)),
+        _ => column,
     }
-}
-
-/// How long it runs while it runs or after it ended well; how it ended otherwise.
-fn state(job: &JobInfo) -> String {
-    match job.status.as_str() {
-        "completed" => ran(job),
-        _ if job.running => ran(job),
-        status => status.replace('_', " "),
-    }
-}
-
-/// How long a job runs, or ran.
-fn ran(job: &JobInfo) -> String {
-    let end = job
-        .finished_at
-        .unwrap_or_else(dusk_protocol::system::now_ms);
-    dusk_protocol::thread::duration_words((end - job.started_at).max(0))
 }
 
 /// An unfolded job under its row: its whole command and the end of what it printed.
@@ -150,7 +222,7 @@ fn detail(job: &JobInfo, output: Option<&str>, cx: &mut Context<Workspace>) -> D
             .child(
                 div()
                     .p_2()
-                    .rounded_md()
+                    .rounded(px(crate::ui::radius::S))
                     .bg(surface)
                     .meta()
                     .font_family(mono.clone())
@@ -301,7 +373,7 @@ impl Workspace {
         );
     }
 
-    fn stop_job(&mut self, job_id: &str, cx: &mut Context<Self>) {
+    pub fn stop_job(&mut self, job_id: &str, cx: &mut Context<Self>) {
         let Some(thread_id) = self.shown.clone() else {
             return;
         };
