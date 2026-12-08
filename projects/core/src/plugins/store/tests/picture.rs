@@ -8,6 +8,7 @@ use super::super::{
     source::{self, Fetched},
     tests::{SHA, signed},
 };
+use super::Refused;
 use crate::config::Mirror;
 
 fn list(entries: &str) -> String {
@@ -58,7 +59,7 @@ fn more_than_eight_screenshots_refuse_the_list() {
         .map(|n| shot(&format!("s/{n}.png"), 10, None))
         .collect();
     assert!(read(&list(&entry("hello", &shots[..8].join(", ")))).is_ok());
-    assert!(read(&list(&entry("hello", &shots.join(", ")))).is_err());
+    assert!(read(&list(&entry("hello", &shots.join(", ")))).refused());
 }
 
 #[test]
@@ -85,7 +86,7 @@ fn a_bad_screenshot_refuses_the_list() {
     ];
     for screenshot in bad {
         let json = list(&entry("hello", &screenshot));
-        assert!(read(&json).is_err(), "{screenshot}");
+        assert!(read(&json).refused(), "{screenshot}");
     }
     let exact = "é".repeat(index::MAX_CAPTION);
     assert!(read(&list(&entry("hello", &shot("s/x.png", 10, Some(&exact))))).is_ok());
@@ -95,7 +96,7 @@ fn a_bad_screenshot_refuses_the_list() {
 fn a_format_1_list_has_no_screenshots() {
     let json = list(&entry("hello", &shot("s/x.png", 10, None)))
         .replace(r#""format": 2"#, r#""format": 1"#);
-    assert!(read(&json).is_err());
+    assert!(read(&json).refused());
 }
 
 #[test]

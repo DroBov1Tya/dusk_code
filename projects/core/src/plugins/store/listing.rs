@@ -129,6 +129,34 @@ pub fn listing(
     }
 }
 
+/// The listing of an entry this duskcode cannot offer: shown with what could be read of
+/// it and why, never installed, and with no update for the version here.
+pub fn incompatible(
+    paths: &Paths,
+    record: &Record,
+    source: &Fetched,
+    item: &super::index::Incompatible,
+) -> Listing {
+    let entry = &item.entry;
+    let installed = match entry.kind {
+        Kind::Connector => record
+            .connectors
+            .get(&entry.name)
+            .filter(|added| added.is_from(source))
+            .map(|added| added.version.clone()),
+        _ => record
+            .installed_from(paths, source, &entry.name)
+            .map(|item| item.version.clone()),
+    };
+    Listing {
+        installed,
+        unfit: Some(item.why.text().to_owned()),
+        incompatible: Some(item.why),
+        origin: entry.source.clone(),
+        ..listing_of_kind(source, entry, tier(source, entry))
+    }
+}
+
 /// A connector's listing: added when the store added it from this source and the config
 /// still has that server; a server of the user's under its name is theirs, and keeps the
 /// listing from being added.
@@ -269,8 +297,7 @@ pub fn taken(
         .iter()
         .flat_map(|item| {
             item.index
-                .plugins
-                .iter()
+                .entries()
                 .filter(move |entry| matches!(tier(item, entry), Tier::Official | Tier::Verified))
                 .map(|entry| entry.name.clone())
         })

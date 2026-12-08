@@ -12,6 +12,7 @@ use super::super::{
     source::settle,
     tests::{SHA, signed},
 };
+use super::Refused;
 use crate::config::{Mirror, Workshop};
 
 fn now() -> chrono::DateTime<chrono::Utc> {
@@ -101,10 +102,19 @@ fn a_bad_format_2_entry_fails_the_list() {
             &entry("hello", r#", "kind": "pack", "skills": ["../x"]"#),
             "",
         ),
-        list(2, &entry("hello", ""), &verified.replace("https", "http")),
-        list(2, &entry("hello", ""), &verified.replace("ajB5", "short")),
     ] {
-        assert!(read(&bad).is_err(), "{bad}");
+        assert!(read(&bad).refused(), "{bad}");
+    }
+    // A mirror it cannot vouch for is left out, and the rest of the list read.
+    for bad in [
+        verified.replace("https", "http"),
+        verified.replace("ajB5", "short"),
+    ] {
+        let (index, _) = read(&list(2, &entry("hello", ""), &bad)).unwrap();
+        assert!(
+            index.verified.is_empty() && index.plugins.len() == 1,
+            "{bad}"
+        );
     }
 }
 
@@ -124,7 +134,7 @@ fn a_cover_stays_a_small_picture_beside_its_list() {
         ("covers/x.png", 0),
     ] {
         let json = list(2, &entry("hello", &cover(path, size)), "");
-        assert!(read(&json).is_err(), "{path} {size}");
+        assert!(read(&json).refused(), "{path} {size}");
     }
     index::check_cover(&Cover {
         path: "covers/x.png".into(),

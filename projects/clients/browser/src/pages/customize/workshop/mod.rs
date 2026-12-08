@@ -412,7 +412,7 @@ fn storefront(shop: Shop) -> impl IntoView {
     } else {
         let picks: Vec<Listing> = shown
             .iter()
-            .filter(|listing| listing.tier == Tier::Official)
+            .filter(|listing| listing.tier == Tier::Official && listing.incompatible.is_none())
             .take(5)
             .cloned()
             .collect();

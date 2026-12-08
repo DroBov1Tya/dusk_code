@@ -9,6 +9,7 @@ use super::super::{
     source::Fetched,
     tests::{SHA, signed},
 };
+use super::Refused;
 
 fn list(format: u32, entries: &str) -> String {
     format!(
@@ -116,7 +117,7 @@ fn several_authors_are_official_when_the_first_is_an_owner() {
     );
     for bad in ["Duskcode,", "Duskcode, , fuad00", ",fuad00"] {
         let json = list(3, &entry("hello", &credit(bad, "official")));
-        assert!(read(&json).is_err(), "{bad}");
+        assert!(read(&json).refused(), "{bad}");
     }
 }
 
@@ -159,11 +160,10 @@ fn a_bad_format_3_entry_fails_the_list() {
         good.replace(r#""review""#, r#""coding""#),
         good.replace(r#""review""#, r#""review", "data", "design""#),
         good.replace(r#""verified""#, r#""gold""#),
-        format!("{good}, \"x\": 1"),
     ];
     for extra in bad {
         let json = list(3, &entry("hello", &extra));
-        assert!(read(&json).is_err(), "{extra}");
+        assert!(read(&json).refused(), "{extra}");
     }
     assert!(read(&list(3, &entry("hello", &good))).is_ok());
 }
@@ -183,6 +183,6 @@ fn format_2_still_loads_and_keeps_format_3_fields_out() {
         Tier::Official
     );
     let json = list(2, &entry("hello", &credit("duskcode", "official")));
-    assert!(read(&json).is_err());
-    assert!(read(&list(4, &entry("hello", ""))).is_err());
+    assert!(read(&json).refused());
+    assert!(read(&list(4, &entry("hello", ""))).refused());
 }

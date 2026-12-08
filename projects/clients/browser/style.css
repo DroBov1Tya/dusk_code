@@ -961,6 +961,8 @@ button.link, a.link { background: none; border: 0; padding: 0; color: var(--acce
 .capsule .open::after { content: ""; position: absolute; inset: 0; }
 .capsule .open:focus-visible { outline: none; }
 .capsule .kind { flex: none; font-size: var(--fs-meta); color: var(--muted); }
+.capsule.incompatible { opacity: 0.6; }
+.capsule .incompatible-badge { flex: none; padding: 0 6px; border-radius: var(--r-sm); font-size: var(--fs-meta); color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
 .capsule .text { height: 40px; overflow: hidden; }
 .capsule .desc { margin: 0; font-size: var(--fs-small); line-height: 20px; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .capsule .desc.one { -webkit-line-clamp: 1; line-clamp: 1; }

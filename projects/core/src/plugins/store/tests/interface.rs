@@ -10,6 +10,7 @@ use super::super::{
     source::settle,
     tests::{SHA, package, signed},
 };
+use super::Refused;
 use crate::plugins::interface::Need;
 
 const CREDIT: &str = r#", "author": "Duskcode, fuad00", "license": "MIT", "source": "https://github.com/someone/compact", "categories": ["productivity"], "badge": "official""#;
@@ -113,10 +114,10 @@ fn an_interface_entry_says_exactly_what_it_is() {
             "an unknown field",
         ),
     ] {
-        assert!(read(&list(3, &extra)).is_err(), "{why}");
+        assert!(read(&list(3, &extra)).refused(), "{why}");
     }
     // Only format 3 lists an interface.
-    assert!(read(&list(2, INTERFACE)).is_err());
+    assert!(read(&list(2, INTERFACE)).refused());
 }
 
 /// What a duskcode before `kind: interface` does with such an entry: it leaves out an
@@ -202,7 +203,7 @@ fn a_command_wrapper_is_read_only_under_its_kind() {
         "{consent:?}"
     );
     let plain = wraps.replace("command-wrapper", "plugin");
-    assert!(read(&list(3, &format!("{CREDIT}{plain}"))).is_err());
+    assert!(read(&list(3, &format!("{CREDIT}{plain}"))).refused());
     let without = wraps.replace("true", "false");
-    assert!(read(&list(3, &format!("{CREDIT}{without}"))).is_err());
+    assert!(read(&list(3, &format!("{CREDIT}{without}"))).refused());
 }

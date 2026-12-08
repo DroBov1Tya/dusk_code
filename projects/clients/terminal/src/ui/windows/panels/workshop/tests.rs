@@ -373,3 +373,23 @@ fn a_mirror_s_stars_show_in_its_window_with_their_repository() {
     let text = render(&view);
     assert!(text.contains("122 GitHub stars of someone/notes"), "{text}");
 }
+
+#[test]
+fn an_incompatible_listing_says_why_and_offers_no_install() {
+    use dusk_protocol::plugin::Incompatibility;
+    let mut theme = listing("theme");
+    theme.incompatible = Some(Incompatibility::Outdated);
+    theme.unfit = Some(Incompatibility::Outdated.text().into());
+    let view = Workshop {
+        listings: Some(vec![theme.clone()]),
+        ..Workshop::default()
+    };
+    let screen = render_at(&view, 100, 30);
+    assert!(screen.contains("not compatible"), "{screen}");
+    assert!(screen.contains("This plugin is outdated."), "{screen}");
+    assert!(!screen.contains("cannot install here"), "{screen}");
+    assert_eq!(choices(&theme), [Choice::Cancel]);
+    // Installed, with a newer version this duskcode cannot read: no update.
+    theme.installed = Some("0.9.0".into());
+    assert_eq!(choices(&theme), [Choice::Remove, Choice::Cancel]);
+}

@@ -27,9 +27,9 @@ pub use interface::{
 pub use permission::{KeyUse, Network, Permissions, ProjectAccess};
 pub use workshop::{
     Auth, CATEGORIES, Connector, ConnectorState, Contents, Cover, CoverArt, FilePreview, FileRef,
-    Hsl, Kind, LOCAL_SOURCE, Listing, MAX_LABEL_CHARS, MAX_SUGGESTED, OFFICIAL_SOURCE, Order,
-    PICKS, PREVIEW_BYTES, Picks, Probe, RepoStars, Review, RunBy, Runs, SEARCH_WORKSHOP_TOOL,
-    SUGGEST_TOOL, Scope, ScreenshotRef, ServerSpec, SourceFailure, SourceRow, StoreFilter,
-    StoreList, StoreRequest, Suggested, Suggestion, Tier, UpdateReport, categories, cover_art,
-    listing_id,
+    Hsl, Incompatibility, Kind, LOCAL_SOURCE, Listing, MAX_LABEL_CHARS, MAX_SUGGESTED,
+    OFFICIAL_SOURCE, Order, PICKS, PREVIEW_BYTES, Picks, Probe, RepoStars, Review, RunBy, Runs,
+    SEARCH_WORKSHOP_TOOL, SUGGEST_TOOL, Scope, ScreenshotRef, ServerSpec, SourceFailure, SourceRow,
+    StoreFilter, StoreList, StoreRequest, Suggested, Suggestion, Tier, UpdateReport, categories,
+    cover_art, listing_id,
 };

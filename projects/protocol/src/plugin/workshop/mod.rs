@@ -12,10 +12,10 @@ pub use cover_art::{CoverArt, Hsl, cover_art};
 pub use filter::{StoreFilter, categories};
 pub use scope::Scope;
 pub use store::{
-    Auth, CATEGORIES, Connector, ConnectorState, Contents, Cover, FilePreview, FileRef, Kind,
-    LOCAL_SOURCE, Listing, OFFICIAL_SOURCE, Order, PICKS, PREVIEW_BYTES, Picks, Probe, RepoStars,
-    Review, RunBy, Runs, ScreenshotRef, ServerSpec, SourceFailure, SourceRow, StoreList,
-    StoreRequest, Tier, UpdateReport,
+    Auth, CATEGORIES, Connector, ConnectorState, Contents, Cover, FilePreview, FileRef,
+    Incompatibility, Kind, LOCAL_SOURCE, Listing, OFFICIAL_SOURCE, Order, PICKS, PREVIEW_BYTES,
+    Picks, Probe, RepoStars, Review, RunBy, Runs, ScreenshotRef, ServerSpec, SourceFailure,
+    SourceRow, StoreList, StoreRequest, Tier, UpdateReport,
 };
 pub use suggestion::{
     MAX_LABEL_CHARS, MAX_SUGGESTED, SEARCH_WORKSHOP_TOOL, SUGGEST_TOOL, Suggested, Suggestion,

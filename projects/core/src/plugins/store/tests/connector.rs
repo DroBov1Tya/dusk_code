@@ -12,6 +12,7 @@ use super::super::{
     record::{Installed, Record},
     source::{Fetched, settle},
 };
+use super::Refused;
 use crate::config::{McpServerConfig, Mirror, mcp_server_yaml, parse_mcp_server};
 
 fn now() -> chrono::DateTime<chrono::Utc> {
@@ -102,7 +103,7 @@ fn a_connector_is_held_to_a_public_address_or_a_pinned_package() {
     ];
     for entry in refused {
         assert!(
-            parse(&list(3, std::slice::from_ref(&entry))).is_err(),
+            parse(&list(3, std::slice::from_ref(&entry))).refused(),
             "{entry}"
         );
     }
@@ -119,7 +120,7 @@ fn a_connector_is_held_to_a_public_address_or_a_pinned_package() {
     }
     // A server field on anything else is refused.
     let skill = remote("a", "https://mcp.example.com/mcp", "none").replace("connector", "skill");
-    assert!(parse(&list(3, &[skill])).is_err());
+    assert!(parse(&list(3, &[skill])).refused());
 }
 
 #[test]

@@ -104,6 +104,9 @@ fn side(shop: Shop, listing: &Listing) -> impl IntoView {
     };
     let state = match (&listing.installed, &listing.update) {
         (Some(_), None) if listing.kind == Kind::Connector => "Added to your connectors".to_owned(),
+        (None, _) if listing.incompatible.is_some() => {
+            "It cannot be installed in this version of Dusk Code".to_owned()
+        }
         (None, _) if listing.kind == Kind::Connector => {
             "Add it in the desktop app or the terminal".to_owned()
         }
@@ -120,7 +123,10 @@ fn side(shop: Shop, listing: &Listing) -> impl IntoView {
             }))
             .chain(listing.unfit.clone())
             .collect();
-    let permissions = matches!(listing.kind, Kind::Plugin | Kind::Connector).then(|| {
+    // What a listing this duskcode cannot read asks for is not known.
+    let permissions = (matches!(listing.kind, Kind::Plugin | Kind::Connector)
+        && listing.incompatible.is_none())
+    .then(|| {
         let lines = if listing.permissions.is_empty() {
             vec!["Nothing beyond its own folder".to_owned()]
         } else {

@@ -129,6 +129,43 @@ pub struct Listing {
     /// do is in `permissions`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interface: Option<String>,
+    /// Set when this duskcode cannot read or offer it: shown, never installed or updated.
+    /// `unfit` then carries the same words, so a client before it disables Install too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub incompatible: Option<Incompatibility>,
+}
+
+/// Why a listing is not compatible with this duskcode, as well as its list tells.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Incompatibility {
+    /// It uses something this duskcode does not know, or asks for a newer one.
+    NeedsUpdate,
+    /// It uses something this duskcode no longer supports.
+    Outdated,
+    /// It cannot be read, and nothing says which of the two.
+    Unknown,
+}
+
+impl Incompatibility {
+    /// The word on its card.
+    pub const BADGE: &str = "Not compatible";
+
+    /// How every client says it, in the details and as Install's hint.
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::NeedsUpdate => {
+                "Not compatible with this version of Dusk Code. Update Dusk Code to install it."
+            }
+            Self::Outdated => {
+                "Not compatible with this version of Dusk Code. This plugin is outdated."
+            }
+            Self::Unknown => {
+                "Not compatible with this version of Dusk Code. Update Dusk Code, or the plugin is outdated."
+            }
+        }
+    }
 }
 
 impl Listing {

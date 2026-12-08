@@ -18,6 +18,7 @@ use super::super::{
     source::settle,
     tests::package,
 };
+use super::Refused;
 use crate::config::Mirror;
 
 const SHA: &str = "a4ce78ecddb88b91ba9c8bb4df42fb492295a07bab3ff6e2a47a156bf326d7ee";
@@ -100,9 +101,9 @@ fn a_release_is_read_only_pinned_and_plain() {
     // connector always does.
     let plain = entry(&good, "DroBov1Tya", "official")
         .replace(r#""kind": "release-connector""#, r#""kind": "connector""#);
-    assert!(parse(&list(&[plain])).is_err());
+    assert!(parse(&list(&[plain])).refused());
     let remote = r#"{"url": "https://mcp.example.com/mcp", "run_by": "vendor", "reaches": "x"}"#;
-    assert!(parse(&list(&[entry(remote, "DroBov1Tya", "official")])).is_err());
+    assert!(parse(&list(&[entry(remote, "DroBov1Tya", "official")])).refused());
 
     let bad = [
         ("latest", good.replace("v0.8.0", "latest")),
@@ -150,7 +151,7 @@ fn a_release_is_read_only_pinned_and_plain() {
     ];
     for (why, server) in bad {
         let json = list(&[entry(&server, "DroBov1Tya", "official")]);
-        assert!(parse(&json).is_err(), "{why}");
+        assert!(parse(&json).refused(), "{why}");
     }
 }
 

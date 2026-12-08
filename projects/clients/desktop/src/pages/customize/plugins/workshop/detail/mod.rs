@@ -346,7 +346,10 @@ fn side(ws: &Workspace, listing: &Listing, cx: &mut Context<Workspace>) -> Div {
         (Kind::Plugin, false) => listing.permissions.clone(),
         _ => vec!["Nothing: it is text the model reads; it runs nothing".to_owned()],
     };
-    column = column.child(list("What it may access", access, cx));
+    // What a listing this duskcode cannot read asks for is not known.
+    if listing.incompatible.is_none() {
+        column = column.child(list("What it may access", access, cx));
+    }
     column
         .child(origin(listing, cx))
         .child(details(listing, cx))
@@ -393,7 +396,7 @@ fn action(ws: &Workspace, listing: &Listing, cx: &mut Context<Workspace>) -> Div
             false
         }
     };
-    if asks {
+    if asks && listing.incompatible.is_none() {
         block = block.child(
             div()
                 .meta()

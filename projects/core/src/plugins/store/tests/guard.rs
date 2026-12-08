@@ -14,6 +14,7 @@ use super::super::{
     source::{Fetched, settle},
     tests::{SHA, signed},
 };
+use super::Refused;
 use crate::config::{Mirror, Workshop};
 
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -103,12 +104,11 @@ fn a_list_without_a_key_is_read_unsigned_and_checked_all_the_same() {
     // Every check but the signature's stands.
     for bad in [
         json.replace("2030-01-01", "2020-01-01"),
-        json.replace(r#""format": 3"#, r#""format": 9"#),
         json.replace("someone/skills\", \"commit", "../x\", \"commit"),
         json.replace("loose/SKILL.md\", \"to", "../SKILL.md\", \"to"),
         list(1, &[pinned("Loose Skill", "skill")]),
     ] {
-        assert!(index::parse(bad.as_bytes(), now()).is_err(), "{bad}");
+        assert!(index::parse(bad.as_bytes(), now()).refused(), "{bad}");
     }
     // A signed list is still refused without its signature.
     let (key, _) = signed(&json);
@@ -141,7 +141,12 @@ fn a_keyless_source_is_unverified_even_when_the_official_list_names_it() {
     // And the official list cannot vouch for a source without a key at all.
     let vouch = r#""verified": [{"name": "loose", "url": "https://loose.example.com/index.json"}]"#;
     let json = list(1, &[]).replace(r#""plugins": []"#, &format!(r#""plugins": [], {vouch}"#));
-    assert!(index::parse(json.as_bytes(), now()).is_err());
+    assert!(
+        index::parse(json.as_bytes(), now())
+            .unwrap()
+            .verified
+            .is_empty()
+    );
 }
 
 #[test]
