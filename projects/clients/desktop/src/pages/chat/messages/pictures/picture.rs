@@ -1,6 +1,6 @@
 //! A picture the agent showed, as a card from the pictures folder.
 
-use crate::ui::Reported;
+use crate::ui::{OwnsPress, Reported};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -119,6 +119,7 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
                         .overflow_hidden()
                         .bg(surface)
                         .cursor_pointer()
+                        .owns_press()
                         .hover(|card| card.opacity(0.9))
                         .active(|card| card.opacity(0.8))
                         // The clip of a box is square: the picture rounds its own corners.

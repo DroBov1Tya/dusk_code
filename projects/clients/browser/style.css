@@ -250,7 +250,7 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 /* A key in a message: hidden as its first characters and dots, an eye beside it. The eye
    stays inline with the text, so it is small; a long revealed key may break anywhere. */
 .key-text { font-family: var(--mono, ui-monospace, monospace); font-size: .95em; overflow-wrap: anywhere; }
-button.key-eye { display: inline-flex; vertical-align: -2px; padding: 2px; margin-left: 3px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; }
+button.key-eye { display: inline-flex; vertical-align: -2px; padding: 2px; margin-left: 3px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; user-select: none; }
 button.key-eye:hover { background: var(--raised); color: var(--fg); }
 button.key-eye[aria-pressed="true"] { color: var(--accent); }
 button.key-eye .glyph { width: 14px; height: 14px; }

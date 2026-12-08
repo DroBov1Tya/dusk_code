@@ -1,8 +1,8 @@
 //! A group of activity folded into one row, and the foldable texts inside it: thoughts,
 //! agent reports, background results.
 
-use crate::ui::Reported;
 use crate::ui::press::Press;
+use crate::ui::{OwnsPress, Reported};
 use dusk_protocol::thread::ToolState;
 use gpui_kit::{
     component::{ActiveTheme, Colorize, IconName},
@@ -563,6 +563,7 @@ pub fn disclosure(id: impl Into<ElementId>, open: bool, cx: &App) -> Stateful<Di
         .small()
         .text_color(step_muted(cx))
         .cursor_pointer()
+        .owns_press()
         .when(open, |row| row.bg(hover))
         .hover(move |row| row.bg(hover))
         .press(hover, cx)
