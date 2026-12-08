@@ -312,8 +312,7 @@ pub fn step(
                             // Selectable so part of the command or output can be copied, not
                             // only the whole through the button. The raw text is shown as is:
                             // JSON and output, never markdown.
-                            gpui_kit::base::SelectableText::new(body, drawn)
-                                .text_style(mono_meta.clone()),
+                            crate::ui::plain_text(body, drawn).text_style(mono_meta.clone()),
                         ),
                 )
         };

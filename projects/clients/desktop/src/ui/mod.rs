@@ -24,7 +24,7 @@ pub mod widgets;
 
 pub use motion::{hover, looping, press};
 pub use reported::Reported;
-pub use selection::{EndsSelection, OwnsPress};
+pub use selection::{EndsSelection, OwnsPress, plain_text};
 pub use widgets::{avatar, clipboard, controls, phone, usage};
 
 use std::time::Duration;

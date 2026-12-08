@@ -522,7 +522,7 @@ fn text_row(
 /// the model still writes it.
 pub fn selectable(id: String, text: &str, growing: bool, cx: &App) -> AnyElement {
     let (drawn, eye) = keys::plain(&id, text, growing, cx);
-    let body = gpui_kit::base::SelectableText::new(SharedString::from(id), drawn);
+    let body = crate::ui::plain_text(SharedString::from(id), drawn);
     match eye {
         None => body.into_any_element(),
         Some(eye) => div()
