@@ -266,6 +266,77 @@ impl Runtime {
         launcher.state.thread_changes(thread_id).await
     }
 
+    /// The files the chat and its agents created that are still there, newest first.
+    pub async fn chat_outputs(
+        &self,
+        thread_id: &str,
+    ) -> Result<Vec<dusk_protocol::project::OutputFile>> {
+        let launcher = self.of(thread_id).await;
+        let created = launcher.state.family_created(thread_id).await?;
+        let artifacts = self.paths().artifacts_dir();
+        tokio::task::spawn_blocking(move || {
+            created
+                .into_iter()
+                .map(|(project, path)| Path::new(&project).join(path))
+                .filter(|path| path.is_file())
+                .filter_map(|path| crate::project::output_file(&path, &artifacts))
+                .collect()
+        })
+        .await
+        .context("list the chat's files")
+    }
+
+    /// The branches the chat and its agents work on in worktrees, each against the
+    /// branch it was made from; the chat's own folder against its last commit when it
+    /// works there and changed a file in it; and the pull requests they made or linked.
+    pub async fn chat_changes(
+        &self,
+        thread_id: &str,
+    ) -> Result<dusk_protocol::project::ChatChanges> {
+        use dusk_protocol::project::{ChatBranch, ChatChanges};
+        let launcher = self.of(thread_id).await;
+        let state = &launcher.state;
+        let mut changes = ChatChanges::default();
+        for id in state.family_ids(thread_id).await? {
+            let Some(thread) = state.load_thread(&id).await? else {
+                continue;
+            };
+            for pull in thread.pulls {
+                let known = changes
+                    .pulls
+                    .iter()
+                    .any(|seen| seen.repository == pull.repository && seen.number == pull.number);
+                if !known {
+                    changes.pulls.push(pull);
+                }
+            }
+            let (dir, base) = match (thread.branch, thread.project) {
+                (Some(branch), _) => (branch.dir, Some(branch.base)),
+                // The chat's own folder, not an agent's: an agent without a branch works
+                // in the chat's.
+                (None, Some(project))
+                    if id == thread_id && state.family_changed_in(&id, &project).await? =>
+                {
+                    (PathBuf::from(project), None)
+                }
+                _ => continue,
+            };
+            if changes.branches.iter().any(|seen| seen.dir == dir) {
+                continue;
+            }
+            let Some(summary) = crate::project::git_summary(&dir).await else {
+                continue;
+            };
+            changes.branches.push(ChatBranch {
+                stat: crate::project::branch_stat(&dir, base.as_deref()).await,
+                branch: summary.branch,
+                base,
+                dir,
+            });
+        }
+        Ok(changes)
+    }
+
     /// How the thread's work stands: activity, changes and the newest log lines.
     pub async fn overview(&self, thread_id: &str) -> Result<dusk_protocol::thread::Overview> {
         let launcher = self.of(thread_id).await;

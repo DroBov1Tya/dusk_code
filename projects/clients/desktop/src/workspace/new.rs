@@ -243,6 +243,8 @@ impl Workspace {
             terminal: crate::columns::terminal::Panel::new(cx),
             plugins: crate::plugins::Plugins::new(window, cx),
             jobs: Vec::new(),
+            chat_outputs: Vec::new(),
+            chat_changes: None,
             job_open: None,
             sources: Vec::new(),
             settings: None,

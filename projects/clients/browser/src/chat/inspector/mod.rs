@@ -1,5 +1,5 @@
-//! The right column of a chat: its plan and tasks, subagents, changed files, background
-//! jobs, sources and the Overview of how the work stands.
+//! The right column of a chat: its plan and tasks, subagents, what it changed and made,
+//! what it runs in the background, sources and the Overview of how the work stands.
 
 use crate::{
     state::{View, state},
@@ -13,17 +13,19 @@ pub enum Tab {
     Tasks,
     Agents,
     Changes,
+    Outputs,
     Jobs,
     Sources,
     Overview,
 }
 
-const TABS: [(Tab, &str, IconName); 7] = [
+const TABS: [(Tab, &str, IconName); 8] = [
     (Tab::Plan, "Plan", IconName::Map),
     (Tab::Tasks, "Tasks", IconName::CircleCheck),
     (Tab::Agents, "Agents", IconName::Bot),
     (Tab::Changes, "Changes", IconName::FileText),
-    (Tab::Jobs, "Jobs", IconName::SquareTerminal),
+    (Tab::Outputs, "Outputs", IconName::Inbox),
+    (Tab::Jobs, "Background", IconName::SquareTerminal),
     (Tab::Sources, "Sources", IconName::Inbox),
     (Tab::Overview, "Overview", IconName::LayoutDashboard),
 ];
@@ -58,7 +60,8 @@ pub fn Inspector() -> impl IntoView {
                         Tab::Tasks => view! { <TasksTab id=id.clone() /> }.into_any(),
                         Tab::Agents => view! { <AgentsTab id=id.clone() /> }.into_any(),
                         Tab::Changes => view! { <ChangesTab id=id.clone() /> }.into_any(),
-                        Tab::Jobs => view! { <JobsTab id=id.clone() /> }.into_any(),
+                        Tab::Outputs => view! { <OutputsTab id=id.clone() /> }.into_any(),
+                        Tab::Jobs => view! { <BackgroundTab id=id.clone() /> }.into_any(),
                         Tab::Sources => view! { <SourcesTab id=id.clone() /> }.into_any(),
                         Tab::Overview => view! { <OverviewTab id=id.clone() wide=wide /> }.into_any(),
                     }}
@@ -72,6 +75,7 @@ mod agents;
 mod changes;
 mod context;
 mod jobs;
+mod outputs;
 mod overview;
 mod plan;
 mod sources;
@@ -79,7 +83,8 @@ mod tasks;
 
 use agents::AgentsTab;
 use changes::ChangesTab;
-use jobs::JobsTab;
+use jobs::BackgroundTab;
+use outputs::OutputsTab;
 use overview::OverviewTab;
 use plan::PlanTab;
 use sources::SourcesTab;

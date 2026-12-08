@@ -142,7 +142,7 @@ fn card(id: &SharedString, pulls: &[ThreadPull], window: &mut Window, cx: &mut A
 }
 
 /// The title over the state, the repository and number, and the size.
-fn row(index: usize, repository: &str, pull: &PullStatus, cx: &App) -> Stateful<Div> {
+pub fn row(index: usize, repository: &str, pull: &PullStatus, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
     let color = state_color(pull.state, cx);
     let facts = div()
@@ -191,7 +191,7 @@ fn row(index: usize, repository: &str, pull: &PullStatus, cx: &App) -> Stateful<
 }
 
 /// One not read yet: its number and repository, its state unknown, its page when known.
-fn unread_row(index: usize, kept: &ThreadPull, cx: &App) -> Stateful<Div> {
+pub fn unread_row(index: usize, kept: &ThreadPull, cx: &App) -> Stateful<Div> {
     let muted = cx.theme().muted_foreground;
     let facts = div()
         .flex()

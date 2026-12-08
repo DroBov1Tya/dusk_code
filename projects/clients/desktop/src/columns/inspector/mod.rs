@@ -3,6 +3,7 @@
 //! git and files, and the chat's todo list, subagents and background jobs. Each module
 //! folds on its header and is dragged to another place by its grip (see `order`).
 
+mod changes;
 pub mod context;
 mod environment;
 mod files;
@@ -10,6 +11,7 @@ pub mod git;
 pub mod jobs;
 pub mod mascot;
 pub mod order;
+mod outputs;
 pub mod overview;
 pub mod plan;
 mod screenshots;
@@ -180,6 +182,8 @@ fn list(
                 Right::Screenshots => screenshots::render(ws, cx),
                 Right::Touched => touched::render(ws, cx),
                 Right::Todo => todo::render(ws, cx),
+                Right::Outputs => outputs::render(ws, cx),
+                Right::Changes => changes::render(ws, cx),
                 Right::Jobs => jobs::render(ws, cx),
                 Right::Sources => sources::render(ws, cx),
                 Right::Git => tall(module, git::render(ws, cx)),
@@ -348,12 +352,14 @@ fn title(module: Right) -> &'static str {
         Right::Overview => "Overview",
         Right::Team => "Team",
         Right::Screenshots => "Screenshots",
-        Right::Git => "Changes",
+        Right::Git => "Git",
         Right::Files => "Files",
         Right::Touched => "Touched",
         Right::Plan => "Plan",
         Right::Todo => "Todo",
-        Right::Jobs => "Jobs",
+        Right::Outputs => "Outputs",
+        Right::Changes => "Changes",
+        Right::Jobs => "Background tasks",
         Right::Sources => "Sources",
     }
 }
@@ -369,6 +375,8 @@ fn module_icon(module: Right) -> Icon {
         Right::Touched => IconName::FileText.into(),
         Right::Plan => IconName::Map.into(),
         Right::Todo => IconName::CircleCheck.into(),
+        Right::Outputs => IconName::Inbox.into(),
+        Right::Changes => Icon::default().path(crate::ui::icons::GIT_COMPARE),
         Right::Jobs => IconName::SquareTerminal.into(),
         Right::Sources => IconName::File.into(),
     }
@@ -429,9 +437,17 @@ fn summary(ws: &Workspace, module: Right) -> Option<String> {
             };
             format!("{done} of {all} done")
         }),
+        Right::Outputs => {
+            let count = outputs::outputs(ws).len();
+            (count > 0).then(|| dusk_protocol::thread::plural(count as u32, "file"))
+        }
+        Right::Changes => ws.chat_changes.as_ref().and_then(changes::summary),
         Right::Jobs => {
-            let running = ws.jobs.iter().filter(|job| job.running).count();
-            (running > 0).then(|| format!("{running} running"))
+            let tasks = jobs::background(ws);
+            let running =
+                (!tasks.running.is_empty()).then(|| format!("{} running", tasks.running.len()));
+            let parts: Vec<String> = running.into_iter().chain(tasks.finished_line()).collect();
+            (!parts.is_empty()).then(|| parts.join(" \u{00B7} "))
         }
         Right::Sources => {
             let pinned = ws.sources.iter().filter(|source| source.pinned).count();
@@ -509,7 +525,8 @@ impl Workspace {
             Right::Touched => !self.touched.is_empty(),
             Right::Plan => plan::has_content(self) && !plan::hidden_by_mode(self),
             Right::Todo => chat.is_some_and(|chat| !chat.tasks.is_empty()),
-            Right::Jobs => !self.jobs.is_empty(),
+            // Its empty line says nothing runs, which is worth seeing in any chat.
+            Right::Outputs | Right::Changes | Right::Jobs => chat.is_some(),
             Right::Sources => !self.sources.is_empty(),
         }
     }
@@ -554,14 +571,21 @@ impl Workspace {
                 self.refresh_module(module, cx);
             }
         }
-        // The repository decides whether the Changes module shows at all, and the footer
+        // The repository decides whether the Git module shows at all, and the footer
         // names it, so it is read even while its screen is closed.
         if !self.module_shown(Right::Git) {
             self.load_git(cx);
         }
-        // Likewise the jobs: the module shows only when the chat has some.
+        // Likewise the jobs: the module's line counts them while it is folded.
         if !self.module_shown(Right::Jobs) {
             self.load_jobs(cx);
+        }
+        // And what the chat handed over and changed, which their lines count.
+        if !self.module_shown(Right::Outputs) {
+            self.load_chat_outputs(cx);
+        }
+        if !self.module_shown(Right::Changes) {
+            self.load_chat_changes(cx);
         }
         if !self.module_shown(Right::Sources) {
             self.load_sources(cx);
@@ -584,6 +608,8 @@ impl Workspace {
                 self.load_context(cx);
                 self.load_overview(cx);
             }
+            Right::Outputs => self.load_chat_outputs(cx),
+            Right::Changes => self.load_chat_changes(cx),
             Right::Jobs => self.load_jobs(cx),
             Right::Sources => self.load_sources(cx),
             Right::Plan => self.load_plan(cx),

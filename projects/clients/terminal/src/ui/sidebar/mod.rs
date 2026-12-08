@@ -91,7 +91,8 @@ impl Sidebar<'_> {
         }
         let running_jobs = self.app.jobs.iter().filter(|job| job.running).count();
         if running_jobs > 0 && y + 1 < content_bottom {
-            let wanted = 1 + running_jobs.min(MAX_JOB_ROWS + 1) as u16;
+            let ended = self.app.jobs.iter().any(|job| !job.running);
+            let wanted = 1 + running_jobs.min(MAX_JOB_ROWS + 1) as u16 + u16::from(ended);
             let height = wanted.min(content_bottom - y);
             y += self.background(frame, Rect { y, height, ..area }) + 1;
         }

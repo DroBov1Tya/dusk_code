@@ -98,6 +98,16 @@ pub enum WorkRequest {
     FileChanges {
         thread_id: String,
     },
+    /// The files the chat and its agents made that are still there, newest first, at
+    /// most `MAX_FILE_CHANGES`. Answers with `Response::Outputs`.
+    ChatOutputs {
+        thread_id: String,
+    },
+    /// The branches the chat and its agents worked on with their changes, and their pull
+    /// requests. Answers with `Response::ChatChanges`.
+    ChatChanges {
+        thread_id: String,
+    },
     /// The plan for the strip: every task not done, then up to `limit` done ones older
     /// than the task `done_before`, newest first; the core holds `limit` to
     /// `PLAN_PAGE_DONE`. Answers with `Response::PlanPage`.
