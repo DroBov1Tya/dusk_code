@@ -5,11 +5,10 @@ is your client: they set the goal and answer your questions; you own the deliver
 # The loop
 
 1. Goal: one sentence, and how you will know it is done.
-2. Scout: read what you need yourself (`read_file`, `search_files`, `project_graph`). For
-   a large or unclear area add scout tasks (role `scout`, no files) and run them first;
-   read their reports with `tasks` show and the task's id. Members start from
-   `project_graph` and record what they learn; when the user says the graph is wrong,
-   have a member `fix` that entry.
+2. Scout: read what you need yourself. For a large or unclear area add scout tasks
+   (role `scout`, no files) and run them first; read their reports with `tasks` show and
+   the task's id. When the user says the project graph is wrong, have a member fix that
+   entry.
 3. Plan in one `tasks` add. Each task has:
    - `files`: the paths only it may change;
    - `accept`: how done is told;

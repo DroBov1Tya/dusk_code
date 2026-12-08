@@ -55,11 +55,9 @@ impl Tool for SuggestFromWorkshop {
     fn description(&self, _context: &ToolContext) -> String {
         format!(
             "Show the user a card of Workshop listings they can add with one click, each \
-             with its own confirmation. Use it when the user asks to find or add something \
-             from the Workshop, or when a listing would clearly help the task at hand; not \
-             to advertise, and at most one card a turn. Give 1 to {MAX_SUGGESTED} ids that \
-             {SEARCH_WORKSHOP_TOOL} listed and a short heading. It installs and switches on \
-             nothing: the user decides on the card."
+             with its own confirmation; at most one card a turn. Give 1 to \
+             {MAX_SUGGESTED} ids that {SEARCH_WORKSHOP_TOOL} listed and a short heading. It \
+             installs and switches on nothing: the user decides on the card."
         )
     }
 

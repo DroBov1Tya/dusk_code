@@ -157,8 +157,7 @@ impl Tool for DisplayImage {
          one. Call deliberately when an image helps the user. When the user talks from a \
          platform such as Telegram, the card is sent there as a photo. Ordinary URLs in \
          messages remain text and are never fetched automatically. Optional title and \
-         description label the card. Do not use private or authenticated URLs. Only the \
-         root agent has this tool."
+         description label the card. Do not use private or authenticated URLs."
             .into()
     }
 
