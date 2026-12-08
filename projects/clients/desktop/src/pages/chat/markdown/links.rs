@@ -228,14 +228,19 @@ impl MarkdownPlugin for LinkPreview {
             });
         let url = match target {
             Target::File(path) => {
-                let path = path.clone();
-                return Some(InlineElement::new(trigger.tooltip(move |window, cx| {
-                    let full = Workspace::of(window, cx).map_or_else(
-                        || path.clone(),
-                        |ws| ws.read(cx).link_path(&path).display().to_string(),
-                    );
-                    Tooltip::new(full).build(window, cx)
-                })));
+                let (asked, path) = (path.clone(), path.clone());
+                let trigger = trigger
+                    .on_hover(move |hovered, window, cx| {
+                        if *hovered && let Some(workspace) = Workspace::of(window, cx) {
+                            workspace.update(cx, |ws, cx| ws.ask_link(&asked, cx));
+                        }
+                    })
+                    .tooltip(move |window, cx| {
+                        let full = Workspace::of(window, cx)
+                            .map_or_else(|| path.clone(), |ws| ws.read(cx).link_path(&path, cx));
+                        Tooltip::new(full).build(window, cx)
+                    });
+                return Some(InlineElement::new(trigger));
             }
             Target::Web(url) => url.clone(),
         };

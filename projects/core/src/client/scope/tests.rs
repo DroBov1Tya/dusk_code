@@ -217,6 +217,7 @@ fn reading_and_writing_shared_threads_is_this_list_and_no_more() {
         "thread.pins",
         "thread.rename",
         "thread.resend_local_unsent",
+        "thread.resolve_path",
         "thread.resume",
         "thread.search",
         "thread.seen",

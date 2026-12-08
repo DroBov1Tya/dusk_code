@@ -187,4 +187,10 @@ pub enum ThreadRequest {
         thread_id: String,
         proposal_id: String,
     },
+    /// Finds a path written in the thread, such as `src/a.rs:42`, in the folders its
+    /// agents work in; answers with `Response::ResolvedPath`.
+    ResolvePath {
+        thread_id: String,
+        path: String,
+    },
 }

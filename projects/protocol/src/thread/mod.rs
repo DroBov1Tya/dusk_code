@@ -1,5 +1,5 @@
 //! What happens in a thread: the events it tells a client, its messages, turns, tasks,
-//! the link that names it, the team that runs its plan and its page laid out, token counts,
+//! the link that names it, a path it wrote as found on disk, the team that runs its plan and its page laid out, token counts,
 //! goal and context, the Overview, its pins, the blocks it shows, and the steps of the
 //! transcript a client folds them into.
 //!
@@ -15,6 +15,7 @@
 mod block;
 mod context;
 mod event;
+mod file_link;
 mod link;
 mod message;
 mod name;
@@ -41,6 +42,7 @@ pub use context::{
     plural, short_count, short_size,
 };
 pub use event::{EpisodeKind, RepeatRung, ThreadEvent};
+pub use file_link::ResolvedPath;
 pub use link::{THREAD_LINK_PREFIX, links_in, thread_link, thread_of_link};
 pub use message::{
     Compaction, LocalUnsent, Message, MessageRole, Part, PlanFile, SOURCE_CHUNK, Source,

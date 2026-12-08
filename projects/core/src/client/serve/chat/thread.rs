@@ -281,6 +281,9 @@ impl Server {
                 Response::SkillChanges(runtime.skill_changes(&thread_id).await?)
             }
             ThreadRequest::Pins { thread_id } => Response::Pins(runtime.pins(&thread_id).await?),
+            ThreadRequest::ResolvePath { thread_id, path } => {
+                Response::ResolvedPath(runtime.resolve_path(&thread_id, &path).await?)
+            }
             ThreadRequest::ClearAgents { thread_id, agents } => {
                 let chat = runtime.clear_agents(&thread_id, &agents).await?;
                 // Every client showing the chat takes them off its list.

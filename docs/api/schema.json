@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 59,
+  "x-protocol": 60,
   "x-oldest": 43,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -9454,6 +9454,57 @@
         }
       ]
     },
+    "ResolvedPath": {
+      "properties": {
+        "base": {
+          "description": "The chat's folder it was found under; `None` for an absolute or `~/` path.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "column": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "line": {
+          "description": "From `:42`, `:42:7` or `#L42`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "looked_in": {
+          "description": "The chat's folders a relative path was looked for in, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "The file or folder in full; `None` when nothing is there.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "written": {
+          "description": "The path as it was written, its line and trailing prose cut.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "written",
+        "looked_in"
+      ],
+      "type": "object"
+    },
     "Response": {
       "oneOf": [
         {
@@ -9712,6 +9763,19 @@
           },
           "required": [
             "Pins"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A path written in a thread, as found on disk.",
+          "properties": {
+            "ResolvedPath": {
+              "$ref": "#/$defs/ResolvedPath"
+            }
+          },
+          "required": [
+            "ResolvedPath"
           ],
           "type": "object"
         },
@@ -16259,6 +16323,31 @@
           },
           "required": [
             "DismissProposal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Finds a path written in the thread, such as `src/a.rs:42`, in the folders its\nagents work in; answers with `Response::ResolvedPath`.",
+          "properties": {
+            "ResolvePath": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ResolvePath"
           ],
           "type": "object"
         }

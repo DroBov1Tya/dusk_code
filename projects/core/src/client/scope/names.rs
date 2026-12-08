@@ -57,6 +57,7 @@ named! {
     R::Thread(T::GetApprovals { .. }) => "thread.get_approvals",
     R::Thread(T::Pin { .. }) => "thread.pin",
     R::Thread(T::Pins { .. }) => "thread.pins",
+    R::Thread(T::ResolvePath { .. }) => "thread.resolve_path",
     R::Thread(T::Seen { .. }) => "thread.seen",
     R::Thread(T::ClearAgents { .. }) => "thread.clear_agents",
     R::Thread(T::StartProposal { .. }) => "thread.start_proposal",

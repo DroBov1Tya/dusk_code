@@ -132,6 +132,10 @@ fn threads() -> Vec<T> {
             pinned: true,
         },
         T::Pins { thread_id: id() },
+        T::ResolvePath {
+            thread_id: id(),
+            path: word(),
+        },
         T::Seen { thread_id: id() },
         T::ClearAgents {
             thread_id: id(),

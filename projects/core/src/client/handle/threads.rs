@@ -6,7 +6,7 @@ use dusk_protocol::{
     catalog::SkillChange,
     client::{Request, Response, ThreadRequest},
     config::ApprovalPolicy,
-    thread::{LocalUnsent, Message, Pin, Task, Thread},
+    thread::{LocalUnsent, Message, Pin, ResolvedPath, Task, Thread},
     tools::Decision,
 };
 use std::path::PathBuf;
@@ -278,6 +278,19 @@ impl Threads<'_> {
         let thread_id = thread_id.to_owned();
         match self.call(ThreadRequest::Pins { thread_id }).await? {
             Response::Pins(pins) => Ok(pins),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// A path written in the thread, such as `src/a.rs:42`, found in the folders its
+    /// agents work in.
+    pub async fn resolve_path(&self, thread_id: &str, path: &str) -> Result<ResolvedPath> {
+        let request = ThreadRequest::ResolvePath {
+            thread_id: thread_id.to_owned(),
+            path: path.to_owned(),
+        };
+        match self.call(request).await? {
+            Response::ResolvedPath(resolved) => Ok(resolved),
             other => Err(unexpected(other)),
         }
     }

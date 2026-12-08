@@ -1,10 +1,13 @@
 //! Opening, saving and closing the file through the core, and the paths it shows.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use gpui_kit::*;
 
-use dusk_protocol::project::OutputKind;
+use dusk_protocol::{project::OutputKind, thread::ResolvedPath};
 
 use super::Load;
 use crate::{
@@ -134,38 +137,105 @@ impl Workspace {
             .to_string()
     }
 
-    /// Acts on a path a link in the chat names, `path` or `path:line`, relative to the
-    /// project, absolute or under `~/`. A click shows it in Finder, selected in its folder.
-    /// With Cmd (`open`) a text file opens in the editor Settings chose, at its line; with
-    /// none chosen, or one no longer here, a text file of the project opens in the viewer.
-    /// Another file opens in its own app; a folder, a program or a file without an
-    /// extension, which no app reads, is shown in Finder all the same.
+    /// Acts on a path a link in the chat names, such as `src/a.rs:42`. The core finds it
+    /// in the folders the chat on screen works in, as its tools do, never in this app's
+    /// own folder. A click shows it in Finder, selected in its folder. With Cmd (`open`)
+    /// a text file opens in the editor Settings chose, at its line; with none chosen, or
+    /// one no longer here, a text file of a project opens in the viewer. Another file
+    /// opens in its own app; a folder, a program or a file without an extension, which no
+    /// app reads, is shown in Finder all the same.
     pub fn open_link(&mut self, link: &str, open: bool, cx: &mut Context<Self>) {
-        let (name, line) = split_line(link);
-        let dir = self.project_dir().unwrap_or_else(|| self.home.clone());
-        let path = resolve(name, &dir);
-        let Ok(meta) = std::fs::metadata(&path) else {
-            self.fail(anyhow::anyhow!("{} was not found", path.display()), cx);
+        let Some((thread_id, written)) = link_request(self.shown.as_deref(), link) else {
+            self.fail(
+                anyhow::anyhow!("File not found: {link} (no chat is open)"),
+                cx,
+            );
             return;
         };
-        let action = link_action(&path, &meta, &dir, open);
+        let key = (thread_id.clone(), written.clone());
+        self.core.call(
+            cx,
+            move |client| async move { client.threads().resolve_path(&thread_id, &written).await },
+            move |ws, result, cx| match result {
+                Ok(resolved) => {
+                    ws.open_resolved(&resolved, open, cx);
+                    cx.default_global::<ResolvedLinks>()
+                        .0
+                        .insert(key, Some(resolved));
+                }
+                Err(error) => ws.fail(error, cx),
+            },
+        );
+    }
+
+    fn open_resolved(&mut self, resolved: &ResolvedPath, open: bool, cx: &mut Context<Self>) {
+        let found = resolved
+            .path
+            .as_ref()
+            .and_then(|path| Some((path.clone(), std::fs::metadata(path).ok()?)));
+        let Some((path, meta)) = found else {
+            self.fail(anyhow::anyhow!(resolved.not_found()), cx);
+            return;
+        };
+        // The viewer reads through the core, which opens a saved project's files.
+        let readable = self
+            .projects
+            .iter()
+            .any(|project| path.starts_with(&project.dir));
+        let action = link_action(&path, &meta, readable, open);
         if action != LinkAction::Reveal
             && kind(&path) == OutputKind::Text
-            && self.open_in_editor(&path, line, cx)
+            && self.open_in_editor(&path, resolved.line, cx)
         {
             return;
         }
         match action {
             LinkAction::Reveal => cx.reveal_path(&path),
-            LinkAction::Viewer => self.open_file(path, line, cx),
+            LinkAction::Viewer => self.open_file(path, resolved.line, cx),
             LinkAction::App => cx.open_with_system(&path),
         }
     }
 
-    /// The file or folder a link names, in full: what `open_link` would open.
-    pub fn link_path(&self, link: &str) -> PathBuf {
-        let dir = self.project_dir().unwrap_or_else(|| self.home.clone());
-        resolve(split_line(link).0, &dir)
+    /// Asks the core once where `link` goes, for the pointer's tooltip.
+    pub fn ask_link(&mut self, link: &str, cx: &mut Context<Self>) {
+        let Some(key) = link_request(self.shown.as_deref(), link) else {
+            return;
+        };
+        let known = &mut cx.default_global::<ResolvedLinks>().0;
+        if known.contains_key(&key) {
+            return;
+        }
+        if known.len() >= MAX_RESOLVED {
+            known.clear();
+        }
+        known.insert(key.clone(), None);
+        let (thread_id, written) = key.clone();
+        self.core.call(
+            cx,
+            move |client| async move { client.threads().resolve_path(&thread_id, &written).await },
+            move |_, result, cx| {
+                if let Ok(resolved) = result {
+                    cx.default_global::<ResolvedLinks>()
+                        .0
+                        .insert(key, Some(resolved));
+                    cx.refresh_windows();
+                }
+            },
+        );
+    }
+
+    /// The file or folder a link names, in full, as the core found it for the chat on
+    /// screen: what `open_link` opens. The link as written until the core answers.
+    pub fn link_path(&self, link: &str, cx: &App) -> String {
+        link_request(self.shown.as_deref(), link)
+            .and_then(|key| cx.try_global::<ResolvedLinks>()?.0.get(&key)?.clone())
+            .map_or_else(
+                || link.to_owned(),
+                |resolved| match &resolved.path {
+                    Some(path) => path.display().to_string(),
+                    None => resolved.not_found(),
+                },
+            )
     }
 
     /// Opens the file in the editor Settings chose; false when none is chosen or the
@@ -208,25 +278,32 @@ enum LinkAction {
     App,
 }
 
-/// A plain click shows the file in Finder; `open` (Cmd) opens it instead.
-fn link_action(path: &Path, meta: &std::fs::Metadata, dir: &Path, open: bool) -> LinkAction {
+/// A plain click shows the file in Finder; `open` (Cmd) opens it instead, a text file
+/// the viewer can read (`readable`) there.
+fn link_action(path: &Path, meta: &std::fs::Metadata, readable: bool, open: bool) -> LinkAction {
     // The viewer only reads, so a script of the project opens there too.
     if !open || meta.is_dir() || path.extension().is_none() || executable(meta) {
         LinkAction::Reveal
-    } else if meta.is_file() && kind(path) == OutputKind::Text && path.starts_with(dir) {
+    } else if meta.is_file() && kind(path) == OutputKind::Text && readable {
         LinkAction::Viewer
     } else {
         LinkAction::App
     }
 }
 
-/// `name` as a path: under the home folder for `~/`, as it is when absolute, else in `dir`.
-fn resolve(name: &str, dir: &Path) -> PathBuf {
-    match name.strip_prefix("~/") {
-        Some(rest) => std::env::var_os("HOME")
-            .map_or_else(|| dir.join(name), |home| PathBuf::from(home).join(rest)),
-        None => dir.join(name),
-    }
+/// The most paths kept for tooltips; past it the window forgets them all and asks again.
+const MAX_RESOLVED: usize = 256;
+
+/// Where the core found each link, by chat and path as written; `None` while it looks.
+#[derive(Default)]
+struct ResolvedLinks(HashMap<(String, String), Option<ResolvedPath>>);
+
+impl Global for ResolvedLinks {}
+
+/// What the core is asked for a link: the chat on screen and the path as written, so it
+/// finds the path where that chat works. `None` with no chat on screen.
+fn link_request(shown: Option<&str>, link: &str) -> Option<(String, String)> {
+    Some((shown?.to_owned(), link.to_owned()))
 }
 
 /// Whether the file is a program, which opening would run.
@@ -239,14 +316,6 @@ fn executable(meta: &std::fs::Metadata) -> bool {
 #[cfg(not(unix))]
 fn executable(_: &std::fs::Metadata) -> bool {
     false
-}
-
-/// A link's file and the line after its last `:`, when that is a number.
-fn split_line(link: &str) -> (&str, Option<u32>) {
-    match link.rsplit_once(':') {
-        Some((name, line)) if line.bytes().all(|b| b.is_ascii_digit()) => (name, line.parse().ok()),
-        _ => (link, None),
-    }
 }
 
 #[cfg(test)]
@@ -264,38 +333,39 @@ mod tests {
         let meta = |path: &Path| std::fs::metadata(path).unwrap();
         for path in [&text, &picture, &dir.join("folder")] {
             assert_eq!(
-                link_action(path, &meta(path), &dir, false),
+                link_action(path, &meta(path), true, false),
                 LinkAction::Reveal
             );
         }
         assert_eq!(
-            link_action(&text, &meta(&text), &dir, true),
+            link_action(&text, &meta(&text), true, true),
             LinkAction::Viewer
         );
         assert_eq!(
-            link_action(&picture, &meta(&picture), &dir, true),
+            link_action(&picture, &meta(&picture), true, true),
             LinkAction::App
         );
         let folder = dir.join("folder");
         assert_eq!(
-            link_action(&folder, &meta(&folder), &dir, true),
+            link_action(&folder, &meta(&folder), true, true),
             LinkAction::Reveal
         );
-        // A text file outside the project opens in its own app, not the viewer.
+        // A text file outside the projects opens in its own app, not the viewer.
         assert_eq!(
-            link_action(&text, &meta(&text), Path::new("/elsewhere"), true),
+            link_action(&text, &meta(&text), false, true),
             LinkAction::App
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A click asks the core with the chat on screen, so the path is found where that
+    /// chat works and not in the app's own folder or the project picked in the sidebar.
     #[::core::prelude::v1::test]
-    fn a_link_resolves_in_the_project_unless_absolute() {
-        let dir = Path::new("/p");
-        assert_eq!(resolve("shots/a.png", dir), Path::new("/p/shots/a.png"));
-        assert_eq!(resolve("/tmp/a.png", dir), Path::new("/tmp/a.png"));
-        if let Some(home) = std::env::var_os("HOME") {
-            assert_eq!(resolve("~/a.pdf", dir), PathBuf::from(home).join("a.pdf"));
-        }
+    fn a_link_is_resolved_for_the_chat_on_screen() {
+        assert_eq!(
+            link_request(Some("chat-1"), "src/lib.rs:3"),
+            Some(("chat-1".into(), "src/lib.rs:3".into()))
+        );
+        assert_eq!(link_request(None, "src/lib.rs"), None);
     }
 }
