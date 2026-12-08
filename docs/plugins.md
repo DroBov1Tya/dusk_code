@@ -1406,19 +1406,46 @@ can only lower it, never raise it:
 
 | Tier | Where it comes from |
 | --- | --- |
-| Official | the official list, signed by the key built in, for the work of duskcode's maintainers |
+| Official (shown as Verified) | the official list, signed by the key built in, for the work of duskcode's maintainers |
 | Verified | the official list for somebody else's work (`badge: verified`, or an `author` whose first name is not a maintainer's), or a mirror you added whose address and key the official list names under `verified` |
 | Community | any other mirror you added |
 | Unverified | a source you added without a key: nobody signed its list, whatever any list says |
 | Local | a plugin in the plugins folder that no source installed; no key vouches for it |
+
+Every client shows Official and Verified alike, as "Verified" with the seal; the author
+line tells duskcode's own work apart. The wire keeps both values (`official` in `Tier`,
+`badge` and the source name `official`, shown as "Dusk Code Workshop"), so older lists
+and clients read as before.
 
 An install names the tier you were shown and is refused when the listing earns another
 one now. A mirror's `badge` is never read. A listing whose name another source also offers is marked, since a mirror may
 copy a name to pass for another source's plugin.
 
 The list comes sorted in that order, then by name; a client may ask for the newest or
-the recently updated first, or for one category. Sorting is the core's, so every client
-shows the same. Nothing is sorted or picked by stars: a mirror writes its own count.
+the recently updated first, or for one category. Nothing is sorted or picked by stars: a
+mirror writes its own count.
+
+### The Workshop page
+
+Every client reads the list once, for every kind in the core's order, and lays it out
+with what `dusk_protocol::plugin` shares, so all show the same:
+
+- kind tabs (`KindTab`): All, Plugins, Interfaces (plugins that bring a desktop
+  interface), Connectors, Skills (skills and packs) and Agents;
+- categories (`TAXONOMY`, `Filed`): each listing is filed under its `category`, one of
+  `interface` (Interfaces), `appearance`, `providers`, `coding`, `work` (Work and
+  teams), `cloud` (Cloud and data), `research` (Docs and research), `safety`,
+  `automation`, `devices`, `gpu` (GPU and ML) and `design` (Design and media); a topic
+  of `CATEGORIES` given as `category` by an older list is its own section, and any other
+  word is shown as it is under Other. A list's `categories` are the listing's topics,
+  shown as chips;
+- the landing's sections (`Section`): what is installed here, the most used (by
+  `installs`), the new (by `created`), the recently updated (by `updated`), then one per
+  category, each opening whole;
+- the order of a section or a search (`Sort`): Verified first, Most installed, Recently
+  updated, New, Name; and three switches: Verified only, Installed, Compatible only;
+- the search (`StoreFilter`) matches the name, the description, the author, the tags and
+  the category words and labels.
 
 ### Mirrors
 
@@ -1543,7 +1570,8 @@ Format 2 (format 1, the same without the new fields and `verified`, is still rea
   entry of a kind this duskcode does not know is shown as not compatible (below).
 - A skill, pack or agent is plain files, so it has one package with `"os": "any",
   "arch": "any"`; a plugin runs programs, so a plugin package for `any` is refused.
-- `category` and `tags` (up to 8) are `a-z`, `0-9` and `-`.
+- `category` and `tags` (up to 8) are `a-z`, `0-9` and `-`. `category` is the listing's
+  Workshop category (see The Workshop page); any word is read.
 - `cover` is a `.png` or `.webp` of at most 512 KiB, by a path under the list's folder;
   the core fetches it, checks its size, SHA-256 and first bytes, and keeps it in memory.
   Before anything decodes it, the size its header declares must be within 2400x1260
@@ -1580,9 +1608,12 @@ Format 3 adds who made each entry, and every entry must give all of it:
   duskcode that reads a single name still reads the list (it shows the line and makes
   the entry Verified); an `authors` field would refuse the whole list there.
   The listing carries `source` as `origin`, since `source` names the source there.
-- `categories` are 1 to 3 different ones of `coding`, `review`, `testing`, `security`,
-  `research`, `writing`, `data`, `devops`, `design`, `productivity`, `devices`,
-  `communication` (`dusk_protocol::plugin::CATEGORIES`).
+- `categories` are 1 to 3 different words, its topics, from `coding`, `review`,
+  `testing`, `security`, `research`, `writing`, `data`, `devops`, `design`,
+  `productivity`, `devices`, `communication` (`dusk_protocol::plugin::CATEGORIES`). A
+  word this duskcode does not know is shown as it is; it never makes the entry not
+  compatible. Since duskcode 0.80.0 and older refuse the whole list over such a word, the
+  official list keeps to these and files the Workshop category in `category`.
 - `badge` is `official` or `verified`. In the official list, `verified`, or an `author`
   who is not a maintainer, makes the listing Verified; elsewhere it is ignored, and a
   Community listing's `author` is drawn as the mirror's claim.
@@ -1653,7 +1684,7 @@ of it (name, version, description, credit, categories, cover, screenshots), mute
 updated to it. Why, as well as the list tells (`Listing.incompatible`):
 
 - *Update Dusk Code to install it*: a kind, field or value it does not know inside an
-  entry (a permission, a platform, a package's field, a category), a list of a newer
+  entry (a permission, a platform, a package's field), a list of a newer
   format whose entry fails format 3, or a `min_dusk` above this version;
 - *This plugin is outdated*: what it no longer supports, such as a list format older than
   1 or `permissions.keychain`;

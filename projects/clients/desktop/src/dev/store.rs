@@ -13,9 +13,9 @@ use std::sync::Arc;
 use dusk_protocol::{
     catalog::{PackSkill, SkillPack},
     plugin::{
-        Auth, Client, Connector, ConnectorState, Contents, Cover, FilePreview, FileRef,
-        Incompatibility, Kind, Listing, Os, PICKS, Picks, RepoStars, RunBy, Runs, ScreenshotRef,
-        ServerSpec, SourceFailure, Tier, UpdateReport,
+        Auth, Client, Connector, ConnectorState, Contents, Cover, FilePreview, FileRef, Filed,
+        Incompatibility, Kind, KindTab, Listing, Os, RepoStars, RunBy, Runs, ScreenshotRef,
+        Section, ServerSpec, Sort, SourceFailure, Tier, UpdateReport,
     },
 };
 use gpui_kit::*;
@@ -27,7 +27,7 @@ use crate::{
         plugins::{
             Confirm, Scope,
             workshop::{
-                Shelf as StoreShelf, View,
+                View,
                 contents::{Loaded, Opened},
                 covers::{self, Cover as Drawn},
                 detail::Tab,
@@ -445,6 +445,31 @@ pub fn listings() -> Vec<Listing> {
             1 + index * 7 % 27
         ));
         listing.updated = Some(format!("2026-11-{:02}T10:00:00Z", 1 + index * 5 % 16));
+        // Filed as the Workshop files them; the old topic stays among `categories`, and
+        // one word this build does not know shows Other.
+        let topic = std::mem::take(&mut listing.category);
+        if listing.categories.is_empty() && !topic.is_empty() {
+            listing.categories = vec![topic.clone()];
+        }
+        listing.category = match (listing.kind, topic.as_str()) {
+            _ if index == 7 => "robotics",
+            (Kind::Connector, _) => ["work", "cloud", "research"][index % 3],
+            (Kind::Plugin, "devices") => "devices",
+            (Kind::Plugin, "security") => "safety",
+            (Kind::Plugin, "communication") => "automation",
+            (Kind::Plugin, "productivity") if index % 2 == 0 => "interface",
+            (Kind::Plugin, _) => ["providers", "automation", "coding"][index % 3],
+            (_, "writing" | "data") => "work",
+            (_, "devops") => "cloud",
+            _ => ["coding", "design"][index % 2],
+        }
+        .into();
+        if listing.installs.is_none() && index % 3 != 2 {
+            listing.installs = Some((index as u64 * 137 + 11) % 900);
+        }
+        if listing.category == "interface" {
+            listing.interface = Some(listing.name.clone());
+        }
         if art(&listing.name).is_some() {
             listing.cover = Some(Cover {
                 path: format!("covers/{}.webp", listing.name),
@@ -551,7 +576,7 @@ fn webp(bytes: &'static [u8]) -> Arc<Image> {
 }
 
 /// Single skills, as the Skills page's Workshop lists them: of each tier, one here.
-pub fn skill_listings() -> Vec<Listing> {
+fn skill_listings() -> Vec<Listing> {
     let skill = |name: &str, author: &str, tier: Tier, description: &str| Listing {
         name: name.into(),
         version: "1.0.0".into(),
@@ -611,24 +636,11 @@ pub fn skill_listings() -> Vec<Listing> {
     ]
 }
 
-/// The core's picks, made here the way the core makes them.
-fn picks(listings: &[Listing]) -> Picks {
-    let top = |key: &dyn Fn(&Listing) -> String| {
-        let mut order: Vec<usize> = (0..listings.len()).collect();
-        order.sort_by_key(|&index| std::cmp::Reverse(key(&listings[index])));
-        order.truncate(PICKS);
-        order
-    };
-    Picks {
-        newest: top(&|listing| listing.created.clone().unwrap_or_default()),
-        updated: top(&|listing| listing.updated.clone().unwrap_or_default()),
-    }
-}
-
 /// `fake=store`: the made-up listings in the Workshop instead of the store's, with the
 /// Workshop's real covers and screenshots.
 pub fn fake(ws: &mut Workspace, cx: &mut Context<Workspace>) {
-    let listings = listings();
+    let mut listings = listings();
+    listings.extend(skill_listings());
     for listing in &listings {
         if let (Some(cover), Some(bytes)) = (&listing.cover, art(&listing.name)) {
             ws.workshop
@@ -644,15 +656,6 @@ pub fn fake(ws: &mut Workspace, cx: &mut Context<Workspace>) {
             ws.workshop.shots.0.insert(covers::key(listing), shots);
         }
     }
-    let mut categories: Vec<String> = listings
-        .iter()
-        .map(|l| l.category.clone())
-        .filter(|category| !category.is_empty())
-        .collect();
-    categories.sort();
-    categories.dedup();
-    ws.workshop.categories = categories;
-    ws.workshop.picks = picks(&listings);
     ws.workshop.listings = Some(listings);
     ws.workshop.packs = Some(packs());
     ws.workshop.failed_sources = vec![SourceFailure {
@@ -714,45 +717,35 @@ pub fn suggest(ws: &mut Workspace, cx: &mut Context<Workspace>) {
 }
 
 /// `workshop`: the Plugins shelf's Workshop shown, `workshop=connectors|skills|agents`
-/// another shelf's, `workshop=installed:SHELF` a shelf's Installed list; `workshop=install:NAME|remove:NAME`: its window that
-/// asks first; `workshop=busy:NAME`: the capsule at work; `workshop=failed:NAME`: the
-/// capsule after a failure; `workshop=pack:NAME`: a pack's page; `workshop=open:NAME`: a
-/// listing's window, `workshop=gallery:N` its Nth picture, `workshop=tab:skills|contents|connectors`
-/// that tab; `workshop=hero:N`: the Nth
-/// featured pick; `workshop=next:N`: the Official shelf from its Nth capsule;
-/// `workshop=all:TIER`: that tier's shelf whole; `workshop=tier:TIER`: filter by it;
-/// `workshop=coming:NAME`: its cover still coming; `workshop=offline:`: the store could not
-/// be read again, so covers not here are drawn offline; `workshop=filters:`: the filter menu open; `workshop=scroll:PX`: the page that far down; `workshop=report`: what "Update all" did.
+/// another shelf's, `workshop=installed:SHELF` a shelf's Installed list;
+/// `workshop=install:NAME|remove:NAME`: its window that asks first; `workshop=busy:NAME`:
+/// the row at work; `workshop=failed:NAME`: the row after a failure; `workshop=pack:NAME`:
+/// a pack's page; `workshop=open:NAME`: a listing's window, `workshop=gallery:N` its Nth
+/// picture, `workshop=tab:skills|contents|connectors` that tab; `workshop=hero:N`: the
+/// Nth featured pick; `workshop=kind:all|plugins|interfaces|connectors|skills|agents`: that
+/// kind tab; `workshop=category:KEY`: that category whole (`other` for Other);
+/// `workshop=section:yours|most|new|updated`: that section whole; `workshop=search:TEXT`:
+/// type in the search; `workshop=sort:N`: the Nth order; `workshop=only:verified|installed|compatible`:
+/// that switch on; `workshop=add:`, `workshop=filters:`: that menu open;
+/// `workshop=menu:NAME`: the row menu of an installed listing open; `workshop=back:`: what
+/// Escape does; `workshop=coming:NAME`: its cover still coming; `workshop=offline:`: the
+/// store could not be read again; `workshop=scroll:PX`: the page that far down;
+/// `workshop=report`: what "Update all" did.
 pub fn step(ws: &mut Workspace, value: &str, window: &mut Window, cx: &mut Context<Workspace>) {
     ws.center = Center::Customize;
     let (what, name) = value.split_once(':').unwrap_or((value, ""));
     // `connectors`, `skills`, `plugins` or `agents` shows that shelf's Discover;
     // `installed:SHELF` its Installed list.
     let named = |word: &str| Scope::ALL.into_iter().find(|scope| scope.noun() == word);
-    let (scope, view) = match (named(what), what) {
-        (Some(scope), _) => (scope, View::Discover),
-        (None, "installed") => (named(name).unwrap_or_default(), View::Installed),
-        // Packs are on the Skills shelf.
-        (None, "pack") => (Scope::Skills, View::Discover),
-        _ => (Scope::Plugins, View::Discover),
-    };
-    let was = ws.workshop.scope;
-    ws.shelf = Shelf::of(scope);
-    ws.workshop.views.insert(scope, view);
-    ws.workshop.scope = scope;
-    // Leaving the Skills shelf takes the made-up store back.
-    if was == Scope::Skills && scope != Scope::Skills && ws.workshop.listings.is_some() {
-        let listings = listings();
-        ws.workshop.picks = picks(&listings);
-        ws.workshop.listings = Some(listings);
-    } else if scope == Scope::Skills {
-        // The single skills, and the packs of the made-up store.
-        let listings: Vec<Listing> = skill_listings()
-            .into_iter()
-            .chain(listings().into_iter().filter(|l| l.kind == Kind::Pack))
-            .collect();
-        ws.workshop.picks = picks(&listings);
-        ws.workshop.listings = Some(listings);
+    let opening = named(what).is_some() || matches!(what, "" | "installed");
+    if opening {
+        let (scope, view) = match (named(what), what) {
+            (Some(scope), _) => (scope, View::Discover),
+            (None, "installed") => (named(name).unwrap_or_default(), View::Installed),
+            _ => (Scope::Plugins, View::Discover),
+        };
+        ws.shelf = Shelf::of(scope);
+        ws.show_view(scope, view, cx);
     }
     if ws.settings.is_none() {
         ws.load_settings(cx);
@@ -779,8 +772,7 @@ pub fn step(ws: &mut Workspace, value: &str, window: &mut Window, cx: &mut Conte
         .find(|listing| listing.name == name)
         .cloned();
     match (what, listing) {
-        ("", _) | ("installed", _) => {}
-        (word, _) if named(word).is_some() => {}
+        _ if opening => {}
         ("pack", _) => ws.workshop.pack = Some(name.into()),
         ("open", Some(listing)) => {
             ws.workshop.gallery = 0;
@@ -792,7 +784,7 @@ pub fn step(ws: &mut Workspace, value: &str, window: &mut Window, cx: &mut Conte
         }
         ("gallery", _) => ws.workshop.gallery = name.parse().unwrap_or(0),
         ("tab", _) => {
-            ws.workshop.tab = match name {
+            ws.workshop.detail_tab = match name {
                 "skills" => Tab::Skills,
                 "contents" => Tab::Contents,
                 "connectors" => Tab::Connectors,
@@ -803,22 +795,43 @@ pub fn step(ws: &mut Workspace, value: &str, window: &mut Window, cx: &mut Conte
             }
         }
         ("hero", _) => ws.workshop.hero = name.parse().unwrap_or(0),
+        ("kind", _) => {
+            let tab = KindTab::ALL
+                .into_iter()
+                .find(|tab| tab.label().eq_ignore_ascii_case(name))
+                .unwrap_or_default();
+            ws.show_tab(tab, cx);
+        }
+        ("category", _) => ws.open_section(Some(Section::Filed(Filed::from_key(name))), cx),
+        ("section", _) => {
+            let section = match name {
+                "most" => Section::MostUsed,
+                "new" => Section::New,
+                "updated" => Section::Updated,
+                _ => Section::Yours,
+            };
+            ws.open_section(Some(section), cx);
+        }
+        ("search", _) => ws
+            .shelf_search
+            .update(cx, |search, cx| search.set_value(name, window, cx)),
+        ("sort", _) => ws.workshop.sort = Sort::ALL[name.parse().unwrap_or(0) % Sort::ALL.len()],
+        ("only", _) => match name {
+            "verified" => ws.workshop.verified_only = true,
+            "installed" => ws.workshop.installed_only = true,
+            _ => ws.workshop.compatible_only = true,
+        },
+        ("add", _) => ws.workshop.add = true,
         ("filters", _) => ws.workshop.filters = true,
+        ("menu", Some(listing)) => {
+            ws.workshop.row_menu = Some(format!("{}-{}", listing.source, listing.name))
+        }
+        ("back", _) => {
+            ws.close_top(window, cx);
+        }
         ("scroll", _) => ws
             .shelf_scroll
             .set_offset(point(px(0.), px(-name.parse::<f32>().unwrap_or(0.)))),
-        ("tier", _) => {
-            let tier = tier_named(name);
-            ws.workshop.tiers.extend(tier);
-        }
-        ("next", _) => {
-            ws.workshop
-                .scrolled
-                .insert(StoreShelf::Tier(Tier::Official), name.parse().unwrap_or(0));
-        }
-        ("all", _) => {
-            ws.workshop.shelf = Some(StoreShelf::Tier(tier_named(name).unwrap_or_default()))
-        }
         ("install", Some(listing)) => {
             ws.confirm_store(Confirm::Install(Box::new(listing)), window, cx)
         }
@@ -847,8 +860,9 @@ pub fn step(ws: &mut Workspace, value: &str, window: &mut Window, cx: &mut Conte
             );
         }
         _ => eprintln!(
-            "workshop=install|remove|busy|failed|coming|pack|open:NAME, gallery|hero|next:N, \
-             tab:skills, tier|all:TIER, filters:, offline: or report: {value}"
+            "workshop=install|remove|busy|failed|coming|pack|open|menu:NAME, gallery|hero|sort:N, \
+             tab:skills, kind|category|section|search|only:WORD, add:, filters:, back:, \
+             offline: or report: {value}"
         ),
     }
     cx.notify();
@@ -887,16 +901,5 @@ fn contents(source: &str, name: &str) -> Opened {
                 .into(),
             truncated: false,
         }),
-    }
-}
-
-fn tier_named(name: &str) -> Option<Tier> {
-    match name {
-        "official" => Some(Tier::Official),
-        "verified" => Some(Tier::Verified),
-        "community" => Some(Tier::Community),
-        "unverified" => Some(Tier::Unverified),
-        "local" => Some(Tier::Local),
-        _ => None,
     }
 }

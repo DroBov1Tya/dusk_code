@@ -1,4 +1,5 @@
-//! The Workshop: the store's list in sections by tier, a pack's page, and the box that
+//! The Workshop: the kind tabs, the category rail, the order and the switches over the
+//! landing's sections, a section or a search shown whole, a pack's page, and the box that
 //! asks before a change. Every text of a listing comes from the network, so it is shown
 //! on one line, controls removed. A tier is a glyph, a colour and its word, never colour
 //! alone.
@@ -8,7 +9,7 @@ mod pack;
 
 use dusk_protocol::{
     catalog::SkillPack,
-    plugin::{Kind, Listing, Order, Tier},
+    plugin::{Kind, Listing, Section, Tier, category_label, primary},
 };
 use ratatui::{
     style::{Color, Style},
@@ -18,12 +19,12 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use super::frame::selectable;
-use crate::app::{Row, Step, Workshop, order_word};
+use crate::app::{Group, Row, Step, Workshop};
 use crate::ui::text::format::one_line;
 use crate::ui::windows::{
     theme::{
-        ACCENT, DONE, ELLIPSIS, INFO, NEGATIVE, POSITIVE, RAISED, TEXT_MUTED, TEXT_SOFT, WARNING,
-        bold, dim, fg, thought,
+        ACCENT, DONE, ELLIPSIS, INFO, NEGATIVE, OFF, ON, POSITIVE, RAISED, TEXT_MUTED, TEXT_SOFT,
+        WARNING, bold, dim, fg, thought,
     },
     wrap,
 };
@@ -39,7 +40,7 @@ pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize) {
     }
     let mut lines = paragraph(
         "Plugins, skills, packs and agents from the duskcode store and its mirrors; the \
-         core checks every list and package. Type to narrow the list.",
+         core checks every list and package. Type to search by name, author or category.",
         dim(),
         width,
     );
@@ -50,11 +51,9 @@ pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize) {
         wrap::clip(&filter, width),
         fg(ACCENT).bg(RAISED),
     )));
-    let category = view.category.as_deref().map_or("all".to_owned(), one_line);
-    lines.push(Line::from(Span::styled(
-        format!(" order: {}  category: {category}", order_word(view.order)),
-        dim(),
-    )));
+    if view.listings.is_some() {
+        lines.extend(toolbar(view, width));
+    }
     if let Some(step) = &view.step {
         let (text, style) = match step {
             Step::Working(what) => (format!("{what} {ELLIPSIS}"), thought()),
@@ -81,90 +80,165 @@ pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize) {
         lines.push(Line::from(Span::styled(text, thought())));
         return (lines, 0);
     };
-    let shown = view.shown();
-    if shown.is_empty() {
-        let text = match listings.is_empty() {
-            true => " The store offers nothing yet",
-            false => " Nothing matches",
-        };
-        lines.push(Line::from(Span::styled(text, thought())));
+    let groups = view.groups();
+    if groups.iter().all(|group| group.rows.is_empty()) {
+        if listings.is_empty() && view.packs.as_ref().is_none_or(Vec::is_empty) {
+            lines.push(Line::from(Span::styled(
+                " The store offers nothing yet",
+                thought(),
+            )));
+        } else {
+            lines.push(Line::from(Span::styled(" Nothing matches", thought())));
+            lines.push(Line::from(Span::styled(
+                " esc clears the search and filters",
+                dim(),
+            )));
+        }
         return (lines, 0);
     }
     let mut row = 0;
-    let mut section = None;
-    for (index, shown) in shown.into_iter().enumerate() {
-        let heading = match (shown, view.order) {
-            (Row::Listing(listing), Order::Trust) => Heading::Tier(listing.tier),
-            (Row::Listing(_), order) => Heading::Order(order),
-            (Row::Pack(_), _) => Heading::Packs,
-        };
-        if section != Some(heading) {
-            if section.is_some() {
-                lines.push(Line::default());
+    let mut index = 0;
+    for (at, group) in groups.into_iter().enumerate() {
+        if at > 0 {
+            lines.push(Line::default());
+        }
+        lines.extend(heading(view, &group, width));
+        let more = group.rows.iter().any(|row| matches!(row, Row::More(_)));
+        for shown in group.rows {
+            let selected = index == view.selected;
+            if selected {
+                row = lines.len();
             }
-            lines.extend(heading.lines(width));
-            section = Some(heading);
+            index += 1;
+            if let Row::More(_) = shown
+                && let Some(names) = and_more(&group.hidden)
+            {
+                lines.extend(indented(&names, dim(), width));
+            }
+            lines.extend(match shown {
+                Row::Listing(listing) => listing_rows(listing, selected, width),
+                Row::Pack(pack) => pack_rows(pack, selected, width),
+                Row::More(_) => vec![selectable(
+                    vec![Span::styled(
+                        format!(" Show all {} \u{2192}", group.count),
+                        fg(ACCENT),
+                    )],
+                    Span::raw(""),
+                    selected,
+                )],
+            });
         }
-        let selected = index == view.selected;
-        if selected {
-            row = lines.len();
+        // Everything drawn: the names past the rows have nowhere else to go.
+        if !more && let Some(names) = and_more(&group.hidden) {
+            lines.extend(indented(&names, dim(), width));
         }
-        lines.extend(match shown {
-            Row::Listing(listing) => listing_rows(listing, selected, width),
-            Row::Pack(pack) => pack_rows(pack, selected, width),
-        });
     }
     (lines, row)
 }
 
-/// A section: a tier while the list is in trust order, the order otherwise, then the
-/// packs here. The rows stay in the core's order; a heading starts where the tier turns.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Heading {
-    Tier(Tier),
-    Order(Order),
-    Packs,
+/// The kind tabs that hold something, the categories with their counts, the order and
+/// the switches; what is chosen stands on the raised ground.
+fn toolbar(view: &Workshop, width: usize) -> Vec<Line<'static>> {
+    let item = |text: String, chosen: bool| match chosen {
+        true => Span::styled(format!(" {text} "), fg(ACCENT).bg(RAISED)),
+        false => Span::styled(format!(" {text} "), dim()),
+    };
+    let tabs = view
+        .tabs()
+        .into_iter()
+        .map(|tab| item(tab.label().to_owned(), tab == view.tab))
+        .collect();
+    let mut lines = whole(tabs, width);
+    let rail = view.rail();
+    let open = match view.open {
+        Some(Section::Filed(filed)) => Some(filed),
+        _ => None,
+    };
+    let all: usize = rail.iter().map(|(_, count)| count).sum();
+    let mut chips = vec![item(format!("All {all}"), open.is_none())];
+    chips.extend(rail.into_iter().map(|(filed, count)| {
+        let label = wrap::clip(&one_line(&filed.label()), width.saturating_sub(10));
+        item(format!("{label} {count}"), open == Some(filed))
+    }));
+    lines.extend(whole(chips, width));
+    let switch = |on: bool, label: &'static str| match on {
+        true => Span::styled(format!(" {ON} {label}"), fg(ACCENT)),
+        false => Span::styled(format!(" {OFF} {label}"), dim()),
+    };
+    let controls = vec![
+        Span::styled(format!("sort: {}", view.sort.label()), dim()),
+        switch(view.verified_only, "verified only"),
+        switch(view.installed_only, "installed"),
+        switch(view.compatible_only, "compatible only"),
+    ];
+    lines.extend(whole(controls, width));
+    lines
 }
 
-impl Heading {
-    fn lines(self, width: usize) -> Vec<Line<'static>> {
-        let (first, about) = match self {
-            Self::Tier(tier) => {
-                let (glyph, style) = mark(tier);
-                let first = Line::from(vec![
-                    Span::styled(format!(" {glyph} "), style),
-                    Span::styled(word(tier), bold(color(tier))),
-                ]);
-                (first, about(tier))
-            }
-            Self::Order(order) => (
-                Line::from(Span::styled(
-                    format!(" {}", order_word(order)),
-                    bold(TEXT_SOFT),
-                )),
-                "in the order the store gives",
-            ),
-            Self::Packs => {
-                let (glyph, style) = mark(Tier::Local);
-                let first = Line::from(vec![
-                    Span::styled(format!(" {glyph} "), style),
-                    Span::styled("Built-in and local packs", bold(TEXT_SOFT)),
-                ]);
-                (first, "skill packs here that no source lists")
-            }
-        };
-        let mut lines = vec![first];
-        lines.extend(indented(about, dim(), width));
-        lines
+/// Spans laid out whole, a space apart, as many to a line as fit.
+fn whole(spans: Vec<Span<'static>>, width: usize) -> Vec<Line<'static>> {
+    let mut lines = Vec::new();
+    let mut line = vec![Span::raw(" ")];
+    let mut used = 1;
+    for span in spans {
+        let room = span.width() + 1;
+        if used + room > width && line.len() > 1 {
+            lines.push(Line::from(std::mem::replace(
+                &mut line,
+                vec![Span::raw(" ")],
+            )));
+            used = 1;
+        }
+        line.push(span);
+        line.push(Span::raw(" "));
+        used += room;
+    }
+    lines.push(Line::from(line));
+    lines
+}
+
+/// The heading of a group: its title and count; over a section or a search shown whole,
+/// the way back first and the category's line under it.
+fn heading(view: &Workshop, group: &Group, width: usize) -> Vec<Line<'static>> {
+    let mut lines = Vec::new();
+    let title = match group.section {
+        Some(section) => section.title(view.tab),
+        None => "Search".to_owned(),
+    };
+    if !view.landing() {
+        lines.push(Line::from(Span::styled(" \u{2190} Workshop (esc)", dim())));
+    }
+    lines.push(Line::from(vec![
+        Span::styled(format!(" {}", one_line(&title)), bold(TEXT_SOFT)),
+        Span::styled(format!("  {}", group.count), dim()),
+    ]));
+    if !view.landing()
+        && let Some(Section::Filed(filed)) = group.section
+        && !filed.about().is_empty()
+    {
+        lines.extend(indented(filed.about(), dim(), width));
+    }
+    lines
+}
+
+/// "a, b, c and N more" for the names past the rows drawn; none when there are none.
+fn and_more(hidden: &[&str]) -> Option<String> {
+    let names: Vec<String> = hidden.iter().take(3).map(|name| one_line(name)).collect();
+    let rest = hidden.len() - names.len();
+    match (names.split_last(), rest) {
+        (None, _) => None,
+        (Some(_), rest) if rest > 0 => Some(format!("{} and {rest} more", names.join(", "))),
+        (Some((last, [])), _) => Some(last.clone()),
+        (Some((last, first)), _) => Some(format!("{} and {last}", first.join(", "))),
     }
 }
 
-/// The glyph and colour of a tier; its word goes beside them.
+/// The glyph and colour of a tier; its word goes beside them. Official and Verified are
+/// one mark, the check.
 pub fn mark(tier: Tier) -> (&'static str, Style) {
     (
         match tier {
-            Tier::Official => DONE,
-            Tier::Verified => "\u{25C6}",
+            Tier::Official | Tier::Verified => DONE,
             Tier::Community => "\u{25CB}",
             Tier::Unverified => "\u{25CC}",
             Tier::Local => "\u{25C7}",
@@ -175,31 +249,10 @@ pub fn mark(tier: Tier) -> (&'static str, Style) {
 
 fn color(tier: Tier) -> Color {
     match tier {
-        Tier::Official => ACCENT,
-        Tier::Verified => INFO,
+        Tier::Official | Tier::Verified => INFO,
         Tier::Community => TEXT_MUTED,
         Tier::Unverified => WARNING,
         Tier::Local => TEXT_SOFT,
-    }
-}
-
-pub fn word(tier: Tier) -> &'static str {
-    match tier {
-        Tier::Official => "Official",
-        Tier::Verified => "Verified",
-        Tier::Community => "Community",
-        Tier::Unverified => "Unverified",
-        Tier::Local => "Local",
-    }
-}
-
-fn about(tier: Tier) -> &'static str {
-    match tier {
-        Tier::Official => "made by duskcode and signed by the key built into it",
-        Tier::Verified => "checked and signed for duskcode; written by somebody else",
-        Tier::Community => "from mirrors you added; no key of duskcode vouches for them",
-        Tier::Unverified => "from sources you added without a key; nobody vouches for them",
-        Tier::Local => "found here; no source installed them",
     }
 }
 
@@ -245,18 +298,31 @@ fn listing_rows(listing: &Listing, selected: bool, width: usize) -> Vec<Line<'st
         Span::styled(right, style),
         selected,
     )];
-    let mut facts = vec![word(listing.tier).to_owned()];
-    if !listing.category.is_empty() {
-        facts.push(one_line(&listing.category));
+    let mut facts = vec![listing.tier.word().to_owned()];
+    let category = primary(listing);
+    if !category.is_empty() {
+        facts.push(one_line(&category_label(category)));
+    }
+    if !listing.author.is_empty() {
+        facts.push(format!("by {}", one_line(&listing.author)));
     }
     facts.extend(listing.installs_label());
     if listing.kind == Kind::Pack {
         facts.push(format!("{} skills, enter opens it", listing.skills.len()));
     }
-    let mut about = vec![
-        (facts.join(" \u{00B7} "), dim()),
-        (one_line(&listing.description), dim()),
-    ];
+    let mut lines_about = indented(&facts.join(" \u{00B7} "), dim(), width);
+    // What it is about, on one line.
+    if !listing.description.is_empty() {
+        lines_about.push(Line::from(vec![
+            Span::raw("   "),
+            Span::styled(
+                wrap::clip(&one_line(&listing.description), width.saturating_sub(3)),
+                dim(),
+            ),
+        ]));
+    }
+    lines.extend(lines_about);
+    let mut about = Vec::new();
     if let Some(reach) = reach(listing) {
         about.push((reach, dim()));
     }
@@ -293,7 +359,7 @@ fn pack_rows(pack: &SkillPack, selected: bool, width: usize) -> Vec<Line<'static
         Span::styled(format!("{state} "), state_style),
         selected,
     )];
-    let origin = if pack.builtin { "Built-in" } else { "Local" };
+    let origin = if pack.builtin { "Included" } else { "Local" };
     let facts = format!(
         "{origin} \u{00B7} pack \u{00B7} {on} of {} skills on, enter opens it",
         pack.skills.len()

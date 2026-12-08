@@ -43,10 +43,9 @@ pub const GIT_MERGE: &str = "icons/dusk/git-merge.svg";
 pub const CHECK_QUEUED: &str = "icons/dusk/circle-dashed.svg";
 pub const CHECK_SKIPPED: &str = "icons/dusk/circle-minus.svg";
 
-/// The marks of the Workshop's tiers, the same shapes as the browser's: a filled shield
-/// with its check cut out for Official, a seal with a check for Verified, people for
+/// The marks of the Workshop's tiers, the same shapes as the browser's: a seal with a
+/// check for Verified (Official included), people for
 /// Community and a folder for Local. The browser draws them from `assets/icons.svg`.
-pub const TIER_OFFICIAL: &str = "icons/dusk/tier-official.svg";
 pub const TIER_VERIFIED: &str = "icons/dusk/tier-verified.svg";
 pub const TIER_COMMUNITY: &str = "icons/dusk/tier-community.svg";
 pub const TIER_LOCAL: &str = "icons/dusk/tier-local.svg";
@@ -272,7 +271,6 @@ const TABLE: &[(&str, &[u8], &[u8])] = &[
     ("dusk/git-merge", svg!("regular/git-merge"), svg!("fill/git-merge")),
     ("dusk/circle-dashed", svg!("regular/circle-dashed"), svg!("fill/circle-dashed")),
     ("dusk/circle-minus", svg!("regular/minus-circle"), svg!("fill/minus-circle")),
-    ("dusk/tier-official", svg!("fill/shield-check"), svg!("fill/shield-check")),
     ("dusk/tier-verified", svg!("regular/seal-check"), svg!("fill/seal-check")),
     ("dusk/tier-community", svg!("regular/users"), svg!("fill/users")),
     ("dusk/tier-local", svg!("regular/folder"), svg!("fill/folder")),

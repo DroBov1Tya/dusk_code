@@ -193,7 +193,7 @@ impl Spec {
         if let Some(release) = &self.release {
             if tier != Tier::Official || badge != Some(Badge::Official) {
                 return Some(
-                    "it runs a program from a release, so only the official list may bring it, under its Official badge"
+                    "it runs a program from a release, so only the official list may bring it, as the maintainers' own work"
                         .into(),
                 );
             }

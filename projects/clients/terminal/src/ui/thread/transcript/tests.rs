@@ -247,6 +247,7 @@ fn a_workshop_card_lists_its_rows_and_says_how_to_add_one() {
     let wide = screen(&transcript, 100).join("\n");
     assert!(wide.contains("Animation skills"), "{wide}");
     assert!(wide.contains("motion-kit  pack"), "{wide}");
+    assert!(wide.contains("pack \u{00B7} verified"), "{wide}");
     assert!(wide.contains("2 skills"), "{wide}");
     assert!(wide.contains("/plugins store <name>"), "{wide}");
     assert!(!wide.contains(['\x1b', '\u{202e}']), "{wide}");

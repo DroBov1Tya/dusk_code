@@ -8,7 +8,7 @@ use anyhow::Result;
 use dusk_core::client::Client;
 use dusk_protocol::{
     client::Switch,
-    plugin::{Listing, UpdateReport},
+    plugin::{Listing, Order, UpdateReport},
 };
 use ratatui::DefaultTerminal;
 
@@ -148,24 +148,21 @@ async fn finish(client: &Client, app: &mut App, step: Step) {
 }
 
 async fn read(client: &Client, app: &mut App) {
-    let Some(view) = workshop(app) else {
+    if workshop(app).is_none() {
         return;
-    };
-    let (order, category) = (view.order, view.category.clone());
-    let all = category.is_none();
-    let result = client.plugins().store(order, category, Vec::new()).await;
+    }
+    // Every kind in the core's order, once: the tab, category, search, switches and sort
+    // narrow and order it in the panel.
+    let result = client.plugins().store(Order::Trust, None, Vec::new()).await;
     packs(client, app).await;
     let Some(view) = workshop(app) else {
         return;
     };
     match result {
         Ok(list) => {
-            if all {
-                view.categories = dusk_protocol::plugin::categories(&list.listings);
-            }
-            let rows = list.listings.len();
             view.listings = Some(list.listings);
             view.failed = list.failed;
+            let rows = view.shown().len();
             view.selected = view.selected.min(rows.saturating_sub(1));
             view.step = None;
         }

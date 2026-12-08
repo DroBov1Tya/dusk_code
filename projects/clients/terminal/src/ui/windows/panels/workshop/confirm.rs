@@ -3,14 +3,14 @@
 
 use dusk_protocol::{
     catalog::DiffKind,
-    plugin::{Client, Kind},
+    plugin::{Client, Kind, category_label, category_words, source_label},
 };
 use ratatui::{
     style::Style,
     text::{Line, Span},
 };
 
-use super::{mark, paragraph, word};
+use super::{mark, paragraph};
 use crate::app::{Choice, Confirm, Reviewed, choices};
 use crate::ui::text::format::one_line;
 use crate::ui::windows::{
@@ -42,13 +42,25 @@ pub fn confirm_box(confirm: &Confirm, width: usize) -> Vec<Line<'static>> {
     let (glyph, style) = mark(listing.tier);
     let source = match listing.source.as_str() {
         "" => "duskcode".to_owned(),
-        source => one_line(source),
+        source => one_line(source_label(source)),
     };
     lines.push(Line::from(vec![
         Span::styled(format!("From {source} ("), dim()),
-        Span::styled(format!("{glyph} {}", word(listing.tier)), style),
+        Span::styled(format!("{glyph} {}", listing.tier.word()), style),
         Span::styled(")", dim()),
     ]));
+    let categories: Vec<String> = category_words(listing)
+        .into_iter()
+        .map(|word| one_line(&category_label(word)))
+        .collect();
+    if !categories.is_empty() {
+        let mut chips = vec![Span::styled("Categories:", dim())];
+        for category in categories {
+            chips.push(Span::raw(" "));
+            chips.push(Span::styled(format!(" {category} "), fg(ACCENT).bg(RAISED)));
+        }
+        lines.extend(wrap::words(chips, width, 2).into_iter().map(Line::from));
+    }
     if listing.clash {
         lines.extend(paragraph(
             "Another source offers the same name. A mirror may copy a name to pass for \

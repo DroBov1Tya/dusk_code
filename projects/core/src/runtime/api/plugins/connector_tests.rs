@@ -159,7 +159,7 @@ async fn a_server_the_user_deleted_and_set_up_again_is_theirs() {
         .unwrap();
     let shown = runtime.mcp_servers();
     let from = shown[0].added_from.as_ref().expect("its origin");
-    assert_eq!(from.label(), "From official \u{b7} Verified");
+    assert_eq!(from.label(), "From Dusk Code Workshop \u{b7} Verified");
 
     // Deleted in the settings, then set up by hand at the same address.
     runtime.save_mcp_server(Some("tracker"), "").unwrap();

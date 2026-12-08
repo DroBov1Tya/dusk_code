@@ -1,44 +1,25 @@
-//! A listing as a card, as in the desktop app: the cover on top at 40:21 with nothing
-//! drawn over it, the name and kind, two lines of text (a warning takes the first), and a
-//! footer with the tier mark on the left and one slot on the right. Every card of a row
-//! has the same height whatever its text. The browser installs nothing, so the slot holds
-//! a state or says where installing happens. A listing this duskcode cannot offer is
-//! muted, with a "Not compatible" badge. The tier mark is an icon, a colour and a
-//! word, never colour alone. Listing text is drawn as text nodes only.
+//! The parts a listing is drawn with: its tier's mark (an icon, a colour and a word,
+//! never colour alone), the Verified seal beside a name, its kind, its facts, its cover
+//! or placeholder, and the one slot that says its state. The browser installs nothing,
+//! so the slot holds a state or says where installing happens. Listing text is drawn as
+//! text nodes only.
 
-use dusk_protocol::{
-    catalog::SkillPack,
-    client::Switch as Flag,
-    plugin::{Incompatibility, Kind, Listing, Tier},
-};
+use dusk_protocol::plugin::{Kind, Listing, Tier, category_label, category_words};
 use leptos::prelude::*;
 
 use super::{
     Shop,
     placeholder::{Picture, placeholder},
 };
-use crate::{
-    api,
-    ui::{Icon, IconName, Switch, run},
-};
+use crate::ui::{Icon, IconName};
 
 /// Why the slot has no Install button, for a screen reader.
 const IN_APP: &str = ": install it in the desktop app or the terminal";
 
-pub fn word(tier: Tier) -> &'static str {
-    match tier {
-        Tier::Official => "Official",
-        Tier::Verified => "Verified",
-        Tier::Community => "Community",
-        Tier::Unverified => "Unverified",
-        Tier::Local => "Local",
-    }
-}
-
+/// Official and Verified look alike: both read as Verified, with the seal.
 pub fn class(tier: Tier) -> &'static str {
     match tier {
-        Tier::Official => "tier-official",
-        Tier::Verified => "tier-verified",
+        Tier::Official | Tier::Verified => "tier-verified",
         Tier::Community => "tier-community",
         Tier::Unverified => "tier-unverified",
         Tier::Local => "tier-local",
@@ -47,8 +28,7 @@ pub fn class(tier: Tier) -> &'static str {
 
 pub fn icon(tier: Tier) -> IconName {
     match tier {
-        Tier::Official => IconName::TierOfficial,
-        Tier::Verified => IconName::TierVerified,
+        Tier::Official | Tier::Verified => IconName::TierVerified,
         Tier::Community | Tier::Unverified => IconName::TierCommunity,
         Tier::Local => IconName::TierLocal,
     }
@@ -65,7 +45,14 @@ pub fn kind_word(kind: Kind) -> &'static str {
 }
 
 pub fn mark(tier: Tier) -> impl IntoView {
-    view! { <span class=format!("tier {}", class(tier))><Icon name=icon(tier) />{word(tier)}</span> }
+    view! { <span class=format!("tier {}", class(tier))><Icon name=icon(tier) />{tier.word()}</span> }
+}
+
+/// The seal beside a name of a Verified listing; nothing for another tier.
+pub fn seal(tier: Tier) -> Option<impl IntoView> {
+    tier.verified().then(|| {
+        view! { <span class="seal" title="Verified"><Icon name=IconName::TierVerified /><span class="sr">"Verified"</span></span> }
+    })
 }
 
 /// The tier's mark, the kind (with a pack's skill count), who made it, the version, its
@@ -95,7 +82,7 @@ pub fn facts(listing: &Listing) -> AnyView {
             {author.and_then(given)}
             <span>{format!("v{}", listing.version)}</span>
             {given(listing.license.clone())}
-            {given(listing.categories.join(", "))}
+            {given(category_words(listing).into_iter().map(category_label).collect::<Vec<_>>().join(", "))}
             {listing.installs_label().map(|installs| view! { <span>{installs}</span> })}
             {listing.repo_stars.as_ref().map(|stars| view! { <span>{stars.label()}</span> })}
         </span>
@@ -141,83 +128,5 @@ pub fn slot(listing: &Listing) -> AnyView {
             view! { <span class="slot-note">"In the app"<span class="sr">{IN_APP}</span></span> }
                 .into_any()
         }
-    }
-}
-
-/// One warning line above the text: a name another source also offers, else why it
-/// cannot run here.
-fn notice(listing: &Listing) -> Option<AnyView> {
-    let text = match (listing.clash, &listing.unfit) {
-        (true, _) => "Same name from another source".to_owned(),
-        (false, Some(why)) => why.clone(),
-        (false, None) => return None,
-    };
-    Some(
-        view! { <p class="notice"><Icon name=IconName::TriangleAlert /><span>{text}</span></p> }
-            .into_any(),
-    )
-}
-
-/// The whole card opens the listing through its name, its one tab stop; anything in the
-/// slot that can be pressed sits above it and keeps its own click.
-pub fn capsule(shop: Shop, listing: Listing) -> AnyView {
-    let notice = notice(&listing);
-    let one = notice.is_some();
-    let opened = listing.clone();
-    let incompatible = listing.incompatible.is_some();
-    view! {
-        <article class="capsule" class:incompatible=incompatible>
-            {cover(shop, &listing)}
-            <div class="body">
-                <div class="name">
-                    <button class="open" title=listing.name.clone()
-                        data-ui="workshop.open" on:click=move |_| shop.open_listing(&opened)>{listing.name.clone()}</button>
-                    <span class="kind">{kind_word(listing.kind)}</span>
-                    {incompatible.then(|| view! { <span class="incompatible-badge">{Incompatibility::BADGE}</span> })}
-                </div>
-                <div class="text">{notice}<p class="desc" class:one=one>{listing.description.clone()}</p></div>
-                <div class="foot">{mark(listing.tier)}
-                    {listing.installs_label().map(|installs| view! { <span class="installs">{installs}</span> })}
-                    <span class="grow"></span>{slot(&listing)}</div>
-            </div>
-        </article>
-    }
-    .into_any()
-}
-
-/// A pack here that no source lists, with its switch in the slot; the card opens its page.
-pub fn pack(shop: Shop, pack: SkillPack) -> impl IntoView {
-    let on = pack.skills.iter().filter(|skill| skill.enabled).count();
-    let (opened, switched) = (pack.name.clone(), pack.name.clone());
-    let origin = if pack.builtin { "Built-in" } else { "Local" };
-    let title = if pack.title.is_empty() {
-        pack.name.clone()
-    } else {
-        pack.title.clone()
-    };
-    let cover = art(Kind::Pack, &title, Picture::Missing);
-    let tooltip = title.clone();
-    view! {
-        <article class="capsule">
-            <div class="cover">{cover}</div>
-            <div class="body">
-                <div class="name">
-                    <button class="open" title=tooltip
-                        data-ui="workshop.open_pack" on:click=move |_| shop.open.set(Some(opened.clone()))>{title}</button>
-                    <span class="kind">"Pack"</span>
-                </div>
-                <div class="text"><p class="desc">{format!("{on} of {} skills on", pack.skills.len())}</p></div>
-                <div class="foot">
-                    <span class="tier tier-local"><Icon name=IconName::TierLocal />{origin}</span>
-                    <span class="grow"></span>
-                    <span class="slot-control">
-                        <Switch on=pack.enabled label="Pack" change=move |on| {
-                            let name = switched.clone();
-                            run(api::switch(Flag::SkillPack(name), on), move |()| shop.load_packs());
-                        } />
-                    </span>
-                </div>
-            </div>
-        </article>
     }
 }

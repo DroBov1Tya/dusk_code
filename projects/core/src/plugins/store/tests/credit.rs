@@ -156,7 +156,7 @@ fn a_bad_format_3_entry_fails_the_list() {
         good.replace("someone\"", " someone\""),
         good.replace("https://github", "http://github"),
         good.replace(r#"["coding", "review"]"#, "[]"),
-        good.replace(r#""review""#, r#""games""#),
+        good.replace(r#""review""#, r#""Games!""#),
         good.replace(r#""review""#, r#""coding""#),
         good.replace(r#""review""#, r#""review", "data", "design""#),
         good.replace(r#""verified""#, r#""gold""#),

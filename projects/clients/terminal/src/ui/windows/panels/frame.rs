@@ -94,8 +94,9 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
                 (Some(_), _) => "left/right choose  enter do it  esc cancel",
                 (None, Some(_)) => "up/down choose  enter on/off  i install/update  esc back",
                 (None, None) => {
-                    "type to narrow  enter open/install  ctrl+f files  tab category  ctrl+o order  \
-                     ctrl+u update all  ctrl+r reload  esc back"
+                    "type to search  enter open/install  tab kind  left/right category  \
+                     ctrl+o sort  ctrl+v verified  ctrl+n installed  ctrl+p compatible  \
+                     ctrl+f files  ctrl+u update all  ctrl+r reload  esc back"
                 }
             };
             ("workshop", hints, lines, Some(row))

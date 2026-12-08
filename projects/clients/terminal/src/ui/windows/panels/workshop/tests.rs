@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::{Choice, Confirm, PackPage, choices};
+use dusk_protocol::plugin::{KindTab, Sort};
 use dusk_protocol::{
     catalog::PackSkill,
     plugin::{Client, Os, SourceFailure},
@@ -84,7 +85,7 @@ fn render_at(view: &Workshop, width: u16, rows: u16) -> String {
 
 #[test]
 fn list_shows_sections_marks_state_and_unfit_reason() {
-    let view = Workshop {
+    let mut view = Workshop {
         listings: Some(store()),
         packs: Some(packs()),
         failed: vec![SourceFailure {
@@ -94,9 +95,18 @@ fn list_shows_sections_marks_state_and_unfit_reason() {
         ..Workshop::default()
     };
     let screen = render(&view);
-    assert!(screen.contains("\u{2713} Official"), "{screen}");
-    assert!(screen.contains("\u{25C6} Verified"), "{screen}");
+    // Nothing is filed and nothing counted: what is here, then Other.
+    assert!(screen.contains("Your plugins  2"), "{screen}");
+    assert!(screen.contains("Other  4"), "{screen}");
+    assert!(screen.contains("Show all 4 \u{2192}"), "{screen}");
     assert!(screen.contains("\u{2713} notes 1.0.0"), "{screen}");
+    assert!(screen.contains("Included \u{00B7} pack"), "{screen}");
+    assert!(screen.contains("1 of 2 skills on"), "{screen}");
+    // Other whole.
+    view.open(Section::Filed(dusk_protocol::plugin::Filed::Other));
+    let screen = render(&view);
+    assert!(screen.contains("\u{2713} mirror-notes 1.0.0"), "{screen}");
+    assert!(!screen.contains("Official"), "{screen}");
     // Stars stay off the rows: an official listing carries none.
     assert!(!screen.contains('\u{2605}'), "{screen}");
     assert!(screen.contains("for gui"), "{screen}");
@@ -110,8 +120,6 @@ fn list_shows_sections_marks_state_and_unfit_reason() {
         screen.contains("another source offers the same name"),
         "{screen}"
     );
-    assert!(screen.contains("Built-in and local packs"), "{screen}");
-    assert!(screen.contains("1 of 2 skills on"), "{screen}");
     assert!(
         screen.contains("old-mirror could not be read: unsigned"),
         "{screen}"
@@ -162,7 +170,11 @@ fn confirm_lists_permissions_source_and_the_terminal_note() {
     };
     let text = render(&view);
     assert!(text.contains("Install notes 1.0.0?"), "{text}");
-    assert!(text.contains("From official (\u{2713} Official)"), "{text}");
+    assert!(
+        text.contains("From Dusk Code Workshop (\u{2713} Verified)"),
+        "{text}"
+    );
+    assert!(!text.contains("Official"), "{text}");
     assert!(text.contains("reach https://api.example.com"), "{text}");
     assert!(
         text.contains("Its panels do not show in the terminal."),
@@ -183,7 +195,7 @@ fn confirm_lists_permissions_source_and_the_terminal_note() {
     };
     let text = render(&view);
     assert!(
-        text.contains("From dusk-mirror (\u{25C6} Verified)"),
+        text.contains("From dusk-mirror (\u{2713} Verified)"),
         "{text}"
     );
     assert!(
@@ -238,10 +250,11 @@ fn kinds() -> Vec<Listing> {
 
 #[test]
 fn kind_is_in_brackets_at_the_right_of_the_name() {
-    let view = Workshop {
+    let mut view = Workshop {
         listings: Some(kinds()),
         ..Workshop::default()
     };
+    view.open(Section::Filed(dusk_protocol::plugin::Filed::Other));
     for width in [60, 80, 100, 140] {
         let screen = render_at(&view, width, 40);
         for (name, tag) in [
@@ -262,7 +275,7 @@ fn kind_is_in_brackets_at_the_right_of_the_name() {
             .expect("zeta");
         assert!(row.contains("[plugin]  installed"), "{width}: {row}");
         // The kind is not said twice.
-        assert!(!screen.contains("Official \u{00B7} plugin"), "{screen}");
+        assert!(!screen.contains("Verified \u{00B7} plugin"), "{screen}");
     }
 }
 
@@ -329,11 +342,12 @@ fn hostile_name_has_no_escape_at_any_width() {
     hostile.name = "evil\x1b[2J\x1b]0;pwned\x07\u{202E}gnp.exe\u{2066}".into();
     hostile.description = "go\x1b[31m\u{202E}red\u{2069}\u{9b}".into();
     hostile.category = "c\x1bat".into();
-    let view = Workshop {
+    let mut view = Workshop {
         listings: Some(vec![hostile]),
-        category: Some("a\x1b[0m".into()),
         ..Workshop::default()
     };
+    // Its category, filed under Other, opened whole.
+    view.step_category(true);
     for width in [60u16, 80, 100, 140] {
         let screen = render_at(&view, width, 40);
         assert!(screen.contains("evil"), "{screen}");
@@ -392,4 +406,169 @@ fn an_incompatible_listing_says_why_and_offers_no_install() {
     // Installed, with a newer version this duskcode cannot read: no update.
     theme.installed = Some("0.9.0".into());
     assert_eq!(choices(&theme), [Choice::Remove, Choice::Cancel]);
+}
+
+fn filed(name: &str, category: &str) -> Listing {
+    Listing {
+        category: category.into(),
+        ..listing(name)
+    }
+}
+
+/// A store with what is installed, counted, new and filed under two categories.
+fn shelves() -> Vec<Listing> {
+    let mut listings: Vec<Listing> = (1..=6)
+        .map(|at| {
+            let mut mine = filed(&format!("mine{at}"), "coding");
+            mine.installed = Some("1.0.0".into());
+            mine
+        })
+        .collect();
+    let mut popular = filed("popular", "cloud");
+    popular.installs = Some(900);
+    popular.tier = Tier::Community;
+    let mut fresh = filed("fresh", "coding");
+    fresh.created = Some("2026-12-01T00:00:00Z".into());
+    fresh.author = "someone".into();
+    let mut lint = filed("lint", "coding");
+    lint.kind = Kind::Skill;
+    listings.extend([popular, fresh, lint]);
+    listings
+}
+
+/// With nothing narrowing it, the list is the landing's sections, a few rows each with a
+/// way into the whole; a category of the rail opens whole, and Esc's way back keeps the
+/// place on the landing.
+#[test]
+fn the_landing_groups_sections_and_a_category_opens_whole() {
+    let mut view = Workshop {
+        listings: Some(shelves()),
+        ..Workshop::default()
+    };
+    let screen = render_at(&view, 80, 80);
+    let at = |text: &str| {
+        screen
+            .find(text)
+            .unwrap_or_else(|| panic!("no {text:?}\n{screen}"))
+    };
+    assert!(at("Your plugins  6") < at("Most used  1"));
+    assert!(at("Most used  1") < at("New  1"));
+    assert!(at("New  1") < at("Coding  8"));
+    assert!(at("Coding  8") < at("Cloud and data  1"));
+    // What is yours past the first four, by name, then the way to all of it.
+    assert!(screen.contains("mine5 and mine6"), "{screen}");
+    assert!(screen.contains("Show all 6 \u{2192}"), "{screen}");
+    assert!(screen.contains("Show all 8 \u{2192}"), "{screen}");
+    // The tabs that hold something, the rail with its counts, the order and switches.
+    assert!(screen.contains("  All   Plugins   Skills"), "{screen}");
+    assert!(!screen.contains("Agents"), "{screen}");
+    assert!(
+        screen.contains("All 9   Coding 8   Cloud and data 1"),
+        "{screen}"
+    );
+    assert!(screen.contains("sort: Verified first"), "{screen}");
+    assert!(screen.contains("verified only"), "{screen}");
+    assert!(screen.contains("by someone"), "{screen}");
+    assert!(!screen.contains("\u{2190} Workshop"), "{screen}");
+
+    // The fourth row is chosen, then Coding opens whole and the landing keeps its place.
+    view.selected = 3;
+    view.step_category(true);
+    assert_eq!(view.shown().len(), 8);
+    let coding = render_at(&view, 80, 80);
+    assert!(coding.contains("\u{2190} Workshop (esc)"), "{coding}");
+    assert!(coding.contains("Coding  8"), "{coding}");
+    assert!(
+        coding.contains("Writing, reviewing and testing code."),
+        "{coding}"
+    );
+    assert!(!coding.contains("popular"), "{coding}");
+    assert!(!coding.contains("Show all"), "{coding}");
+    view.next_sort();
+    assert_eq!(view.sort, Sort::Installs);
+    view.close_section();
+    assert!(view.landing());
+    assert_eq!(view.selected, 3);
+
+    // A "Show all" opens its section in its own order; a tab keeps to its kind.
+    view.open(Section::MostUsed);
+    assert_eq!(view.sort, Sort::Installs);
+    view.close_section();
+    view.step_tab(true);
+    assert_eq!(view.tab, KindTab::Plugins);
+    view.step_tab(true);
+    assert_eq!(view.tab, KindTab::Skills);
+    let skills = render_at(&view, 80, 60);
+    assert!(skills.contains("lint"), "{skills}");
+    assert!(!skills.contains("mine1"), "{skills}");
+}
+
+/// Official and Verified read the same, one check mark; the official source is the
+/// Workshop by name, and the box shows the categories.
+#[test]
+fn official_listings_read_verified_everywhere() {
+    let mut official = filed("notes", "coding");
+    official.categories = vec!["productivity".into()];
+    let mut verified = listing("mirror");
+    verified.tier = Tier::Verified;
+    let view = Workshop {
+        listings: Some(vec![official.clone(), verified]),
+        ..Workshop::default()
+    };
+    let screen = render(&view);
+    assert!(!screen.contains("Official"), "{screen}");
+    assert!(screen.contains("\u{2713} notes"), "{screen}");
+    assert!(screen.contains("\u{2713} mirror"), "{screen}");
+    assert!(screen.contains("Verified \u{00B7} Coding"), "{screen}");
+    let view = Workshop {
+        confirm: Some(Confirm {
+            listing: official,
+            focus: 0,
+            review: None,
+        }),
+        ..Workshop::default()
+    };
+    let text = render(&view);
+    assert!(
+        text.contains("From Dusk Code Workshop (\u{2713} Verified)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Categories:  Coding   Productivity"),
+        "{text}"
+    );
+}
+
+/// A search finds a listing by its author or its category, under the tab and switches,
+/// in the chosen order; nothing found says how to clear it.
+#[test]
+fn a_search_finds_author_and_category_and_says_how_to_clear() {
+    let mut view = Workshop {
+        listings: Some(shelves()),
+        ..Workshop::default()
+    };
+    for c in "SOMEONE".chars() {
+        view.type_char(c);
+    }
+    let found: Vec<&str> = view
+        .shown()
+        .iter()
+        .filter_map(|row| match row {
+            Row::Listing(listing) => Some(listing.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(found, ["fresh"]);
+    assert!(render(&view).contains("Search  1"));
+    view.filter = "cloud and".into();
+    assert_eq!(view.shown().len(), 1);
+    view.flip(crate::app::FilterSwitch::Verified);
+    let screen = render(&view);
+    assert!(screen.contains("Nothing matches"), "{screen}");
+    assert!(
+        screen.contains("esc clears the search and filters"),
+        "{screen}"
+    );
+    view.clear_all();
+    assert!(view.landing() && !view.switched());
 }
