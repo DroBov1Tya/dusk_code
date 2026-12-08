@@ -1,6 +1,6 @@
 //! The user's likely next message, as the model proposed it (`suggest_next`): greyed in
 //! the empty box, where the placeholder sits, so typing hides it and emptying the box
-//! shows it again. Tab takes it in with the caret at its end; Esc puts it away until the
+//! shows it again. Tab, or Right, takes it in with the caret at its end; Esc puts it away until the
 //! next one. Each chat keeps its own, as `Suggestion` follows the chat's events.
 
 use dusk_protocol::thread::Suggestion;
@@ -9,7 +9,7 @@ use gpui_kit::{component::ActiveTheme, *};
 use crate::{ui::Type, workspace::Workspace};
 
 /// What the hint at the end of the suggestion's line says.
-pub const HINT: &str = "Tab fills in \u{00B7} Shift+Tab mode";
+pub const HINT: &str = "Tab / \u{2192} fills in \u{00B7} Shift+Tab mode";
 
 /// What the empty box says when no suggestion is there.
 pub const PLACEHOLDER: &str = "Ask anything. Enter sends, Shift+Enter starts a new line.";
@@ -19,6 +19,12 @@ fn placeholder(suggestion: Option<&Suggestion>) -> &str {
     suggestion
         .and_then(|suggestion| suggestion.ghost(""))
         .unwrap_or(PLACEHOLDER)
+}
+
+/// Whether this key may take the suggestion in as Tab's alias: a bare Right. The box
+/// being empty and a suggestion showing is `accept_suggestion`'s to decide.
+pub fn takes_right(key: &str, modified: bool) -> bool {
+    key == "right" && !modified
 }
 
 impl Workspace {
@@ -100,7 +106,7 @@ pub fn tab_hint(ws: &Workspace, cx: &App) -> Option<Div> {
 mod tests {
     use dusk_protocol::thread::ThreadEvent;
 
-    use super::{HINT, PLACEHOLDER, Suggestion, placeholder};
+    use super::{HINT, PLACEHOLDER, Suggestion, placeholder, takes_right};
 
     #[test]
     fn the_box_shows_the_suggestion_until_it_is_stale_or_put_away() {
@@ -123,6 +129,9 @@ mod tests {
             message_id: "m".into(),
         });
         assert_eq!(placeholder(Some(&suggestion)), PLACEHOLDER);
+        assert!(takes_right("right", false));
+        assert!(!takes_right("right", true));
+        assert!(!takes_right("left", false));
         assert!(HINT.starts_with("Tab") && HINT.contains("Shift+Tab"));
     }
 }
