@@ -1,49 +1,97 @@
-# <img src="projects/clients/desktop/assets/mark.png" alt="" width="40" height="40"> duskcode
+<p align="center">
+  <img src="projects/clients/desktop/assets/mark.png" alt="" width="96" height="96">
+</p>
 
-An open-source coding agent in Rust. Open the same chats from the desktop app, terminal,
-or browser. Chat history is stored locally, and you choose which model provider to use.
-
-[Website](https://drobov1tya.github.io/dusk_code/) ·
-[Releases](https://github.com/DroBov1Tya/dusk_code/releases) ·
-[Plugin Workshop](https://drobov1tya.github.io/duskcode-workshop/) ·
-[Plugins repository](https://github.com/DroBov1Tya/duskcode-workshop)
-
-## Install
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/DroBov1Tya/dusk_code/main/install.sh | sh   # download and run the installer
-```
-
-The installer asks what to install: the terminal client, the desktop client, or both.
-`DUSKCODE_INSTALL=tui`, `gui` or `both` answers ahead, for a server or a script. It
-downloads a release build for macOS arm64 or Linux x86_64 / arm64 and checks it against
-the digest GitHub keeps for the release.
-
-Open the desktop app or run `duskcode` from a project folder. Run `duskcode --web` to
-open the browser client. [Connect a model](#connect-a-model) to start a chat.
-
-`/update` installs a newer release; `duskcode remove` uninstalls and asks first.
-
-See the [web client guide](docs/web.md) for building the browser client from source, browser sign-in and permissions.
+<h1 align="center">duskcode</h1>
 
 <p align="center">
-  <img src="docs/screenshots/desktop.png" alt="The Duskcode desktop app showing a project chat and its task list" width="900">
+  An open-source coding agent in Rust.<br>
+  The same chats in a native desktop app, a terminal and a browser, with the model provider you choose.
 </p>
+
+<p align="center">
+  <a href="https://github.com/DroBov1Tya/dusk_code/releases/latest"><img src="https://img.shields.io/github/v/release/DroBov1Tya/dusk_code?label=release&color=8b5cf6" alt="Latest release"></a>
+  <a href="https://github.com/DroBov1Tya/dusk_code/actions/workflows/ci.yml"><img src="https://github.com/DroBov1Tya/dusk_code/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8b5cf6" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux-8b5cf6" alt="macOS and Linux">
+</p>
+
+<p align="center">
+  <a href="https://drobov1tya.github.io/dusk_code/">Website</a> ·
+  <a href="#install">Install</a> ·
+  <a href="https://github.com/DroBov1Tya/dusk_code/releases">Releases</a> ·
+  <a href="https://drobov1tya.github.io/duskcode-workshop/">Plugin Workshop</a> ·
+  <a href="docs/features.md">Features</a> ·
+  <a href="docs/plugins.md">Write a plugin</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/demo.gif" alt="A tour of the Duskcode desktop app: a chat at work, its subagents, the changes it made and the plugin Workshop" width="900">
+</p>
+
+## Why duskcode
 
 - **One core, thin clients.** The desktop window, the terminal client and the web client
   draw the same threads over one protocol. A feature lands in the core once.
 - **Choice of model.** Anthropic, Google, any OpenAI-compatible server, local
-  models, and OpenAI or your ChatGPT plan through the OpenAI plugin.
+  models, and more providers as plugins: OpenAI or your ChatGPT plan through the OpenAI plugin.
 - **Local by default.** Chats are saved in SQLite on your machine. Duskcode needs no
   account, and tracing is off by default. Model requests go to the provider you configure.
+- **Extensible.** Plugins bring providers, tools, skills, agents, panels and whole
+  interfaces. They install in one click from a signed store, the
+  [Workshop](https://drobov1tya.github.io/duskcode-workshop/), and each runs in a sandbox.
 - **Readable.** MIT, about one binary per client, agents and skills as Markdown you can edit.
 
-## The clients
+## A look around
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/desktop.png" alt="A project chat in the desktop app: folded steps, the answer, and the right column with background tasks, outputs and changes"></td>
+    <td width="50%"><img src="docs/screenshots/desktop-subagents.png" alt="Seven subagents at work, grouped by role"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Chat.</b> Steps fold under “Worked for”; the right column follows background tasks, outputs and changes.</td>
+    <td align="center"><b>Subagents.</b> Specialists by role, several at once, each in its own thread.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/workshop.png" alt="The Workshop: plugins by category, with featured picks and verified listings"></td>
+    <td width="50%"><img src="docs/screenshots/changes.png" alt="The Changes view: the diff of a chat's work with staging and commit"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Workshop.</b> Plugins by category, signed, installed in one click.</td>
+    <td align="center"><b>Changes.</b> Review the diff, stage, commit and open a pull request.</td>
+  </tr>
+</table>
+
+### Three clients, one set of chats
 
 | Desktop | Terminal | Web |
 | --- | --- | --- |
 | <img src="docs/screenshots/desktop.png" alt="The native Duskcode desktop workspace" width="290"> | <img src="docs/screenshots/terminal.png" alt="The terminal client: the rail, the steps of a turn and the answer" width="290"> | <img src="docs/screenshots/web.png" alt="The Duskcode browser client" width="290"> |
-| `duskcode-gui` opens the native workspace with chats, projects, a terminal panel and dedicated subagent and arbiter windows. Other interfaces come as plugins; Compact moves to the Workshop. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
+| `duskcode-gui` opens the native workspace with chats, projects, a terminal panel and dedicated subagent and arbiter windows. Other interfaces install as plugins from the Workshop. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
+
+## Install
+
+macOS arm64 and Linux x86_64 / arm64:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DroBov1Tya/dusk_code/main/install.sh | sh
+```
+
+The installer asks what to install: the terminal client, the desktop client, or both.
+`DUSKCODE_INSTALL=tui`, `gui` or `both` answers ahead, for a server or a script. It
+downloads a release build and checks it against the digest GitHub keeps for the release.
+You can also take a build from the [releases page](https://github.com/DroBov1Tya/dusk_code/releases)
+or [build from source](#build-from-source).
+
+`/update` installs a newer release; `duskcode remove` uninstalls and asks first.
+
+## Quick start
+
+1. Open the desktop app, or run `duskcode` from a project folder. `duskcode --web` opens
+   the browser client ([web client guide](docs/web.md)).
+2. [Connect a model](#connect-a-model): `/connect` in the terminal, or Settings → AI → LLM.
+3. Ask for something. `duskcode run "prompt"` does the same without a window.
 
 ## Connect a model
 
@@ -58,7 +106,8 @@ See the [web client guide](docs/web.md) for building the browser client from sou
 
 Several providers can be connected at once; `/model` lists the models of each.
 
-### Sign in with ChatGPT
+<details>
+<summary><b>Sign in with ChatGPT</b></summary>
 
 Install the OpenAI plugin from the Workshop (Settings → Plugins). Its program runs
 OpenAI's sign-in for open-source and locally run apps: duskcode listens on `127.0.0.1`
@@ -71,6 +120,8 @@ plugin is on.
 
 A Claude subscription cannot be used this way: Anthropic allows signing in with a Claude
 account only in its own apps. Claude models work here with an API key.
+
+</details>
 
 ## What it does
 
@@ -101,7 +152,8 @@ account only in its own apps. Claude models work here with an API key.
   installed on the machine.
 - **Headless**: `duskcode run "prompt"` prints the answer; `--json` adds the usage.
 
-### Git
+<details>
+<summary><b>Git and pull requests</b></summary>
 
 A saved project's repository is managed from the Changes page of the desktop app: stage
 or unstage a file, stage all, commit, discard a file's changes (after a yes), make a
@@ -116,6 +168,8 @@ config and credential helper; the app never reads a token.
 
 It never forces a push, amends a commit, prunes worktrees or removes a worktree that has
 uncommitted or untracked files.
+
+</details>
 
 ## How it is built
 
@@ -181,7 +235,8 @@ cargo +1.99.1 build --release --locked -p dusk_terminal -p dusk_desktop
 
 `Cargo.lock` is committed, so a build uses the dependency versions of a release.
 
-### Keeping the build folder small
+<details>
+<summary><b>Keeping the build folder small</b></summary>
 
 Cargo never deletes old artifacts, so `target/` only grows. Give each worktree its own
 target folder and never share one `CARGO_TARGET_DIR` between worktrees: each path builds
@@ -189,6 +244,9 @@ its own copy of every crate anyway, so a shared folder only piles them up. Delet
 worktree's target folder with the worktree. Now and then run `scripts/clean-build.sh`
 from the repository root: it removes what was not used for 7 days (`--days N` to change
 that, `cargo sweep` when it is installed), or everything with `--all`.
+
+</details>
+
 [CONTRIBUTING.md](CONTRIBUTING.md) has the rules of the code, and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) says how we treat each other.
 
