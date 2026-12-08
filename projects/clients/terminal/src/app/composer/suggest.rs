@@ -1,5 +1,5 @@
 //! The user's likely next message, as the model proposed it (`suggest_next`): greyed in
-//! the empty box in place of its hint. Tab takes it in; Esc puts it away.
+//! the empty box in place of its hint. Tab, or Right, takes it in; Esc puts it away.
 
 use super::App;
 
@@ -55,6 +55,25 @@ mod tests {
         app.submit(false);
         app.input.take();
         assert_eq!(app.suggestion_ghost(), None);
+    }
+
+    #[test]
+    fn right_is_tabs_alias_over_the_empty_box_only() {
+        let mut app = app();
+        // Nothing suggested: Right is the caret's.
+        assert!(matches!(press(&mut app, KeyCode::Right), Action::None));
+        assert_eq!(app.input.text, "");
+        app.apply(ThreadEvent::NextSuggested {
+            text: "run the tests".into(),
+        });
+        press(&mut app, KeyCode::Right);
+        assert_eq!(app.input.text, "run the tests");
+        assert_eq!(app.input.cursor, app.input.text.len());
+        // Over text it moves the caret and takes nothing in.
+        press(&mut app, KeyCode::Left);
+        press(&mut app, KeyCode::Right);
+        assert_eq!(app.input.text, "run the tests");
+        assert_eq!(app.input.cursor, app.input.text.len());
     }
 
     #[test]
