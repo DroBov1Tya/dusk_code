@@ -138,10 +138,13 @@ fn frame(id: SharedString, tile: Div, text: Div, width: f32, cx: &App) -> Statef
         )
 }
 
-/// A catalog row, opening the listing's window.
+/// A catalog row, opening the listing's window. `place` is where the row stands (a
+/// section of the landing, a section whole, a listing's window): the same listing shows
+/// in several at once, and each row needs an id of its own (`actions::id`).
 pub fn catalog(
     ws: &Workspace,
     listing: &Listing,
+    place: &str,
     width: f32,
     cx: &mut Context<Workspace>,
 ) -> Stateful<Div> {
@@ -188,7 +191,7 @@ pub fn catalog(
         );
     let opened = listing.clone();
     frame(
-        super::actions::id("row", listing),
+        super::actions::id("row", place, listing),
         placeholder::tile(&listing.name, listing.kind, TILE, cx),
         text,
         width,
@@ -201,10 +204,12 @@ pub fn catalog(
     )
 }
 
-/// A row of the installed section, with its state chip and menu.
+/// A row of the installed section, with its state chip and menu; `place` as for
+/// `catalog`.
 pub fn yours(
     ws: &Workspace,
     item: Yours,
+    place: &str,
     width: f32,
     cx: &mut Context<Workspace>,
 ) -> Stateful<Div> {
@@ -262,7 +267,7 @@ pub fn yours(
             )
         }
     };
-    let key = item.key();
+    let key = format!("{place}-{}", item.key());
     let head =
         name_line(item.name(), tier, incompatible, cx).when_some(chip, |row, (word, color)| {
             row.child(

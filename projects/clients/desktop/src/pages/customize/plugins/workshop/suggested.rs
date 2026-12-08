@@ -183,7 +183,7 @@ fn render_row(
     let slot = div()
         .flex_none()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(slot_element(ws, live, cx));
+        .child(slot_element(ws, key, live, cx));
     let opened = live.cloned();
     div()
         .id(SharedString::from(format!("suggested-{key}")))
@@ -211,13 +211,20 @@ fn render_row(
         .child(slot)
 }
 
-fn slot_element(ws: &Workspace, live: Option<&Listing>, cx: &mut Context<Workspace>) -> AnyElement {
+fn slot_element(
+    ws: &Workspace,
+    key: &str,
+    live: Option<&Listing>,
+    cx: &mut Context<Workspace>,
+) -> AnyElement {
     let muted = cx.theme().muted_foreground;
+    // A listing suggested by two answers shows twice in the chat.
+    let place = format!("suggested-{key}");
     match (slot(&ws.workshop, live), live) {
-        (Slot::Add, Some(listing)) => actions::install(listing, "Add".into(), false, cx)
+        (Slot::Add, Some(listing)) => actions::install(listing, &place, "Add".into(), false, cx)
             .h(px(28.))
             .into_any_element(),
-        (Slot::Workshop, Some(listing)) => actions::slot(listing, ws, true, cx),
+        (Slot::Workshop, Some(listing)) => actions::slot(listing, &place, ws, true, cx),
         (Slot::Reading, _) => div()
             .meta()
             .text_color(muted)

@@ -86,7 +86,7 @@ pub fn render(
         .items_center()
         .gap(px(size::GAP_S))
         .h(px(size::CONTROL))
-        .child(actions::slot(listing, ws, false, cx))
+        .child(actions::slot(listing, "hero", ws, false, cx))
         .child(
             Button::new("hero-more")
                 .outline()
