@@ -13,7 +13,8 @@ use crate::project::{
 };
 use crate::system::SystemReport;
 use crate::thread::{
-    Found, JobInfo, LocalUnsent, LogEntry, Message, Overview, Pin, PlanPage, Task, Team, Thread,
+    Found, JobInfo, LocalUnsent, LogEntry, Message, Overview, Pin, PlanPage, ResolvedPath, Task,
+    Team, Thread,
 };
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,6 +47,8 @@ pub enum Response {
     Events(Vec<LogEntry>),
     /// A thread's pins, oldest message first.
     Pins(Vec<Pin>),
+    /// A path written in a thread, as found on disk.
+    ResolvedPath(ResolvedPath),
     LocalUnsent(Vec<LocalUnsent>),
     /// The text of a message taken back before the thread took it in.
     Unqueued(Option<String>),

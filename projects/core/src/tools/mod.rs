@@ -13,6 +13,7 @@ pub mod console;
 mod files;
 pub(crate) mod git;
 mod harness;
+pub mod links;
 pub mod mcp;
 mod registry;
 mod schema;
