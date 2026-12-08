@@ -108,6 +108,7 @@ pub enum Response {
     /// A thread's change ledger, newest first.
     FileChanges(Vec<FileChange>),
     Outputs(Vec<OutputFile>),
+    ChatChanges(crate::project::ChatChanges),
     /// A file read for the editor.
     File(FileText),
     /// What a file is on disk after a write.

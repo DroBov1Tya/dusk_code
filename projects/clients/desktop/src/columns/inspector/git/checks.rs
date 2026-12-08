@@ -1,4 +1,4 @@
-//! The checks of a pull request, in a window over its row in Changes: one row per state
+//! The checks of a pull request, in a window over its row in Git: one row per state
 //! with its count, which unfolds to a line per check with its name and workflow, and how
 //! long it has run or how long ago it ended; a line opens the check's page. The core
 //! orders the checks, the ones that need a look first, and caps them.

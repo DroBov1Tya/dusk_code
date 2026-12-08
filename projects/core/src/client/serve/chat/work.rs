@@ -23,6 +23,12 @@ impl Server {
             WorkRequest::ChangedFiles { thread_id } => {
                 Response::Changes(runtime.changed_files(&thread_id).await?)
             }
+            WorkRequest::ChatOutputs { thread_id } => {
+                Response::Outputs(runtime.chat_outputs(&thread_id).await?)
+            }
+            WorkRequest::ChatChanges { thread_id } => {
+                Response::ChatChanges(runtime.chat_changes(&thread_id).await?)
+            }
             WorkRequest::FileChanges { thread_id } => {
                 Response::FileChanges(runtime.file_changes(&thread_id).await?)
             }

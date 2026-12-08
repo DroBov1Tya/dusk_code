@@ -4,7 +4,7 @@
 //! app are on the rail beside it; the temporary chat and the archive are icons at its head.
 
 mod projects;
-mod pulls;
+pub mod pulls;
 mod recent;
 mod threads;
 

@@ -1,6 +1,7 @@
-//! The background jobs that run, each with its command and how long it has run.
+//! The background jobs that run, each with its command and how long it has run, and how
+//! many of the chat's jobs finished and failed.
 
-use dusk_protocol::thread::clock_words;
+use dusk_protocol::thread::{Background, clock_words};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -15,7 +16,7 @@ use super::{
 };
 use crate::ui::{
     text::format::one_line,
-    theme::{ACCENT, DEEP, ON, TEXT, TEXT_MUTED, TEXT_SOFT, fg},
+    theme::{ACCENT, DEEP, NEGATIVE, ON, TEXT, TEXT_MUTED, TEXT_SOFT, fg},
 };
 use dusk_protocol::system::now_ms;
 
@@ -24,7 +25,8 @@ pub const MAX_JOB_ROWS: usize = 4;
 
 impl Sidebar<'_> {
     /// The background jobs that run, with how long each has: the command and its time. The
-    /// rest are summed up, and `/jobs` opens them all. Returns the rows used.
+    /// rest are summed up, then those that ended, and `/jobs` opens them all. Returns the
+    /// rows used.
     pub fn background(&self, frame: &mut Frame, area: Rect) -> u16 {
         let width = area.width.saturating_sub(2 * PAD) as usize;
         let now = now_ms();
@@ -55,6 +57,21 @@ impl Sidebar<'_> {
                 format!("+{} more", running.len() - MAX_JOB_ROWS),
                 fg(TEXT_SOFT),
             )));
+        }
+        let ended = Background::gather(&self.app.jobs, []);
+        if !ended.finished.is_empty() {
+            let mut line = vec![Span::styled(
+                format!("{} finished", ended.finished.len()),
+                fg(TEXT_SOFT),
+            )];
+            if ended.failed() > 0 {
+                line.push(Span::styled(" \u{00B7} ", fg(TEXT_SOFT)));
+                line.push(Span::styled(
+                    format!("{} failed", ended.failed()),
+                    fg(NEGATIVE),
+                ));
+            }
+            lines.push(Line::from(line));
         }
         let rows = (lines.len() as u16).min(area.height.saturating_sub(1));
         frame.render_widget(

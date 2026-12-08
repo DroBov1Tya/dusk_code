@@ -6,8 +6,8 @@
 //! round, 32 px, and only they are ever filled or danger coloured. A pill is never either,
 //! whatever its label says, so a model cannot dress one up as an approval.
 
-use crate::ui::Reported;
 use crate::ui::press::Press;
+use crate::ui::{OwnsPress, Reported};
 use std::rc::Rc;
 
 use dusk_protocol::thread::Choices;
@@ -138,6 +138,7 @@ pub fn pills(
             let pick = pick.clone();
             let focus = focus.clone();
             pill.cursor_pointer()
+                .owns_press()
                 .tab_stop(true)
                 .tab_index(0)
                 .hover(move |pill| pill.bg(raised))

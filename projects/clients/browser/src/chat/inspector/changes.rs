@@ -1,8 +1,11 @@
-//! The right column of a chat: its plan and tasks, subagents, changed files, background
-//! jobs and what the context holds.
+//! The Changes tab: the branches the chat works on with their lines and files, its pull
+//! requests, and the files its commands changed, each with its diff.
 
-use crate::{api, pages::review::DiffView, state::state, ui::run};
-use dusk_protocol::project::{Change, ChangeKind, FileDiff};
+use crate::{api, pages::review::DiffView, ui::run};
+use dusk_protocol::{
+    project::{Change, ChangeKind, ChatChanges, FileDiff},
+    thread::plural,
+};
 use leptos::prelude::*;
 
 pub fn change_mark(kind: ChangeKind) -> &'static str {
@@ -40,30 +43,55 @@ pub fn ChangesTab(id: String) -> impl IntoView {
         }
     };
     let show_all = show.clone();
-    // The project's pull requests, as the core keeps them told.
-    let app = state();
-    if let Some(project) = app.project.get_untracked() {
-        let id = project.clone();
+    // The branches the chat and its agents work on, and their pull requests.
+    let branches = RwSignal::new(ChatChanges::default());
+    let thread = id.clone();
+    let load_branches = move || {
+        let thread = thread.clone();
         run(
-            async move { api::repository_status(&id).await },
-            move |status| app.repository.set(Some((project, status))),
+            async move { api::chat_changes(&thread).await },
+            move |changes| branches.set(changes),
         );
-    }
-    let pulls = move || {
-        let project = app.project.get()?;
-        app.repository
-            .get()
-            .filter(|(of, _)| *of == project && !of.is_empty())
-            .map(|(_, status)| status)
-            .filter(|status| !crate::pages::project::served_pulls(status).is_empty())
+    };
+    load_branches();
+    let load = move || {
+        load();
+        load_branches();
     };
     view! {
         <div class="changes">
-            {move || pulls().map(|status| view! {
-                <ul class="pulls">
-                    {crate::pages::project::served_pulls(&status).iter().map(|pull| crate::pages::project::pull_row(&status.repository, pull)).collect_view()}
+            {move || branches.with(|changes| (!changes.branches.is_empty()).then(|| view! {
+                <ul class="branches">
+                    {changes.branches.iter().map(|branch| {
+                        let name = branch.branch.clone().unwrap_or_else(|| "detached".to_owned());
+                        let place = match &branch.base {
+                            Some(base) => format!("from {base}"),
+                            None => "the chat's folder".to_owned(),
+                        };
+                        let stat = branch.stat;
+                        view! {
+                            <li title=branch.dir.display().to_string()>
+                                <span class="branch-name">{name}</span>
+                                <span class="muted">{place}</span>
+                                <span class="grow"></span>
+                                <span class="add">{format!("+{}", stat.added)}</span>
+                                <span class="del">{format!("\u{2212}{}", stat.removed)}</span>
+                                <span class="muted">{plural(stat.files, "file")}</span>
+                            </li>
+                        }
+                    }).collect_view()}
                 </ul>
-            })}
+            }))}
+            {move || branches.with(|changes| (!changes.pulls.is_empty()).then(|| view! {
+                <ul class="pulls">
+                    {changes.pulls.iter().map(|kept| match &kept.pull {
+                        Some(pull) => crate::pages::project::pull_row(&kept.repository, pull).into_any(),
+                        None => view! {
+                            <li><span class="muted">{format!("{} #{}", kept.repository, kept.number)}</span><span class="muted">"State unknown"</span></li>
+                        }.into_any(),
+                    }).collect_view()}
+                </ul>
+            }))}
             <div class="row-actions">
                 <button class="ghost" data-ui="inspector.refresh_changes" on:click=move |_| load()>"Refresh"</button>
                 <button class="ghost" data-ui="inspector.all_changes" on:click=move |_| show_all(None)>"All changes"</button>
