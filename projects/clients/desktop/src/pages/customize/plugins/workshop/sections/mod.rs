@@ -36,6 +36,8 @@ const YOURS: usize = 4;
 const LANDING_ROWS: usize = 6;
 /// Names on the line under the installed rows.
 const NAMED: usize = 3;
+/// The place of the rows of a section, a category or a search shown whole.
+const WHOLE: &str = "whole";
 
 pub fn render(ws: &Workspace, query: &str, grid: Grid, cx: &mut Context<Workspace>) -> Div {
     let shop = &ws.workshop;
@@ -152,20 +154,28 @@ fn heading(
         .children(control)
 }
 
-/// "Show all" with its arrow, opening `section` whole.
-fn show_all(section: Section, cx: &mut Context<Workspace>) -> Button {
-    let key = match section {
+/// A section's own word, which its elements' ids carry: a listing shows in several
+/// sections of the landing at once.
+fn key(section: Section) -> String {
+    match section {
         Section::Filed(filed) => filed.key().to_owned(),
         other => format!("{other:?}"),
-    };
-    Button::new(SharedString::from(format!("workshop-show-all-{key}")))
-        .ghost()
-        .label("Show all")
-        .child(Icon::new(IconName::ArrowRight).size(px(size::ICON)))
-        .on_press(
-            "workshop.show_all",
-            cx.listener(move |ws, _, _, cx| ws.open_section(Some(section), cx)),
-        )
+    }
+}
+
+/// "Show all" with its arrow, opening `section` whole.
+fn show_all(section: Section, cx: &mut Context<Workspace>) -> Button {
+    Button::new(SharedString::from(format!(
+        "workshop-show-all-{}",
+        key(section)
+    )))
+    .ghost()
+    .label("Show all")
+    .child(Icon::new(IconName::ArrowRight).size(px(size::ICON)))
+    .on_press(
+        "workshop.show_all",
+        cx.listener(move |ws, _, _, cx| ws.open_section(Some(section), cx)),
+    )
 }
 
 /// What is installed: its first rows with their menus, the rest named on a muted line.
@@ -193,7 +203,7 @@ fn yours(
         cx,
     ));
     for item in items.iter().take(YOURS) {
-        block = block.child(rows::yours(ws, *item, grid.width, cx));
+        block = block.child(rows::yours(ws, *item, "landing-yours", grid.width, cx));
     }
     if more {
         let rest: Vec<&str> = items[YOURS..].iter().map(|item| item.name()).collect();
@@ -235,6 +245,7 @@ fn landing_section(
         _ => None,
     };
     let more = held.len() > LANDING_ROWS;
+    let place = format!("landing-{}", key(section));
     div()
         .flex()
         .flex_col()
@@ -249,7 +260,7 @@ fn landing_section(
         .child(rows::columns(
             held.iter()
                 .take(LANDING_ROWS)
-                .map(|listing| rows::catalog(ws, listing, width, cx))
+                .map(|listing| rows::catalog(ws, listing, &place, width, cx))
                 .collect::<Vec<_>>(),
         ))
 }
@@ -287,12 +298,12 @@ fn whole(
     let mut rows_shown: Vec<Stateful<Div>> = Vec::new();
     for listing in held.iter().take(shown) {
         rows_shown.push(match yours {
-            true => rows::yours(ws, Yours::Listing(listing), width, cx),
-            false => rows::catalog(ws, listing, width, cx),
+            true => rows::yours(ws, Yours::Listing(listing), WHOLE, width, cx),
+            false => rows::catalog(ws, listing, WHOLE, width, cx),
         });
     }
     for pack in packs.iter().take(shown.saturating_sub(held.len())) {
-        rows_shown.push(rows::yours(ws, Yours::Pack(pack), width, cx));
+        rows_shown.push(rows::yours(ws, Yours::Pack(pack), WHOLE, width, cx));
     }
     let more = count > shown;
     div()

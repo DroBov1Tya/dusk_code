@@ -314,7 +314,7 @@ fn more_in(
             .child(super::rows::columns(
                 others
                     .into_iter()
-                    .map(|other| super::rows::catalog(ws, other, row, cx))
+                    .map(|other| super::rows::catalog(ws, other, "detail-more", row, cx))
                     .collect::<Vec<_>>(),
             )),
     )
@@ -413,13 +413,17 @@ fn action(ws: &Workspace, listing: &Listing, cx: &mut Context<Workspace>) -> Div
         &listing.update,
     ) {
         (Some(doing), _, _) => {
-            block = block.child(actions::busy(listing, doing).h(px(ACTION)).w_full());
+            block = block.child(
+                actions::busy(listing, "detail", doing)
+                    .h(px(ACTION))
+                    .w_full(),
+            );
             false
         }
         (None, None, _) => {
             let label = if failed { "Retry" } else { "Install" };
             block = block.child(
-                actions::install(listing, label.into(), true, cx)
+                actions::install(listing, "detail", label.into(), true, cx)
                     .h(px(ACTION))
                     .w_full(),
             );
@@ -427,7 +431,7 @@ fn action(ws: &Workspace, listing: &Listing, cx: &mut Context<Workspace>) -> Div
         }
         (None, Some(_), Some(version)) => {
             block = block.child(
-                actions::install(listing, format!("Update to {version}"), true, cx)
+                actions::install(listing, "detail", format!("Update to {version}"), true, cx)
                     .h(px(ACTION))
                     .w_full(),
             );
@@ -450,7 +454,7 @@ fn action(ws: &Workspace, listing: &Listing, cx: &mut Context<Workspace>) -> Div
                 .child("You are asked once more, with the list of what it may do."),
         );
     }
-    if let Some(remove) = actions::remove(listing, ws, cx) {
+    if let Some(remove) = actions::remove(listing, "detail", ws, cx) {
         block = block.child(div().flex().pt(px(size::GAP_L)).child(remove));
     }
     block

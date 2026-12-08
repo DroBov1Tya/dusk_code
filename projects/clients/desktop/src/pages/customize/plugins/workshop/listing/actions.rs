@@ -26,33 +26,35 @@ const IN_CARD: f32 = 28.;
 const STATE_ICON: f32 = 14.;
 
 /// The slot of a card (`compact`: lower buttons, "Update" without its version) or of
-/// the hero.
+/// the hero. `place` tells apart the same listing's controls shown in several places at
+/// once (`id`).
 pub fn slot(
     listing: &Listing,
+    place: &str,
     ws: &Workspace,
     compact: bool,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
     let height = if compact { IN_CARD } else { size::CONTROL };
     if let Some(doing) = ws.workshop.busy.get(&listing.name).copied() {
-        return busy(listing, doing).h(px(height)).into_any_element();
+        return busy(listing, place, doing).h(px(height)).into_any_element();
     }
     let failed = ws.workshop.failed.contains_key(&listing.name);
     let connector = listing.kind == Kind::Connector;
     let button = match (&listing.installed, &listing.update) {
-        (None, _) if failed => install(listing, "Retry".into(), false, cx),
-        (None, _) if connector => install(listing, "Add".into(), false, cx),
+        (None, _) if failed => install(listing, place, "Retry".into(), false, cx),
+        (None, _) if connector => install(listing, place, "Add".into(), false, cx),
         (None, _) if listing.upstream.is_some() => {
-            install(listing, "Install from source".into(), false, cx)
+            install(listing, place, "Install from source".into(), false, cx)
         }
-        (None, _) => install(listing, "Install".into(), false, cx),
+        (None, _) => install(listing, place, "Install".into(), false, cx),
         (Some(_), Some(version)) => {
             let label = if compact {
                 "Update".to_owned()
             } else {
                 format!("Update to {version}")
             };
-            install(listing, label, true, cx)
+            install(listing, place, label, true, cx)
         }
         (Some(_), None) if connector => return added(cx).into_any_element(),
         (Some(_), None) => return installed(cx).into_any_element(),
@@ -62,13 +64,18 @@ pub fn slot(
 
 /// Remove, once installed and not at work: danger-coloured and set apart from the
 /// primary action, never first; it asks before anything is deleted.
-pub fn remove(listing: &Listing, ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Button> {
+pub fn remove(
+    listing: &Listing,
+    place: &str,
+    ws: &Workspace,
+    cx: &mut Context<Workspace>,
+) -> Option<Button> {
     if listing.installed.is_none() || ws.workshop.busy.contains_key(&listing.name) {
         return None;
     }
     let (name, kind) = (listing.name.clone(), listing.kind);
     Some(
-        Button::new(id("remove", listing))
+        Button::new(id("remove", place, listing))
             .danger()
             .outline()
             .min_w(px(WIDTH))
@@ -107,8 +114,8 @@ pub fn state(icon: IconName, word: impl Into<SharedString>, color: Hsla) -> Div 
         .child(word.into())
 }
 
-pub fn busy(listing: &Listing, doing: &'static str) -> Button {
-    Button::new(id("busy", listing))
+pub fn busy(listing: &Listing, place: &str, doing: &'static str) -> Button {
+    Button::new(id("busy", place, listing))
         .ghost()
         .min_w(px(WIDTH))
         // The kit turns the ring only in the place of an icon.
@@ -121,12 +128,13 @@ pub fn busy(listing: &Listing, doing: &'static str) -> Button {
 /// Install, Retry or Update: it asks first, and it is off where the listing cannot run.
 pub fn install(
     listing: &Listing,
+    place: &str,
     label: String,
     filled: bool,
     cx: &mut Context<Workspace>,
 ) -> Button {
     let shown = listing.clone();
-    let button = Button::new(id("install", listing)).min_w(px(WIDTH));
+    let button = Button::new(id("install", place, listing)).min_w(px(WIDTH));
     let button = if filled {
         button.primary()
     } else {
@@ -148,7 +156,14 @@ pub fn install(
         )
 }
 
-/// Names repeat across sources, so an element's id carries both.
-pub fn id(what: &str, listing: &Listing) -> SharedString {
-    SharedString::from(format!("store-{what}-{}-{}", listing.source, listing.name))
+/// An element's id: names repeat across sources, so it carries both, and the same
+/// listing shows in several places at once (the landing's sections, the hero, a listing's
+/// window over the page), so it carries the place too. gpui keeps an element's press,
+/// hover and click by its id: two elements with one id light up together and only the
+/// first takes the click.
+pub fn id(what: &str, place: &str, listing: &Listing) -> SharedString {
+    SharedString::from(format!(
+        "store-{place}-{what}-{}-{}",
+        listing.source, listing.name
+    ))
 }
