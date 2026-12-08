@@ -554,15 +554,22 @@ pub async fn check_provider(
     provider: Arc<crate::providers::Provider>,
     settings: Option<crate::config::ProviderConfig>,
 ) -> ProviderStatus {
+    // A plugin that reads the provider's account answers for both; its windows, like
+    // the endpoints', are kept with the account's limits, which the status below reads.
+    let read_by_plugin = settings
+        .as_ref()
+        .is_some_and(|settings| crate::providers::plugged::account_kind(settings).is_some());
     let balance = async {
         match &settings {
+            Some(settings) if read_by_plugin => {
+                crate::providers::plugged::read_account(settings).await
+            }
             Some(settings) => crate::providers::balance::fetch(settings).await,
             None => None,
         }
     };
-    // Kept with the account's limits, which the status below reads.
     let usage = async {
-        if let Some(settings) = &settings {
+        if let Some(settings) = settings.as_ref().filter(|_| !read_by_plugin) {
             crate::providers::usage::fetch(settings).await;
         }
     };

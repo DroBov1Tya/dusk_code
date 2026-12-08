@@ -1,10 +1,11 @@
 //! What a plugin's broker lets out: the origins it may reach, the public addresses they
 //! resolve to, and the keys it puts into requests for the origins each was given for.
 
-use std::net::SocketAddr;
+use std::{net::SocketAddr, sync::Arc};
 
 use anyhow::{Context, Result, ensure};
 use dusk_protocol::client::Secret;
+use parking_lot::Mutex;
 use reqwest::Url;
 
 use crate::net::public;
@@ -74,6 +75,7 @@ impl Origin {
 }
 
 /// One of the plugin's keys, with the origins it may go to.
+#[derive(Clone)]
 pub struct Key {
     pub name: String,
     pub value: Secret,
@@ -88,8 +90,51 @@ pub struct Policy {
     /// or a private network, and over http there.
     pub typed: Vec<Origin>,
     pub keys: Vec<Key>,
+    /// Keys the core lends for one call, such as a provider's key for reading its
+    /// account; shared by every policy the broker is given, so a new one keeps them.
+    pub(super) lent: Lent,
     /// Off only in tests, which serve on this machine.
     pub(crate) public_only: bool,
+}
+
+/// The keys lent now, each until its [`LentKey`] is dropped.
+#[derive(Clone, Default)]
+pub struct Lent(Arc<Mutex<Vec<Key>>>);
+
+impl Lent {
+    /// Lends `value` under a name of its own for requests to `origin`, until the guard
+    /// is dropped. The guard's `placeholder` is what a request carries in its place.
+    pub fn lend(&self, value: Secret, origin: Origin) -> LentKey {
+        let name = format!("lent-{}", uuid::Uuid::new_v4().simple());
+        self.0.lock().push(Key {
+            name: name.clone(),
+            value,
+            origins: vec![origin],
+        });
+        LentKey {
+            lent: self.clone(),
+            name,
+        }
+    }
+}
+
+/// A key lent to the broker; taken back when dropped.
+pub struct LentKey {
+    lent: Lent,
+    name: String,
+}
+
+impl LentKey {
+    /// `{{key:<name>}}`, which the broker replaces with the key.
+    pub fn placeholder(&self) -> String {
+        format!("{KEY_OPEN}{}{KEY_CLOSE}", self.name)
+    }
+}
+
+impl Drop for LentKey {
+    fn drop(&mut self) {
+        self.lent.0.lock().retain(|key| key.name != self.name);
+    }
 }
 
 impl Policy {
@@ -99,6 +144,7 @@ impl Policy {
             origins,
             typed: Vec::new(),
             keys,
+            lent: Lent::default(),
             public_only: true,
         }
     }
@@ -130,9 +176,13 @@ impl Policy {
 
     /// `text` with each `{{key:name}}` replaced by the key, when `origin` is one the key
     /// was given for. The values put in, to keep them out of the answer.
-    pub(super) fn put_keys(&self, text: &str, origin: &Origin) -> Result<(String, Vec<&Secret>)> {
+    pub(super) fn put_keys(&self, text: &str, origin: &Origin) -> Result<(String, Vec<Secret>)> {
         let mut out = String::with_capacity(text.len());
         let mut used = Vec::new();
+        if !text.contains(KEY_OPEN) {
+            return Ok((text.to_owned(), used));
+        }
+        let lent = self.lent.0.lock();
         let mut rest = text;
         while let Some(start) = rest.find(KEY_OPEN) {
             out.push_str(&rest[..start]);
@@ -144,6 +194,7 @@ impl Policy {
             let key = self
                 .keys
                 .iter()
+                .chain(lent.iter())
                 .find(|key| key.name == name)
                 .with_context(|| format!("the plugin has no key {name}"))?;
             ensure!(
@@ -151,7 +202,7 @@ impl Policy {
                 "the key {name} is not for this origin"
             );
             out.push_str(&key.value.0);
-            used.push(&key.value);
+            used.push(key.value.clone());
             rest = &after[end + KEY_CLOSE.len()..];
         }
         out.push_str(rest);
@@ -228,5 +279,18 @@ mod tests {
         assert!(policy.put_keys("/{{key:token}}", &other).is_err());
         assert!(policy.put_keys("/{{key:other}}", &telegram).is_err());
         assert!(policy.put_keys("/{{key:token", &telegram).is_err());
+    }
+
+    #[test]
+    fn a_lent_key_goes_only_to_its_origin_and_only_while_lent() {
+        let provider = Origin::parse("https://api.example.com").unwrap();
+        let other = Origin::parse("https://example.com").unwrap();
+        let policy = Policy::new(Secret("t".into()), vec![provider.clone()], Vec::new());
+        let lent = policy.lent.lend(Secret("sk-1".into()), provider.clone());
+        let header = lent.placeholder();
+        assert_eq!(policy.put_keys(&header, &provider).unwrap().0, "sk-1");
+        assert!(policy.put_keys(&header, &other).is_err());
+        drop(lent);
+        assert!(policy.put_keys(&header, &provider).is_err());
     }
 }

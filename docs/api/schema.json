@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 58,
+  "x-protocol": 59,
   "x-oldest": 43,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -4937,6 +4937,10 @@
           "default": "",
           "description": "A line under the title.",
           "type": "string"
+        },
+        "account": {
+          "description": "A `key` kind whose program answers `account`: the core asks it for the balance\nand usage windows when the provider is checked.",
+          "type": "boolean"
         },
         "api": {
           "$ref": "#/$defs/ProviderKind",

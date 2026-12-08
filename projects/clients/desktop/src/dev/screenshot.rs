@@ -932,6 +932,7 @@ fn act(
                     auth,
                     key_url: Some("https://example.com/keys".into()),
                     usage_url: None,
+                    account: false,
                 },
                 sign_in: match value {
                     "connect-waiting" => SignIn::Waiting,
