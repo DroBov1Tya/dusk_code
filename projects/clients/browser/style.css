@@ -151,9 +151,13 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 .worked-fold > summary:hover { color: var(--fg2); }
 .worked-fold > summary .glyph { width: 12px; height: 12px; transition: transform var(--t-fold) var(--ease); }
 .worked-fold[open] > summary .glyph { transform: rotate(90deg); }
-.worked-history { margin: var(--s2) 0 0 5px; padding-left: var(--s4); border-left: 1px solid var(--line); }
-/* What the agent said on its way reads as its messages do. */
-.worked-history .step-said:not(.muted) { color: var(--fg); font-size: inherit; }
+/* What the agent said on its way reads as its messages do, in line with the answer; each
+   run of steps between its words stands on a rail of its own, smaller and quieter, under a
+   line that counts them. */
+.worked-history { margin-top: var(--s2); display: flex; flex-direction: column; gap: var(--s3); }
+.worked-said .step-said { padding: 0; color: var(--fg); font-size: inherit; }
+.worked-steps { margin-left: 5px; padding-left: var(--s4); border-left: 1px solid var(--line); font-size: var(--fs-small); }
+.worked-steps-count { color: var(--muted); font-size: var(--fs-meta); margin-bottom: var(--s1); }
 .reasoning { color: var(--muted); margin-bottom: 6px; }
 .reasoning summary { cursor: pointer; }
 .notice { color: var(--muted); font-size: var(--fs-small); margin: 8px auto; }
