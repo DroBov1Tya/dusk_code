@@ -186,7 +186,18 @@ fn released(key: &Key, window: &mut Window) {
 /// controls dent only the innermost. When motion stands still the press is the control's
 /// own pressed look alone.
 pub trait Pulsed: InteractiveElement + Styled + Sized {
-    fn pulsed(mut self, control: &'static str) -> Self {
+    fn pulsed(self, control: &'static str) -> Self {
+        self.pulsed_when(control, false)
+    }
+
+    /// `pulsed` for one of the kit's buttons: only when the button took the press, which
+    /// it marks by keeping focus where it was (the kit's handler runs before this one). A
+    /// disabled or loading button takes none, so it shows none.
+    fn pulsed_button(self, control: &'static str) -> Self {
+        self.pulsed_when(control, true)
+    }
+
+    fn pulsed_when(mut self, control: &'static str, taken_only: bool) -> Self {
         let Some(id) = self.interactivity().element_id.clone() else {
             return self;
         };
@@ -203,7 +214,9 @@ pub trait Pulsed: InteractiveElement + Styled + Sized {
         }
         let (down, up, out) = (key.clone(), key.clone(), key);
         self.on_mouse_down(MouseButton::Left, move |event, window, cx| {
-            pressed(down.clone(), event.position, window, cx)
+            if !taken_only || window.default_prevented() {
+                pressed(down.clone(), event.position, window, cx)
+            }
         })
         .on_mouse_up(MouseButton::Left, move |_, window, _| released(&up, window))
         .on_mouse_up_out(MouseButton::Left, move |_, window, _| {

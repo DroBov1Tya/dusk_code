@@ -52,10 +52,11 @@ impl Reported for Button {
         control: &'static str,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.pulsed(control).on_click(move |event, window, cx| {
-            report(control, cx);
-            handler(event, window, cx);
-        })
+        self.pulsed_button(control)
+            .on_click(move |event, window, cx| {
+                report(control, cx);
+                handler(event, window, cx);
+            })
     }
 }
 
