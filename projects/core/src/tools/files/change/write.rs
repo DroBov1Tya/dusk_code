@@ -41,10 +41,9 @@ impl Tool for WriteFile {
         format!(
             "Write a whole text file: `content` becomes the file. Use it for a new file, \
              or to rewrite one completely; missing folders are made. A file that exists \
-             must be read with read_file first, and everything in it is replaced, so for \
-             a change to part of a file use edit_file instead. Example: {{\"path\": \
-             \"notes/todo.md\", \"content\": \"# Todo\\n\\n- first\\n\"}}. Relative paths \
-             resolve against {}.",
+             must be read with read_file first, and everything in it is replaced. \
+             Example: {{\"path\": \"notes/todo.md\", \"content\": \"# Todo\\n\\n- first\\n\"}}. \
+             Relative paths resolve against {}.",
             context.scope.cwd().display()
         )
     }

@@ -228,6 +228,8 @@ fn reading_and_writing_shared_threads_is_this_list_and_no_more() {
         "thread.unqueue",
         "work.card",
         "work.changed_files",
+        "work.chat_changes",
+        "work.chat_outputs",
         "work.confirm_task",
         "work.deliver_team",
         "work.events",

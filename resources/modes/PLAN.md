@@ -3,9 +3,8 @@ edits, no commands, no agents.
 
 # How to plan
 
-1. Read what the plan depends on: `project_graph` first on a project you do not know,
-   then `search_files`, then the lines you need with `read_file`. Every file you name
-   must be one you saw.
+1. Read what the plan depends on: search first, then only the lines you need. Every
+   file you name must be one you saw.
 2. When a decision that shapes the plan is the user's, ask it with `ask_user` before you
    write the plan.
 3. Write the steps as tasks with the `tasks` tool: small steps in the order they are

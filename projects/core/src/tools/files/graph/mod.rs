@@ -60,8 +60,9 @@ enum Action {
     Fix,
 }
 
-/// A node as a model gives it. The name and a summary are needed; a field it does not
-/// know is left alone: a weak model's record is worth more than a strict schema.
+// A node as a model gives it. The name and a summary are needed; a field it does not
+// know is left alone: a weak model's record is worth more than a strict schema. A plain
+// comment, so the schema the model reads does not carry it.
 #[derive(Deserialize, JsonSchema)]
 struct NodeArgument {
     name: String,
@@ -139,22 +140,24 @@ impl Tool for ProjectGraph {
     fn description(&self, _context: &ToolContext) -> String {
         "The project graph: this project's files, and what agents recorded about them: a \
          file's summary, its nodes (functions, types, traits, impls, constants) with a line \
-         each, and edges (calls, implements, uses, reads, writes, imports) inside a file and \
-         across files. Nothing parses code: the graph holds what was recorded. On a project \
-         you do not know, start here. Actions: `map` (default) a tree with lines and \
-         summaries; `path` opens a folder, `find` filters paths. `status`: how much is \
-         described, and the files with no record or a stale one. `about` a file (`path`): \
-         its nodes as `leaf` (call nothing) and `calls out` with where each leads; with \
-         `node`, that node's edges out and in. `uses`: who uses `node`, callers of callers \
-         to `depth`; ask before you change a function, then check each caller. `route`: how \
-         `node` reaches `to`. `find` names, kinds, paths and summaries holding the text. \
-         `impact` files within two edges of `files`. `record` one file a call, after \
-         reading it: `summary`, `nodes` (each with a one-line `summary` of its own, or the \
-         record is refused), `edges` (an edge's `to` is a node of this file by \
-         name, or `path#name` in another file); it replaces the file's stale record, so \
-         record a file again after you change it. `fix`: when the user says an entry is \
-         wrong, give the right `summary` of the file or a `node`, or `delete` it or an \
-         `edge`. Facts are notes, not the code: (stale) means the file changed since."
+         each, and edges (calls, implements, uses, reads, writes, imports) inside a file \
+         and across files. Nothing parses code: the graph holds what was recorded. On a \
+         project you do not know, start here (`map`, `find`, `about`) before you read code. \
+         Actions: `map` (default) a tree with lines and summaries; `path` opens a folder, \
+         `find` filters paths. `status`: how much is described, and the files with no \
+         record or a stale one. `about` a file (`path`): its nodes as `leaf` (call nothing) \
+         and `calls out` with where each leads; with `node`, that node's edges out and in. \
+         `uses`: who uses `node`, callers of callers to `depth`; ask before you change a \
+         function or a type, then check each caller. `route`: how `node` reaches `to`. \
+         `find` names, kinds, paths and summaries holding the text. `impact` files within \
+         two edges of `files`. `record` one file a call, after reading it: `summary`, \
+         `nodes` (each with a one-line `summary` of its own, or the record is refused), \
+         `edges` (an edge's `to` is a node of this file by name, or `path#name` in another \
+         file); it replaces the file's stale record. Record a file you read that has no \
+         record or a stale one, and record again, in the same turn, each file you change. \
+         `fix`: when the user says an entry is wrong, give the right `summary` of the file \
+         or a `node`, or `delete` it or an `edge`. Facts are notes, not the code: (stale) \
+         means the file changed since. Say nothing of this upkeep in your answer."
             .into()
     }
 

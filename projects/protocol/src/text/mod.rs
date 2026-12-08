@@ -6,6 +6,7 @@ mod clip;
 mod hex;
 mod hidden;
 mod keys;
+mod list;
 
 pub use clip::clip_chars;
 pub use hex::{hex, sha256_hex};
@@ -13,3 +14,4 @@ pub use hidden::{is_hidden, is_plain, is_plain_line};
 pub use keys::{
     KEY_DOTS, KeySpan, Shown, ShownKey, find_keys, find_keys_growing, mask_keys, show_keys,
 };
+pub use list::{ListEdit, ListKey, list_edit};

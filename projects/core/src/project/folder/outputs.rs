@@ -87,7 +87,8 @@ pub async fn delete(path: &Path, roots: &[PathBuf]) -> Result<()> {
         .context("cannot delete the file")
 }
 
-fn file(path: &Path, artifacts: &Path) -> Option<OutputFile> {
+/// The file at `path` as the outputs list it; `None` when it is not there.
+pub fn file(path: &Path, artifacts: &Path) -> Option<OutputFile> {
     let metadata = path.metadata().ok()?;
     let modified = metadata
         .modified()

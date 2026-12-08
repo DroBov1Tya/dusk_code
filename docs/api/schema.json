@@ -1534,6 +1534,58 @@
       ],
       "type": "string"
     },
+    "ChatBranch": {
+      "description": "One branch a chat worked on and what is changed on it: a worktree's branch against\nthe branch it was made from, or the chat's own folder against its last commit.",
+      "properties": {
+        "base": {
+          "description": "The branch a worktree was made from; `None` for the chat's own folder.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "branch": {
+          "description": "`None` on a detached head.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dir": {
+          "type": "string"
+        },
+        "stat": {
+          "$ref": "#/$defs/DiffStat"
+        }
+      },
+      "required": [
+        "dir",
+        "stat"
+      ],
+      "type": "object"
+    },
+    "ChatChanges": {
+      "description": "What a chat changed: the branches it and its agents worked on, and the pull requests\nthey opened or linked.",
+      "properties": {
+        "branches": {
+          "items": {
+            "$ref": "#/$defs/ChatBranch"
+          },
+          "type": "array"
+        },
+        "pulls": {
+          "items": {
+            "$ref": "#/$defs/ThreadPull"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "branches",
+        "pulls"
+      ],
+      "type": "object"
+    },
     "Check": {
       "description": "One check of a pull request; text plain and capped by the core.",
       "properties": {
@@ -10429,6 +10481,18 @@
         },
         {
           "additionalProperties": false,
+          "properties": {
+            "ChatChanges": {
+              "$ref": "#/$defs/ChatChanges"
+            }
+          },
+          "required": [
+            "ChatChanges"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A file read for the editor.",
           "properties": {
             "File": {
@@ -18380,6 +18444,48 @@
           },
           "required": [
             "FileChanges"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The files the chat and its agents made that are still there, newest first, at\nmost `MAX_FILE_CHANGES`. Answers with `Response::Outputs`.",
+          "properties": {
+            "ChatOutputs": {
+              "properties": {
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ChatOutputs"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The branches the chat and its agents worked on with their changes, and their pull\nrequests. Answers with `Response::ChatChanges`.",
+          "properties": {
+            "ChatChanges": {
+              "properties": {
+                "thread_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "thread_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ChatChanges"
           ],
           "type": "object"
         },

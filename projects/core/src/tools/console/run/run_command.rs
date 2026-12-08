@@ -242,9 +242,8 @@ fn inside(scope: &ToolScope, dir: &Path) -> bool {
 struct RunCommandArguments {
     /// Shell command line.
     command: String,
-    /// What this command does, in 5-10 words, present tense, such as "Run the protocol
-    /// tests" or "Find where sessions are created". Always give it: the person watching
-    /// reads it while the command runs.
+    /// Always give it; the user reads it while the command runs: what it does in 5-10
+    /// words, present tense, such as "Run the protocol tests".
     description: Option<String>,
     /// With background=true, required: what the job does in 2-6 words, such as "Run the
     /// test suite". The user's list of jobs shows it.
@@ -305,7 +304,7 @@ impl Tool for RunCommand {
             scope.cwd().display(),
             scope.workspace().display()
         ) + if self.jobs.is_some() {
-            " Set background=true with a name (2-6 words saying what it does, such as \"Run the test suite\") to start a long command and continue immediately. Returns job_id after spawn; the result joins this agent automatically at a safe boundary, even after this turn ends. Jobs survive turn cancellation; use jobs(action=cancel) to stop one. At most 8 jobs per thread and 64 per runtime; commands are limited to 16 KiB. Incomplete jobs are never restarted after application restart."
+            " Set background=true with a `name` to start a long command and go on at once: it returns a job_id, and the result comes to you on its own, even after this turn ends; stop it with jobs(action=cancel). At most 8 jobs per thread and 64 per runtime; commands are limited to 16 KiB."
         } else {
             ""
         } + if context.config.limits().sends_stubs() {

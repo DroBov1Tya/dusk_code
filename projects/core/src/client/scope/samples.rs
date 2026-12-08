@@ -197,6 +197,8 @@ fn work() -> Vec<W> {
         },
         W::ChangedFiles { thread_id: id() },
         W::FileChanges { thread_id: id() },
+        W::ChatOutputs { thread_id: id() },
+        W::ChatChanges { thread_id: id() },
         W::PlanTasks {
             thread_id: id(),
             done_before: None,

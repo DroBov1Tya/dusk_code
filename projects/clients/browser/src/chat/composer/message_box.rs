@@ -1,6 +1,6 @@
 //! The message box: send, send now, stop, dictate, and the slash commands it offers.
 
-use super::voice;
+use super::{lists, voice};
 use crate::chat::data::ChatData;
 use crate::{
     api,
@@ -153,6 +153,19 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
     });
     // The user's likely next message, greyed where the placeholder sits.
     let ghost = move || chat.with(|c| c.suggestion.ghost("").map(str::to_owned));
+    // A list line in the box takes the key: the browser's own handling is held off.
+    let list_key = move |ev: &leptos::ev::KeyboardEvent| {
+        let other = ev.ctrl_key() || ev.alt_key() || ev.meta_key();
+        let Some(key) = lists::list_key(&ev.key(), ev.shift_key(), other) else {
+            return;
+        };
+        if let Some(area) = area.get_untracked()
+            && lists::apply(&area, key)
+        {
+            ev.prevent_default();
+            text.set(area.value());
+        }
+    };
     let key_id = id.clone();
     let on_key = move |ev: leptos::ev::KeyboardEvent| {
         if ev.key() == "Enter" && !ev.shift_key() && !ev.is_composing() {
@@ -161,8 +174,9 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
         }
         let modified = ev.shift_key() || ev.ctrl_key() || ev.alt_key() || ev.meta_key();
         match ev.key().as_str() {
-            // Over the empty box Tab takes the suggestion in; otherwise it moves focus.
-            "Tab" if !modified => {
+            // Over the empty box Tab, or Right, takes the suggestion in; otherwise Tab
+            // moves focus and Right the caret.
+            "Tab" | "ArrowRight" if !modified && !ev.is_composing() => {
                 let typed = text.get_untracked();
                 if let Some(taken_text) = chat.with_untracked(|c| c.suggestion.accept(&typed)) {
                     ev.prevent_default();
@@ -173,7 +187,14 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                         let _ = area.set_selection_range(end, end);
                     }
                     text.set(taken_text);
+                } else if ev.key() == "Tab" {
+                    // Over a list line Tab moves the item a level in.
+                    list_key(&ev);
                 }
+            }
+            // Shift+Tab out a level, Shift+Enter the next item, Backspace the marker.
+            "Tab" | "Enter" | "Backspace" if !ev.is_composing() => {
+                list_key(&ev);
             }
             // Over the empty box, Up takes the newest queued message back to edit.
             "ArrowUp"
@@ -317,7 +338,7 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
                     }
                 ></textarea>
                 <Show when=move || ghost().is_some() && text.with(String::is_empty)>
-                    <span class="tab-hint">"Tab fills in"</span>
+                    <span class="tab-hint">"Tab / \u{2192} fills in"</span>
                 </Show>
                 <div class="composer-actions">
                     <input type="file" accept="image/png,image/jpeg" multiple hidden node_ref=picker

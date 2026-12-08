@@ -250,7 +250,7 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
 /* A key in a message: hidden as its first characters and dots, an eye beside it. The eye
    stays inline with the text, so it is small; a long revealed key may break anywhere. */
 .key-text { font-family: var(--mono, ui-monospace, monospace); font-size: .95em; overflow-wrap: anywhere; }
-button.key-eye { display: inline-flex; vertical-align: -2px; padding: 2px; margin-left: 3px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; }
+button.key-eye { display: inline-flex; vertical-align: -2px; padding: 2px; margin-left: 3px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; user-select: none; }
 button.key-eye:hover { background: var(--raised); color: var(--fg); }
 button.key-eye[aria-pressed="true"] { color: var(--accent); }
 button.key-eye .glyph { width: 14px; height: 14px; }
@@ -815,7 +815,7 @@ a { text-underline-offset: 3px; }
   position: absolute; top: 14px; right: 16px; color: var(--muted); font-size: var(--fs-meta); line-height: 16px;
   pointer-events: none;
 }
-.composer.suggesting textarea { padding-right: 96px; }
+.composer.suggesting textarea { padding-right: 128px; }
 .composer-actions { flex-wrap: wrap; }
 .composer-submit {
   display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
@@ -846,6 +846,16 @@ a { text-underline-offset: 3px; }
 .job-stop { padding: 2px 8px; font-size: var(--fs-meta); }
 .job-detail { grid-column: 1 / -1; display: grid; gap: 4px; padding: 0 8px 8px; }
 .job-detail pre { max-height: 240px; overflow: auto; margin: 0; }
+.job-kind { flex: none; font-size: var(--fs-meta); }
+.job-state.bad { color: var(--bad); }
+.background-finished { width: 100%; margin-top: 4px; }
+.branches { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-small); }
+.branches li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.branches .branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branches .add { color: var(--good); } .branches .del { color: var(--bad); }
+.output { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; }
+.output-text { flex: 1; min-width: 0; }
+.output-folder { font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page {
   padding: var(--s6) clamp(var(--s4), 3.3cqi, 32px);
   margin-inline: auto; max-width: 880px; min-width: 0; overflow-wrap: anywhere;

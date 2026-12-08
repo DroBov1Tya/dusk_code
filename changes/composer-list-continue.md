@@ -1,0 +1,2 @@
+Added
+The message box now continues Markdown lists as you type, in the desktop, browser and terminal chats. Shift+Enter at the end of a numbered, bulleted or task item (`1. `, `- `, `- [ ] `) starts the next item with the same indentation, and an ordered item inserted in the middle renumbers the ones after it; on an empty item it ends the list instead. Backspace right after a marker removes the whole marker, and Tab and Shift+Tab on a list line move the item a level in or out. Nothing happens inside a code fence, and pasted text is left as it is.

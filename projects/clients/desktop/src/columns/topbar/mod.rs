@@ -94,7 +94,7 @@ fn tool_of(
     cx: &mut Context<Workspace>,
 ) -> Option<AnyElement> {
     Some(match part {
-        // Shown under the same condition as the Changes module of the right panel.
+        // Shown under the same condition as the Git module of the right panel.
         Part::Review if chat && ws.has_content(Right::Git) => tool(
             "top-review",
             Icon::default().path(crate::ui::icons::GIT_COMPARE),

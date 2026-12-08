@@ -171,6 +171,8 @@ fn work(request: &Work) -> Access<'_> {
         | Work::Plans { thread_id }
         | Work::ChangedFiles { thread_id }
         | Work::FileChanges { thread_id }
+        | Work::ChatOutputs { thread_id }
+        | Work::ChatChanges { thread_id }
         | Work::PlanTasks { thread_id, .. }
         | Work::Team { thread_id }
         | Work::Overview { thread_id }

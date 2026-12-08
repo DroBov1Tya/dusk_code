@@ -66,10 +66,10 @@ pub use plan::{
     WaitsOn, current_task,
 };
 pub use run::{
-    JobInfo, JobResult, LIVE_KINDS, LiveKind, LiveTurn, MAX_JOB_NAME_CHARS, STALLED_AFTER_MS, Turn,
-    TurnFailure, TurnStatus, TurnWait, Work, WorkKind, activity, age_words, ago_words,
-    check_job_name, clock_words, duration_words, duration_words_secs, job_message,
-    job_name_from_command,
+    Background, BackgroundTask, JobInfo, JobResult, LIVE_KINDS, LiveKind, LiveTurn,
+    MAX_JOB_NAME_CHARS, STALLED_AFTER_MS, TaskEnd, TaskKind, Turn, TurnFailure, TurnStatus,
+    TurnWait, Work, WorkKind, activity, age_words, ago_words, check_job_name, clock_words,
+    duration_words, duration_words_secs, job_message, job_name_from_command,
 };
 pub use summary::{Found, Thread};
 pub use team::{
