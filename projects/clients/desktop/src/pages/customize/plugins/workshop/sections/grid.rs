@@ -1,6 +1,5 @@
-//! The Workshop's grid: the page's width, how many cards fit a row and how wide each is,
-//! so the hero, every shelf and the results line up on the same columns. The width is
-//! the page's own, measured where it is drawn; until the first measure it is taken
+//! The Workshop's page width, which its rows, the hero and a pack's page line up on. It
+//! is the page's own, measured where it is drawn; until the first measure it is taken
 //! from the middle column. Covers keep the art's 40:21 at every size.
 
 use std::{cell::Cell, rc::Rc};
@@ -13,18 +12,12 @@ use crate::{ui::size, workspace::Workspace};
 pub const ASPECT: f32 = 40. / 21.;
 /// Wider than this the page stops growing.
 const MAX_WIDTH: f32 = 1184.;
-/// A card narrower than this would cut its name and button.
-const CARD_MIN: f32 = 232.;
-/// Five never fit a page that stops at 1184.
-const COLUMNS_MAX: usize = 4;
-/// The space between cards and between a shelf's parts.
-pub const GAP: f32 = size::GAP_L;
+/// Narrower than this a row would cut its name.
+const MIN_WIDTH: f32 = 232.;
 
 #[derive(Clone, Copy)]
 pub struct Grid {
     pub width: f32,
-    pub columns: usize,
-    pub capsule: f32,
 }
 
 /// The page's width as it was last laid out, shared with the canvas that measures it.
@@ -44,13 +37,8 @@ impl Grid {
     }
 
     fn at(room: f32) -> Self {
-        let width = room.clamp(CARD_MIN, MAX_WIDTH).floor();
-        let columns = (((width + GAP) / (CARD_MIN + GAP)) as usize).clamp(1, COLUMNS_MAX);
-        let capsule = ((width - GAP * (columns - 1) as f32) / columns as f32).floor();
         Self {
-            width,
-            columns,
-            capsule,
+            width: room.clamp(MIN_WIDTH, MAX_WIDTH).floor(),
         }
     }
 }

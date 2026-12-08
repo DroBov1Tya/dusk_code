@@ -11,7 +11,7 @@ pub mod contents;
 pub(super) mod gallery;
 
 use crate::ui::Reported;
-use dusk_protocol::plugin::{Client, Kind, Listing};
+use dusk_protocol::plugin::{Client, Filed, Kind, Listing};
 use gpui_kit::{
     component::{
         ActiveTheme, Icon, IconName,
@@ -95,8 +95,8 @@ pub fn render(
         .child(header(ws, listing, main_w, cx));
     let shown = shown_tabs(listing);
     let tab = if shown.len() > 1 {
-        main = main.child(tabs(listing, &shown, ws.workshop.tab, cx));
-        Some(ws.workshop.tab).filter(|tab| shown.contains(tab))
+        main = main.child(tabs(listing, &shown, ws.workshop.detail_tab, cx));
+        Some(ws.workshop.detail_tab).filter(|tab| shown.contains(tab))
     } else {
         None
     };
@@ -107,6 +107,7 @@ pub fn render(
                 main = main.child(gallery);
             }
             main.child(about(listing, cx))
+                .children(more_in(ws, listing, main_w, cx))
         }
         Tab::Contents => main.child(contents::render(ws, listing, main_w, cx)),
         Tab::Skills => main.child(skills(ws, listing, cx)),
@@ -166,7 +167,7 @@ fn tabs(listing: &Listing, shown: &[Tab], open: Tab, cx: &mut Context<Workspace>
             controls::text_choice(id, this.label(), open == this, cx).on_press(
                 "workshop.detail_tab",
                 cx.listener(move |ws, _, _, cx| {
-                    ws.workshop.tab = this;
+                    ws.workshop.detail_tab = this;
                     if this == Tab::Contents {
                         ws.open_contents(&listing, cx);
                     }
@@ -272,6 +273,51 @@ fn marks(listing: &Listing, cx: &App) -> Div {
         row = row.child(div().meta().text_color(muted).child(stars.label()));
     }
     row
+}
+
+/// How many others of its category the window offers.
+const MORE: usize = 4;
+
+/// "More in <category>": others filed with it, each opening its own window; none when
+/// it is alone there.
+fn more_in(
+    ws: &Workspace,
+    listing: &Listing,
+    width: f32,
+    cx: &mut Context<Workspace>,
+) -> Option<Div> {
+    let filed = Filed::of(listing);
+    let others: Vec<&Listing> = ws
+        .workshop
+        .listings
+        .iter()
+        .flatten()
+        .filter(|other| Filed::of(other) == filed)
+        .filter(|other| !(other.source == listing.source && other.name == listing.name))
+        .take(MORE)
+        .collect();
+    if others.is_empty() {
+        return None;
+    }
+    let row = super::rows::column(width);
+    Some(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(size::GAP_XS))
+            .child(
+                div()
+                    .body()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!("More in {}", filed.label())),
+            )
+            .child(super::rows::columns(
+                others
+                    .into_iter()
+                    .map(|other| super::rows::catalog(ws, other, row, cx))
+                    .collect::<Vec<_>>(),
+            )),
+    )
 }
 
 /// The full description, its line breaks kept.
@@ -415,7 +461,7 @@ fn origin(listing: &Listing, cx: &App) -> Div {
     let muted = cx.theme().muted_foreground;
     let source = match listing.source.as_str() {
         "" => "none, found on this machine",
-        source => source,
+        source => dusk_protocol::plugin::source_label(source),
     };
     div()
         .flex()

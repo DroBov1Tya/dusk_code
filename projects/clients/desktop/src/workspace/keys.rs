@@ -11,6 +11,7 @@ actions!(
     [
         NewChat,
         FindChat,
+        FindInPage,
         OpenSettings,
         ToggleSidebar,
         ToggleSidePanel,
@@ -29,7 +30,7 @@ actions!(
 pub const SHORTCUTS: &[(&str, &str)] = &[
     ("secondary-n", "New chat"),
     ("secondary-k", "Find a chat, or what was said in one"),
-    ("secondary-f", "The same search"),
+    ("secondary-f", "The same search; on the Workshop, its own"),
     ("secondary-,", "Settings"),
     ("secondary-b", "Show or hide the sidebar"),
     ("secondary-alt-b", "Show or hide the side panel"),
@@ -74,7 +75,7 @@ pub fn bind(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(new, NewChat, None),
         KeyBinding::new(find, FindChat, None),
-        KeyBinding::new(find_text, FindChat, None),
+        KeyBinding::new(find_text, FindInPage, None),
         KeyBinding::new(settings, OpenSettings, None),
         KeyBinding::new(sidebar, ToggleSidebar, None),
         KeyBinding::new(side, ToggleSidePanel, None),
@@ -140,6 +141,17 @@ impl Workspace {
     pub fn on_find_chat(&mut self, _: &FindChat, _: &mut Window, cx: &mut Context<Self>) {
         self.modal = Some(crate::modal::Modal::Search);
         cx.notify();
+    }
+
+    /// The Workshop's search while it is shown; the chats' search anywhere else.
+    pub fn on_find_in_page(&mut self, _: &FindInPage, window: &mut Window, cx: &mut Context<Self>) {
+        if self.center == Center::Customize && self.discovering().is_some() {
+            self.shelf_search
+                .update(cx, |search, cx| search.focus(window, cx));
+            cx.notify();
+            return;
+        }
+        self.on_find_chat(&FindChat, window, cx);
     }
 
     pub fn on_open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
@@ -233,6 +245,16 @@ impl Workspace {
             return true;
         }
         if self.welcome_escape(window, cx) {
+            return true;
+        }
+        let shop = &mut self.workshop;
+        if std::mem::take(&mut shop.filters)
+            || std::mem::take(&mut shop.add)
+            || shop.row_menu.take().is_some()
+        {
+            return true;
+        }
+        if self.center == Center::Customize && self.workshop_back(window, cx) {
             return true;
         }
         if self.center == Center::Review {

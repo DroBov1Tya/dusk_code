@@ -1,10 +1,11 @@
-//! The Workshop: what the store's sources offer, read through the core, as a storefront.
-//! A featured carousel of official picks, then shelves of capsules (a tier each, the
-//! newest, the latest updated, the local packs); a capsule opens the
+//! The Workshop: what the store's sources offer, read through the core once for every
+//! kind, as one page. A toolbar (search, kind tabs, filters and order, Add), the rail of
+//! categories, then the landing's sections: what is installed here, the featured picks,
+//! the most used, the new, the recently updated and one per category, each opening whole
+//! with "Show all"; a search or a category shows its rows the same way. A row opens the
 //! listing's window, a pack also has a page of its skills and their switches. The core
-//! checks, sorts, filters by category and picks the shelves; this page only shows what
-//! it read for the shelf in view (its `Scope`), narrows by tier and kind, and asks before
-//! anything changes.
+//! checks the lists and sorts them; the page narrows and orders what it read with the
+//! protocol's `StoreFilter`, `Sort` and `Section`, and asks before anything changes.
 
 mod capsule;
 pub mod covers;
@@ -12,15 +13,17 @@ pub mod detail;
 pub mod filters;
 mod listing;
 mod pack;
-mod shelves;
+mod rows;
+mod sections;
 pub mod suggested;
+mod toolbar;
 
 use crate::ui::Reported;
 use covers::placeholder;
 pub use detail::{connectors, contents};
 pub use listing::tier;
 use listing::{actions, byline};
-use shelves::{grid, hero};
+use sections::{grid, hero};
 
 use std::{collections::HashMap, time::Instant};
 
@@ -28,7 +31,8 @@ use dusk_protocol::{
     catalog::SkillPack,
     client::Switch as CoreSwitch,
     plugin::{
-        Kind, Listing, Order, Picks, SourceFailure, StoreFilter, Tier, UpdateReport, categories,
+        Kind, KindTab, Listing, Order, Section, Sort, SourceFailure, StoreFilter, Tier,
+        UpdateReport,
     },
 };
 use gpui_kit::{
@@ -49,7 +53,6 @@ use crate::{
 pub use capsule::clip;
 pub use dusk_protocol::plugin::Scope;
 pub use grid::Grid;
-pub use shelves::Shelf;
 
 /// "Discover | Installed" of a page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,12 +66,12 @@ pub struct Workshop {
     /// What each shelf shows, once the user chose; until then Discover when nothing is
     /// installed there, Installed otherwise.
     pub views: HashMap<Scope, View>,
-    /// The page the listings were read for.
+    /// The shelf of Customize the Workshop was opened from.
     pub scope: Scope,
-    /// The store's listings, once read; kept while it is read again.
+    /// The kind tab in view; it starts on the shelf's.
+    pub tab: KindTab,
+    /// The store's listings of every kind, once read; kept while it is read again.
     pub listings: Option<Vec<Listing>>,
-    /// The core's picks for the New and Recently updated shelves.
-    pub picks: Picks,
     /// The sources the last read could not reach; the others are listed all the same.
     pub failed_sources: Vec<SourceFailure>,
     pub loading: bool,
@@ -78,25 +81,30 @@ pub struct Workshop {
     pub busy: HashMap<String, &'static str>,
     /// Why the last install or removal of a listing failed, by name.
     pub failed: HashMap<String, String>,
-    /// The order the core sorts the list in.
-    pub order: Order,
-    /// The one category the core lists, when one is chosen.
-    pub category: Option<String>,
-    /// The categories of the last list read without one, for the filter menu.
-    pub categories: Vec<String>,
-    /// The tiers and kinds shown; all of them when empty.
-    pub tiers: Vec<Tier>,
-    pub kinds: Vec<Kind>,
+    /// The order of a section shown whole and of a search.
+    pub sort: Sort,
+    /// The filter menu's switches.
+    pub verified_only: bool,
+    pub installed_only: bool,
+    pub compatible_only: bool,
     /// The filter menu is open; when it last closed, so the click that closed it does
     /// not open it again.
     pub filters: bool,
     pub filters_closed: Option<Instant>,
+    /// The Add menu, the same way.
+    pub add: bool,
+    pub add_closed: Option<Instant>,
+    /// The row whose "..." menu is open, by its key, and when one last closed.
+    pub row_menu: Option<String>,
+    pub row_menu_closed: Option<Instant>,
     /// The featured pick in view.
     pub hero: usize,
-    /// The shelf shown whole after "See all".
-    pub shelf: Option<Shelf>,
-    /// The first capsule each shelf shows, after its arrows.
-    pub scrolled: HashMap<Shelf, usize>,
+    /// The section shown whole after "Show all" or a category; the landing when none.
+    pub section: Option<Section>,
+    /// How many rows a section or a search shows, grown by "Show more".
+    pub shown: usize,
+    /// Where the landing was scrolled to when a section opened, so Back returns there.
+    pub landing_scroll: Option<Point<Pixels>>,
     /// The skill packs here, with their switches.
     pub packs: Option<Vec<SkillPack>>,
     /// The Skills shelf asked for the packs once, so a failed read is not asked again
@@ -107,7 +115,7 @@ pub struct Workshop {
     pub covers: covers::Covers,
     pub shots: covers::Shots,
     /// The open listing's window: its tab in view, the picture in view and its strip.
-    pub tab: detail::Tab,
+    pub detail_tab: detail::Tab,
     /// The files of the listing last shown on its Contents tab.
     pub contents: Option<contents::Opened>,
     pub gallery: usize,
@@ -133,49 +141,75 @@ pub enum Reviewed {
 }
 
 impl Workshop {
-    /// The shelf, the search `query` and the filters chosen, as one filter.
+    /// The kind tab, the search `query`, the section's category and the switches chosen,
+    /// as one filter.
     pub fn filter(&self, query: &str) -> StoreFilter<'_> {
-        StoreFilter::new(
-            Some(self.scope),
-            query,
-            &self.tiers,
-            &self.kinds,
-            self.category.as_deref(),
-        )
+        let category = match self.section {
+            Some(Section::Filed(filed)) => Some(filed.key()),
+            _ => None,
+        };
+        StoreFilter::new(None, query, &[], &[], category)
+            .tab(self.tab)
+            .switches(
+                self.verified_only,
+                self.installed_only,
+                self.compatible_only,
+            )
     }
 
-    /// Nothing narrows the list and it is in trust order: the storefront, not results.
-    fn browsing(&self, query: &str) -> bool {
-        self.filter(query).browsing(self.order)
+    /// The landing's listings: the tab and the switches, no search and no category.
+    pub fn landing(&self) -> Vec<&Listing> {
+        let filter = StoreFilter::new(None, "", &[], &[], None)
+            .tab(self.tab)
+            .switches(
+                self.verified_only,
+                self.installed_only,
+                self.compatible_only,
+            );
+        filter.visible(self.listings.as_deref().unwrap_or_default())
+    }
+
+    /// The packs here that no listing names, under the filters of `query`.
+    pub fn local_packs(&self, query: &str) -> Vec<&SkillPack> {
+        let packs = self.packs.as_deref().unwrap_or_default();
+        let listings = self.listings.as_deref().unwrap_or_default();
+        self.filter(query).local_packs(packs, listings)
     }
 }
 
+/// How many rows a section or a search shows at first, and adds with "Show more".
+pub const PAGE: usize = 30;
+
 pub fn render(ws: &Workspace, query: &str, window: &Window, cx: &mut Context<Workspace>) -> Div {
     let shop = &ws.workshop;
-    let Some(listings) = &shop.listings else {
-        return match &shop.error {
-            Some(error) if !shop.loading => unreachable_store(error, cx),
-            _ => crate::ui::loading("Reading the store...", cx),
-        };
-    };
     let grid = Grid::of(ws, window, cx);
-    // The page fills the column so its width can be measured; the grid stays inside it.
+    // The page fills the column so its width can be measured; the page stays inside it.
     let measured = div()
         .relative()
         .w_full()
         .child(grid::measure(&shop.measured));
-    if let Some(name) = &shop.pack {
+    if let Some(name) = &shop.pack
+        && shop.listings.is_some()
+    {
         return measured.child(pack::render(ws, name, grid, cx));
     }
     let mut page = div()
         .flex()
         .flex_col()
-        .gap(px(size::GAP_XXL))
-        .w(px(grid.width));
-    let mut notes = div().flex().flex_col().gap(px(size::GAP_M));
-    if let Some(chips) = filters::chips(ws, cx) {
-        notes = notes.child(chips);
+        .gap(px(size::GAP_XL))
+        .w(px(grid.width))
+        .child(toolbar::render(ws, cx));
+    let Some(listings) = &shop.listings else {
+        let state = match &shop.error {
+            Some(error) if !shop.loading => unreachable_store(error, cx),
+            _ => crate::ui::loading("Reading the Workshop...", cx),
+        };
+        return measured.child(page.child(state));
+    };
+    if let Some(rail) = toolbar::rail(ws, cx) {
+        page = page.child(rail);
     }
+    let mut notes = div().flex().flex_col().gap(px(size::GAP_M));
     if let Some(error) = shop.error.as_ref().filter(|_| !shop.loading) {
         notes = notes.child(widgets::muted(
             format!("The store could not be read again: {error}"),
@@ -188,15 +222,11 @@ pub fn render(ws: &Workspace, query: &str, window: &Window, cx: &mut Context<Wor
     if !shop.failed_sources.is_empty() {
         notes = notes.child(failed_sources(&shop.failed_sources, cx));
     }
-    page = page.child(notes);
-    let shown = shop.filter(query).visible(listings);
-    if shop.browsing(query) && shop.shelf.is_none() {
-        let featured = hero::featured(&shown);
-        if !featured.is_empty() {
-            page = page.child(hero::render(ws, &featured, grid, cx));
-        }
-    }
-    measured.child(page.child(shelves::render(ws, &shown, query, grid, cx)))
+    let _ = listings;
+    measured.child(
+        page.child(notes)
+            .child(sections::render(ws, query, grid, cx)),
+    )
 }
 
 /// The listing a window or a page is about, by its source and name.
@@ -385,6 +415,13 @@ impl Workspace {
     /// Shows `scope`'s shelf on `view`, reading the store when it is Discover.
     pub fn show_view(&mut self, scope: Scope, view: View, cx: &mut Context<Self>) {
         self.workshop.views.insert(scope, view);
+        if view == View::Discover {
+            let shop = &mut self.workshop;
+            shop.scope = scope;
+            shop.tab = KindTab::of(scope);
+            shop.section = None;
+            shop.pack = None;
+        }
         self.ensure_store(cx);
         cx.notify();
     }
@@ -402,58 +439,48 @@ impl Workspace {
             .filter(|scope| self.view(*scope) == View::Discover)
     }
 
-    /// Reads the store for the Workshop in view when it has not been read for that page;
-    /// a read that failed waits for Retry.
+    /// Reads the store for the Workshop in view when it has not been read yet; a read that
+    /// failed waits for Retry. Opened from another shelf, it starts on that shelf's tab.
     pub fn ensure_store(&mut self, cx: &mut Context<Self>) {
         let Some(scope) = self.discovering() else {
             return;
         };
         let shop = &mut self.workshop;
-        if shop.loading {
-            return;
-        }
         if shop.scope != scope {
             shop.scope = scope;
-            shop.listings = None;
-            shop.picks = Picks::default();
-            shop.error = None;
-            shop.kinds.clear();
-            shop.shelf = None;
+            shop.tab = KindTab::of(scope);
+            shop.section = None;
             shop.pack = None;
+        }
+        if shop.loading {
+            return;
         }
         if shop.listings.is_none() && shop.error.is_none() {
             self.load_store(cx);
         }
     }
 
-    /// Reads the store in the chosen order and category for the shelf in view, and the
-    /// skill packs here.
+    /// Reads every listing of every kind in the core's order, and the skill packs here;
+    /// the page narrows and orders them itself.
     pub fn load_store(&mut self, cx: &mut Context<Self>) {
         if self.workshop.loading {
             return;
         }
         self.workshop.loading = true;
-        let (order, category) = (self.workshop.order, self.workshop.category.clone());
-        let scope = self.workshop.scope;
-        let all = category.is_none();
         self.core.call(
             cx,
-            move |client| async move { client.plugins().store(order, category, scope.kinds()).await },
+            move |client| async move {
+                client
+                    .plugins()
+                    .store(Order::Trust, None, Vec::new())
+                    .await
+            },
             move |ws, result, cx| {
                 let shop = &mut ws.workshop;
                 shop.loading = false;
-                // Another shelf was opened meanwhile; it reads its own.
-                if shop.scope != scope {
-                    cx.notify();
-                    return;
-                }
                 match result {
                     Ok(list) => {
-                        if all {
-                            shop.categories = categories(&list.listings);
-                        }
                         shop.listings = Some(list.listings);
-                        shop.picks = list.picks;
                         shop.failed_sources = list.failed;
                         shop.error = None;
                         ws.load_covers(cx);
@@ -465,6 +492,74 @@ impl Workspace {
         );
         self.load_packs(cx);
         cx.notify();
+    }
+
+    /// Opens `section` whole, or the landing when none, keeping the landing's scroll to
+    /// come back to.
+    pub fn open_section(&mut self, section: Option<Section>, cx: &mut Context<Self>) {
+        let shop = &mut self.workshop;
+        if shop.section == section {
+            return;
+        }
+        match section {
+            Some(_) => {
+                if shop.section.is_none() {
+                    shop.landing_scroll = Some(self.shelf_scroll.offset());
+                }
+                self.shelf_scroll.set_offset(Point::default());
+            }
+            None => {
+                let back = shop.landing_scroll.take().unwrap_or_default();
+                self.shelf_scroll.set_offset(back);
+            }
+        }
+        let shop = &mut self.workshop;
+        shop.section = section;
+        shop.shown = PAGE;
+        shop.pack = None;
+        cx.notify();
+    }
+
+    /// Shows the kind tab `tab`; a tab of a shelf makes that shelf the one Installed
+    /// goes back to.
+    pub fn show_tab(&mut self, tab: KindTab, cx: &mut Context<Self>) {
+        if let Some(scope) = tab.scope() {
+            self.workshop.scope = scope;
+            self.workshop.views.insert(scope, View::Discover);
+            self.shelf = crate::pages::customize::Shelf::of(scope);
+        }
+        self.workshop.tab = tab;
+        // A category may hold nothing under another tab; the landing always holds what
+        // there is.
+        if matches!(self.workshop.section, Some(Section::Filed(_))) {
+            self.open_section(None, cx);
+        }
+        self.workshop.shown = PAGE;
+        cx.notify();
+    }
+
+    /// Back from a section, a search or a pack's page to the landing: what Escape does on
+    /// the Workshop. False when there is nowhere to go back to.
+    pub fn workshop_back(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.discovering().is_none() {
+            return false;
+        }
+        if self.workshop.pack.take().is_some() {
+            cx.notify();
+            return true;
+        }
+        let searching = !self.shelf_search.read(cx).value().trim().is_empty();
+        if searching {
+            self.shelf_search
+                .update(cx, |search, cx| search.set_value("", window, cx));
+            cx.notify();
+            return true;
+        }
+        if self.workshop.section.is_some() {
+            self.open_section(None, cx);
+            return true;
+        }
+        false
     }
 
     pub fn load_packs(&mut self, cx: &mut Context<Self>) {
@@ -522,9 +617,11 @@ impl Workspace {
 
     /// Opens a listing's window at its cover, with the keys for its gallery.
     pub fn open_listing(&mut self, listing: &Listing, window: &mut Window, cx: &mut Context<Self>) {
-        self.workshop.tab = detail::Tab::Overview;
+        self.workshop.detail_tab = detail::Tab::Overview;
         self.workshop.gallery = 0;
         self.workshop.filters = false;
+        self.workshop.add = false;
+        self.workshop.row_menu = None;
         self.workshop.strip = ScrollHandle::new();
         self.load_screenshots(listing, cx);
         self.modal = Some(Modal::Listing {

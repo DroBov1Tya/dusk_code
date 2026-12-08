@@ -94,7 +94,7 @@ impl Workspace {
         );
     }
 
-    fn plugin_enabled(&mut self, name: &str, on: bool, cx: &mut Context<Self>) {
+    pub(crate) fn plugin_enabled(&mut self, name: &str, on: bool, cx: &mut Context<Self>) {
         let name = name.to_owned();
         self.core.call(
             cx,

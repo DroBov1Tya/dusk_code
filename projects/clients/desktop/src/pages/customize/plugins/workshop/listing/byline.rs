@@ -1,5 +1,5 @@
-//! A listing's byline, "by <author> · <version> · N skills · N installs", and on its page
-//! "· updated <date>" after it; a card has no room for the date. A part the list does not
+//! A listing's byline on its page, "by <author> · <version> · N skills · N installs ·
+//! updated <date>". A part the list does not
 //! give is left out, never guessed. An Unverified listing starts with the source it
 //! comes from, and its author is only that source's claim.
 
@@ -11,12 +11,7 @@ use crate::ui::widgets;
 /// The longest author drawn; the list allows 64 characters.
 const AUTHOR_CHARS: usize = 64;
 
-/// The card's line.
-pub fn byline(listing: &Listing) -> String {
-    parts(listing).join(" \u{b7} ")
-}
-
-/// The page's line: the card's, then when it was updated.
+/// The page's line: who made it, its version and counts, then when it was updated.
 pub fn dated_byline(listing: &Listing) -> String {
     let mut parts = parts(listing);
     if let Some(date) = day(listing.updated.as_deref()) {
@@ -78,7 +73,7 @@ pub fn day(text: Option<&str>) -> Option<String> {
 mod tests {
     use dusk_protocol::plugin::{Kind, Listing};
 
-    use super::{byline, dated_byline, day};
+    use super::{dated_byline, day};
 
     #[test]
     fn dates_read_in_words_or_not_at_all() {
@@ -108,15 +103,11 @@ mod tests {
             dated_byline(&pack),
             "by some one \u{b7} v1.2.0 \u{b7} 2 skills \u{b7} 1.2k installs \u{b7} updated 10 Nov 2026"
         );
-        assert_eq!(
-            byline(&pack),
-            "by some one \u{b7} v1.2.0 \u{b7} 2 skills \u{b7} 1.2k installs"
-        );
         let bare = Listing {
             version: "0.1.0".into(),
             ..Listing::default()
         };
-        assert_eq!(byline(&bare), "v0.1.0");
+        assert_eq!(dated_byline(&bare), "v0.1.0");
         let loose = Listing {
             tier: dusk_protocol::plugin::Tier::Unverified,
             source: "hub".into(),
@@ -125,7 +116,7 @@ mod tests {
             ..bare
         };
         assert_eq!(
-            byline(&loose),
+            dated_byline(&loose),
             "from hub (hub.example.com) \u{b7} says by Someone \u{b7} v0.1.0"
         );
     }
