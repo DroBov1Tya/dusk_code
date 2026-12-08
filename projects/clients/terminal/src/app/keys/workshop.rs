@@ -83,8 +83,13 @@ impl App {
             return Action::None;
         };
         if choices(&listing) == [Choice::Cancel] {
-            let why = listing.unfit.as_deref().unwrap_or("already installed");
-            self.flash = Some(format!("cannot install here: {why}"));
+            self.flash = Some(match listing.incompatible {
+                Some(why) => why.text().to_owned(),
+                None => {
+                    let why = listing.unfit.as_deref().unwrap_or("already installed");
+                    format!("cannot install here: {why}")
+                }
+            });
         } else {
             let unverified = crate::app::reviewed_first(&listing);
             let review = Action::ReviewListing {

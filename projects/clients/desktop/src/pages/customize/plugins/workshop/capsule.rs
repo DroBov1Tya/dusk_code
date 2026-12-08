@@ -1,6 +1,7 @@
 //! A listing as a card: its cover at the card's inner width, then its name and kind, its
 //! byline, two lines of what it is (a notice takes the first when there is one), and a footer
 //! with the tier mark at the left and one slot at the right holding a button or a state.
+//! A listing this duskcode cannot offer is drawn muted, with a "Not compatible" badge.
 //! Nothing is drawn over the cover, and every card of a row is the same height whatever
 //! its text. A click opens the listing's window.
 
@@ -9,7 +10,7 @@ use crate::ui::elevation::{Elevation, Level};
 use dusk_protocol::{
     catalog::SkillPack,
     client::Switch as CoreSwitch,
-    plugin::{Kind, Listing, Tier},
+    plugin::{Incompatibility, Kind, Listing, Tier},
 };
 use gpui_kit::{
     component::{ActiveTheme, Icon, IconName, switch::Switch, tooltip::Tooltip},
@@ -39,6 +40,8 @@ const LINE: f32 = 20.;
 const NOTICE_ICON: f32 = 14.;
 /// More than two lines never show; the rest is not shaped at all.
 const TEXT_CHARS: usize = 280;
+/// How far a card this duskcode cannot offer is faded.
+const MUTED: f32 = 0.6;
 
 /// A card's height at `width`: the same for every card of a row.
 pub fn height(width: f32) -> f32 {
@@ -83,6 +86,7 @@ pub fn render(
         .child(actions::slot(listing, ws, true, cx));
     let opened = listing.clone();
     shell(group, width, cx)
+        .when(listing.incompatible.is_some(), |card| card.opacity(MUTED))
         .on_press(
             "workshop.open",
             cx.listener(move |ws, _, window, cx| ws.open_listing(&opened, window, cx)),
@@ -207,12 +211,16 @@ fn body() -> Div {
 }
 
 fn name_row(listing: &Listing, cx: &App) -> Stateful<Div> {
+    let warning = cx.theme().warning;
     name_line(
         actions::id("name", listing),
         &listing.name,
         listing.kind,
         cx,
     )
+    .when(listing.incompatible.is_some(), |row| {
+        row.child(widgets::badge(Incompatibility::BADGE, warning).flex_none())
+    })
 }
 
 /// The name on one line, whole in its tooltip; the kind at the right.

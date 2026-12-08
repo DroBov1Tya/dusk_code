@@ -1518,7 +1518,7 @@ Format 2 (format 1, the same without the new fields and `verified`, is still rea
 
 - `kind` is `plugin`, `skill`, `pack` (with `skills: [names]`), `agent`, `connector`
   (or `release-connector`, see Connectors) or, in format 3, `interface` (below). An
-  entry of a kind this duskcode does not know is left out alone.
+  entry of a kind this duskcode does not know is shown as not compatible (below).
 - A skill, pack or agent is plain files, so it has one package with `"os": "any",
   "arch": "any"`; a plugin runs programs, so a plugin package for `any` is refused.
 - `category` and `tags` (up to 8) are `a-z`, `0-9` and `-`.
@@ -1532,7 +1532,7 @@ Format 2 (format 1, the same without the new fields and `verified`, is still rea
   listing and asks for each by its place (`StoreRequest::Screenshot`); the core fetches
   only what the last list read named, from a source that is still the one configured.
   Covers and screenshots share a 32 MiB in-memory cache. A bad cover or screenshot
-  refuses the whole list, as any bad field does.
+  makes its entry not compatible, as any bad field of an entry does.
 - `stars` is the GitHub star count of the repository `homepage` names, counted by the
   publisher when signing; duskcode never calls GitHub. It is a repository's number, not
   a rating, so duskcode shows it only for a mirror you added, and only when `homepage`
@@ -1564,8 +1564,9 @@ Format 3 adds who made each entry, and every entry must give all of it:
 - `badge` is `official` or `verified`. In the official list, `verified`, or an `author`
   who is not a maintainer, makes the listing Verified; elsewhere it is ignored, and a
   Community listing's `author` is drawn as the mirror's claim.
-- A format 2 list with any of these fields is refused, as is a format 4 list: an older
-  duskcode answers a newer list with "update it".
+- An entry of a format 2 list with any of these fields is not compatible. A list of a
+  newer format than 3 is read as format 3: each entry that reads is offered, the rest
+  need a newer duskcode.
 
 A format 3 plugin entry also says what it runs and adds, and its `plugin.yml` must say
 exactly the same or the package is refused:
@@ -1620,7 +1621,31 @@ with `", "` with the owner first (a `catalog.yml` may keep them as a list, such 
 `check-index.py` checks the same rules as above, and that the joined line is at most 64
 characters.
 
-An unknown field anywhere refuses the list. `index.json.sig` beside it holds the base64
+#### Entries this duskcode cannot offer
+
+After the signature (and the list's own shape: `format`, `serial`, `expires`, `plugins`)
+checks, entries are read one by one. One that cannot be read or offered fails only
+itself: it is listed as **not compatible**, in its usual places, with what could be read
+of it (name, version, description, credit, categories, cover, screenshots), muted with a
+"Not compatible" badge, and Install off. It is never installed, and a copy here is never
+updated to it. Why, as well as the list tells (`Listing.incompatible`):
+
+- *Update Dusk Code to install it*: a kind, field or value it does not know inside an
+  entry (a permission, a platform, a package's field, a category), a list of a newer
+  format whose entry fails format 3, or a `min_dusk` above this version;
+- *This plugin is outdated*: what it no longer supports, such as a list format older than
+  1 or `permissions.keychain`;
+- *Update Dusk Code, or the plugin is outdated*: any other failed check.
+
+`min_dusk` is an optional semantic version on any entry, the oldest duskcode that may
+install it, such as `"min_dusk": "0.81.0"`; a duskcode before it reads it as not
+compatible. Fields it does not know at the top of the list or of an entry, such as
+`installs` for a duskcode before it, are ignored; a verified mirror that cannot be read is
+left out. A source without a key shows none of its entries that are not compatible, and
+says how many it ignored. Releases up to 0.80.0 still refuse a whole list over an unknown
+field.
+
+`index.json.sig` beside it holds the base64
 of the signature of the file's exact bytes. `DUSKCODE_STORE_URL` points duskcode at
 another official list, such as a fork's; it is still checked against the built-in key.
 

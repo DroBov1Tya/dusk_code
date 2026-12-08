@@ -51,7 +51,15 @@ pub fn admit(index: &mut Index) {
         }
         false
     });
+    // Nothing of an unsigned list is believed but what can be installed from it.
+    let unread = std::mem::take(&mut index.incompatible).len();
     let mut parts = Vec::new();
+    if unread > 0 {
+        parts.push(format!(
+            "{unread} {} ignored: not compatible with this version of Dusk Code",
+            noun(unread, "item")
+        ));
+    }
     if plugins > 0 {
         parts.push(format!(
             "{plugins} {} ignored: an unverified source cannot bring programs",

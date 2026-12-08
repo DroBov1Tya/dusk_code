@@ -9,6 +9,7 @@ use super::super::{
     source::settle,
     tests::{SHA, package, signed},
 };
+use super::Refused;
 use crate::config::{Config, McpServerConfig, Mirror, Plugged, StdioServerConfig};
 
 const CREDIT: &str = r#", "author": "someone", "license": "MIT", "source": "https://github.com/someone/bot", "categories": ["coding"], "badge": "verified""#;
@@ -84,7 +85,7 @@ fn nothing_a_plugin_brings_installs_until_it_is_agreed_to() {
             .is_empty()
     );
     assert!(
-        read(&list(2, BRINGS)).is_err(),
+        read(&list(2, BRINGS)).refused(),
         "format 3 fields in format 2"
     );
 }

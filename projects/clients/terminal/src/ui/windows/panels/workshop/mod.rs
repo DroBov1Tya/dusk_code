@@ -218,9 +218,12 @@ fn kind_tag(kind: Kind) -> &'static str {
 }
 
 /// A listing: its mark, name and version with its kind and state on the right, then its
-/// tier, and what it is about.
+/// tier, and what it is about. One this duskcode cannot offer is drawn dim, marked "not
+/// compatible".
 fn listing_rows(listing: &Listing, selected: bool, width: usize) -> Vec<Line<'static>> {
+    let incompatible = listing.incompatible.is_some();
     let (state, style) = match (&listing.installed, &listing.update, &listing.unfit) {
+        (None, _, _) if incompatible => ("not compatible".to_owned(), fg(NEGATIVE)),
         (Some(_), Some(update), None) => (format!("update to {}", one_line(update)), fg(ACCENT)),
         (Some(_), _, _) => ("installed".to_owned(), fg(POSITIVE)),
         (None, _, Some(_)) => ("unfit".to_owned(), fg(NEGATIVE)),
@@ -234,7 +237,10 @@ fn listing_rows(listing: &Listing, selected: bool, width: usize) -> Vec<Line<'st
     let mut lines = vec![selectable(
         vec![
             Span::styled(format!(" {glyph} "), mark_style),
-            Span::raw(wrap::clip(&name, name_room)),
+            match incompatible {
+                true => Span::styled(wrap::clip(&name, name_room), dim()),
+                false => Span::raw(wrap::clip(&name, name_room)),
+            },
         ],
         Span::styled(right, style),
         selected,
@@ -257,7 +263,9 @@ fn listing_rows(listing: &Listing, selected: bool, width: usize) -> Vec<Line<'st
     if listing.clash {
         about.push(("another source offers the same name".to_owned(), fg(ACCENT)));
     }
-    if let Some(unfit) = &listing.unfit {
+    if let Some(why) = listing.incompatible {
+        about.push((why.text().to_owned(), fg(NEGATIVE)));
+    } else if let Some(unfit) = &listing.unfit {
         about.push((
             format!("cannot install here: {}", one_line(unfit)),
             fg(NEGATIVE),

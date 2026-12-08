@@ -383,8 +383,7 @@ pub fn accept(paths: &Paths, fetched: &Fetched) -> Result<()> {
         if fetched.tier == Tier::Official {
             record.official_names = fetched
                 .index
-                .plugins
-                .iter()
+                .entries()
                 .map(|entry| entry.name.clone())
                 .collect();
         }
@@ -403,7 +402,7 @@ pub fn remember(fetched: &[Fetched]) {
     let mut kept = SEEN.lock();
     for source in fetched {
         kept.retain(|(name, _), _| *name != source.name);
-        for entry in &source.index.plugins {
+        for entry in source.index.entries() {
             let seen = Seen {
                 url: source.url.clone(),
                 key: source.key.clone(),

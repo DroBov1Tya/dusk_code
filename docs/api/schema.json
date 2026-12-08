@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "duskcode protocol",
-  "x-protocol": 57,
+  "x-protocol": 58,
   "x-oldest": 43,
   "x-roots": ["Hello","Proof","Greeting","RequestFrame","ServerFrame"],
   "$defs": {
@@ -4744,6 +4744,26 @@
       ],
       "type": "object"
     },
+    "Incompatibility": {
+      "description": "Why a listing is not compatible with this duskcode, as well as its list tells.",
+      "oneOf": [
+        {
+          "const": "needs_update",
+          "description": "It uses something this duskcode does not know, or asks for a newer one.",
+          "type": "string"
+        },
+        {
+          "const": "outdated",
+          "description": "It uses something this duskcode no longer supports.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "It cannot be read, and nothing says which of the two.",
+          "type": "string"
+        }
+      ]
+    },
     "InstallProgress": {
       "description": "Download byte counts stay available through verification and installation.\nA missing or zero content length does not give a useful percentage.",
       "properties": {
@@ -5069,6 +5089,17 @@
             "string",
             "null"
           ]
+        },
+        "incompatible": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Incompatibility"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when this duskcode cannot read or offer it: shown, never installed or updated.\n`unfit` then carries the same words, so a client before it disables Install too."
         },
         "installed": {
           "description": "The version here, when this source installed it.",

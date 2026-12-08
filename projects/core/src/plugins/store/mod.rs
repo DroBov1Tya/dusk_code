@@ -87,6 +87,13 @@ pub async fn list(
                 .plugins
                 .iter()
                 .map(move |entry| listing::listing(paths, record, here, source, entry))
+                .chain(
+                    source
+                        .index
+                        .incompatible
+                        .iter()
+                        .map(move |item| listing::incompatible(paths, record, source, item)),
+                )
         })
         .chain(listing::local(paths, &record, here))
         .collect();

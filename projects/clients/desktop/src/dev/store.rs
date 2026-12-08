@@ -1,6 +1,7 @@
 //! A made-up plugin store for the screenshot tool, so the Workshop can be photographed
 //! before the real store is online: twenty listings of every tier and kind, some
-//! installed, one with an update, one that cannot run here, one that asks for nothing,
+//! installed, one with an update, one that cannot run here, one this build cannot read,
+//! one that asks for nothing,
 //! one for the terminal only, packs (two of the official list written by somebody else,
 //! so Verified), a clash, two from a mirror with their repository's GitHub stars, and a
 //! source that failed, drawn with the Workshop's real covers and screenshots. Nothing
@@ -12,9 +13,9 @@ use std::sync::Arc;
 use dusk_protocol::{
     catalog::{PackSkill, SkillPack},
     plugin::{
-        Auth, Client, Connector, ConnectorState, Contents, Cover, FilePreview, FileRef, Kind,
-        Listing, Os, PICKS, Picks, RepoStars, RunBy, Runs, ScreenshotRef, ServerSpec,
-        SourceFailure, Tier, UpdateReport,
+        Auth, Client, Connector, ConnectorState, Contents, Cover, FilePreview, FileRef,
+        Incompatibility, Kind, Listing, Os, PICKS, Picks, RepoStars, RunBy, Runs, ScreenshotRef,
+        ServerSpec, SourceFailure, Tier, UpdateReport,
     },
 };
 use gpui_kit::*;
@@ -208,6 +209,19 @@ pub fn listings() -> Vec<Listing> {
             ..listing(
                 "ios-simulator",
                 "Drive the iOS Simulator and see its screen in a panel.",
+            )
+        },
+        // From a newer list than this build reads: shown, never installed.
+        Listing {
+            version: "3.0.0".into(),
+            permissions: Vec::new(),
+            unfit: Some(Incompatibility::NeedsUpdate.text().into()),
+            incompatible: Some(Incompatibility::NeedsUpdate),
+            category: "productivity".into(),
+            categories: filed(&["productivity"]),
+            ..listing(
+                "focus-timer",
+                "Keeps a timer beside the chat and pauses agents while you focus.",
             )
         },
         Listing {

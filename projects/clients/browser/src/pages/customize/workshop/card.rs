@@ -2,13 +2,14 @@
 //! drawn over it, the name and kind, two lines of text (a warning takes the first), and a
 //! footer with the tier mark on the left and one slot on the right. Every card of a row
 //! has the same height whatever its text. The browser installs nothing, so the slot holds
-//! a state or says where installing happens. The tier mark is an icon, a colour and a
+//! a state or says where installing happens. A listing this duskcode cannot offer is
+//! muted, with a "Not compatible" badge. The tier mark is an icon, a colour and a
 //! word, never colour alone. Listing text is drawn as text nodes only.
 
 use dusk_protocol::{
     catalog::SkillPack,
     client::Switch as Flag,
-    plugin::{Kind, Listing, Tier},
+    plugin::{Incompatibility, Kind, Listing, Tier},
 };
 use leptos::prelude::*;
 
@@ -163,14 +164,16 @@ pub fn capsule(shop: Shop, listing: Listing) -> AnyView {
     let notice = notice(&listing);
     let one = notice.is_some();
     let opened = listing.clone();
+    let incompatible = listing.incompatible.is_some();
     view! {
-        <article class="capsule">
+        <article class="capsule" class:incompatible=incompatible>
             {cover(shop, &listing)}
             <div class="body">
                 <div class="name">
                     <button class="open" title=listing.name.clone()
                         data-ui="workshop.open" on:click=move |_| shop.open_listing(&opened)>{listing.name.clone()}</button>
                     <span class="kind">{kind_word(listing.kind)}</span>
+                    {incompatible.then(|| view! { <span class="incompatible-badge">{Incompatibility::BADGE}</span> })}
                 </div>
                 <div class="text">{notice}<p class="desc" class:one=one>{listing.description.clone()}</p></div>
                 <div class="foot">{mark(listing.tier)}

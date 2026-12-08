@@ -8,6 +8,7 @@ mod content;
 mod contents;
 mod credit;
 mod guard;
+mod incompatible;
 mod interface;
 mod picture;
 mod release;
@@ -57,6 +58,26 @@ fn entry(extra: &str) -> String {
     )
 }
 
+/// Offers nothing: the list is refused whole, or every entry it names is kept as not
+/// compatible, never to be installed.
+pub(super) trait Refused {
+    fn refused(&self) -> bool;
+}
+
+impl Refused for Result<index::Index> {
+    fn refused(&self) -> bool {
+        !self.as_ref().is_ok_and(|index| !index.plugins.is_empty())
+    }
+}
+
+impl<T> Refused for Result<(index::Index, T)> {
+    fn refused(&self) -> bool {
+        !self
+            .as_ref()
+            .is_ok_and(|(index, _)| !index.plugins.is_empty())
+    }
+}
+
 #[test]
 fn a_list_is_read_only_with_its_signature() {
     let json = list(&entry(""));
@@ -79,7 +100,6 @@ fn a_signed_list_is_still_checked() {
         list(&entry("").replace(SHA, "abc")),
         list(&entry("").replace("\"size\": 10", "\"size\": 0")),
         list(&entry("").replace("\"hello\"", "\"../x\"")),
-        list(&entry(r#", "secret": 1"#)),
         list(&entry("")).replace("\"format\": 1", "\"format\": 4"),
         list(&entry("")).replace("2030-01-01", "2026-01-01"),
         list(&entry("")).replace("2030-01-01T00:00:00Z", "soon"),
@@ -87,7 +107,7 @@ fn a_signed_list_is_still_checked() {
         list(&entry(r#", "providers": ["ftp://example.com"]"#)),
     ] {
         let (key, signature) = signed(&bad);
-        assert!(verify(&bad, &signature, &key).is_err(), "{bad}");
+        assert!(verify(&bad, &signature, &key).refused(), "{bad}");
     }
 }
 

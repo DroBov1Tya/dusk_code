@@ -34,12 +34,12 @@ const DOT_CURRENT: f32 = 20.;
 /// More than three lines never show.
 const TEXT_CHARS: usize = 400;
 
-/// The first official listings, in the core's order.
+/// The first official listings this duskcode can install, in the core's order.
 pub fn featured<'a>(shown: &[&'a Listing]) -> Vec<&'a Listing> {
     shown
         .iter()
         .copied()
-        .filter(|listing| listing.tier == Tier::Official)
+        .filter(|listing| listing.tier == Tier::Official && listing.incompatible.is_none())
         .take(PICKS)
         .collect()
 }

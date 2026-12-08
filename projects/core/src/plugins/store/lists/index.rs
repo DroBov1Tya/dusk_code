@@ -14,6 +14,11 @@
 //! such an entry out, as any kind it does not know. One that runs a program from a pinned
 //! GitHub release is listed as `kind: release-connector` and read as a connector.
 //!
+//! An entry this duskcode cannot read or offer (a kind, field or value it does not know,
+//! a `min_dusk` above its version, something it no longer supports) fails only itself: it
+//! is kept as `Incompatible`, with what could be read of it to show, and never installed.
+//! Fields it does not know at the top of the list or of an entry are ignored.
+//!
 //! A plugin that brings a desktop interface (format 3) is listed as `kind: interface`,
 //! with `interface` naming its title and needs, and read as a plugin: a duskcode before it
 //! leaves the entry out instead of refusing the list over a field it does not know. A
@@ -24,7 +29,7 @@ use anyhow::{Context, Result, bail, ensure};
 use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
 use base64::Engine;
 use chrono::{DateTime, Utc};
-use dusk_protocol::plugin::{CATEGORIES, Client, Kind, Os, Permissions};
+use dusk_protocol::plugin::{CATEGORIES, Client, Incompatibility, Kind, Os, Permissions};
 use serde::Deserialize;
 
 use crate::config::{Mirror, is_word};
@@ -32,8 +37,10 @@ use crate::config::{Mirror, is_word};
 /// The public half of the key the official list is signed with; the private half never
 /// leaves the store's maintainers.
 pub const PUBLIC_KEY: &str = "ajB547F8pPEYYXGxEYBRZgpgw+iU57ydMrr6VtaLwBQ=";
-/// The formats read; a list in another one is refused rather than half read.
-const FORMATS: [u32; 3] = [1, 2, 3];
+/// The formats read. A newer list's entries are read as the newest one's, and each that
+/// fails it needs a newer duskcode; an older list's are all outdated.
+const OLDEST_FORMAT: u32 = 1;
+const NEWEST_FORMAT: u32 = 3;
 pub const MAX_INDEX_BYTES: u64 = 4 * 1024 * 1024;
 pub const MAX_SIGNATURE_BYTES: u64 = 1024;
 /// More than a list is ever expected to hold; a list past it is refused whole.
@@ -70,17 +77,16 @@ pub const INTERFACE: &str = "interface";
 /// The kind a plugin that wraps commands is listed under; see `read_entry`.
 pub const COMMAND_WRAPPER: &str = "command-wrapper";
 
-/// The list as written; entries are read one by one, so an entry of a kind this
-/// duskcode does not know is left out instead of failing the whole list.
+/// The list as written; entries and mirrors are read one by one, so one this duskcode
+/// cannot read fails only itself, and a field it does not know is ignored.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Raw {
     format: u32,
     serial: u64,
     expires: String,
     plugins: Vec<serde_json::Value>,
     #[serde(default)]
-    verified: Vec<Mirror>,
+    verified: Vec<serde_json::Value>,
 }
 
 #[derive(Debug)]
@@ -95,10 +101,24 @@ pub struct Index {
     pub verified: Vec<Mirror>,
     /// What was left out of `plugins` because its source may not bring it, one line.
     pub left_out: Option<String>,
+    /// The entries this duskcode cannot offer, each named once and by no entry of
+    /// `plugins`.
+    pub incompatible: Vec<Incompatible>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// An entry this duskcode cannot read or offer: shown, never installed or updated.
+#[derive(Debug, Clone)]
+pub struct Incompatible {
+    /// Only what could be read of it to show it, each field checked as in an entry;
+    /// nothing it would download or run.
+    pub entry: Entry,
+    pub why: Incompatibility,
+}
+
+/// Fields it does not know are ignored, so what a newer list adds to an entry never
+/// fails it; a newer list marks what changes how an entry is installed with a new
+/// `kind` or with `min_dusk`.
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct Entry {
     pub name: String,
     pub version: String,
@@ -293,11 +313,6 @@ pub fn verify(json: &[u8], signature: &[u8], key: &str, now: DateTime<Utc>) -> R
 /// what it offers is Unverified, and `guard` keeps only what such a source may bring.
 pub fn parse(json: &[u8], now: DateTime<Utc>) -> Result<Index> {
     let raw: Raw = serde_json::from_slice(json).context("the list is not valid")?;
-    ensure!(
-        FORMATS.contains(&raw.format),
-        "the list is in format {}; this duskcode reads 1 to 3, update it",
-        raw.format
-    );
     let expires =
         DateTime::parse_from_rfc3339(&raw.expires).context("the list has no valid expiry")?;
     ensure!(
@@ -314,32 +329,180 @@ pub fn parse(json: &[u8], now: DateTime<Utc>) -> Result<Index> {
         raw.format >= 2 || raw.verified.is_empty(),
         "a format 1 list names verified mirrors"
     );
-    for mirror in &raw.verified {
-        mirror
-            .check_signed()
-            .context("a verified mirror of the list")?;
-    }
+    let verified = raw
+        .verified
+        .into_iter()
+        .filter_map(|value| {
+            let mirror = serde_json::from_value::<Mirror>(value)
+                .map_err(anyhow::Error::from)
+                .and_then(|mirror| mirror.check_signed().map(|()| mirror));
+            mirror
+                .inspect_err(|error| {
+                    tracing::warn!("a verified mirror of the list left out: {error:#}")
+                })
+                .ok()
+        })
+        .collect();
     let mut names = std::collections::BTreeSet::new();
     let mut plugins = Vec::new();
+    let mut incompatible = Vec::new();
     for value in raw.plugins {
-        let Some(mut entry) = read_entry(value)? else {
-            continue;
-        };
-        entry.format = raw.format;
-        ensure!(
-            names.insert(entry.name.clone()),
-            "the list names {} twice",
-            entry.name
-        );
-        check(&entry, raw.format).with_context(|| format!("the list's entry {}", entry.name))?;
-        plugins.push(entry);
+        match read(value, raw.format) {
+            Some(Ok(entry)) => {
+                ensure!(
+                    names.insert(entry.name.clone()),
+                    "the list names {} twice",
+                    entry.name
+                );
+                plugins.push(entry);
+            }
+            Some(Err(item)) => incompatible.push(item),
+            None => {}
+        }
     }
+    incompatible.retain(|item: &Incompatible| names.insert(item.entry.name.clone()));
     Ok(Index {
         serial: raw.serial,
         expires: raw.expires,
         plugins,
-        verified: raw.verified,
+        verified,
         left_out: None,
+        incompatible,
+    })
+}
+
+/// An entry of a list in `format`, checked; or, when this duskcode cannot offer it, what
+/// can be shown of it and why; or none when not even its name can be read.
+fn read(value: serde_json::Value, format: u32) -> Option<Result<Entry, Incompatible>> {
+    let read_as = format.min(NEWEST_FORMAT);
+    let why = match declared(&value, format) {
+        Some(why) => why,
+        None => match read_entry(value.clone()) {
+            Ok(Some(mut entry)) => {
+                entry.format = read_as;
+                match check(&entry, read_as) {
+                    Ok(()) => return Some(Ok(entry)),
+                    Err(error) => classify(&value, format, &error),
+                }
+            }
+            Ok(None) => Incompatibility::NeedsUpdate,
+            Err(error) => classify(&value, format, &error),
+        },
+    };
+    let Some(entry) = shown(&value) else {
+        tracing::warn!("store entry without a readable name left out");
+        return None;
+    };
+    tracing::warn!(
+        name = %entry.name,
+        ?why,
+        "store entry not compatible with this duskcode"
+    );
+    Some(Err(Incompatible { entry, why }))
+}
+
+/// What an entry says of itself that this duskcode cannot meet, before it is read: a list
+/// format older than any read, a `min_dusk` above this version, or a permission no longer
+/// granted.
+fn declared(value: &serde_json::Value, format: u32) -> Option<Incompatibility> {
+    if format < OLDEST_FORMAT {
+        return Some(Incompatibility::Outdated);
+    }
+    if let Some(min) = value.get("min_dusk") {
+        let parse = |text: &str| {
+            let mut version = semver::Version::parse(text).ok()?;
+            version.build = semver::BuildMetadata::EMPTY;
+            Some(version)
+        };
+        let here = parse(env!("CARGO_PKG_VERSION"))?;
+        match min.as_str().and_then(parse) {
+            Some(min) if min > here => return Some(Incompatibility::NeedsUpdate),
+            Some(_) => {}
+            None => return Some(Incompatibility::Unknown),
+        }
+    }
+    // The manifest refuses it the same way: "no longer granted".
+    let keychain = value.pointer("/permissions/keychain");
+    if keychain == Some(&serde_json::Value::Bool(true)) {
+        return Some(Incompatibility::Outdated);
+    }
+    None
+}
+
+/// Why an entry failed to read: anything a newer list may hold, or a kind, field or value
+/// this duskcode does not know, needs a newer one; anything else cannot be told.
+fn classify(value: &serde_json::Value, format: u32, error: &anyhow::Error) -> Incompatibility {
+    let error = format!("{error:#}");
+    let unknown_category = value
+        .get("categories")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|items| {
+            items
+                .iter()
+                .any(|item| item.as_str().is_none_or(|item| !CATEGORIES.contains(&item)))
+        });
+    if format > NEWEST_FORMAT
+        || error.contains("unknown field")
+        || error.contains("unknown variant")
+        || unknown_category
+    {
+        Incompatibility::NeedsUpdate
+    } else {
+        Incompatibility::Unknown
+    }
+}
+
+/// What can be shown of an entry that cannot be offered: each field it has that reads
+/// and passes the check an entry's would, and nothing it would download or run. None
+/// without a plain name.
+fn shown(value: &serde_json::Value) -> Option<Entry> {
+    fn field<T: serde::de::DeserializeOwned>(value: &serde_json::Value, key: &str) -> Option<T> {
+        serde_json::from_value(value.get(key)?.clone()).ok()
+    }
+    let text = |key: &str| field::<String>(value, key);
+    let name = text("name").filter(|name| crate::init::paths::is_plain_folder_name(name))?;
+    let kind = match value.get("kind").and_then(serde_json::Value::as_str) {
+        Some(RELEASE_CONNECTOR) => Kind::Connector,
+        Some(INTERFACE | COMMAND_WRAPPER) => Kind::Plugin,
+        _ => field(value, "kind").unwrap_or_default(),
+    };
+    let date = |key: &str| text(key).filter(|date| DateTime::parse_from_rfc3339(date).is_ok());
+    let credit = |key: &str| text(key).filter(|line| is_line(line, MAX_CREDIT));
+    let mut categories: Vec<String> = field(value, "categories").unwrap_or_default();
+    let mut seen = std::collections::BTreeSet::new();
+    categories.retain(|item| CATEGORIES.contains(&item.as_str()) && seen.insert(item.clone()));
+    categories.truncate(MAX_CATEGORIES);
+    Some(Entry {
+        name,
+        version: text("version")
+            .filter(|version| is_line(version, 40))
+            .unwrap_or_default(),
+        kind,
+        description: text("description").unwrap_or_default(),
+        platforms: field(value, "platforms").unwrap_or_default(),
+        clients: field(value, "clients").unwrap_or_default(),
+        homepage: text("homepage").filter(|page| page.starts_with("https://")),
+        category: text("category")
+            .filter(|category| is_word(category, MAX_WORD))
+            .unwrap_or_default(),
+        tags: field::<Vec<String>>(value, "tags")
+            .filter(|tags| tags.len() <= MAX_TAGS && tags.iter().all(|tag| is_word(tag, MAX_WORD)))
+            .unwrap_or_default(),
+        cover: field(value, "cover").filter(|cover| check_cover(cover).is_ok()),
+        screenshots: field::<Vec<Screenshot>>(value, "screenshots")
+            .filter(|shots| {
+                shots.len() <= MAX_SCREENSHOTS
+                    && shots.iter().all(|shot| check_screenshot(shot).is_ok())
+            })
+            .unwrap_or_default(),
+        installs: field(value, "installs"),
+        created: date("created"),
+        updated: date("updated"),
+        author: credit("author"),
+        license: credit("license"),
+        categories,
+        badge: field(value, "badge"),
+        ..Entry::default()
     })
 }
 
@@ -760,6 +923,15 @@ pub fn brings(programs: &[String], servers: &[Server]) -> Vec<String> {
         ),
     }));
     lines
+}
+
+impl Index {
+    /// Every entry it names, the ones this duskcode cannot offer after the rest.
+    pub fn entries(&self) -> impl Iterator<Item = &Entry> {
+        self.plugins
+            .iter()
+            .chain(self.incompatible.iter().map(|item| &item.entry))
+    }
 }
 
 impl Entry {
