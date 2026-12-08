@@ -14,7 +14,7 @@ pub use browse::{
     rail, source_label,
 };
 pub use cover_art::{CoverArt, Hsl, cover_art};
-pub use filter::{StoreFilter, categories};
+pub use filter::StoreFilter;
 pub use scope::Scope;
 pub use store::{
     Auth, CATEGORIES, Connector, ConnectorState, Contents, Cover, FilePreview, FileRef,

@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{CATEGORIES, Filed, Kind, KindTab, Listing, Order, Scope, Tier, category_words};
+use super::{Filed, Kind, KindTab, Listing, Order, Scope, Tier, category_words};
 use crate::catalog::SkillPack;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -168,32 +168,6 @@ impl<'a> StoreFilter<'a> {
                 .iter()
                 .any(|text| text.to_lowercase().contains(&self.query))
     }
-}
-
-/// The categories the listings name, each once, for a filter menu: the fixed ones in
-/// their order, then any other a list gave, by name.
-pub fn categories(listings: &[Listing]) -> Vec<String> {
-    let named: BTreeSet<&str> = listings
-        .iter()
-        .flat_map(|listing| {
-            listing
-                .categories
-                .iter()
-                .map(String::as_str)
-                .chain([listing.category.as_str()])
-        })
-        .filter(|category| !category.is_empty())
-        .collect();
-    let fixed = CATEGORIES
-        .iter()
-        .filter(|category| named.contains(*category));
-    let other = named
-        .iter()
-        .filter(|category| !CATEGORIES.contains(*category));
-    fixed
-        .chain(other)
-        .map(|category| (*category).to_owned())
-        .collect()
 }
 
 #[cfg(test)]
@@ -397,25 +371,5 @@ mod tests {
                 .switches(true, false, false)
                 .browsing(Order::Trust)
         );
-    }
-
-    #[test]
-    fn categories_list_the_fixed_ones_in_order_then_others_by_name() {
-        let filed = |category: &str, more: &[&str]| Listing {
-            category: category.into(),
-            categories: more.iter().map(|c| c.to_string()).collect(),
-            ..Listing::default()
-        };
-        let listings = [
-            filed("security", &["zines", "coding"]),
-            filed("", &["art"]),
-            filed("coding", &[]),
-            filed("", &[""]),
-        ];
-        assert_eq!(
-            categories(&listings),
-            ["coding", "security", "art", "zines"]
-        );
-        assert!(categories(&[]).is_empty());
     }
 }
