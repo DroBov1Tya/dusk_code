@@ -43,7 +43,6 @@ pub enum IconName {
     FileText,
     SquareTerminal,
     Check,
-    TierOfficial,
     TierVerified,
     TierCommunity,
     TierLocal,
@@ -55,6 +54,9 @@ pub enum IconName {
     Archive,
     Pencil,
     Globe,
+    ArrowLeft,
+    ArrowRight,
+    Ellipsis,
 }
 
 impl IconName {
@@ -98,7 +100,6 @@ impl IconName {
             Self::FileText => "#dusk-icon-file-text",
             Self::SquareTerminal => "#dusk-icon-square-terminal",
             Self::Check => "#dusk-icon-check",
-            Self::TierOfficial => "#dusk-icon-tier-official",
             Self::TierVerified => "#dusk-icon-tier-verified",
             Self::TierCommunity => "#dusk-icon-tier-community",
             Self::TierLocal => "#dusk-icon-tier-local",
@@ -110,6 +111,9 @@ impl IconName {
             Self::Archive => "#dusk-icon-archive",
             Self::Pencil => "#dusk-icon-pencil",
             Self::Globe => "#dusk-icon-globe",
+            Self::ArrowLeft => "#dusk-icon-arrow-left",
+            Self::ArrowRight => "#dusk-icon-arrow-right",
+            Self::Ellipsis => "#dusk-icon-ellipsis",
         }
     }
 }

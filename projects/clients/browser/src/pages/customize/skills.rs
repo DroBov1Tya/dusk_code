@@ -1,5 +1,5 @@
 //! Skills grouped by the pack they came in, each pack with its own switch and the mark
-//! Official when duskcode made it; the user's own skills last. A tile opens the skill's
+//! Verified when duskcode made it; the user's own skills last. A tile opens the skill's
 //! sheet, whose Edit opens its file. Skill text is drawn as text nodes only.
 
 use super::editor::Editor;
