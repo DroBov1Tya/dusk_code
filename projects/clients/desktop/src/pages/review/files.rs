@@ -9,8 +9,6 @@ use crate::{
     workspace::Workspace,
 };
 
-const FILES_WIDTH: f32 = 300.;
-
 /// "3 files  +120  -8", the added in green and the removed in red.
 pub fn stat(files: usize, added: u64, removed: u64, muted: Hsla, ok: Hsla, bad: Hsla) -> Div {
     div()
@@ -27,23 +25,10 @@ pub fn stat(files: usize, added: u64, removed: u64, muted: Hsla, ok: Hsla, bad: 
         .child(div().text_color(bad).child(format!("\u{2212}{removed}")))
 }
 
-pub fn files(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
+pub fn files(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
-    let (border, muted, success, danger) = (
-        theme.border,
-        theme.muted_foreground,
-        theme.success,
-        theme.danger,
-    );
-    let mut column = div()
-        .id("review-files")
-        .w(px(FILES_WIDTH))
-        .flex_shrink_0()
-        .h_full()
-        .overflow_y_scroll()
-        .border_r_1()
-        .border_color(border)
-        .py_2();
+    let (muted, success, danger) = (theme.muted_foreground, theme.success, theme.danger);
+    let mut column = div().flex().flex_col();
     for (index, file) in ws.review.files.iter().enumerate() {
         let (folder, name) = match file.path.rsplit_once('/') {
             Some((folder, name)) => (format!("{folder}/"), name.to_owned()),

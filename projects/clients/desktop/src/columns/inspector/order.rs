@@ -199,27 +199,27 @@ mod tests {
 
     #[test]
     fn unknown_and_repeated_names_are_ignored_and_missing_ones_follow() {
-        let order = saved(&keys(&["todo", "nonsense", "git", "todo", ""]));
-        assert_eq!(&order[..2], &[Right::Todo, Right::Git]);
+        let order = saved(&keys(&["todo", "nonsense", "files", "todo", ""]));
+        assert_eq!(&order[..2], &[Right::Todo, Right::Files]);
         assert_eq!(order.len(), Right::ALL.len());
         let rest: Vec<Right> = Right::ALL
             .into_iter()
-            .filter(|module| !matches!(module, Right::Todo | Right::Git))
+            .filter(|module| !matches!(module, Right::Todo | Right::Files))
             .collect();
         assert_eq!(&order[2..], &rest[..]);
     }
 
     #[test]
     fn a_module_lands_above_or_below_the_one_it_is_dropped_on() {
-        let order = [Right::Arbiter, Right::Overview, Right::Git, Right::Todo];
+        let order = [Right::Arbiter, Right::Overview, Right::Files, Right::Todo];
         assert_eq!(
             moved(&order, Right::Todo, Right::Overview, false),
-            [Right::Arbiter, Right::Todo, Right::Overview, Right::Git]
+            [Right::Arbiter, Right::Todo, Right::Overview, Right::Files]
         );
         assert_eq!(
-            moved(&order, Right::Arbiter, Right::Git, true),
-            [Right::Overview, Right::Git, Right::Arbiter, Right::Todo]
+            moved(&order, Right::Arbiter, Right::Files, true),
+            [Right::Overview, Right::Files, Right::Arbiter, Right::Todo]
         );
-        assert_eq!(moved(&order, Right::Git, Right::Git, true), order);
+        assert_eq!(moved(&order, Right::Files, Right::Files, true), order);
     }
 }

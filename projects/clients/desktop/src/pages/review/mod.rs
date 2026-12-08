@@ -1,6 +1,8 @@
-//! Review of the project's changes in the middle column: the files on the left with their
-//! added and removed lines, the chosen file's diff on the right with line numbers and
-//! green, red and grey lines, as an editor shows it. The core reads and caps the diff.
+//! The full view of the project's changes in the middle column, opened from the Changes
+//! module of the right column: the files on the left with their added and removed lines
+//! and the repository's branches under them, the chosen file's diff on the right with
+//! line numbers and green, red and grey lines, as an editor shows it. The core reads and
+//! caps the diff.
 
 mod diff;
 mod files;
@@ -26,6 +28,8 @@ use crate::{
     workspace::{Center, Workspace},
 };
 
+const SIDE_WIDTH: f32 = 300.;
+
 #[derive(Clone, PartialEq)]
 enum Row {
     Hunk(String),
@@ -39,6 +43,8 @@ pub struct Review {
     rows: Vec<Row>,
     list: ListState,
     pub git: git::GitBox,
+    /// The file to show once the changes are read, as the Changes module asked.
+    wanted: Option<String>,
 }
 
 impl Review {
@@ -50,6 +56,7 @@ impl Review {
             loading: false,
             rows: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(600.)),
+            wanted: None,
         }
     }
 
@@ -142,7 +149,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     cx.listener(|ws, _, _, cx| ws.open_review(cx)),
                 ),
         );
-    let body = if ws.review.files.is_empty() {
+    let diff = if ws.review.files.is_empty() {
         let state = if ws.review.loading {
             widgets::muted("Reading the changes...", cx)
         } else {
@@ -164,15 +171,29 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .items_center()
             .justify_center()
             .child(state)
+            .into_any_element()
     } else {
-        div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_row()
-            .child(files(ws, cx))
-            .child(diff(ws, cx))
+        diff(ws, cx).into_any_element()
     };
+    // The files, and the repository's branch, pull requests and branches under them.
+    let side = div()
+        .id("review-side")
+        .w(px(SIDE_WIDTH))
+        .flex_shrink_0()
+        .h_full()
+        .overflow_y_scroll()
+        .border_r_1()
+        .border_color(border)
+        .py_2()
+        .child(files(ws, cx))
+        .child(crate::columns::inspector::git::render(ws, cx));
+    let body = div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .flex_row()
+        .child(side)
+        .child(diff);
     div()
         .size_full()
         .flex()
@@ -183,12 +204,34 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
 }
 
 impl Workspace {
-    /// Opens the review of the chosen project's changes and reads them.
+    /// Opens the full view of the changes on one file.
+    pub fn open_review_on(&mut self, path: String, cx: &mut Context<Self>) {
+        match self.review.files.iter().position(|file| file.path == path) {
+            Some(at) => self.review.select(at),
+            None => self.review.wanted = Some(path),
+        }
+        self.open_review(cx);
+    }
+
+    /// Opens the full view of the chosen project's changes and reads them.
     pub fn open_review(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.project.clone() else {
             return;
         };
         self.center = Center::Review;
+        self.load_git(cx);
+        // A folder that is not a repository has no diff; its side lists the
+        // repositories inside it.
+        if self
+            .git
+            .as_ref()
+            .is_some_and(|git| git.branch.is_none() && git.branches.is_empty())
+        {
+            self.review.files.clear();
+            self.review.select(0);
+            cx.notify();
+            return;
+        }
         self.review.loading = true;
         cx.notify();
         self.core.call(
@@ -198,11 +241,12 @@ impl Workspace {
                 ws.review.loading = false;
                 match result {
                     Ok(files) => {
-                        let keep = ws
-                            .review
-                            .files
-                            .get(ws.review.selected)
-                            .map(|file| file.path.clone());
+                        let keep = ws.review.wanted.take().or_else(|| {
+                            ws.review
+                                .files
+                                .get(ws.review.selected)
+                                .map(|file| file.path.clone())
+                        });
                         ws.review.files = files;
                         let at = keep
                             .and_then(|path| ws.review.files.iter().position(|f| f.path == path))

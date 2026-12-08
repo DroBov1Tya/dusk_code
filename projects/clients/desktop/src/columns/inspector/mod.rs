@@ -1,6 +1,6 @@
 //! The right column, the engineering side, as modules stacked one under another like
-//! the TUI's sidebar: where the chat works, its context, what it wrote, the project's
-//! git and files, and the chat's todo list, subagents and background jobs. Each module
+//! the TUI's sidebar: where the chat works, its context, what it wrote and changed, the
+//! project's files, and the chat's todo list, subagents and background jobs. Each module
 //! folds on its header and is dragged to another place by its grip (see `order`).
 
 mod changes;
@@ -186,7 +186,6 @@ fn list(
                 Right::Changes => changes::render(ws, cx),
                 Right::Jobs => jobs::render(ws, cx),
                 Right::Sources => sources::render(ws, cx),
-                Right::Git => tall(module, git::render(ws, cx)),
                 Right::Files => tall(module, files::render(ws, cx)),
                 // Heavy modules open as screens, never here.
                 Right::Overview | Right::Team | Right::Plan => div(),
@@ -352,7 +351,6 @@ fn title(module: Right) -> &'static str {
         Right::Overview => "Overview",
         Right::Team => "Team",
         Right::Screenshots => "Screenshots",
-        Right::Git => "Git",
         Right::Files => "Files",
         Right::Touched => "Touched",
         Right::Plan => "Plan",
@@ -370,7 +368,6 @@ fn module_icon(module: Right) -> Icon {
         Right::Overview => IconName::LayoutDashboard.into(),
         Right::Team => IconName::Bot.into(),
         Right::Screenshots => IconName::Frame.into(),
-        Right::Git => Icon::default().path(crate::ui::icons::GIT_BRANCH),
         Right::Files => IconName::Folder.into(),
         Right::Touched => IconName::FileText.into(),
         Right::Plan => IconName::Map.into(),
@@ -396,19 +393,6 @@ fn summary(ws: &Workspace, module: Right) -> Option<String> {
             .map(|report| format!("{}% of context", report.total * 100 / report.limit.max(1))),
         Right::Screenshots => chat.map(|chat| {
             dusk_protocol::thread::plural(chat.screenshots().count() as u32, "picture")
-        }),
-        Right::Git => ws.git.as_ref().map(|git| {
-            if git.branch.is_none() && git.branches.is_empty() {
-                return match git.repositories.len() {
-                    1 => "1 repository inside".to_owned(),
-                    count => format!("{count} repositories inside"),
-                };
-            }
-            let branch = git.branch.as_deref().unwrap_or("detached");
-            match git.changes.len() {
-                0 => branch.to_owned(),
-                changes => format!("{branch} \u{00B7} {changes}"),
-            }
         }),
         Right::Files => None,
         // The pinned plan's first line, as its title.
@@ -517,10 +501,6 @@ impl Workspace {
             Right::Overview => chat.is_some(),
             Right::Team => crate::pages::team::module::has_content(self),
             Right::Screenshots => chat.is_some_and(|chat| chat.screenshots().next().is_some()),
-            Right::Git => self.git.as_ref().is_some_and(|git| {
-                // Outside a repository it shows the repositories inside the folder.
-                git.branch.is_some() || !git.branches.is_empty() || !git.repositories.is_empty()
-            }),
             Right::Files => self.project.is_some(),
             Right::Touched => !self.touched.is_empty(),
             Right::Plan => plan::has_content(self) && !plan::hidden_by_mode(self),
@@ -529,6 +509,14 @@ impl Workspace {
             Right::Outputs | Right::Changes | Right::Jobs => chat.is_some(),
             Right::Sources => !self.sources.is_empty(),
         }
+    }
+
+    /// Whether the project is a repository, or a folder with repositories inside, so the
+    /// full view of the changes has something to show.
+    pub fn has_repository(&self) -> bool {
+        self.git.as_ref().is_some_and(|git| {
+            git.branch.is_some() || !git.branches.is_empty() || !git.repositories.is_empty()
+        })
     }
 
     /// The screen the column shows: one whose module has nothing for this chat, or has
@@ -571,11 +559,9 @@ impl Workspace {
                 self.refresh_module(module, cx);
             }
         }
-        // The repository decides whether the Git module shows at all, and the footer
-        // names it, so it is read even while its screen is closed.
-        if !self.module_shown(Right::Git) {
-            self.load_git(cx);
-        }
+        // The repository: the footer names its branch, and the full view of the changes
+        // and the header's way to it follow it.
+        self.load_git(cx);
         // Likewise the jobs: the module's line counts them while it is folded.
         if !self.module_shown(Right::Jobs) {
             self.load_jobs(cx);
@@ -602,7 +588,6 @@ impl Workspace {
 
     pub fn refresh_module(&mut self, module: Right, cx: &mut Context<Self>) {
         match module {
-            Right::Git => self.load_git(cx),
             Right::Files => self.load_folder(String::new(), cx),
             Right::Overview => {
                 self.load_context(cx);

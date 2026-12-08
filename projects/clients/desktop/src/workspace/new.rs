@@ -245,6 +245,7 @@ impl Workspace {
             jobs: Vec::new(),
             chat_outputs: Vec::new(),
             chat_changes: None,
+            chat_files: Vec::new(),
             job_open: None,
             sources: Vec::new(),
             settings: None,
