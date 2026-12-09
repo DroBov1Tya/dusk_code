@@ -1,0 +1,2 @@
+Added
+A plugin can ask to write in a folder outside its own, `write: [~/.pentacore]` beside `read`, shown as "write in ~/.pentacore" when it is switched on, and to run the program of an installed release connector, `exec: [connector:pentacore]`, shown as "run the pentacore connector's program". The Workshop's PentaCore plugin uses both to show what the memory holds and to clear it. An update that asks for either stays off until it is switched on again.

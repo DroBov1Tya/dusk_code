@@ -467,17 +467,29 @@ fn check_permissions(permissions: &Permissions, settings: &[SettingConfig]) -> R
         }
     }
     for program in &permissions.exec {
+        if let Some(connector) = dusk_protocol::plugin::connector_program(program) {
+            ensure!(
+                crate::init::paths::is_plain_folder_name(connector),
+                "exec names a connector by its name, such as connector:pentacore: {program}"
+            );
+            continue;
+        }
         ensure!(
             !program.is_empty() && !program.contains(['/', '\\']) && program != "..",
             "exec names a program, such as xcrun, not a path: {program}"
         );
     }
-    for folder in permissions.read.iter().chain(&permissions.sockets) {
+    for folder in permissions
+        .read
+        .iter()
+        .chain(&permissions.write)
+        .chain(&permissions.sockets)
+    {
         let path = Path::new(folder.strip_prefix("~/").unwrap_or(folder));
         ensure!(
             (folder.starts_with("~/") || path.is_absolute())
                 && !path.components().any(|part| part == Component::ParentDir),
-            "read and sockets name a folder as /path or ~/path, without ..: {folder}"
+            "read, write and sockets name a folder as /path or ~/path, without ..: {folder}"
         );
     }
     let mut names = BTreeSet::new();
@@ -938,6 +950,8 @@ mod tests {
         let good = "permissions:\n  network: [https://api.example.com]\n  \
                     keys: [{name: token, origins: [https://api.example.com]}]\n";
         assert!(load(good, &[]).is_ok());
+        let connector = "permissions:\n  exec: [connector:pentacore]\n  write: [~/.pentacore]\n";
+        assert!(load(connector, &[]).is_ok());
         for bad in [
             "permissions:\n  network: [http://api.example.com]\n",
             "permissions:\n  network: [https://api.example.com/path]\n",
@@ -946,6 +960,9 @@ mod tests {
             "permissions:\n  exec: [/bin/sh]\n",
             "permissions:\n  read: [relative/folder]\n",
             "permissions:\n  read: [~/../etc]\n",
+            "permissions:\n  write: [relative/folder]\n",
+            "permissions:\n  write: [~/../etc]\n",
+            "permissions:\n  exec: [connector:../x]\n",
             "permissions:\n  sockets: [relative]\n",
             "permissions:\n  sockets: [~/../x]\n",
             "secrets: [token]\n",
