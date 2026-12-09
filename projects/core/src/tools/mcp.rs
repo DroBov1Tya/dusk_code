@@ -50,7 +50,11 @@ impl McpTool {
 
     /// The name the model calls a server's tool by; `None` when it would be too long.
     pub fn model_name(server: &str, remote: &str) -> Option<String> {
-        let name = format!("{server}__{}", tool_name(remote));
+        let name = format!(
+            "{server}{}{}",
+            dusk_protocol::tools::MCP_SEPARATOR,
+            tool_name(remote)
+        );
         (name.len() <= MAX_NAME).then_some(name)
     }
 }

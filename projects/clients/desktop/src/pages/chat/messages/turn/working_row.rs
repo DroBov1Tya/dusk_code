@@ -91,8 +91,19 @@ pub fn render(chat: &Transcript, cx: &App) -> AnyElement {
         &chat.swaps,
         cx,
     ))
+    .children(server_tag(&status, cx))
     .child(line(&status, chat, cx))
     .into_any_element()
+}
+
+/// The tag of the MCP server whose tool the step under way calls, after the mark.
+pub fn server_tag(status: &Status, cx: &App) -> Option<Stateful<Div>> {
+    let server = status.work.server.as_deref()?;
+    Some(super::super::steps::mcp_tag::tag(
+        SharedString::from(format!("{PLACE}-mcp")),
+        server,
+        cx,
+    ))
 }
 
 /// Where the live line's mark and words swap, whether it stands alone or in the heading

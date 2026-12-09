@@ -70,6 +70,7 @@ fn lead(layout: &People, team: &Team, cx: &App) -> Div {
                 label: String::new(),
                 stalled: false,
                 description: None,
+                server: None,
             },
             cx,
         ),

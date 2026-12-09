@@ -641,7 +641,7 @@ pub fn state(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
     cx.notify();
 }
 
-/// `fake=activity-thinking|stalled|writing|planning|steps|command|command-open|agents|waiting|compacting`: a
+/// `fake=activity-thinking|stalled|writing|planning|steps|command|command-open|mcp|agents|waiting|compacting`: a
 /// turn of the shown chat in each kind of work the working row tells apart (`fake=retry`
 /// and `fake=unreachable` are the held one).
 fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::thread::Turn) {
@@ -719,6 +719,22 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
                 serde_json::json!({ "command": "cargo test -p cache", "description": "Run the cache tests" }),
             ),
             done("test", true),
+            // Two calls of an MCP server's tools, with and without a description.
+            call(
+                "note",
+                "pentacore__remember",
+                serde_json::json!({
+                    "text": "The cache keeps entries past their deadline",
+                    "description": "Note why the cache misses after a restart",
+                }),
+            ),
+            done("note", false),
+            call(
+                "notes",
+                "pentacore__list_notes",
+                serde_json::json!({ "topic": "cache" }),
+            ),
+            done("notes", false),
             call(
                 "find",
                 "search_files",
@@ -746,6 +762,26 @@ fn activity(ws: &mut Workspace, shown: &str, kind: &str, turn: dusk_protocol::th
                 serde_json::json!({
                     "command": "cargo test -p cache -- --nocapture",
                     "description": "Run the cache tests with their output",
+                }),
+            ),
+        ],
+        // An MCP server's tool runs: the live line names its server.
+        "mcp" => vec![
+            call(
+                "read",
+                "read_file",
+                serde_json::json!({
+                    "path": "src/cache.rs",
+                    "description": "Read how the cache stores its entries",
+                }),
+            ),
+            done("read", false),
+            call(
+                "note",
+                "pentacore__remember",
+                serde_json::json!({
+                    "text": "The cache keeps entries past their deadline",
+                    "description": "Note why the cache misses after a restart",
                 }),
             ),
         ],

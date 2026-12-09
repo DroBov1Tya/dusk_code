@@ -101,7 +101,7 @@ fn step_icon(tool: &str) -> IconName {
     let has = |words: &[&str]| words.iter().any(|word| tool.contains(word));
     if dusk_protocol::tools::is_agent_tool(tool) {
         IconName::Bot
-    } else if tool.contains("__") {
+    } else if dusk_protocol::tools::mcp_call(tool).is_some() {
         IconName::Network
     } else if has(&["screenshot", "click", "type_text", "computer", "display"]) {
         IconName::Frame
@@ -160,10 +160,17 @@ pub fn step(
         .clone()
         .unwrap_or_else(|| "Menlo".to_owned());
     let detail = keys::mask(tool.detail.trim(), cx).into_owned();
-    // Said as a person would: what the model said the step does, else the tool's phrase.
-    // The tool's own name shows once the step is open.
+    // An MCP server's tool: its server in a tag, then the tool's own name, not the
+    // `server__tool` the model calls.
+    let mcp = dusk_protocol::tools::mcp_call(&tool.name);
+    let name = mcp.map_or(tool.name.as_str(), |(_, name)| name);
+    // Said as a person would: what the model said the step does, else the tool's phrase
+    // (an MCP tool's own name, which says more than a phrase could). The tool's own name
+    // shows once the step is open.
     let phrase = if tool.name == "load_skill" {
         "Skill"
+    } else if mcp.is_some() {
+        name
     } else {
         dusk_protocol::tools::phrase(&tool.name, &tool.call_id)
     };
@@ -184,12 +191,22 @@ pub fn step(
         cx,
     )
     .flex_1()
-    .aria_label(format!("{summary}, {}, {status}", tool.name))
+    .aria_label(match mcp {
+        Some((server, _)) => format!("{summary}, {name} on MCP server {server}, {status}"),
+        None => format!("{summary}, {}, {status}", tool.name),
+    })
     .when_some(tool.description.clone(), |row, description| {
         let tip = SharedString::from(keys::mask(&description, cx).into_owned());
         row.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
     })
     .child(widgets::icon(icon, color))
+    .children(mcp.map(|(server, _)| {
+        super::mcp_tag::tag(
+            SharedString::from(format!("step-mcp-{shown}-{index}")),
+            server,
+            cx,
+        )
+    }))
     .child(match description {
         // The model's words lead and give way to the command or path beside them only
         // down to a share of the row, so both stay in sight.
@@ -227,7 +244,7 @@ pub fn step(
                 .truncate()
                 .meta()
                 .font_family(mono.clone())
-                .child(tool.name.clone()),
+                .child(name.to_owned()),
         )
     })
     .when(tool.state == ToolState::Failed, |row| {

@@ -13,7 +13,7 @@
 use crate::model::ModelEvent;
 use crate::thread::{Retry, RetryRow, ThreadEvent, TurnWait, retry_row};
 use crate::tools::{
-    DESCRIPTION, call_description, is_agent_tool, streamed_string, tidy_description,
+    DESCRIPTION, call_description, is_agent_tool, mcp_call, streamed_string, tidy_description,
 };
 
 /// After this long without a word from the core, a thinking turn counts as stalled.
@@ -31,6 +31,8 @@ struct Draft {
     index: u32,
     arguments: String,
     description: Option<String>,
+    /// The MCP server whose tool it calls.
+    server: Option<String>,
 }
 
 /// A tool call that runs: its ID, its tool, and what it does in the model's words.
@@ -178,13 +180,16 @@ impl LiveKind {
             label: label.to_owned(),
             stalled: false,
             description: None,
+            server: None,
         })
     }
 
-    /// The kind's work, saying what its call does when the model said so.
-    fn described(self, description: Option<&String>) -> Option<Work> {
+    /// The kind's work, saying what its call does when the model said so and the MCP
+    /// server whose tool it calls.
+    fn described(self, description: Option<&String>, server: Option<&String>) -> Option<Work> {
         Some(Work {
             description: description.cloned(),
+            server: server.cloned(),
             ..self.work()?
         })
     }
@@ -205,6 +210,9 @@ pub struct Work {
     /// its mark. `None` for any other work, thinking among it, and for a call that gave
     /// none: then `label` alone says it.
     pub description: Option<String>,
+    /// The MCP server whose tool the step under way calls (`tools::mcp_call`), for a
+    /// client to name beside the kind's mark; `None` for any other work.
+    pub server: Option<String>,
 }
 
 impl Work {
@@ -306,6 +314,7 @@ impl LiveTurn {
                 self.stream = Stream::Call(LiveKind::of_tool(name));
                 self.draft = Some(Draft {
                     index: *index,
+                    server: mcp_call(name).map(|(server, _)| server.to_owned()),
                     ..Draft::default()
                 });
             }
@@ -415,6 +424,7 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
             label: label.to_owned(),
             stalled: false,
             description: None,
+            server: None,
         })
     };
     // An agent's request waits while the chat's own turn has ended, as a team's does.
@@ -461,16 +471,20 @@ pub fn activity(live: &LiveTurn, now: i64) -> Option<Work> {
         {
             return agents_kind(agents);
         }
-        return LiveKind::of_tool(&running.name).described(running.description.as_ref());
+        let server = mcp_call(&running.name).map(|(server, _)| server.to_owned());
+        return LiveKind::of_tool(&running.name)
+            .described(running.description.as_ref(), server.as_ref());
     }
     // Nothing runs: what the model streams now, a call it is still writing among it.
     match live.stream {
         Stream::Text => LiveKind::Answering.work(),
-        Stream::Call(kind) => kind.described(
-            live.draft
-                .as_ref()
-                .and_then(|draft| draft.description.as_ref()),
-        ),
+        Stream::Call(kind) => {
+            let draft = live.draft.as_ref();
+            kind.described(
+                draft.and_then(|draft| draft.description.as_ref()),
+                draft.and_then(|draft| draft.server.as_ref()),
+            )
+        }
         Stream::Nothing | Stream::Reasoning => Some(Work {
             stalled: now.saturating_sub(live.heard) >= STALLED_AFTER_MS,
             ..LiveKind::Thinking.work()?
@@ -583,6 +597,7 @@ mod tests {
                 label: "Thinking".into(),
                 stalled: false,
                 description: None,
+                server: None,
             })
         );
         let reasoning = live(&[ThreadEvent::Model(ModelEvent::Reasoning("hm".into()))]);
@@ -619,6 +634,7 @@ mod tests {
                 label: "Answering".into(),
                 stalled: false,
                 description: None,
+                server: None,
             })
         );
         // Silence while writing is not flagged: the text itself shows it stopped.
@@ -636,6 +652,20 @@ mod tests {
         assert_eq!(activity(&two, 0).unwrap().label, "Reading");
         two.apply(&finished("b"), 0);
         assert_eq!(activity(&two, 0).unwrap().label, "Running a command");
+    }
+
+    #[test]
+    fn an_mcp_call_names_its_server_while_written_and_while_it_runs() {
+        let server = |live: &LiveTurn| activity(live, 0).unwrap().server;
+        let drafted = live(&[ThreadEvent::Model(ModelEvent::ToolCall {
+            index: 0,
+            id: "a".into(),
+            name: "pentacore__remember".into(),
+        })]);
+        assert_eq!(server(&drafted).as_deref(), Some("pentacore"));
+        let running = live(&[started("a", "pentacore__remember")]);
+        assert_eq!(server(&running).as_deref(), Some("pentacore"));
+        assert_eq!(server(&live(&[started("a", "run_command")])), None);
     }
 
     #[test]
@@ -709,6 +739,7 @@ mod tests {
                 label: "Updating the plan".into(),
                 stalled: false,
                 description: None,
+                server: None,
             })
         );
         let running = live(&[started("p", "tasks")]);
@@ -745,6 +776,7 @@ mod tests {
                 label: "Editing".into(),
                 stalled: false,
                 description: description.map(str::to_owned),
+                server: None,
             })
         };
         assert_eq!(activity(&drafting, 0), editing(None));
@@ -785,6 +817,7 @@ mod tests {
                 label: "2 agents working".into(),
                 stalled: false,
                 description: None,
+                server: None,
             })
         );
         live.apply(&of_agent("a", ThreadEvent::Idle), 0);
@@ -886,6 +919,7 @@ mod tests {
                 label: "Compacting the context".into(),
                 stalled: false,
                 description: None,
+                server: None,
             })
         );
         // The summary streams as text; it is still compacting.

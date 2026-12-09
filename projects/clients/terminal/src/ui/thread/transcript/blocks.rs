@@ -197,12 +197,17 @@ pub(super) fn tool(
     // Said as a person would: what the call does in the model's words, else the tool's
     // phrase; the tool's own name once the step is open. Work handed to another agent
     // carries the accent.
+    // An MCP server's tool: its server, dim, before the words, and the tool's own name in
+    // the place of `server__tool` and of a phrase.
     let described = tool.description.as_deref().filter(|text| !text.is_empty());
-    let said = match (open, described) {
-        (true, _) => tool.name.clone(),
-        (false, Some(text)) => text.to_owned(),
-        (false, None) => dusk_protocol::tools::phrase(&tool.name, &tool.call_id).to_owned(),
+    let mcp = dusk_protocol::tools::mcp_call(&tool.name);
+    let said = match (open, described, mcp) {
+        (true, _, Some((_, name))) | (false, None, Some((_, name))) => name.to_owned(),
+        (true, _, None) => tool.name.clone(),
+        (false, Some(text), _) => text.to_owned(),
+        (false, None, None) => dusk_protocol::tools::phrase(&tool.name, &tool.call_id).to_owned(),
     };
+    let server = mcp.map_or_else(String::new, |(server, _)| format!("mcp:{server} "));
     let lead = if dusk_protocol::tools::is_agent_tool(&tool.name) {
         ACCENT
     } else {
@@ -210,7 +215,8 @@ pub(super) fn tool(
     };
     // One line whatever the width: the status always shows, the title is cut first to
     // leave it room, and what was asked takes what is left.
-    let room = width.saturating_sub(mark.content.width() + 2 + status.content.width() + 2);
+    let room = width
+        .saturating_sub(mark.content.width() + server.width() + 2 + status.content.width() + 2);
     let said = wrap::clip(&said, room);
     let room = room.saturating_sub(said.width() + 2);
     let name = Span::styled(said, fg(lead));
@@ -227,6 +233,7 @@ pub(super) fn tool(
         .unwrap_or_default();
     let header = Line::from(vec![
         mark,
+        Span::styled(server, fg(TEXT_MUTED)),
         name,
         Span::styled(about, fg(TEXT_MUTED)),
         Span::raw("  "),
