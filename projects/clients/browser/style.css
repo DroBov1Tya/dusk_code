@@ -1105,6 +1105,8 @@ button.menu-row:focus-visible { outline-offset: -2px; }
 .seal .glyph { width: 16px; height: 16px; }
 .incompatible-badge, .state-chip { flex: none; padding: 0 6px; border-radius: var(--r-sm); font-size: var(--fs-meta); line-height: 20px; white-space: nowrap; }
 .incompatible-badge { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+/* The server of an MCP server's tool, before the step's words. */
+.state-chip.mcp-server { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .state-chip { color: var(--fg2); background: var(--raised); }
 .tile-row .desc { margin: 0; font-size: var(--fs-small); color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-row .meta, .yours-row .meta { margin: 0; display: flex; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--fs-meta); color: var(--muted); }

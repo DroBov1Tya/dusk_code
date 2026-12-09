@@ -1322,9 +1322,14 @@ fn StepView(id: u64, part: Part, source: Source) -> impl IntoView {
 fn summary_line(tools: &[&Tool]) -> String {
     let mut counts: Vec<(String, usize)> = Vec::new();
     for tool in tools {
-        match counts.iter_mut().find(|(name, _)| *name == tool.name) {
+        // An MCP server's tool by its server and its own name.
+        let name = match dusk_protocol::tools::mcp_call(&tool.name) {
+            Some((server, name)) => format!("{server} \u{00B7} {name}"),
+            None => tool.name.clone(),
+        };
+        match counts.iter_mut().find(|(seen, _)| *seen == name) {
             Some((_, n)) => *n += 1,
-            None => counts.push((tool.name.clone(), 1)),
+            None => counts.push((name, 1)),
         }
     }
     counts
@@ -1370,7 +1375,22 @@ fn ToolStep(tool: Memo<Option<Tool>>) -> impl IntoView {
     };
     // The model's own words for the call title the step when it gave them; the phrase
     // stays on hover, and the command or path beside it either way.
-    let phrase = field(|t| dusk_protocol::tools::phrase(&t.name, &t.call_id).to_owned());
+    // An MCP server's tool: its server in a tag, then the tool's own name, which says more
+    // than a phrase could, in the place of `server__tool`.
+    let server = field(|t| {
+        dusk_protocol::tools::mcp_call(&t.name)
+            .map(|(server, _)| server.to_owned())
+            .unwrap_or_default()
+    });
+    let name = field(|t| {
+        dusk_protocol::tools::mcp_call(&t.name)
+            .map_or(t.name.as_str(), |(_, name)| name)
+            .to_owned()
+    });
+    let phrase = field(|t| match dusk_protocol::tools::mcp_call(&t.name) {
+        Some((_, name)) => name.to_owned(),
+        None => dusk_protocol::tools::phrase(&t.name, &t.call_id).to_owned(),
+    });
     let described = move || tool.with(|t| t.as_ref().and_then(|t| t.description.clone()));
     let title = move || described().map(|d| masked(&d)).unwrap_or_else(&phrase);
     let output = field(|t| t.output.clone());
@@ -1398,6 +1418,9 @@ fn ToolStep(tool: Memo<Option<Tool>>) -> impl IntoView {
     view! {
         <details class=state_class>
             <summary>
+                <Show when=move || !server().is_empty()>
+                    <span class="state-chip mcp-server" title=move || format!("MCP server {}", server())>{server}</span>
+                </Show>
                 <span class=name_class title=move || described().is_some().then(phrase)>{title}</span>
                 <span class="muted">{field(|t| masked(&t.detail))}</span>
                 <Show when=move || state.get() == Some(ToolState::Failed)>
@@ -1405,7 +1428,7 @@ fn ToolStep(tool: Memo<Option<Tool>>) -> impl IntoView {
                 </Show>
                 <span class="tool-mark" aria-hidden="true">{mark}</span>
             </summary>
-            <div class="muted mono">{field(|t| t.name.clone())}</div>
+            <div class="muted mono">{name}</div>
             <pre class="tool-args"><KeyedText text=Signal::derive(field(|t| t.arguments.clone())) /></pre>
             <Show when=move || !output().is_empty()>
                 <Fold text=Signal::derive(output)><pre class="tool-out"><KeyedText text=Signal::derive(output) /></pre></Fold>

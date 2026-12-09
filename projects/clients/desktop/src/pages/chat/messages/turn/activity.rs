@@ -293,6 +293,7 @@ fn group_heading(
                 &chat.swaps,
                 cx,
             ))
+            .children(super::working_row::server_tag(status, cx))
             .child(super::working_row::line(status, chat, cx).text_color(cx.theme().foreground)),
         None => header.child(
             div()

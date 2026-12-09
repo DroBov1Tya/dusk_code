@@ -630,6 +630,7 @@ impl<L> ChatLog<L> {
                 label: "Thinking".to_owned(),
                 stalled: false,
                 description: None,
+                server: None,
             })
         })
     }
