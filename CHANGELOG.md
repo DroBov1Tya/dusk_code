@@ -6,7 +6,7 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
-## 0.80.1 - 2026-12-08
+## 0.80.1 - 2026-12-09
 
 ### Added
 
@@ -23,6 +23,10 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 - Plugins can observe usage for a team's own telemetry: with a `telemetry` hook and the `observe_events` permission a plugin gets batches of events (controls pressed by a stable id such as `composer.send`, sessions, turns with duration, tokens, cost and model, tool calls, errors by kind, approvals, installs, settings changed by key), never text, files or paths, and nothing is collected while no such plugin is on. A plugin's manifest can describe its settings (text, url, number, toggle, select and action buttons), which get a tab of their own under Settings, Plugins in the desktop and web apps and `e key=value` in the terminal's /plugins; `network: [{from_setting: collector_url}]` lets it reach the address the user types there. Protocol 56.
 
 - The Workshop is one page in every client: search, kind tabs (All, Plugins, Interfaces, Connectors, Skills, Agents), filters and order (Most installed, Recently updated, New, Name; Verified only, Installed, Compatible only), and a rail of categories with counts. Its landing shows your installed items with their state and a menu (details, settings, update, turn on or off, remove), then Most used, New, Recently updated and one section per category, each opening whole; a listing's page shows its categories and more of its category. A category this version does not know is shown under Other instead of marking the item not compatible.
+
+- Desktop: a chat opened again after a turn finished while it was not shown has a "New" line above that turn's final answer; the line goes when the chat is left.
+
+- A plugin can ask to write in a folder outside its own, `write: [~/.pentacore]` beside `read`, shown as "write in ~/.pentacore" when it is switched on, and to run the program of an installed release connector, `exec: [connector:pentacore]`, shown as "run the pentacore connector's program". The Workshop's PentaCore plugin uses both to show what the memory holds and to clear it. An update that asks for either stays off until it is switched on again.
 
 ### Changed
 
@@ -83,6 +87,16 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 - The `plugin.install` and `plugin.remove` usage events sent to a plugin's `telemetry` hook name the plugin in a field called `plugin`; `name` is always the event's own name, as it was meant to be, and no longer replaced by the plugin's id.
 
 - One Workshop item that this version of Dusk Code cannot read no longer hides the whole catalog. It is shown muted with a "Not compatible" badge, says whether Dusk Code needs an update or the plugin is outdated, and cannot be installed or updated to. Unknown fields in the list are ignored, and an item may name the oldest Dusk Code it needs with `min_dusk`.
+
+- A message's tooltip, such as Fork from here, no longer stays on screen after the chat scrolled or grew under a resting pointer and the pointer then moved away. The tools under a sent message and the Unpin button of the pins list now fade out instead of being hidden, as an answer's tools already did, so their buttons still notice the pointer leaving.
+
+- The live line of a running turn says again what its step does in the model's words: the description of the call that runs or is being written ("Run the cache tests with their output"), the same line the step's own row shows, with the kind still told by its mark. Thinking, and a call without a description, keep the fixed words (Thinking, Running a command). Since 0.79.2 the line said only the kind of the step. On the desktop this is the heading of the folded running turn and an agent's line in the agents window and its chat; in the browser the working row; in the terminal the status line and the live step.
+
+- The locked serde, serde_core and serde_derive move from 1.0.229, which was withdrawn from crates.io, to 1.0.230.
+
+- The category chips of the Workshop rail (All, Interfaces, Providers, ...) draw their label and count centred in the pill; the text sat low because of a top padding and a baseline alignment between the label and its smaller count.
+
+- Desktop app: a Workshop listing shown in several sections of the landing (Most used, New, Recently updated, a category) no longer lights up in all of them when one row is pressed, and a click on its row in any section opens its details, not only in Most used.
 
 ## 0.80.0 - 2026-12-07
 
