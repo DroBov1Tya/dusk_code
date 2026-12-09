@@ -76,6 +76,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let shown = self.shown.clone().unwrap_or_default();
+        // The first answer that came while the chat was away has the "New" line over it.
+        let new_line =
+            matches!(row, Row::Item(at) if crate::pages::chat::away::marks(self, &shown, at));
         let chat = self.chats.get(&shown)?;
         let theme = cx.theme();
         let (muted, accent) = (theme.muted_foreground, theme.primary);
@@ -413,6 +416,9 @@ impl Workspace {
                 .pt(px(top))
                 .pb(px(bottom))
                 .when(flashed, |row| row.bg(accent.opacity(0.12)))
+                .when(new_line, |row| {
+                    row.child(lane(crate::pages::chat::away::line(cx).into_any_element()))
+                })
                 .child(lane(content)),
         )
     }
