@@ -580,6 +580,7 @@ pub(in crate::plugins) fn covers(allowed: &Permissions, wanted: &Permissions) ->
         && (!wanted.observe_events || allowed.observe_events)
         && within(&allowed.exec, &wanted.exec)
         && within(&allowed.read, &wanted.read)
+        && within(&allowed.write, &wanted.write)
         && within(&allowed.sockets, &wanted.sockets)
         && (wanted.project == ProjectAccess::None || allowed.project == wanted.project)
         && (!wanted.wrap_commands || allowed.wrap_commands)
@@ -892,6 +893,8 @@ mod tests {
             "network: [https://a.example.com, https://b.example.com]\n",
             "exec: [xcrun]\n",
             "read: [~/Library]\n",
+            "write: [~/.pentacore]\n",
+            "exec: [connector:pentacore]\n",
             "keys: [{name: token, origins: [https://a.example.com], handed: true}]\n",
             "keys: [{name: other, origins: [https://a.example.com]}]\n",
             "wrap_commands: true\n",

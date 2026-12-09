@@ -237,9 +237,11 @@ the keychain are out of their reach, and a plugin gets nothing it does not ask f
 - **Environment.** Every program a plugin runs starts with an empty environment plus
   `PATH`, `HOME`, the locale, `TMPDIR`, the `DUSKCODE_PLUGIN_*` variables and the proxy
   below. No provider key travels in an environment variable.
-- **Files.** A program writes only in `DUSKCODE_PLUGIN_DATA` and the temporary folder. It
-  reads its own folder, but not the rest of `~/.config/duskcode`, other plugins or the
-  keychain.
+- **Files.** A program writes only in `DUSKCODE_PLUGIN_DATA`, the temporary folder and
+  the folders its `write` names. It reads its own folder, but not the rest of
+  `~/.config/duskcode`, other plugins or the keychain. Neither `read` nor `write` may
+  name the config folder, and a folder that is not there when the program starts is
+  not opened.
 - **Network.** A program cannot connect anywhere itself. Its requests go through the
   core, at `DUSKCODE_PLUGIN_PROXY` (also set as `HTTPS_PROXY`), which lets them out only
   to the origins the manifest lists, and never to private or local addresses. The list
@@ -267,8 +269,11 @@ permissions:
     - https://api.example.com
     - {from_setting: collector_url}      # the address the user types in that url setting
   exec: [xcrun, axe]                     # programs it may start besides its own;
-                                         # xcrun brings the developer tools of Xcode
+                                         # xcrun brings the developer tools of Xcode;
+                                         # connector:<name> the program of an installed
+                                         # release connector, such as connector:pentacore
   read: [~/Library/Developer]            # folders outside its own it may read
+  write: [~/.pentacore]                  # folders outside its own it may read and write
   sockets: [~/.vphone]                   # folders whose Unix sockets it may connect to
   keys:
     - name: token
@@ -280,6 +285,13 @@ permissions:
                                      # starts through it, outside the plugin's sandbox
   observe_events: true               # only with a telemetry hook; see "Usage events"
 ```
+
+`exec: [connector:pentacore]` lets a plugin run the program of the release connector
+`pentacore` that the store installed (see Connectors), every tag of it, from
+`<data>/connectors/pentacore/`; you see it as "run the pentacore connector's program".
+The program's path is the one the MCP server list gives (`{"Catalog": "McpServers"}`,
+the server's `target`). Nothing is opened while the connector is not installed.
+`write: [~/.pentacore]` is shown as "write in ~/.pentacore".
 
 `from_setting` lets a plugin reach a server the user chooses, such as a team's own
 collector: the origin of the address typed in that setting (a `url` one), which may be
