@@ -201,8 +201,10 @@ fn list_row(
                 .icon(IconName::Close)
                 .tooltip("Unpin")
                 .disabled(ws.pins.busy)
-                .invisible()
-                .group_hover(group, |button| button.visible())
+                // Faded, not hidden, so its tooltip still hears the pointer leave
+                // (see the tools of a sent message).
+                .opacity(0.)
+                .group_hover(group, |button| button.opacity(1.))
                 .on_press(
                     "chat.unpin",
                     cx.listener(move |ws, _, _, cx| {
