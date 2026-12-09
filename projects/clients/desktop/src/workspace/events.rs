@@ -155,6 +155,7 @@ impl Workspace {
                     finished = was_working && !chat.working;
                     changed_files = chat.changes_stale;
                 }
+                crate::pages::chat::away::heard(self, &thread_id);
                 // A step that may have changed a file ended: its diff goes under it.
                 if changed_files {
                     self.load_file_changes(&thread_id, cx);

@@ -307,6 +307,7 @@ impl Workspace {
             fold_motion: None,
             held_fold: None,
             measure_again: false,
+            away: Default::default(),
             briefs_open: Default::default(),
             welcome: crate::pages::welcome::Welcome::new(),
             permissions: Default::default(),

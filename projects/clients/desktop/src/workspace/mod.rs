@@ -448,6 +448,8 @@ pub struct Workspace {
     pub held_fold: Option<crate::pages::chat::messages::HeldFold>,
     /// A row changed height, as when folded: measure every row again.
     pub measure_again: bool,
+    /// Where each chat left stood, and the "New" line of the chat shown again.
+    pub away: crate::pages::chat::away::Away,
     /// Proposed sessions whose whole brief is shown, by chat and call.
     pub briefs_open: HashSet<(String, String)>,
     /// How wide the transcript's rows are drawn, for blocks that set their columns by it.

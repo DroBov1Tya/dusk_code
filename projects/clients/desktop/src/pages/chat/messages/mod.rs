@@ -160,6 +160,19 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             });
         }
     }
+    // A chat opened again on an answer that came while it was away shows its line.
+    if ws.away.reveal
+        && let Some((chat, at)) = &ws.away.line
+        && *chat == shown
+    {
+        ws.away.reveal = false;
+        if let Some(item_ix) = rows.iter().position(|row| *row == Row::Item(*at)) {
+            ws.list.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: px(0.),
+            });
+        }
+    }
     ws.rows = rows;
     ws.rows_key = Some(key);
     ws.advance_fold(window, cx);
@@ -349,7 +362,7 @@ fn folded(item: &Item) -> bool {
 }
 
 /// The turn's final answer among its `items`: its last words.
-fn final_answer(items: &[Item]) -> Option<usize> {
+pub(crate) fn final_answer(items: &[Item]) -> Option<usize> {
     items
         .iter()
         .rposition(|item| matches!(item, Item::Assistant { text, .. } if !text.trim().is_empty()))

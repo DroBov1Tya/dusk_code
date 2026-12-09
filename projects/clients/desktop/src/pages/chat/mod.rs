@@ -3,6 +3,7 @@
 
 pub mod activity;
 pub mod audio;
+pub mod away;
 mod bar;
 pub mod composer;
 pub mod dictation;

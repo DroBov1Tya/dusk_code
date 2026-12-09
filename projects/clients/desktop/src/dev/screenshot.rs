@@ -50,6 +50,8 @@
 //! - `fake=blocks|blocks-working|blocks-wait|blocks-decision`: a chat with a Flow, Checks and
 //!   reply buttons, and a turn at work, waiting for the provider, waiting for the user;
 //! - `fake=diagrams|diagram-KIND`: a chat with a diagram of each kind, or of one kind;
+//! - `away=leave|finish|running|back`: the shown chat left for Settings, a turn of it that
+//!   ends (or only starts) while away, the chat shown again with its "New" line;
 //! - `fake=keys`: a chat with made-up keys, hidden; `fake=keys-show` shows one (see `dev::keys`);
 //! - `fake=chat|chat-open`: a long chat with folded turns, steps, markdown, a picture, tasks
 //!   and pins (see `dev::polish`); `open=pins|plan|panel|done`: the pins drawer, the plan's rows,
@@ -851,6 +853,7 @@ fn act(
         {
             super::polish::state(ws, value, cx)
         }
+        "away" => super::away::step(ws, value, cx),
         "fake" if value == "keys" => super::keys::fake(ws, cx),
         "fake" if value == "keys-show" => super::keys::show(ws, cx),
         "fake" if value.starts_with("chat") => super::polish::fake(ws, value, cx),

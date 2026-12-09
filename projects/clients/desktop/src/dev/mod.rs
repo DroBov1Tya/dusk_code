@@ -11,5 +11,5 @@ pub mod screenshot;
 mod store;
 mod team;
 
-use chat::{blocks, diagrams, goal, keys, polish, sources};
+use chat::{away, blocks, diagrams, goal, keys, polish, sources};
 use team::team_sizes;
