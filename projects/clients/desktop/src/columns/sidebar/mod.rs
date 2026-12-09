@@ -291,12 +291,10 @@ fn fold_glyph(fold: bool, window: &mut Window, cx: &mut Context<Workspace>) -> A
 /// The chats pinned to the top, in the order they were pinned. A pinned chat stands here
 /// and nowhere below.
 fn pinned(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
-    let search = ws.search_words(cx);
     let pinned: Vec<_> = crate::ui::theme::prefs(cx)
         .pinned
         .iter()
         .filter_map(|id| ws.threads.iter().find(|thread| thread.id == *id))
-        .filter(|thread| search.keeps(thread))
         .cloned()
         .collect();
     if pinned.is_empty() {
@@ -318,14 +316,14 @@ fn pinned(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
     Some(list)
 }
 
-/// The chats a list below the pinned ones shows: those the search keeps, less the pinned.
+/// The chats a list below the pinned ones shows: every chat, less the pinned. The chat
+/// search filters only its own window, never this list.
 fn listed<'a>(
     ws: &'a Workspace,
     cx: &App,
 ) -> impl Iterator<Item = &'a dusk_protocol::thread::Thread> {
     let pinned = &crate::ui::theme::prefs(cx).pinned;
-    let search = ws.search_words(cx);
     ws.threads
         .iter()
-        .filter(move |thread| !pinned.contains(&thread.id) && search.keeps(thread))
+        .filter(move |thread| !pinned.contains(&thread.id))
 }
