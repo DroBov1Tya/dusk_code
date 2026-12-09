@@ -53,12 +53,36 @@ fn at(origin: Point<Pixels>, x: f32, y: f32) -> Point<Pixels> {
     point(origin.x + px(x), origin.y + px(y))
 }
 
+/// The points of a circle, closed, in 32 steps around `(x, y)`.
+fn circle(
+    origin: Point<Pixels>,
+    (x, y): (f32, f32),
+    radius: f32,
+) -> impl Iterator<Item = Point<Pixels>> {
+    const STEPS: usize = 32;
+    (0..=STEPS).map(move |step| {
+        let angle = step as f32 * TAU / STEPS as f32;
+        at(origin, x + radius * angle.cos(), y + radius * angle.sin())
+    })
+}
+
+/// A filled disc. It is a path, as `stroke` is: a quad would be snapped to whole device
+/// pixels, a path is not, so a disc and a ring drawn around the same point stay concentric
+/// wherever the square falls on the screen.
 fn disc(origin: Point<Pixels>, x: f32, y: f32, radius: f32, color: Hsla, window: &mut Window) {
-    let bounds = Bounds::new(
-        at(origin, x - radius, y - radius),
-        size(px(radius * 2.), px(radius * 2.)),
-    );
-    window.paint_quad(fill(bounds, color).corner_radii(px(radius)));
+    let mut points = circle(origin, (x, y), radius);
+    let Some(first) = points.next() else {
+        return;
+    };
+    let mut path = PathBuilder::fill();
+    path.move_to(first);
+    for next in points {
+        path.line_to(next);
+    }
+    path.close();
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
 }
 
 /// A line with round ends, `high` thick, from `x` to `x + wide` around the height `y`.
@@ -176,15 +200,7 @@ pub fn live(color: Hsla) -> impl IntoElement {
         move |origin, phase, window| {
             let out = ease_out(phase / 0.75);
             if phase > 0. && out < 1. {
-                let radius = 2.5 + 4.5 * out;
-                let ring = (0..=24).map(|step| {
-                    let angle = step as f32 * TAU / 24.;
-                    at(
-                        origin,
-                        MIDDLE + radius * angle.cos(),
-                        MIDDLE + radius * angle.sin(),
-                    )
-                });
+                let ring = circle(origin, (MIDDLE, MIDDLE), 2.5 + 4.5 * out);
                 stroke(ring, 1.2, color.opacity(0.55 * (1. - out)), window);
             }
             disc(origin, MIDDLE, MIDDLE, 2.5, color, window);
