@@ -129,8 +129,12 @@ impl Workspace {
                             .flex_row()
                             .items_center()
                             .gap_1()
-                            .invisible()
-                            .group_hover(group.clone(), |tools| tools.visible())
+                            // Faded out, not hidden, as an answer's tools are: a hidden
+                            // element paints none of its buttons' mouse listeners, so a
+                            // tooltip up when the row slid from under a resting pointer
+                            // (a scroll, a growing answer) never heard the pointer leave.
+                            .opacity(0.)
+                            .group_hover(group.clone(), |tools| tools.opacity(1.))
                             .children(sent.map(|time| {
                                 crate::pages::chat::timing::stamp(
                                     SharedString::from(format!("sent-time-{key}")),
