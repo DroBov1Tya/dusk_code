@@ -420,6 +420,45 @@ async fn a_stop_pauses_the_goal_and_a_message_goes_on_with_it() {
     assert_eq!(verdicts[0].verdict, GoalVerdict::Met);
 }
 
+/// `/goal clear` sent while a turn of the goal runs stops that turn and clears the goal at
+/// once: nothing is judged and no other turn starts.
+#[tokio::test]
+async fn clearing_the_goal_stops_its_running_turn() {
+    let state = thread_state("goal_clear_running").await;
+    let config = live_config("goal_clear_running_config");
+    let provider = provider(vec![vec![Step::Hang]]);
+    let (runner, input, mut output) = runner(&state, &provider, &config, model(None));
+    let client = {
+        let provider = Arc::clone(&provider);
+        async move {
+            input.send("/goal build it").await.unwrap();
+            while provider.requests.lock().unwrap().is_empty() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            input.send("/goal clear").await.unwrap();
+            let turn = next_turn_finished(&mut output).await;
+            let (note, goal) = next_goal_note(&mut output).await;
+            assert_eq!(note, "Goal cleared: build it");
+            assert!(goal.is_none());
+            while output.next_event().await != Some(ThreadEvent::Idle) {}
+            turn.status
+        }
+    };
+
+    let (_, status) = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(runner.run(), client)
+    })
+    .await
+    .unwrap();
+    assert_eq!(status, TurnStatus::Interrupted);
+    assert!(state.goal("thread").await.unwrap().is_none());
+    assert_eq!(
+        provider.requests.lock().unwrap().len(),
+        1,
+        "nothing else ran"
+    );
+}
+
 /// Turns without a tool before `/goal` do not count toward its stall rule: a first goal
 /// turn that only plans goes on.
 #[tokio::test]

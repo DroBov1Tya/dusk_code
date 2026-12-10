@@ -1,14 +1,16 @@
 //! What a client holds of a running thread: the input that feeds it and the output that tells it.
 
+use crate::message::commands;
 use crate::runtime::ThreadEvent;
 use crate::runtime::agent::{Decision, Input};
-use crate::runtime::goal::STOPPED;
+use crate::runtime::goal::{STOPPED, command::GoalAction};
 use crate::runtime::model_choice::ModelChoice;
 use crate::{
     config::live::LiveConfig,
     state::{GoalStatus, State},
 };
 use anyhow::{Result, ensure};
+use dusk_protocol::client::Command;
 use dusk_protocol::tools::Question;
 use parking_lot::Mutex;
 use std::sync::Arc;
@@ -35,9 +37,15 @@ pub struct ThreadOutput {
 
 impl ThreadInput {
     /// Queues a message; it is answered after the running turn, together with other
-    /// queued ones. Once this returns, the message is stored.
+    /// queued ones. Once this returns, the message is stored. A `/goal clear` stops the
+    /// running turn instead, as `send_now` does: that turn works toward the goal it ends.
     pub async fn send(&self, text: impl Into<String>) -> Result<()> {
-        self.deliver(text.into(), Input::Sent).await
+        let text = text.into();
+        let input = match clears_goal(&text) {
+            true => Input::SentNow,
+            false => Input::Sent,
+        };
+        self.deliver(text, input).await
     }
 
     /// Queues a message and stops the running turn, so the agent starts on it at once.
@@ -97,6 +105,15 @@ impl ThreadInput {
             .as_ref()
             .is_some_and(|question| Decision::of(question, text).is_some())
     }
+}
+
+/// Whether `text` is the user's `/goal clear`, or one of its other words.
+fn clears_goal(text: &str) -> bool {
+    matches!(
+        commands::parse(text),
+        Some(Ok(Command::Goal { argument }))
+            if GoalAction::from_command(argument.as_deref()).is_ok_and(|a| a == GoalAction::Clear)
+    )
 }
 
 impl ThreadOutput {
