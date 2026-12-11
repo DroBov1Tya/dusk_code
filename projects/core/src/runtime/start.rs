@@ -30,6 +30,8 @@ const CONFIG_CHECK_PERIOD: Duration = Duration::from_secs(60);
 const AGENTS_STOP_WAIT: Duration = Duration::from_secs(5);
 /// How long the last usage events may take to reach the plugins that observe them.
 const QUIT_FLUSH_WAIT: Duration = Duration::from_secs(5);
+/// The sizes of the models providers listed, kept beside the state.
+const MODEL_SIZES: &str = "model-sizes.json";
 
 pub struct Runtime {
     pub(super) launcher: Launcher,
@@ -166,6 +168,9 @@ impl Runtime {
                 crate::terminal::login_shell(),
             )),
         };
+        launcher
+            .model
+            .keep_sizes_in(launcher.paths.records_dir().join(MODEL_SIZES));
         launcher.approvals.set_hooks(Arc::clone(&hooks));
         launcher
             .approvals

@@ -448,9 +448,13 @@ mod tests {
         // A model the provider itself lists under the name is still chosen.
         let config = runtime.config().current();
         assert!(
-            crate::runtime::model_choice::Choice::pick_named(&config, &format!("{name}/custom"))
-                .await
-                .is_ok()
+            crate::runtime::model_choice::Choice::pick_named(
+                &config,
+                &format!("{name}/custom"),
+                None
+            )
+            .await
+            .is_ok()
         );
 
         // One nobody lists is a typed one: refused. A config that already names a
@@ -462,11 +466,11 @@ mod tests {
         )
         .unwrap();
         assert!(
-            crate::runtime::model_choice::Choice::pick_named(&old, "custom/a")
+            crate::runtime::model_choice::Choice::pick_named(&old, "custom/a", None)
                 .await
                 .is_ok()
         );
-        let refused = crate::runtime::model_choice::Choice::pick_named(&old, "custom/Custom")
+        let refused = crate::runtime::model_choice::Choice::pick_named(&old, "custom/Custom", None)
             .await
             .err()
             .unwrap();
