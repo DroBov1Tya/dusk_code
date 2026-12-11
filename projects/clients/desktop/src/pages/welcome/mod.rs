@@ -97,7 +97,7 @@ pub fn shown(ws: &Workspace) -> bool {
 /// chat, which needs the window.
 pub fn settle(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
     if ws.welcome.page.is_none() && std::mem::take(&mut ws.welcome.connected) {
-        let project = ws.project.clone();
+        let project = ws.project_for_new_chat(cx);
         ws.new_chat(project.as_deref(), window, cx);
     }
 }
