@@ -5094,7 +5094,7 @@
           "type": "boolean"
         },
         "clients": {
-          "description": "All when empty.",
+          "description": "The clients it is for; all when empty, the desktop app alone for an interface.",
           "items": {
             "$ref": "#/$defs/Client"
           },
@@ -6670,7 +6670,7 @@
         },
         "clients": {
           "default": [],
-          "description": "The clients that can draw its parts; all when empty.",
+          "description": "The clients it is for; all when empty, the desktop app alone for an interface.",
           "items": {
             "$ref": "#/$defs/Client"
           },

@@ -52,7 +52,7 @@ pub struct Button {
     pub icon: Option<String>,
     pub place: ButtonPlace,
     /// The clients that can show it; all when empty.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::plugin::known_clients")]
     pub clients: Vec<crate::plugin::Client>,
 }
 

@@ -42,8 +42,9 @@ pub struct Manifest {
     /// The systems its programs are built for; all when empty.
     #[serde(default)]
     pub platforms: Vec<Os>,
-    /// The clients that can draw its parts; all when empty.
-    #[serde(default)]
+    /// The clients it is for; all when empty, the desktop app alone for an interface.
+    /// Names this build does not know are left out.
+    #[serde(default, deserialize_with = "dusk_protocol::plugin::known_clients")]
     pub clients: Vec<Client>,
     /// Settings the user gives it under `plugins:` in the config, such as a token, and
     /// how its tab in Settings edits them; see [`super::fields`].
@@ -941,7 +942,8 @@ mod tests {
         let manifest = load("platforms: [macos, windows]\nclients: [gui, web]\n", &[]).unwrap();
         assert_eq!(manifest.platforms, [Os::Macos, Os::Windows]);
         assert_eq!(manifest.clients, [Client::Gui, Client::Web]);
-        assert!(load("clients: [phone]\n", &[]).is_err());
+        let newer = load("clients: [tui, phone]\n", &[]).unwrap();
+        assert_eq!(newer.clients, [Client::Tui]);
         assert!(load("platforms: macos\n", &[]).is_err());
     }
 

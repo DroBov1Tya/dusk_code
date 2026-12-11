@@ -19,7 +19,7 @@ fn listing(name: &str) -> Listing {
 
 fn store() -> Vec<Listing> {
     let mut notes = listing("notes");
-    notes.clients = vec![Client::Gui];
+    notes.clients = vec![Client::Gui, Client::Tui];
     notes.permissions = vec!["reach https://api.example.com".into()];
     let mut weather = listing("weather");
     weather.installed = Some("0.9.0".into());
@@ -109,7 +109,7 @@ fn list_shows_sections_marks_state_and_unfit_reason() {
     assert!(!screen.contains("Official"), "{screen}");
     // Stars stay off the rows: an official listing carries none.
     assert!(!screen.contains('\u{2605}'), "{screen}");
-    assert!(screen.contains("for gui"), "{screen}");
+    assert!(screen.contains("for gui, tui"), "{screen}");
     assert!(screen.contains("update to 1.0.0"), "{screen}");
     assert!(screen.contains("unfit"), "{screen}");
     assert!(
@@ -126,6 +126,23 @@ fn list_shows_sections_marks_state_and_unfit_reason() {
     );
     assert!(screen.contains("grabs [2J the screen"), "{screen}");
     assert!(!screen.contains('\x1b'));
+}
+
+#[test]
+fn a_listing_for_other_clients_is_left_out() {
+    let mut desktop = listing("desktop-only");
+    desktop.clients = vec![Client::Gui];
+    let mut interface = listing("compact");
+    interface.interface = Some("Compact".into());
+    let view = Workshop {
+        listings: Some(vec![desktop, interface, listing("everywhere")]),
+        ..Workshop::default()
+    };
+    let screen = render(&view);
+    assert!(screen.contains("everywhere"), "{screen}");
+    assert!(!screen.contains("desktop-only"), "{screen}");
+    assert!(!screen.contains("compact"), "{screen}");
+    assert!(!view.tabs().contains(&KindTab::Interfaces));
 }
 
 #[test]
@@ -159,7 +176,8 @@ fn pack_page_lists_skills_with_switches() {
 
 #[test]
 fn confirm_lists_permissions_source_and_the_terminal_note() {
-    let [notes, weather, screen, mirror] = <[Listing; 4]>::try_from(store()).expect("four");
+    let [mut notes, weather, screen, mirror] = <[Listing; 4]>::try_from(store()).expect("four");
+    notes.clients = vec![Client::Gui];
     let view = Workshop {
         confirm: Some(Confirm {
             listing: notes,

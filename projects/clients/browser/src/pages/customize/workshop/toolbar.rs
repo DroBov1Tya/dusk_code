@@ -3,7 +3,7 @@
 //! "All" and each one with what it holds. Add offers what this page can already do: a
 //! connector's server, by the same form as the Connectors shelf.
 
-use dusk_protocol::plugin::{KindTab, Listing, Section, rail as filed};
+use dusk_protocol::plugin::{Client, KindTab, Listing, Section, rail as filed};
 use leptos::prelude::*;
 
 use super::{Popup, Shop, filters, row};
@@ -39,7 +39,9 @@ fn tabs(shop: Shop) -> impl IntoView {
             .filter(|tab| {
                 *tab == KindTab::All
                     || *tab == current
-                    || listings.iter().any(|listing| tab.holds(listing))
+                    || listings
+                        .iter()
+                        .any(|listing| listing.supports(Client::Web) && tab.holds(listing))
                     || (*tab == KindTab::Skills && shop.packs.with(|packs| !packs.is_empty()))
             })
             .collect()

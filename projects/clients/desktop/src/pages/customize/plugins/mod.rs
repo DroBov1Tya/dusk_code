@@ -8,6 +8,7 @@ pub use confirm::{Confirm, render as confirm};
 pub use workshop::{Scope, Workshop};
 
 use crate::ui::Reported;
+use dusk_protocol::plugin::Client;
 use gpui_kit::{
     component::{ActiveTheme, switch::Switch},
     *,
@@ -22,6 +23,7 @@ pub fn installed(ws: &Workspace, query: &str, cx: &mut Context<Workspace>) -> Di
         .status
         .plugins
         .iter()
+        .filter(|plugin| plugin.supports(Client::Gui))
         .filter(|plugin| matches(query, &[&plugin.name, &plugin.description]))
         .cloned()
         .collect();

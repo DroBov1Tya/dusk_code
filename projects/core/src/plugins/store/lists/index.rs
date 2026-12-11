@@ -128,7 +128,7 @@ pub struct Entry {
     pub description: String,
     #[serde(default)]
     pub platforms: Vec<Os>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "dusk_protocol::plugin::known_clients")]
     pub clients: Vec<Client>,
     /// The same as its manifest's; the package is refused when they differ.
     #[serde(default)]
@@ -471,7 +471,10 @@ fn shown(value: &serde_json::Value) -> Option<Entry> {
         kind,
         description: text("description").unwrap_or_default(),
         platforms: field(value, "platforms").unwrap_or_default(),
-        clients: field(value, "clients").unwrap_or_default(),
+        clients: value
+            .get("clients")
+            .and_then(|clients| dusk_protocol::plugin::known_clients(clients).ok())
+            .unwrap_or_default(),
         homepage: text("homepage").filter(|page| page.starts_with("https://")),
         category: text("category")
             .filter(|category| is_word(category, MAX_WORD))

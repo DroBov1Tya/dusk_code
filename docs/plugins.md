@@ -29,7 +29,7 @@ version: 0.1.0
 duskcode_version: "0.74.2"  # optional: Dusk Code version used to write the plugin
 description: What it brings, in a line.
 platforms: [macos, linux]  # systems its programs are built for: macos | linux | windows; all when left out
-clients: [gui, tui]        # clients that can draw its parts: gui | tui | web; all when left out
+clients: [gui, tui]        # clients it is for: gui | tui | web; see "Clients"
 settings: [token]          # settings it takes, under plugins: in config.yml; see "Settings"
 
 providers:                 # model providers on the protocols the core speaks
@@ -63,12 +63,26 @@ command_wrapper: [./bin/sandbox]  # confines the agent's commands; see "Confinin
 ```
 
 On a system not in `platforms` the plugin is listed but cannot be switched on, and the
-store shows why. A client not in `clients` does not show its parts.
+store shows why.
 The plugin list or details show `duskcode_version` when present. This field is informational.
 
 Unknown fields are refused, so a typo shows in `/plugins` as an error instead of a
 part that silently does nothing. When a name in `providers` or `mcp` is also in your
 `config.yml`, your config's entry wins.
+
+### Clients
+
+`clients` says which clients a plugin is for: `gui` (the desktop app), `tui` (the
+terminal) and `web` (the browser). Each client lists only the plugins for it, in its
+Workshop and in its installed plugins, and only those clients draw its parts and buttons;
+the core runs the plugin's servers, hooks, providers and platform whichever client is open.
+It narrows what a client shows, nothing more: a plugin is installed and switched on the
+same way everywhere.
+
+Left out, a plugin is for every client, except one that brings a desktop `interface`,
+which only the desktop app opens and so is for `gui` alone. Names this duskcode does not
+know are left out of the list, so a plugin written for a newer client still reads; a
+list of only such names counts as left out.
 
 ## Settings
 
@@ -697,7 +711,7 @@ Rules, checked when `plugin.yml` is read; a plugin that breaks one shows the err
 - A plugin with `interface:` cannot also have `provides`, a `platform` or `ui`
   ("an interface plugin cannot also have provides, a platform or ui (yet)"); `mcp`,
   `hooks`, skills, agents and providers are allowed.
-- `clients` is empty or names `gui`.
+- `clients` is empty or names `gui`; left out, the plugin is for `gui` alone.
 
 The plugins list marks such a plugin with the part `interface` and carries its title as
 `PluginInfo.interface`; Settings lists every plugin with one as a choice.

@@ -274,7 +274,7 @@ fn permissions(listing: &Listing, cx: &App) -> Div {
             "Another source offers the same name. A mirror may copy a name to pass for another source's listing; check that this is the one you mean.",
         ));
     }
-    if !listing.clients.is_empty() && !listing.clients.contains(&Client::Gui) {
+    if !listing.supports(Client::Gui) {
         body = body.child(
             div()
                 .meta()

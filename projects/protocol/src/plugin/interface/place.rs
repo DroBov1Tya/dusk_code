@@ -41,7 +41,7 @@ pub struct Part {
     pub place: Place,
     pub opens: Opens,
     /// The clients that can draw it; all when empty.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::plugin::known_clients")]
     pub clients: Vec<crate::plugin::Client>,
 }
 

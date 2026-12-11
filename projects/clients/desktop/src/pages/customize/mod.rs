@@ -79,7 +79,15 @@ pub fn render(
     let counts = [
         (Shelf::Connectors, "Connectors", settings.mcp.len()),
         (Shelf::Skills, "Skills", settings.skills.len()),
-        (Shelf::Plugins, "Plugins", ws.status.plugins.len()),
+        (
+            Shelf::Plugins,
+            "Plugins",
+            ws.status
+                .plugins
+                .iter()
+                .filter(|plugin| plugin.supports(dusk_protocol::plugin::Client::Gui))
+                .count(),
+        ),
         (Shelf::Tools, "Tools", settings.tools.len()),
         (Shelf::Agents, "Agents", 0),
     ];
