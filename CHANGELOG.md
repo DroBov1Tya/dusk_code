@@ -6,7 +6,7 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
-## 0.80.1 - 2026-12-09
+## 0.80.1 - 2026-12-11
 
 ### Added
 
@@ -27,6 +27,10 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 - Desktop: a chat opened again after a turn finished while it was not shown has a "New" line above that turn's final answer; the line goes when the chat is left.
 
 - A plugin can ask to write in a folder outside its own, `write: [~/.pentacore]` beside `read`, shown as "write in ~/.pentacore" when it is switched on, and to run the program of an installed release connector, `exec: [connector:pentacore]`, shown as "run the pentacore connector's program". The Workshop's PentaCore plugin uses both to show what the memory holds and to clear it. An update that asks for either stays off until it is switched on again.
+
+- A call to an MCP server's tool carries a small tag with the server's name in the chat's steps and on the live line, and shows the tool's own name (`remember`, not `pentacore__remember`); the browser shows the same tag, the terminal a dim `mcp:<server>` before the step.
+
+- The terminal's Workshop opens with `/workshop` or F4, switches an installed plugin, connector, skill or agent on or off with Ctrl+E (shown as "off" on its row), takes clicks and the wheel, and Esc closes it unless it was opened from `/plugins`.
 
 ### Changed
 
@@ -68,6 +72,12 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 - Listings made by Dusk Code's maintainers are shown as Verified with the check-mark seal, like every other signed listing, instead of Official; the official source is shown as Dusk Code Workshop.
 
+- Each client lists only the plugins made for it: a plugin's `clients` (`gui`, `tui`, `web`) now narrows the Workshop and the installed plugins in the desktop app, the terminal and the browser, a plugin that leaves it out and brings a desktop interface counts as desktop-only, and a client name this version does not know no longer stops a plugin from loading.
+
+- Desktop: while the sidebar lists chats as Recent, a new chat, temporary ones included, starts outside every project and works in the workspace folder; By project keeps starting them in the selected project.
+
+- Checking one provider in Settings now reloads its models, balance and limits as well as its status, so the model menus list what it offers now. The browser's provider rows get the same Check button, with a checking state and the answer.
+
 ### Fixed
 
 - In the desktop Workshop, cards on the New and Recently updated shelves open on a click and their Install button works again: a plugin shown on several shelves no longer shares one card state between them.
@@ -97,6 +107,16 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 - The category chips of the Workshop rail (All, Interfaces, Providers, ...) draw their label and count centred in the pill; the text sat low because of a top padding and a baseline alignment between the label and its smaller count.
 
 - Desktop app: a Workshop listing shown in several sections of the landing (Most used, New, Recently updated, a category) no longer lights up in all of them when one row is pressed, and a click on its row in any section opens its details, not only in Most used.
+
+- Clearing a goal while it runs (the Clear button or `/goal clear`) now stops the running turn and removes the goal at once, instead of letting the turn finish first.
+
+- The pulsing dot of a running step or turn is exactly in the middle of the ring that goes out from it, on any screen scale and wherever the row falls.
+
+- A model picked from the list now shows its real context window at once: the switch takes the catalogue the picker just read instead of asking the provider again, and the windows providers report are kept on disk, so a model seen before is right from the start instead of showing 128k until its provider answers.
+
+- The chat search no longer filters the sidebar: it narrows only the results in its own window, and every chat stays listed in the sidebar while searching.
+
+- Changing a setting while the model lists load, such as the context window on the Models page, no longer waits behind the providers: the core asks them beside its request loop, and the desktop shows the new choice at once.
 
 ## 0.80.0 - 2026-12-07
 
