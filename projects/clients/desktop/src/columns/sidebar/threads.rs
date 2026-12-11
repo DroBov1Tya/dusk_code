@@ -273,10 +273,20 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The project a new chat that names none goes to: none while the chats are listed by
+    /// last activity, else the one selected.
+    pub fn project_for_new_chat(&self, cx: &App) -> Option<String> {
+        match crate::ui::theme::prefs(cx).chats_by {
+            super::Order::Recent => None,
+            super::Order::Project => self.selected_project().map(|project| project.id.clone()),
+        }
+    }
+
     /// A new chat that is never written to disk; like any new chat it is made when the
-    /// first message is sent.
+    /// first message is sent. While the chats are listed by last activity it belongs to
+    /// no project.
     pub fn new_temporary_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let project = self.selected_project().map(|project| project.id.clone());
+        let project = self.project_for_new_chat(cx);
         self.new_chat(project.as_deref(), window, cx);
         self.temporary_next = true;
         cx.notify();

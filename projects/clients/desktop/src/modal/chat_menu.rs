@@ -521,6 +521,8 @@ impl Workspace {
         self.chats.remove(id);
         self.drafts.forget(id);
         if self.shown.as_deref() == Some(id) {
+            let project = self.project_for_new_chat(cx);
+            self.select_project(project.as_deref(), cx);
             self.drafts.new_chat();
             self.shown = None;
             self.access_next = None;
