@@ -1,14 +1,15 @@
 //! Keys of the Workshop. Letters narrow the list, so its own keys are arrows, Enter,
 //! Tab, Esc and Ctrl: Tab steps the kind tabs, Left/Right the categories, Ctrl+O the
-//! order, Ctrl+V, Ctrl+N and Ctrl+P the switches. A pack's page has no filter, so there
-//! `i` installs.
+//! order, Ctrl+V, Ctrl+N and Ctrl+P the switches, Ctrl+E switches what is installed on or
+//! off. A pack's page has no filter, so there `i` installs. The wheel moves the choice; a
+//! click chooses a row and a click on the chosen one opens it.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use dusk_protocol::{client::Switch, plugin::Kind};
 
 use crate::app::{
     Action, App, FilterSwitch, Panel,
-    panels::{Choice, Confirm, PackPage, Row, Workshop, choices, step},
+    panels::{Choice, Confirm, Item, PackPage, Row, Workshop, choices, step},
 };
 
 impl App {
@@ -28,6 +29,25 @@ impl App {
             KeyCode::Char('r') if ctrl => return Action::LoadStore,
             KeyCode::Char('u') if ctrl => return Action::UpdateAll,
             KeyCode::Char('f') if ctrl => return self.open_contents(),
+            KeyCode::Char('e') if ctrl => {
+                let listing = match view.shown().get(view.selected) {
+                    Some(Row::Listing(listing)) => Some((*listing).clone()),
+                    _ => None,
+                };
+                let item = listing.as_ref().and_then(Item::of);
+                return match (item, listing.and_then(|listing| view.is_on(&listing))) {
+                    (Some(item), Some(on)) => Action::WorkshopSwitch(item, !on),
+                    (Some(_), None) => {
+                        self.flash = Some("it is not found here; ctrl+r reads again".into());
+                        Action::None
+                    }
+                    (None, _) => {
+                        self.flash =
+                            Some("only what is installed switches; a pack on its page".into());
+                        Action::None
+                    }
+                };
+            }
             KeyCode::Char('o') if ctrl => view.next_sort(),
             KeyCode::Char('v') if ctrl => view.flip(FilterSwitch::Verified),
             KeyCode::Char('n') if ctrl => view.flip(FilterSwitch::Installed),
@@ -72,15 +92,41 @@ impl App {
             }
             KeyCode::Esc if !view.filter.is_empty() => view.clear_search(),
             KeyCode::Esc if view.open.is_some() => view.close_section(),
-            KeyCode::Esc => {
+            KeyCode::Esc if view.from_plugins => {
                 self.panel = Some(Panel::Plugins {
                     selected: 0,
                     entry: None,
                 });
             }
+            KeyCode::Esc => self.panel = None,
             _ => {}
         }
         Action::None
+    }
+
+    pub(super) fn workshop_mouse(&mut self, mouse: MouseEvent) -> Action {
+        let Some(Panel::Workshop(view)) = &mut self.panel else {
+            return Action::None;
+        };
+        let code = match mouse.kind {
+            MouseEventKind::ScrollUp => KeyCode::Up,
+            MouseEventKind::ScrollDown => KeyCode::Down,
+            // The box and a pack's page take keys only.
+            MouseEventKind::Down(MouseButton::Left)
+                if view.confirm.is_none() && view.pack.is_none() =>
+            {
+                match view.hit(mouse.row) {
+                    Some(index) if index == view.selected => KeyCode::Enter,
+                    Some(index) => {
+                        view.selected = index;
+                        return Action::None;
+                    }
+                    None => return Action::None,
+                }
+            }
+            _ => return Action::None,
+        };
+        self.workshop_key(KeyEvent::from(code))
     }
 
     /// Opens the box for `listing`, or says why there is nothing to do.

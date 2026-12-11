@@ -29,18 +29,21 @@ use crate::ui::windows::{
     wrap,
 };
 
-/// The lines, and the line of the selected row.
-pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize) {
+/// The lines, the line of the selected row, and the first line of each row of `shown`,
+/// for clicks; none in the box or on a pack's page.
+pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let width = width.clamp(1, 100);
     if let Some(confirm) = &view.confirm {
-        return (confirm::confirm_box(confirm, width), 0);
+        return (confirm::confirm_box(confirm, width), 0, Vec::new());
     }
     if let Some(page) = &view.pack {
-        return pack::page(view, page, width);
+        let (lines, row) = pack::page(view, page, width);
+        return (lines, row, Vec::new());
     }
     let mut lines = paragraph(
-        "Plugins, skills, packs and agents from the duskcode store and its mirrors; the \
-         core checks every list and package. Type to search by name, author or category.",
+        "Plugins, connectors, skills, packs and agents from the duskcode store and its \
+         mirrors; the core checks every list and package. Type to search by name, author \
+         or category; ctrl+e switches what is installed on or off.",
         dim(),
         width,
     );
@@ -78,7 +81,7 @@ pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize) {
             _ => format!(" Loading the store {ELLIPSIS}"),
         };
         lines.push(Line::from(Span::styled(text, thought())));
-        return (lines, 0);
+        return (lines, 0, Vec::new());
     };
     let groups = view.groups();
     if groups.iter().all(|group| group.rows.is_empty()) {
@@ -94,10 +97,11 @@ pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize) {
                 dim(),
             )));
         }
-        return (lines, 0);
+        return (lines, 0, Vec::new());
     }
     let mut row = 0;
     let mut index = 0;
+    let mut starts = Vec::new();
     for (at, group) in groups.into_iter().enumerate() {
         if at > 0 {
             lines.push(Line::default());
@@ -115,8 +119,11 @@ pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize) {
             {
                 lines.extend(indented(&names, dim(), width));
             }
+            starts.push(lines.len());
             lines.extend(match shown {
-                Row::Listing(listing) => listing_rows(listing, selected, width),
+                Row::Listing(listing) => {
+                    listing_rows(listing, view.is_on(listing), selected, width)
+                }
                 Row::Pack(pack) => pack_rows(pack, selected, width),
                 Row::More(_) => vec![selectable(
                     vec![Span::styled(
@@ -133,7 +140,7 @@ pub fn workshop(view: &Workshop, width: usize) -> (Vec<Line<'static>>, usize) {
             lines.extend(indented(&names, dim(), width));
         }
     }
-    (lines, row)
+    (lines, row, starts)
 }
 
 /// The kind tabs that hold something, the categories with their counts, the order and
@@ -273,11 +280,17 @@ fn kind_tag(kind: Kind) -> &'static str {
 /// A listing: its mark, name and version with its kind and state on the right, then its
 /// tier, and what it is about. One this duskcode cannot offer is drawn dim, marked "not
 /// compatible".
-fn listing_rows(listing: &Listing, selected: bool, width: usize) -> Vec<Line<'static>> {
+fn listing_rows(
+    listing: &Listing,
+    on: Option<bool>,
+    selected: bool,
+    width: usize,
+) -> Vec<Line<'static>> {
     let incompatible = listing.incompatible.is_some();
     let (state, style) = match (&listing.installed, &listing.update, &listing.unfit) {
         (None, _, _) if incompatible => ("not compatible".to_owned(), fg(NEGATIVE)),
         (Some(_), Some(update), None) => (format!("update to {}", one_line(update)), fg(ACCENT)),
+        (Some(_), _, _) if on == Some(false) => ("off".to_owned(), dim()),
         (Some(_), _, _) => ("installed".to_owned(), fg(POSITIVE)),
         (None, _, Some(_)) => ("unfit".to_owned(), fg(NEGATIVE)),
         (None, _, None) => (String::new(), dim()),

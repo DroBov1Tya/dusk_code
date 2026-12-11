@@ -84,6 +84,7 @@ pub async fn apply(
         Action::RemovePlugin(name) => store::remove(client, app, terminal, name).await?,
         Action::UpdateAll => store::update_all(client, app, terminal).await?,
         Action::PackSwitch(switch, on) => store::switch(client, app, switch, on).await,
+        Action::WorkshopSwitch(item, on) => store::switch_item(client, app, item, on).await,
         Action::Send(text) => send(client, app, open, text, false).await,
         Action::Approve {
             thread_id,

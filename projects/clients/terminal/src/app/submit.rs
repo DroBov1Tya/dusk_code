@@ -91,7 +91,7 @@ impl App {
             "/me" => return Action::OpenMe,
             "/pins" => return Action::Pin(super::PinAsk::List),
             "/pin" => return Action::Pin(super::PinAsk::Last),
-            "/plugins store" => {
+            "/plugins store" | "/workshop" => {
                 self.panel = Some(Panel::Workshop(Box::default()));
                 return Action::LoadStore;
             }
@@ -110,7 +110,10 @@ impl App {
         }
         // A name after it, as a Workshop card in the chat says: the Workshop opens narrowed
         // to it, where Enter asks before anything is installed.
-        if let Some(name) = trimmed.strip_prefix("/plugins store ") {
+        if let Some(name) = trimmed
+            .strip_prefix("/plugins store ")
+            .or_else(|| trimmed.strip_prefix("/workshop "))
+        {
             let filter = name.trim().to_owned();
             let view = super::Workshop {
                 filter,
@@ -489,6 +492,13 @@ mod tests {
         assert!(view.confirm.is_none());
 
         app.input.set("/plugins store".into());
+        assert!(matches!(app.submit(false), Action::LoadStore));
+        assert!(matches!(&app.panel, Some(Panel::Workshop(view)) if view.filter.is_empty()));
+
+        app.input.set("/workshop github".into());
+        assert!(matches!(app.submit(false), Action::LoadStore));
+        assert!(matches!(&app.panel, Some(Panel::Workshop(view)) if view.filter == "github"));
+        app.input.set("/workshop".into());
         assert!(matches!(app.submit(false), Action::LoadStore));
         assert!(matches!(&app.panel, Some(Panel::Workshop(view)) if view.filter.is_empty()));
     }

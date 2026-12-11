@@ -130,6 +130,10 @@ pub const KEYS: &[(&str, &str)] = &[
     ),
     ("F2", "show or hide the statistics sidebar"),
     (
+        "F4, /workshop",
+        "the Workshop: plugins, connectors, skills and agents to install, remove or switch",
+    ),
+    (
         "t / l / p",
         "in /overview: the team's tasks, the activity log, the pull requests",
     ),
@@ -162,6 +166,10 @@ pub const KEYS: &[(&str, &str)] = &[
         "Tab/Shift+Tab the kind, Left/Right the category, Ctrl+O the sort; Ctrl+V verified only, Ctrl+N installed, Ctrl+P compatible only; Enter on Show all opens a section, Esc goes back",
     ),
     ("Workshop Ctrl+F", "the chosen listing's files, to read"),
+    (
+        "Workshop Ctrl+E",
+        "switch the chosen installed plugin, connector, skill or agent on or off",
+    ),
     (
         "Approval, question",
         "Up/Down choose, Enter answers, Esc denies or declines; PgUp/PgDn page a batch's steps",

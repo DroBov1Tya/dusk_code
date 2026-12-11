@@ -38,7 +38,7 @@ pub use panels::{
     ScheduleEditor, Viewer,
 };
 pub use panels::{
-    Choice, Confirm, FilterSwitch, Group, PackPage, Reviewed, Row, Step, Workshop, choices,
+    Choice, Confirm, FilterSwitch, Group, Item, PackPage, Reviewed, Row, Step, Workshop, choices,
     reviewed_first,
 };
 pub use panels::{EventLog, PullList, TaskAsk, TaskList, WorkAction, WorkPanel, work};

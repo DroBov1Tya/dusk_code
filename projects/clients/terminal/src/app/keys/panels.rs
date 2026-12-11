@@ -411,7 +411,11 @@ impl App {
                         return plugin.map_or(Action::None, Action::TogglePlugin);
                     }
                     KeyCode::Char('w') => {
-                        self.panel = Some(Panel::Workshop(Box::default()));
+                        let view = crate::app::Workshop {
+                            from_plugins: true,
+                            ..crate::app::Workshop::default()
+                        };
+                        self.panel = Some(Panel::Workshop(Box::new(view)));
                         return Action::LoadStore;
                     }
                     KeyCode::Esc => self.panel = None,

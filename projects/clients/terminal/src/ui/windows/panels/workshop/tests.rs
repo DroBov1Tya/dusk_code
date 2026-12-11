@@ -64,7 +64,7 @@ fn render(view: &Workshop) -> String {
 /// The panel drawn at `width` columns, the way the frame does: the lines are fitted to the
 /// width and the screen is that wide, so what overflows would show as cut text.
 fn render_at(view: &Workshop, width: u16, rows: u16) -> String {
-    let (lines, _) = workshop(view, width as usize);
+    let (lines, _, _) = workshop(view, width as usize);
     let lines = super::super::frame::fit(lines, width as usize + 2);
     let mut terminal = Terminal::new(TestBackend::new(width + 2, rows)).expect("test terminal");
     terminal
@@ -143,6 +143,88 @@ fn a_listing_for_other_clients_is_left_out() {
     assert!(!screen.contains("desktop-only"), "{screen}");
     assert!(!screen.contains("compact"), "{screen}");
     assert!(!view.tabs().contains(&KindTab::Interfaces));
+}
+
+/// What is installed reads off when it is switched off, Ctrl+E asks to switch it, and a
+/// click picks a row the frame drew.
+#[test]
+fn installed_things_switch_and_rows_take_clicks() {
+    use crate::app::{Action, Item};
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let mut github = listing("github");
+    github.kind = Kind::Connector;
+    github.installed = Some("1.0.0".into());
+    github.description = "Issues, pull requests and code search".into();
+    github.connectors = vec![dusk_protocol::plugin::Connector {
+        name: "github".into(),
+        runs: dusk_protocol::plugin::Runs::Url("https://api.githubcopilot.com/mcp/".into()),
+        state: dusk_protocol::plugin::ConnectorState::Added,
+    }];
+    let mut reviewer = listing("reviewer");
+    reviewer.kind = Kind::Agent;
+    reviewer.installed = Some("1.0.0".into());
+    let mut telegram = listing("telegram");
+    telegram.clients = vec![Client::Gui, Client::Tui, Client::Web];
+    let view = Workshop {
+        listings: Some(vec![github, reviewer, telegram, listing("notes")]),
+        on: vec![
+            (Item::Connector("github".into()), true),
+            (Item::Agent("reviewer".into()), false),
+        ],
+        ..Workshop::default()
+    };
+    let screen = render_at(&view, 76, 40);
+    assert!(screen.contains("[mcp]"), "{screen}");
+    assert!(screen.contains("installed"), "{screen}");
+    assert!(screen.contains("[agent]   off"), "{screen}");
+    assert!(screen.contains("ctrl+e switches"), "{screen}");
+    assert!(screen.contains(" Connectors "), "{screen}");
+
+    let mut app = crate::app::test_app();
+    app.panel = Some(crate::app::Panel::Workshop(Box::new(view)));
+    let rows = match &app.panel {
+        Some(crate::app::Panel::Workshop(view)) => view.shown().len(),
+        _ => 0,
+    };
+    let reviewer_at = (0..rows)
+        .find(|index| match &app.panel {
+            Some(crate::app::Panel::Workshop(view)) => {
+                matches!(view.shown()[*index], Row::Listing(l) if l.name == "reviewer")
+            }
+            _ => false,
+        })
+        .expect("reviewer is shown");
+    if let Some(crate::app::Panel::Workshop(view)) = &mut app.panel {
+        view.selected = reviewer_at;
+    }
+    let ctrl_e = KeyEvent::new(KeyCode::Char('e'), KeyModifiers::CONTROL);
+    assert!(matches!(
+        app.handle(crossterm::event::Event::Key(ctrl_e)),
+        Action::WorkshopSwitch(Item::Agent(name), true) if name == "reviewer"
+    ));
+    // Drawn, the rows take clicks: one picks a row, the next on it opens it.
+    let mut terminal = Terminal::new(TestBackend::new(100, 40)).expect("test terminal");
+    terminal
+        .draw(|frame| crate::ui::draw(frame, &mut app))
+        .expect("draw");
+    let Some(crate::app::Panel::Workshop(view)) = &app.panel else {
+        panic!("the Workshop is open");
+    };
+    let (y, index) = *view
+        .hits
+        .iter()
+        .find(|(_, index)| *index != reviewer_at)
+        .expect("a row was drawn");
+    let click = crossterm::event::Event::Mouse(crossterm::event::MouseEvent {
+        kind: crossterm::event::MouseEventKind::Down(crossterm::event::MouseButton::Left),
+        column: 10,
+        row: y,
+        modifiers: KeyModifiers::NONE,
+    });
+    app.handle(click);
+    assert!(
+        matches!(&app.panel, Some(crate::app::Panel::Workshop(view)) if view.selected == index)
+    );
 }
 
 #[test]
