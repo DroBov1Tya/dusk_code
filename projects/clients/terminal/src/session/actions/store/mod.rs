@@ -7,12 +7,13 @@ pub mod contents;
 use anyhow::Result;
 use dusk_core::client::Client;
 use dusk_protocol::{
-    client::Switch,
+    client::{Answer, Command, Switch},
+    config::McpState,
     plugin::{Listing, Order, UpdateReport},
 };
 use ratatui::DefaultTerminal;
 
-use crate::app::{App, Panel, Reviewed, Step, Workshop};
+use crate::app::{App, Item, Panel, Reviewed, Step, Workshop};
 use crate::ui;
 
 pub async fn load(client: &Client, app: &mut App, terminal: &mut DefaultTerminal) -> Result<()> {
@@ -110,6 +111,58 @@ pub async fn switch(client: &Client, app: &mut App, switch: Switch, on: bool) {
     packs(client, app).await;
 }
 
+/// Switches an installed plugin, connector, skill or agent, then reads the switches again.
+pub async fn switch_item(client: &Client, app: &mut App, item: Item, on: bool) {
+    let settings = client.settings();
+    let (name, done) = match &item {
+        Item::Plugin(name) => (name, settings.plugin_enabled(name, on).await),
+        Item::Connector(name) => (name, settings.switch(Switch::Mcp(name.clone()), on).await),
+        Item::Skill(name) => (name, settings.switch(Switch::Skill(name.clone()), on).await),
+        Item::Agent(name) => (name, settings.switch(Switch::Agent(name.clone()), on).await),
+    };
+    let step = match done {
+        Ok(()) => Step::Done(format!("{name} switched {}", if on { "on" } else { "off" })),
+        Err(error) => Step::Failed(format!("cannot switch {name}: {error:#}")),
+    };
+    let found = states(client).await;
+    if let Some(view) = workshop(app) {
+        view.on = found;
+        view.step = Some(step);
+    }
+}
+
+/// Whether each installed plugin, connector, skill and agent is on. Plugins come from the
+/// status; the rest from the settings, read once.
+async fn states(client: &Client) -> Vec<(Item, bool)> {
+    let mut found: Vec<(Item, bool)> = client
+        .status
+        .borrow()
+        .plugins
+        .iter()
+        .map(|plugin| (Item::Plugin(plugin.name.clone()), plugin.enabled))
+        .collect();
+    if let Ok(Answer::Settings(settings)) = client.command(Command::Settings).await {
+        found.extend(settings.mcp.iter().map(|server| {
+            (
+                Item::Connector(server.name.clone()),
+                server.state != McpState::Off,
+            )
+        }));
+        found.extend(
+            settings
+                .skills
+                .iter()
+                .map(|skill| (Item::Skill(skill.name.clone()), skill.enabled)),
+        );
+        let mut agents = vec![&settings.agents.root];
+        while let Some(agent) = agents.pop() {
+            agents.extend(agent.children.iter());
+            found.push((Item::Agent(agent.name.clone()), agent.enabled));
+        }
+    }
+    found
+}
+
 async fn packs(client: &Client, app: &mut App) {
     let result = client.catalog().skill_packs().await;
     match result {
@@ -155,6 +208,10 @@ async fn read(client: &Client, app: &mut App) {
     // narrow and order it in the panel.
     let result = client.plugins().store(Order::Trust, None, Vec::new()).await;
     packs(client, app).await;
+    let found = states(client).await;
+    if let Some(view) = workshop(app) {
+        view.on = found;
+    }
     let Some(view) = workshop(app) else {
         return;
     };

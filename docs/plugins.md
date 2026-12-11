@@ -1473,6 +1473,11 @@ with what `dusk_protocol::plugin` shares, so all show the same:
 - the search (`StoreFilter`) matches the name, the description, the author, the tags and
   the category words and labels.
 
+In the terminal the Workshop opens with `/workshop` (or `/workshop <name>`, narrowed to
+it), F4, or `w` in `/plugins`. Enter asks before installing, updating or removing,
+Ctrl+E switches an installed plugin, connector, skill or agent on or off, and a pack's
+page has its switches. Rows take clicks and the wheel.
+
 ### Mirrors
 
 A mirror is added in Settings, Store sources, or in `config.yml`; its key, when given, is

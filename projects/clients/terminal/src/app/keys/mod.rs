@@ -88,6 +88,9 @@ impl App {
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Work(_))) => {
                 self.work_mouse(mouse)
             }
+            Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Workshop(_))) => {
+                self.workshop_mouse(mouse)
+            }
             Event::Mouse(mouse) if matches!(self.panel, Some(Panel::Settings(_))) => {
                 self.settings_mouse(mouse)
             }
@@ -275,6 +278,10 @@ impl App {
             KeyCode::F(2) => {
                 self.toggle_rail();
                 return Action::None;
+            }
+            KeyCode::F(4) => {
+                self.panel = Some(Panel::Workshop(Box::default()));
+                return Action::LoadStore;
             }
             KeyCode::PageUp if key.modifiers.contains(KeyModifiers::SHIFT) => {
                 let page = self

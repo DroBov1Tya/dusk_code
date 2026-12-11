@@ -60,6 +60,7 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
     let text = place.text().saturating_sub(2);
     let mut connection_rows = Vec::new();
     let mut model_rows = Vec::new();
+    let mut workshop_rows = Vec::new();
     let (title, hints, lines, selected) = match panel {
         Panel::Threads(list) => return draw_threads(frame, screen, shape, app, list),
         Panel::Settings(_) | Panel::Sheet(_) => return,
@@ -89,14 +90,15 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
             )
         }
         Panel::Workshop(view) => {
-            let (lines, row) = workshop(view, text);
+            let (lines, row, rows) = workshop(view, text);
+            workshop_rows = rows;
             let hints = match (&view.confirm, &view.pack) {
                 (Some(_), _) => "left/right choose  enter do it  esc cancel",
                 (None, Some(_)) => "up/down choose  enter on/off  i install/update  esc back",
                 (None, None) => {
-                    "type to search  enter open/install  tab kind  left/right category  \
-                     ctrl+o sort  ctrl+v verified  ctrl+n installed  ctrl+p compatible  \
-                     ctrl+f files  ctrl+u update all  ctrl+r reload  esc back"
+                    "type to search  enter open/install  ctrl+e on/off  tab kind  \
+                     left/right category  ctrl+o sort  ctrl+v verified  ctrl+n installed  \
+                     ctrl+p compatible  ctrl+f files  ctrl+u update all  ctrl+r reload  esc back"
                 }
             };
             ("workshop", hints, lines, Some(row))
@@ -372,6 +374,14 @@ pub fn draw(frame: &mut Frame, screen: Rect, app: &mut App) {
     }
     if let Some(Panel::Models(list)) = &mut app.panel {
         list.view.place(inner, skip, shown, model_rows);
+    }
+    if let Some(Panel::Workshop(view)) = &mut app.panel {
+        view.hits = workshop_rows
+            .into_iter()
+            .enumerate()
+            .filter(|(_, line)| (skip..skip + shown).contains(line))
+            .map(|(index, line)| (inner.y + (line - skip) as u16, index))
+            .collect();
     }
 }
 

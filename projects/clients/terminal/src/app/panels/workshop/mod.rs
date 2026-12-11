@@ -2,7 +2,8 @@
 //! typed, a pack's page with its switches, and the box that asks before a listing is
 //! installed, updated or removed. The store is read once for every kind in the core's
 //! order; the tab, category, search, switches and sort narrow and order it here.
-//! A listing's files, opened from it, are in `contents`.
+//! A listing's files, opened from it, are in `contents`. What is installed can be switched
+//! on and off here, as Customize does in the desktop app.
 
 mod contents;
 
@@ -44,6 +45,37 @@ pub struct Workshop {
     pub confirm: Option<Confirm>,
     /// What the last load, install, update or removal is doing or did.
     pub step: Option<Step>,
+    /// Whether each installed plugin, connector, skill and agent is on, read with the
+    /// store; a pack's switches are in `packs`.
+    pub on: Vec<(Item, bool)>,
+    /// Opened from `/plugins`, so Esc goes back there; else Esc closes it.
+    pub from_plugins: bool,
+    /// Where each row of `shown` was drawn: its screen row and its index, for clicks.
+    pub hits: Vec<(u16, usize)>,
+}
+
+/// An installed thing with a switch of its own, by the name the core switches it by.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Item {
+    Plugin(String),
+    Connector(String),
+    Skill(String),
+    Agent(String),
+}
+
+impl Item {
+    /// What switches an installed `listing`; none for a pack, whose page has its switches.
+    pub fn of(listing: &Listing) -> Option<Self> {
+        let name = listing.name.clone();
+        listing.installed.as_ref()?;
+        match listing.kind {
+            Kind::Plugin => Some(Self::Plugin(name)),
+            Kind::Connector => Some(Self::Connector(name)),
+            Kind::Skill => Some(Self::Skill(name)),
+            Kind::Agent => Some(Self::Agent(name)),
+            Kind::Pack => None,
+        }
+    }
 }
 
 pub struct PackPage {
@@ -309,6 +341,23 @@ impl Workshop {
             .into_iter()
             .flat_map(|group| group.rows)
             .collect()
+    }
+
+    /// Whether an installed `listing` is on; none when it has no switch or was not found.
+    pub fn is_on(&self, listing: &Listing) -> Option<bool> {
+        let item = Item::of(listing)?;
+        self.on
+            .iter()
+            .find(|(known, _)| *known == item)
+            .map(|(_, on)| *on)
+    }
+
+    /// The row drawn at screen row `y`, if one was.
+    pub fn hit(&self, y: u16) -> Option<usize> {
+        self.hits
+            .iter()
+            .find(|(row, _)| *row == y)
+            .map(|(_, index)| *index)
     }
 
     /// The listing of a pack by name, when a source lists it.

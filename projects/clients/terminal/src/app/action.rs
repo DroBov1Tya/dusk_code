@@ -61,6 +61,8 @@ pub enum Action {
     UpdateAll,
     /// Switches a skill pack or a skill of one from the Workshop.
     PackSwitch(dusk_protocol::client::Switch, bool),
+    /// Switches an installed plugin, connector, skill or agent on or off from the Workshop.
+    WorkshopSwitch(super::Item, bool),
     Connect {
         kind: ProviderType,
         /// `None` takes the next free `provider-N`.
@@ -238,6 +240,10 @@ pub fn commands() -> impl Iterator<Item = &'static (&'static str, &'static str)>
         (
             "/plugins",
             "the plugins found, to switch on or off; /plugins store [name] installs more",
+        ),
+        (
+            "/workshop",
+            "plugins, connectors, skills and agents to install, remove or switch; F4 too",
         ),
         (
             "/buttons",
