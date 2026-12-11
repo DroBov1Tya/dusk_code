@@ -46,6 +46,8 @@ struct Shared {
     own: Mutex<Vec<Weak<ModelChoice>>>,
     /// Windows providers named in refusals, by `provider/model`, for the chats to come.
     refused_windows: RwLock<HashMap<String, u64>>,
+    /// What the providers listed, with the sizes they gave, kept across runs.
+    sizes: super::sizes::Sizes,
 }
 
 struct Selection {
@@ -142,7 +144,7 @@ impl Choice {
             }
             return Err(last_error.unwrap_or_else(|| anyhow!("no provider configured")));
         };
-        Ok(Self::by_name(&registry, name).await?.0)
+        Ok(Self::by_name(&registry, name, None).await?.0)
     }
 
     /// `name` as `provider/model`, and whether the provider listed its models without
@@ -152,9 +154,16 @@ impl Choice {
     /// The pickers keep the name `custom` for their own section, so a model typed under
     /// it is refused; one a provider itself lists is still chosen, and so is any model of
     /// a provider an older config already names so.
-    pub async fn pick_named(config: &Config, name: &str) -> Result<(Choice, bool)> {
+    ///
+    /// `listed` is the provider's catalogue when it was just read, as the pickers read it
+    /// before a pick: the provider is then not asked again.
+    pub async fn pick_named(
+        config: &Config,
+        name: &str,
+        listed: Option<Vec<Model>>,
+    ) -> Result<(Choice, bool)> {
         let (choice, unlisted, listed) =
-            Self::by_name(&ProviderRegistry::from_config(config)?, name).await?;
+            Self::by_name(&ProviderRegistry::from_config(config)?, name, listed).await?;
         ensure!(
             listed || !dusk_protocol::config::is_reserved_name(&choice.model.id),
             "{}",
@@ -165,7 +174,11 @@ impl Choice {
 
     /// The choice, whether the provider listed its models without that one, and whether
     /// it listed that one.
-    async fn by_name(registry: &ProviderRegistry, name: &str) -> Result<(Choice, bool, bool)> {
+    async fn by_name(
+        registry: &ProviderRegistry,
+        name: &str,
+        listed: Option<Vec<Model>>,
+    ) -> Result<(Choice, bool, bool)> {
         let (provider_name, id) = name
             .split_once('/')
             .with_context(|| format!("{name} is not provider/model"))?;
@@ -175,9 +188,12 @@ impl Choice {
         ensure!(!id.trim().is_empty(), "the model name is empty");
         // Not every server lists its models: a name it does not list is still tried,
         // with its limits unknown, and the first request says if it is wrong.
-        let catalogue = Self::models(&*provider, provider_name)
-            .await
-            .unwrap_or_default();
+        let catalogue = match listed {
+            Some(listed) => listed,
+            None => Self::models(&*provider, provider_name)
+                .await
+                .unwrap_or_default(),
+        };
         let listed = catalogue.iter().find(|model| model.id == id).cloned();
         let unlisted = listed.is_none() && !catalogue.is_empty();
         let is_listed = listed.is_some();
@@ -246,17 +262,41 @@ impl ModelChoice {
     /// A thread's own selection, starting at `choice`: setting it changes no other
     /// thread, while a provider reconnected or removed reaches it as it reaches this one.
     pub fn own(&self, choice: Option<Choice>) -> Arc<Self> {
-        let choice = choice.map(|mut choice| {
-            if let Some(window) = self.shared.refused_windows.read().get(&choice.name()) {
-                choice.model.context_window = Some(*window);
-            }
-            choice
-        });
+        let choice = choice.map(|choice| self.sized(choice));
         let own = Arc::new(Self::with(choice, Arc::clone(&self.shared)));
         let mut all = self.shared.own.lock();
         all.retain(|weak| weak.strong_count() > 0);
         all.push(Arc::downgrade(&own));
         own
+    }
+
+    /// `choice` with the sizes it lacks as its provider listed them last, in this run or
+    /// an earlier one, and the window a refusal named for it.
+    pub fn sized(&self, mut choice: Choice) -> Choice {
+        self.shared
+            .sizes
+            .fill(&choice.provider_name, &mut choice.model);
+        if let Some(window) = self.shared.refused_windows.read().get(&choice.name()) {
+            choice.model.context_window = Some(*window);
+        }
+        choice
+    }
+
+    /// Keeps the sizes providers list in `file` from now on, and gives the selection the
+    /// ones kept there before: the saved model has its window before its provider answers.
+    pub fn keep_sizes_in(&self, file: std::path::PathBuf) {
+        self.shared.sizes.keep_in(file);
+        let mut current = self.current.write();
+        if let Some(choice) = current.choice.as_mut() {
+            self.shared
+                .sizes
+                .fill(&choice.provider_name, &mut choice.model);
+        }
+    }
+
+    /// The models `provider` listed last in this run, for a switch that need not ask again.
+    pub fn catalogue(&self, provider: &str) -> Option<Vec<Model>> {
+        self.shared.sizes.catalogue(provider)
     }
 
     /// The threads' own selections still in use.
@@ -493,6 +533,11 @@ impl ModelChoice {
     /// the model at the unknown window for good. The threads' own selections learn as
     /// well. Whether any of them learned something.
     pub fn learn(&self, statuses: &[ProviderStatus]) -> bool {
+        for status in statuses {
+            if let Ok(models) = &status.models {
+                self.shared.sizes.note(&status.name, models);
+            }
+        }
         let mut learned = false;
         for own in self.owned() {
             learned |= own.learn_own(statuses).is_some();

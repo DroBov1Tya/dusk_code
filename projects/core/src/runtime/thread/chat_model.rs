@@ -95,10 +95,10 @@ impl Launcher {
     /// the provider; `None` when its provider is gone or switched off.
     pub(crate) fn named(&self, name: &str) -> Option<Choice> {
         if let Some(known) = self.model.known(name) {
-            return Some(known);
+            return Some(self.model.sized(known));
         }
         match Choice::named(&self.config.current(), name) {
-            Ok(choice) => choice,
+            Ok(choice) => choice.map(|choice| self.model.sized(choice)),
             Err(error) => {
                 warn!("{name}: {error:#}");
                 None

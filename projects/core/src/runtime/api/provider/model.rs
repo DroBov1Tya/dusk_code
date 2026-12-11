@@ -177,6 +177,16 @@ impl Runtime {
         tiers::states(&self.config().current())
     }
 
+    /// The models `provider` listed last in this run.
+    pub fn model_catalogue(&self, provider: &str) -> Option<Vec<crate::providers::Model>> {
+        self.launcher.model.catalogue(provider)
+    }
+
+    /// `choice` with the sizes it lacks as its provider listed them last.
+    pub fn sized_model(&self, choice: Choice) -> Choice {
+        self.launcher.model.sized(choice)
+    }
+
     /// A catalogue just read may know the window of a chosen model the start missed.
     pub fn learn_model(&self, statuses: &[dusk_protocol::model::ProviderStatus]) {
         if !self.launcher.model.learn(statuses) {
