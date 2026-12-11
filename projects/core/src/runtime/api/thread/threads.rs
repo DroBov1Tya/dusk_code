@@ -334,3 +334,29 @@ impl Runtime {
         launcher.resume_thread(thread_id, cwd).await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::{init::paths::Paths, runtime::Runtime, testing::temp_dir};
+
+    /// A chat outside every project works in the workspace root, as the clients start it:
+    /// a kept one and a temporary one are both made and listed with that folder.
+    #[tokio::test]
+    async fn a_chat_and_a_temporary_chat_start_outside_every_project() {
+        let root = temp_dir("threads_no_project");
+        let paths = Paths::new(root.join("config"), root.join("work"));
+        let runtime = Runtime::start(paths, Some(root.join("state.db")))
+            .await
+            .unwrap();
+        let cwd = runtime.paths().workspace_root().to_path_buf();
+        let kept = runtime.new_thread("test", &cwd).await.unwrap();
+        let temporary = runtime.new_temporary_thread("test", &cwd).await.unwrap();
+        let folder = cwd.canonicalize().unwrap().to_string_lossy().into_owned();
+        let listed = runtime.list_threads().await.unwrap();
+        for (id, temporary) in [(&kept.thread_id, false), (&temporary.thread_id, true)] {
+            let thread = listed.iter().find(|thread| thread.id == *id).unwrap();
+            assert_eq!(thread.project.as_deref(), Some(folder.as_str()));
+            assert_eq!(thread.temporary, temporary);
+        }
+    }
+}
