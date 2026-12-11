@@ -67,7 +67,12 @@ pub async fn switch(
     thread_id: Option<&str>,
     name: &str,
 ) -> Result<(Choice, bool)> {
-    let (choice, unlisted) = Choice::pick_named(&runtime.config().current(), name).await?;
+    // The pickers read the catalogue just before a pick: it is taken, not asked again.
+    let listed = name
+        .split_once('/')
+        .and_then(|(provider, _)| runtime.model_catalogue(provider));
+    let (choice, unlisted) = Choice::pick_named(&runtime.config().current(), name, listed).await?;
+    let choice = runtime.sized_model(choice);
     runtime.set_model(thread_id, choice.clone()).await?;
     Ok((choice, unlisted))
 }

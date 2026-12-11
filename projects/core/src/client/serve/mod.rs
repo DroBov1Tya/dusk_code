@@ -341,6 +341,9 @@ impl Server {
                                 };
                                 let _ = reply.send(response);
                             }
+                            request if setup::providers::asks_providers(&request) => {
+                                self.ask_providers(request, self.error_view(client, area), reply)
+                            }
                             request => {
                                 self.caller = client;
                                 let mut response = match self.handle(request).await {
