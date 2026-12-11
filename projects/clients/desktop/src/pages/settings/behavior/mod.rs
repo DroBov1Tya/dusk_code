@@ -754,18 +754,26 @@ impl Workspace {
         );
     }
 
+    /// The choice shows as made at once; the core answers with the limit it gives, which
+    /// the hint and the ring show, or with a refusal that puts the one before back.
     fn set_context_policy(&mut self, policy: ContextPolicy, cx: &mut Context<Self>) {
+        let before = self.status.context_policy.replace(policy);
+        cx.notify();
         self.core.call(
             cx,
             move |client| async move { client.settings().context_policy(policy).await },
             move |ws, result, cx| match result {
-                // The core answers with the limit the policy gives; the ring shows it.
                 Ok(limit) => {
-                    ws.status.context_policy = Some(policy);
                     ws.status.input_limit = limit;
                     cx.notify();
                 }
-                Err(error) => ws.fail(error, cx),
+                Err(error) => {
+                    if ws.status.context_policy == Some(policy) {
+                        ws.status.context_policy = before;
+                    }
+                    ws.fail(error, cx);
+                    cx.notify();
+                }
             },
         );
     }
