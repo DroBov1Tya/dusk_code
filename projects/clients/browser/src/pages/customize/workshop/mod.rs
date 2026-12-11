@@ -25,7 +25,7 @@ use std::collections::HashMap;
 
 use dusk_protocol::{
     catalog::SkillPack,
-    plugin::{KindTab, Listing, Order, Scope, Section, Sort, StoreFilter, StoreList},
+    plugin::{Client, KindTab, Listing, Order, Scope, Section, Sort, StoreFilter, StoreList},
 };
 use leptos::{html, prelude::*};
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -226,6 +226,7 @@ impl Shop {
     fn filtered<R>(self, category: Option<&str>, look: impl FnOnce(&StoreFilter) -> R) -> R {
         let query = self.query.get();
         let filter = StoreFilter::new(None, &query, &[], &[], category)
+            .client(Client::Web)
             .tab(self.tab.get())
             .switches(
                 self.verified_only.get(),

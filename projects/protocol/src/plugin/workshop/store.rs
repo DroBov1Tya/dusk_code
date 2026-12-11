@@ -36,7 +36,8 @@ pub struct Listing {
     pub description: String,
     /// All when empty.
     pub platforms: Vec<Os>,
-    /// All when empty.
+    /// The clients it is for; all when empty, the desktop app alone for an interface.
+    #[serde(deserialize_with = "crate::plugin::known_clients")]
     pub clients: Vec<Client>,
     /// What it may do, one line each, as the user is asked before it is installed: first
     /// one line per `programs`, then one per `connectors`, then what else it may reach.
@@ -173,6 +174,11 @@ impl Incompatibility {
 }
 
 impl Listing {
+    /// Whether it is for `client`, and so shows in that client's Workshop.
+    pub fn supports(&self, client: Client) -> bool {
+        crate::plugin::supports(&self.clients, self.interface.is_some(), client)
+    }
+
     /// How every client words the count of installs, as "1.2k installs".
     pub fn installs_label(&self) -> Option<String> {
         let count = self.installs?;

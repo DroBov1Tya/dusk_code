@@ -28,8 +28,8 @@ pub struct PluginInfo {
     /// The systems it runs on; all when empty.
     #[serde(default)]
     pub platforms: Vec<crate::plugin::Os>,
-    /// The clients that can draw its parts; all when empty.
-    #[serde(default)]
+    /// The clients it is for; all when empty, the desktop app alone for an interface.
+    #[serde(default, deserialize_with = "crate::plugin::known_clients")]
     pub clients: Vec<crate::plugin::Client>,
     /// Hosts it serves where another plugin that is on serves them too and this one is
     /// not the routed one: the client offers "Use for {host}" for each.
@@ -51,6 +51,11 @@ impl PluginInfo {
     /// What clients call it: its title, else its name.
     pub fn label(&self) -> &str {
         self.title.as_deref().unwrap_or(&self.name)
+    }
+
+    /// Whether it is for `client`, and so shows in that client's lists.
+    pub fn supports(&self, client: crate::plugin::Client) -> bool {
+        crate::plugin::supports(&self.clients, self.interface.is_some(), client)
     }
 }
 

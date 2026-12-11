@@ -189,6 +189,7 @@ pub async fn run(
             app.plugins = status
                 .plugins
                 .iter()
+                .filter(|plugin| plugin.supports(dusk_protocol::plugin::Client::Tui))
                 .cloned()
                 .map(|plugin| crate::app::PluginRow {
                     label: plugin.label().to_owned(),

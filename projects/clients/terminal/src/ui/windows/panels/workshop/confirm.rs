@@ -119,7 +119,7 @@ pub fn confirm_box(confirm: &Confirm, width: usize) -> Vec<Line<'static>> {
                 width,
             ));
         }
-        if !listing.clients.is_empty() && !listing.clients.contains(&Client::Tui) {
+        if !listing.supports(Client::Tui) {
             lines.push(Line::default());
             lines.extend(paragraph(
                 "Its panels do not show in the terminal.",

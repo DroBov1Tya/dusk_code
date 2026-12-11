@@ -349,7 +349,7 @@ fn side(ws: &Workspace, listing: &Listing, cx: &mut Context<Workspace>) -> Div {
         .flex_none()
         .gap(px(size::GAP_XL))
         .child(action(ws, listing, cx));
-    let headless = !listing.clients.is_empty() && !listing.clients.contains(&Client::Gui);
+    let headless = !listing.supports(Client::Gui);
     let notes = [
         listing.clash.then(|| {
             (

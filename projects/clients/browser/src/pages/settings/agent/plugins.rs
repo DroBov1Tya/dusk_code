@@ -10,6 +10,7 @@ use crate::{
 use dusk_protocol::{
     client::SettingsRequest,
     config::{FieldKind, PluginField, PluginInfo},
+    plugin::Client,
 };
 use leptos::prelude::*;
 
@@ -22,7 +23,7 @@ fn editable(field: &PluginField) -> bool {
 fn with_settings(plugins: &[PluginInfo]) -> Vec<PluginInfo> {
     plugins
         .iter()
-        .filter(|plugin| plugin.fields.iter().any(editable))
+        .filter(|plugin| plugin.supports(Client::Web) && plugin.fields.iter().any(editable))
         .cloned()
         .collect()
 }

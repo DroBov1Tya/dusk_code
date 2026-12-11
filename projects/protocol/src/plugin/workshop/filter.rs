@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use super::{Filed, Kind, KindTab, Listing, Order, Scope, Tier, category_words};
-use crate::catalog::SkillPack;
+use crate::{catalog::SkillPack, plugin::Client};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StoreFilter<'a> {
@@ -27,6 +27,8 @@ pub struct StoreFilter<'a> {
     pub installed_only: bool,
     /// Only what this duskcode can install on this machine.
     pub compatible_only: bool,
+    /// The client asking: only listings for it; all when none.
+    pub client: Option<Client>,
 }
 
 impl<'a> StoreFilter<'a> {
@@ -51,6 +53,14 @@ impl<'a> StoreFilter<'a> {
     pub fn tab(self, tab: KindTab) -> Self {
         Self {
             tab: Some(tab),
+            ..self
+        }
+    }
+
+    /// The same, for `client` alone.
+    pub fn client(self, client: Client) -> Self {
+        Self {
+            client: Some(client),
             ..self
         }
     }
@@ -87,12 +97,13 @@ impl<'a> StoreFilter<'a> {
         !self.query.is_empty()
     }
 
-    /// The listings left after the shelf, tab, tiers, kinds, category, switches and search,
+    /// The listings left after the client, shelf, tab, tiers, kinds, category, switches and search,
     /// in the given order. A search looks in the name, the description, the author, the
     /// tags and the categories, by their words and their labels.
     pub fn visible<'l>(&self, listings: &'l [Listing]) -> Vec<&'l Listing> {
         listings
             .iter()
+            .filter(|listing| self.client.is_none_or(|client| listing.supports(client)))
             .filter(|listing| self.scope.is_none_or(|scope| scope.holds(listing)))
             .filter(|listing| self.tab.is_none_or(|tab| tab.holds(listing)))
             .filter(|listing| self.tiers.is_empty() || self.tiers.contains(&listing.tier))
@@ -371,5 +382,29 @@ mod tests {
                 .switches(true, false, false)
                 .browsing(Order::Trust)
         );
+    }
+
+    #[test]
+    fn a_client_sees_only_the_listings_for_it() {
+        let mut terminal = listing("terminal", Kind::Plugin, Tier::Official, &[]);
+        terminal.clients = vec![Client::Tui];
+        let mut compact = listing("compact", Kind::Plugin, Tier::Official, &[]);
+        compact.interface = Some("Compact".into());
+        let listings = [
+            terminal,
+            compact,
+            listing("plain", Kind::Skill, Tier::Official, &[]),
+        ];
+        let names = |client| -> Vec<String> {
+            StoreFilter::default()
+                .client(client)
+                .visible(&listings)
+                .iter()
+                .map(|l| l.name.clone())
+                .collect()
+        };
+        assert_eq!(names(Client::Tui), ["terminal", "plain"]);
+        assert_eq!(names(Client::Gui), ["compact", "plain"]);
+        assert_eq!(names(Client::Web), ["plain"]);
     }
 }

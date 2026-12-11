@@ -11,8 +11,8 @@ pub use contents::ContentsView;
 use dusk_protocol::{
     catalog::SkillPack,
     plugin::{
-        Filed, Kind, KindTab, Listing, Review, Section, Sort, SourceFailure, StoreFilter, Tier,
-        rail,
+        Client, Filed, Kind, KindTab, Listing, Review, Section, Sort, SourceFailure, StoreFilter,
+        Tier, rail,
     },
 };
 
@@ -195,6 +195,7 @@ impl Workshop {
             _ => None,
         };
         StoreFilter::new(None, &self.filter, &[], &[], category)
+            .client(Client::Tui)
             .tab(self.tab)
             .switches(
                 self.verified_only,
@@ -211,7 +212,9 @@ impl Workshop {
             .into_iter()
             .filter(|tab| {
                 *tab == KindTab::All
-                    || listings.iter().any(|listing| tab.holds(listing))
+                    || listings
+                        .iter()
+                        .any(|listing| listing.supports(Client::Tui) && tab.holds(listing))
                     || (*tab == KindTab::Skills && packs)
             })
             .collect()

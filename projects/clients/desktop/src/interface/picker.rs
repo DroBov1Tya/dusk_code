@@ -166,7 +166,7 @@ fn listing_of<'a>(listings: &'a [Listing], plugin: &str) -> Option<&'a Listing> 
 fn runs_here(plugin: &PluginInfo) -> bool {
     let system = plugin.platforms.is_empty()
         || Os::current().is_some_and(|os| plugin.platforms.contains(&os));
-    system && (plugin.clients.is_empty() || plugin.clients.contains(&Client::Gui))
+    system && plugin.supports(Client::Gui)
 }
 
 /// What an interface asks for, short, from the lines its user agreed to (`docs/plugins.md`,

@@ -31,7 +31,7 @@ use dusk_protocol::{
     catalog::SkillPack,
     client::Switch as CoreSwitch,
     plugin::{
-        Kind, KindTab, Listing, Order, Section, Sort, SourceFailure, StoreFilter, Tier,
+        Client, Kind, KindTab, Listing, Order, Section, Sort, SourceFailure, StoreFilter, Tier,
         UpdateReport,
     },
 };
@@ -149,6 +149,7 @@ impl Workshop {
             _ => None,
         };
         StoreFilter::new(None, query, &[], &[], category)
+            .client(Client::Gui)
             .tab(self.tab)
             .switches(
                 self.verified_only,
@@ -160,6 +161,7 @@ impl Workshop {
     /// The landing's listings: the tab and the switches, no search and no category.
     pub fn landing(&self) -> Vec<&Listing> {
         let filter = StoreFilter::new(None, "", &[], &[], None)
+            .client(Client::Gui)
             .tab(self.tab)
             .switches(
                 self.verified_only,
@@ -398,7 +400,11 @@ impl Workspace {
         let empty = match scope {
             Scope::Connectors => settings.is_some_and(|settings| settings.mcp.is_empty()),
             Scope::Skills => settings.is_some_and(|settings| settings.skills.is_empty()),
-            Scope::Plugins => self.status.plugins.is_empty(),
+            Scope::Plugins => !self
+                .status
+                .plugins
+                .iter()
+                .any(|plugin| plugin.supports(Client::Gui)),
             Scope::Agents => false,
         };
         self.workshop
