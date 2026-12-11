@@ -9,7 +9,7 @@ use crate::{
 };
 use dusk_protocol::config::{RESERVED_NAME_WARNING, SettingRow, is_reserved_name};
 use dusk_protocol::{
-    client::{Answer, Command, SettingsRequest},
+    client::{Answer, Command, ProviderTarget, SettingsRequest},
     config::{ContextPolicy, ContextPreset, is_model_name},
     model::{Effort, ProviderStatus, RateLimits, chats_moved_note},
 };
@@ -26,9 +26,43 @@ pub fn ModelPage() -> impl IntoView {
     let chat_id = StoredValue::new(app.model_chat.get_untracked());
     app.model_chat.set(None);
     let chat = chat_id.get_value().and_then(|id| app.chat(&id));
-    let providers = RwSignal::new(Vec::new());
+    let providers = RwSignal::new(Vec::<ProviderStatus>::new());
     let current = RwSignal::new(None::<String>);
     let busy = RwSignal::new(false);
+    // The providers whose connection is being checked now, each on its own.
+    let checking = RwSignal::new(Vec::<String>::new());
+    // Asks one saved provider whether it answers; its row takes what it answered.
+    let check = move |name: String| {
+        checking.update(|names| names.push(name.clone()));
+        leptos::task::spawn_local(async move {
+            let target = ProviderTarget::Saved { name: name.clone() };
+            let found = api::check_provider(target).await;
+            checking.update(|names| names.retain(|n| *n != name));
+            match found {
+                Ok(status) => {
+                    // A failure shows in its row; a success says so here.
+                    if let Ok(models) = &status.models {
+                        app.tell(format!(
+                            "{name} is connected: {}",
+                            dusk_protocol::thread::plural(models.len(), "model")
+                        ));
+                    }
+                    providers.update(|list| {
+                        if let Some(slot) = list.iter_mut().find(|p| p.name == name) {
+                            *slot = status;
+                        }
+                    });
+                }
+                Err(error) => {
+                    providers.update(|list| {
+                        if let Some(slot) = list.iter_mut().find(|p| p.name == name) {
+                            slot.models = Err(error);
+                        }
+                    });
+                }
+            }
+        });
+    };
     // Filters the models below by model or provider name.
     let query = RwSignal::new(String::new());
     let load = move || {
@@ -141,6 +175,8 @@ pub fn ModelPage() -> impl IntoView {
                 let switched = name.clone();
                 let enabled = provider.enabled;
                 let named = name.clone();
+                let (checked, asked) = (name.clone(), name.clone());
+                let running = Signal::derive(move || checking.with(|names| names.contains(&asked)));
                 let health = move || app.status.with(|status| {
                     let found = status.as_ref()?.provider_health.iter().find(|h| h.name == named)?;
                     Some(found.calls.text(now_ms()))
@@ -153,6 +189,15 @@ pub fn ModelPage() -> impl IntoView {
                             {move || health().map(|text| view! { <span class="muted">{text}</span> })}
                             <span class="grow"></span>
                             <span class="provider-actions">
+                            <Show when=move || enabled>
+                                <button class="ghost" data-ui="settings.check_provider" title="Check the connection now and reload its models"
+                                    disabled=running on:click={
+                                        let checked = checked.clone();
+                                        move |_| check(checked.clone())
+                                    }>
+                                    {move || if running.get() { "Checking\u{2026}" } else { "Check" }}
+                                </button>
+                            </Show>
                             <button class="ghost" data-ui="settings.toggle_provider" on:click=move |_| {
                                 let name = switched.clone();
                                 if !enabled {

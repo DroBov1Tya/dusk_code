@@ -118,7 +118,7 @@ fn provider_card(
                 .outline()
                 .label("Check")
                 .disabled(running || !enabled)
-                .tooltip("Ask this provider whether it answers")
+                .tooltip("Check the connection now and reload its models")
                 .on_press(
                     "settings.provider_check",
                     cx.listener(move |ws, _, _, cx| ws.check_provider(&check_name, cx)),
@@ -238,7 +238,8 @@ fn provider_card(
 }
 
 impl Workspace {
-    /// Asks a saved provider whether it answers.
+    /// Asks a saved provider whether it answers. What it answers replaces what the list
+    /// was loaded with, so its models, balance and limits are fresh too.
     pub(super) fn check_provider(&mut self, name: &str, cx: &mut Context<Self>) {
         self.providers_page
             .checks
@@ -254,7 +255,13 @@ impl Workspace {
             },
             move |ws, result, cx| {
                 let found = match result {
-                    Ok(status) => Check::of(&status),
+                    Ok(status) => {
+                        let found = Check::of(&status);
+                        if let Some(slot) = ws.providers.iter_mut().find(|p| p.name == shown) {
+                            *slot = status;
+                        }
+                        found
+                    }
                     Err(error) => Check::failed(&error),
                 };
                 ws.providers_page.checks.insert(shown, found);
